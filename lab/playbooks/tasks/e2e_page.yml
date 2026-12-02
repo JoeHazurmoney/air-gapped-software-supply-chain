@@ -1,0 +1,15 @@
+---
+# One page of e2e_get_pages.yml. Every task here is skipped once an earlier page said
+# there is no next one.
+# Input: __page, __what, __base, __hdr, __pages_all, __pages_more.
+- name: "{{ __what }} | Page {{ __page }}"
+  ansible.builtin.include_tasks: e2e_get.yml
+  vars:
+    __url: "{{ __base ~ ('&' if '?' in __base else '?') ~ 'per_page=100&page=' ~ __page }}"
+  when: __pages_more | bool
+
+- name: "{{ __what }} | Keep page {{ __page }}, and say whether a next one follows"
+  ansible.builtin.set_fact:
+    __pages_all: "{{ __pages_all + __got.json }}"
+    __pages_more: "{{ (__got.x_next_page | default('') | string) not in ['', '0'] }}"
+  when: __pages_more | bool

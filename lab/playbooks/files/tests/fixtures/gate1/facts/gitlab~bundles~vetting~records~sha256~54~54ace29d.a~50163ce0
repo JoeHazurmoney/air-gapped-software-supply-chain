@@ -1,0 +1,368 @@
+{
+  "analysis": {
+    "code": null,
+    "counts": {
+      "CRITICAL": 5,
+      "HIGH": 14,
+      "LOW": 4,
+      "MEDIUM": 28,
+      "NEGLIGIBLE": 0,
+      "UNKNOWN": 0
+    },
+    "coverage": [
+      {
+        "covered": true,
+        "distro": "almalinux",
+        "version": "10"
+      }
+    ],
+    "gated": [
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-113425",
+        "package": "nginx",
+        "severity": "CRITICAL",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-121810",
+        "package": "nginx",
+        "severity": "CRITICAL",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-123007",
+        "package": "nginx",
+        "severity": "CRITICAL",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-123633",
+        "package": "nginx",
+        "severity": "CRITICAL",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-42945",
+        "package": "nginx",
+        "severity": "CRITICAL",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-118899",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-123634",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-15176",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-27651",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-27654",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-27784",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-32647",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-42055",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-42533",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-60005",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-9256",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-93479",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-93479",
+        "package": "nginx-core",
+        "severity": "HIGH",
+        "version": "2:1.26.3-16.el10_3.3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-97205",
+        "package": "nginx",
+        "severity": "HIGH",
+        "version": "1.26.3-16.el10_3.3.alma.1"
+      }
+    ],
+    "status": "ok",
+    "truncated": false,
+    "vuln_db": {
+      "age_days": 0,
+      "built": "2026-11-29T06:20:13Z",
+      "code": "SCAN_LIMIT",
+      "feed_drop": "drop-20261129-220-feed",
+      "schema": "v6.1.10",
+      "sha256": "93ca664d02b2896bfcd4bc85859d15898d306760c6c156d192fccd3b06d93f23"
+    }
+  },
+  "catalog_commit": "f5ec0ede689b4f7e5ab99673ee55cde835153b53",
+  "catalog_match": {
+    "by": "nevra",
+    "entry": "almalinux-10-appstream",
+    "value": "nginx-core-2:1.26.3-16.el10_3.3.alma.1.x86_64"
+  },
+  "checks": [
+    {
+      "code": null,
+      "detail": "ClamAV 1.4.6, daily 28196: 24 files, 2535842 bytes, nothing found",
+      "name": "malware-scan",
+      "result": "passed"
+    },
+    {
+      "code": null,
+      "detail": "the key file's one primary key is the catalog pin EE6DB7B98F5BF5EDD9DA0DE5DEE5C11CC2A1E572",
+      "name": "key",
+      "result": "passed"
+    },
+    {
+      "code": null,
+      "detail": "rpmkeys -Kv: signed by the pinned key",
+      "name": "package-signature",
+      "result": "passed"
+    },
+    {
+      "code": null,
+      "detail": "nginx-core-2:1.26.3-16.el10_3.3.alma.1.x86_64 is one of the entry's packages",
+      "name": "catalog-match",
+      "result": "passed"
+    }
+  ],
+  "code": null,
+  "decision": {
+    "decided_at": "2026-11-29T18:39:39Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "1a58f07626b472e067193791a312068a90fdac75",
+    "reasons": [
+      {
+        "code": "CRITICAL",
+        "detail": "5 Critical finding(s) with a fix",
+        "findings": [
+          "CVE-2026-123007 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-123633 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-121810 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-113425 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-42945 nginx 1.26.3-16.el10_3.3.alma.1"
+        ]
+      },
+      {
+        "code": "HIGH_FIXABLE",
+        "detail": "12 High finding(s) with a fix",
+        "findings": [
+          "CVE-2026-27654 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-123634 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-9256 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-42533 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-42055 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-118899 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-27784 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-27651 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-15176 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-32647 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-60005 nginx 1.26.3-16.el10_3.3.alma.1",
+          "CVE-2026-97205 nginx 1.26.3-16.el10_3.3.alma.1"
+        ]
+      }
+    ],
+    "result": "approval",
+    "waived": []
+  },
+  "drop": "drop-20261126-177-rpm",
+  "notes": [],
+  "pipeline": {
+    "id": 955,
+    "job_id": 778,
+    "project": "supply-chain/vetting",
+    "source": "schedule",
+    "started_by": {
+      "id": 1,
+      "login": "root"
+    },
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+  },
+  "product_id": "almalinux-10-appstream",
+  "record_path": "records/rpm/almalinux-10-appstream--nginx-core-1.26.3-16.el10_3.3.alma.1.x86_64.rpm.json",
+  "reports": [
+    {
+      "kind": "sbom-spdx",
+      "location": "artifacts",
+      "path": "reports/drop-20261126-177-rpm/54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352/spdx.json.gz",
+      "sha256": "4b40c562abf48414d3b94e371e6bba65916b392838fa93d9a154bb035c4b6aa7"
+    },
+    {
+      "kind": "sbom-cyclonedx",
+      "location": "artifacts",
+      "path": "reports/drop-20261126-177-rpm/54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352/cyclonedx.json.gz",
+      "sha256": "089f997072886bc8bb371accc4bbca1a61a76e96c27d4187ad6698340bca73dc"
+    },
+    {
+      "kind": "vuln-scan",
+      "location": "artifacts",
+      "path": "reports/drop-20261126-177-rpm/54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352/grype.json.gz",
+      "sha256": "d17c68ba12863adcaf9fe030bc9e5469bce4c71e23499e28e2eee2023f6dd546"
+    },
+    {
+      "kind": "page",
+      "location": "branch",
+      "path": "reports/drop-20261126-177-rpm/index.html",
+      "sha256": "bf969c8577f484e7dee6c574db3de06200965d35ae92bcaec40e0d3916454c40"
+    }
+  ],
+  "scan_db": {
+    "age_days": 0,
+    "feed_drop": "drop-20261129-220-feed",
+    "files": [
+      {
+        "build_time": "2025-09-11T12:29:19Z",
+        "flevel": 90,
+        "name": "bytecode.cvd",
+        "sha256": "6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb",
+        "signatures": 80,
+        "version": "339"
+      },
+      {
+        "build_time": "2026-11-29T06:25:42Z",
+        "flevel": 90,
+        "name": "daily.cvd",
+        "sha256": "5bf4dbda886c4d8c32e3c18f6496b2f25582b43a6daaefa706ebb73b0f72f506",
+        "signatures": 355838,
+        "version": "28196"
+      },
+      {
+        "build_time": "2025-12-16T23:18:22Z",
+        "flevel": 90,
+        "name": "main.cvd",
+        "sha256": "0b2182d229f46981ec8f535382222f7c9dfdd656b250ad47988b910a8d302365",
+        "signatures": 3287027,
+        "version": "63"
+      }
+    ],
+    "notes": []
+  },
+  "schema_version": 1,
+  "subject": {
+    "drop_path": "content/rpm/almalinux-10-appstream/packages/nginx-core-1.26.3-16.el10_3.3.alma.1.x86_64.rpm",
+    "item_path": "content/rpm/almalinux-10-appstream/packages/nginx-core-1.26.3-16.el10_3.3.alma.1.x86_64.rpm",
+    "kind": "file",
+    "sha256": "54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352"
+  },
+  "tools": [
+    {
+      "name": "python3",
+      "version": "3.12.16"
+    },
+    {
+      "name": "git",
+      "version": "2.52.0"
+    },
+    {
+      "name": "gpg",
+      "version": "2.4.5"
+    },
+    {
+      "name": "rpm",
+      "version": "4.19.1.1"
+    },
+    {
+      "name": "skopeo",
+      "version": "1.24.1"
+    },
+    {
+      "name": "cosign",
+      "version": "3.1.4"
+    },
+    {
+      "name": "sigtool",
+      "version": "1.4.6"
+    },
+    {
+      "name": "clamscan",
+      "version": "1.4.6"
+    },
+    {
+      "name": "zstd",
+      "version": "1.5.5"
+    },
+    {
+      "name": "syft",
+      "version": "1.57.2"
+    },
+    {
+      "name": "grype",
+      "version": "0.122.1"
+    },
+    {
+      "name": "trivy",
+      "version": "0.76.2"
+    }
+  ],
+  "tools_image": "10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201",
+  "verdict": "passed",
+  "vetted_at": "2026-11-29T18:39:39Z"
+}

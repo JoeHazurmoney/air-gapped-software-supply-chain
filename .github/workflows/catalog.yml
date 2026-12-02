@@ -1,0 +1,48 @@
+# Validate the software catalog and run the lab host consistency tests on every change (story P1-F1-S1).
+# Runs on a GitHub-hosted runner: validation needs no internet-side secrets and
+# must not touch the DMZ runner on acquire01.
+name: catalog
+
+on:
+  pull_request:
+    paths: ["catalog/**", "lab/seed/**", "lab/inventory/**", "lab/hyperv/**", "lab/tests/**", ".github/workflows/catalog.yml"]
+  push:
+    branches: [main]
+    paths: ["catalog/**", "lab/seed/**", "lab/inventory/**", "lab/hyperv/**", "lab/tests/**", ".github/workflows/catalog.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    container:
+      # Python 3.15.2, pinned by digest. Move the pin in a commit of its own.
+      image: docker.io/library/python:3.15.2-slim-trixie@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # The slim image has no git or gpg. Some unit tests make a throwaway git repo
+      # (#65), and others sign files with real gpg keys (#67). Key making
+      # needs gpg-agent; with --no-install-recommends it must be named.
+      # Debian signs the packages; they aren't hash-pinned like the pip deps.
+      - name: Install git and gpg for the unit tests
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: apt-get update && apt-get install -y --no-install-recommends git gpg gpg-agent
+      - name: Install pinned dependencies (hash-checked)
+        run: pip install --no-cache-dir --root-user-action=ignore --require-hashes -r catalog/tools/requirements.txt
+      - name: Unit tests for the validator
+        run: python -m unittest discover -s catalog/tools/tests -v
+      - name: Unit tests for the DMZ acquire code (records checked against the catalog's schema)
+        run: python -m unittest discover -s lab/seed/dmz-acquire/tests -v
+      - name: Unit tests for the lab hosts (PXE list, inventory, VM presets and power list agree)
+        run: python -m unittest discover -s lab/tests -v
+      - name: Validate catalog entries
+        run: python catalog/tools/validate_catalog.py catalog/entries
+      - name: Check RPM dependency closures
+        run: python catalog/tools/check_closure.py
+      - name: Validate the seed manifests against the catalog
+        run: python catalog/tools/validate_manifest.py --catalog catalog/entries lab/seed/manifests/*.yaml

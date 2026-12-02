@@ -1,0 +1,380 @@
+---
+# Health check for the whole lab after a power-up (P1-F0-S6, AC3): proves every
+# supply-chain host is reachable, its clock is right, and its services answer.
+#   All hosts   reachable (wait up to 600 s); clock within 30 s of this control
+#               node; updating or not (see below)
+#   isolated    no default route (no internet path)
+#   GitLab      gitlab and gitlab-runner active; /users/sign_in answers 200 over
+#               the lab CA; the expected runners are online
+#   Nexus       nexus, caddy-nexus and caddy-intake active; status/writable is
+#               200; every status/check entry is healthy (except __nexus_accepted);
+#               with lab_telemetry_proxy on, the last telemetry upload is 7 days
+#               old or newer (home-lab-only exception, #33; Nexus reports
+#               "Baseline Telemetry" as healthy even when it never uploaded), and
+#               Squid on the PXE VM is active (that proxy is what lets it upload)
+#   acquire     the rootless runner's user Quadlet gitlab-runner is active
+# A host is "updating" when bootc has a staged image, when
+# bootc-fetch-apply-updates.service is activating or active, or when it is named
+# in lab_health_simulate_updating. An updating host's problems are listed but
+# don't fail the run: it is about to reboot, so re-run in a few minutes.
+# The last play prints one line per host (ok, updating or FAILED) and fails the
+# run if any host is FAILED, so the exit code is 0 when no host is FAILED. No other
+# play can fail the run: each host's tasks run in a block with a rescue and
+# ignore_unreachable, so an error, a reboot or an unreachable host becomes a
+# problem listed for that host (never a failure for an updating host).
+#   lab/run-tools.sh ansible-playbook lab/playbooks/lab_health.yml
+# Test hook (for the proof only): mark hosts as updating without an update:
+#   -e '{"lab_health_simulate_updating":["vet-git01"]}'
+# Read-only: every command has changed_when false and the only requests are GETs.
+
+- name: Every host is reachable, on time, and says whether it is updating
+  hosts: supply_chain
+  gather_facts: false
+  vars:
+    lab_health_simulate_updating: []
+    lab_health_connect_timeout: 600
+    __clock_tolerance: 30
+  # Every error or unreachable host becomes a recorded problem; only the Summary play fails the run.
+  ignore_unreachable: true
+  tasks:
+    - name: Checks
+      block:
+      - name: Start with no problems
+        ansible.builtin.set_fact:
+          __problems: []
+          __updating: "{{ inventory_hostname in lab_health_simulate_updating }}"
+
+      - name: Wait for the host to answer SSH
+        ansible.builtin.wait_for_connection:
+          timeout: "{{ lab_health_connect_timeout }}"
+
+      - name: Gather the minimum facts and the default route
+        ansible.builtin.setup:
+          gather_subset: [min, default_ipv4]
+
+      # Package-mode hosts (P1-F0-S3) have no bootc: dnf patches them, and nothing here
+      # reads a staged image. They show "package mode" in place of the two reads.
+      - name: Read bootc status
+        become: true
+        ansible.builtin.command:
+          argv: [bootc, status, --json]
+        register: __bootc
+        changed_when: false
+        failed_when: false
+        when: lab_host_mode | default('image') == 'image'
+
+      - name: Read the update service state
+        become: true
+        ansible.builtin.command:
+          argv: [systemctl, show, -p, ActiveState, bootc-fetch-apply-updates.service]
+        register: __upd_svc
+        changed_when: false
+        failed_when: false
+        when: lab_host_mode | default('image') == 'image'
+
+      - name: Say that the bootc reads do not apply
+        ansible.builtin.debug:
+          msg: "{{ inventory_hostname }}: package mode (no bootc status to read)"
+        when: lab_host_mode | default('image') == 'package'
+
+      - name: Work out whether the host is updating
+        vars:
+          __staged: "{{ ((__bootc.stdout | from_json).status.staged | default(none)) if (__bootc.rc | default(1) == 0 and __bootc.stdout | default('') | length > 0) else none }}"
+          __svc_state: "{{ __upd_svc.stdout | default('') | trim | regex_replace('^ActiveState=', '') }}"
+        ansible.builtin.set_fact:
+          __updating: "{{ __updating or __staged is not none or __svc_state in ['activating', 'active'] }}"
+
+      - name: Read the host's clock and this node's, in the same task
+        vars:
+          __ctl_now: "{{ lookup('ansible.builtin.pipe', 'date +%s') }}"
+        ansible.builtin.shell:
+          cmd: echo "$(date +%s) {{ __ctl_now }}"
+        register: __clock
+        changed_when: false
+        failed_when: false
+
+      - name: Clock is within tolerance
+        vars:
+          __t: "{{ (__clock.stdout | default('')).split() }}"
+          __readable: "{{ __clock.rc | default(1) == 0 and __t | length == 2 }}"
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + [('clock is ' ~ ((__t[0] | int) - (__t[1] | int)) ~ ' s off') if __readable else 'clock could not be read'] }}"
+        when: not __readable or ((__t[0] | int) - (__t[1] | int)) | abs > __clock_tolerance
+
+      - name: Read the default route
+        ansible.builtin.command:
+          argv: [ip, route, show, default]
+        register: __route
+        changed_when: false
+        failed_when: false
+        when: inventory_hostname in groups['isolated']
+
+      - name: Isolated host has no default route
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['isolated host has a default route'] }}"
+        when:
+          - inventory_hostname in groups['isolated']
+          - (ansible_facts['default_ipv4'] | default({}) | length > 0) or (__route.stdout | default('') | trim | length > 0)
+
+      - name: Record unreachable results
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['host did not answer during the checks'] }}"
+        when: "[__bootc | default({}), __upd_svc | default({}), __clock | default({}), __route | default({})] | selectattr('unreachable', 'defined') | selectattr('unreachable') | list | length > 0"
+      rescue:
+        - name: Record that the checks did not finish
+          ansible.builtin.set_fact:
+            __problems: "{{ (__problems | default([])) + ['checks did not finish: ' ~ (ansible_failed_task.name | default('?')) ~ ' (' ~ (ansible_failed_result.msg | default('error') | string | truncate(120)) ~ ')'] }}"
+
+- name: GitLab is up and its runners are online
+  hosts: gitlab_servers
+  gather_facts: false
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __expected_runners:
+      vet-git01: [vet-git01-podman]
+      dmz-git01: [dmz-git01-podman, acquire01-acquire]
+  # Every error or unreachable host becomes a recorded problem; only the Summary play fails the run.
+  ignore_unreachable: true
+  tasks:
+    - name: Checks
+      block:
+      - name: Read the GitLab services
+        become: true
+        ansible.builtin.command:
+          argv: [systemctl, is-active, gitlab, gitlab-runner]
+        register: __svc
+        changed_when: false
+        failed_when: false
+
+      - name: Both services are active
+        vars:
+          __states: "{{ __svc.stdout_lines | default([]) }}"
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + [item.0 ~ ' is ' ~ (item.1 | default('unknown'))] }}"
+        loop: "{{ ['gitlab', 'gitlab-runner'] | zip_longest(__states) | list }}"
+        when: item.1 | default('unknown') != 'active'
+
+      - name: Sign-in page answers (GitLab can take a while after boot)
+        delegate_to: localhost
+        ansible.builtin.uri:
+          url: "{{ gitlab_external_url }}/users/sign_in"
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          timeout: 30
+          status_code: 200
+        register: __signin
+        until: __signin.status | default(-1) == 200
+        retries: 90
+        delay: 10
+        changed_when: false
+        failed_when: false
+
+      - name: Sign-in page problem
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['GitLab /users/sign_in did not return 200 (got ' ~ __signin.status | default(-1) ~ ')'] }}"
+        when: __signin.status | default(-1) != 200
+
+      - name: List the runners
+        delegate_to: localhost
+        ansible.builtin.uri:
+          url: "{{ gitlab_external_url }}/api/v4/runners/all?per_page=100"
+          headers:
+            PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          timeout: 30
+          return_content: true
+        register: __runners
+        changed_when: false
+        failed_when: false
+        no_log: true
+
+      - name: Every expected runner is online
+        vars:
+          __found: "{{ (__runners.json if (__runners.json | default([]) is not mapping) else []) | selectattr('description', 'in', __expected_runners[inventory_hostname]) | list }}"
+          __online: "{{ __found | selectattr('status', 'equalto', 'online') | map(attribute='description') | list }}"
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['runner ' ~ item ~ ' is not online'] }}"
+        loop: "{{ __expected_runners[inventory_hostname] }}"
+        when: item not in __online
+
+      - name: Record unreachable results
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['host did not answer during the checks'] }}"
+        when: "[__svc | default({}), __signin | default({}), __runners | default({})] | selectattr('unreachable', 'defined') | selectattr('unreachable') | list | length > 0"
+      rescue:
+        - name: Record that the checks did not finish
+          ansible.builtin.set_fact:
+            __problems: "{{ (__problems | default([])) + ['checks did not finish: ' ~ (ansible_failed_task.name | default('?')) ~ ' (' ~ (ansible_failed_result.msg | default('error') | string | truncate(120)) ~ ')'] }}"
+
+- name: Nexus is up
+  hosts: nexus_servers
+  gather_facts: false
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    # Nexus checks that are unhealthy by the lab's design, so they don't fail the run:
+    # the lab never configures a secret encryption key (nothing in it needs one).
+    __nexus_accepted: [Default Secret Encryption Key]
+  # Every error or unreachable host becomes a recorded problem; only the Summary play fails the run.
+  ignore_unreachable: true
+  tasks:
+    - name: Checks
+      block:
+      - name: Read the Nexus services
+        become: true
+        ansible.builtin.command:
+          argv: [systemctl, is-active, nexus, caddy-nexus, caddy-intake]
+        register: __svc
+        changed_when: false
+        failed_when: false
+
+      - name: All three are active
+        vars:
+          __states: "{{ __svc.stdout_lines | default([]) }}"
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + [item.0 ~ ' is ' ~ (item.1 | default('unknown'))] }}"
+        loop: "{{ ['nexus', 'caddy-nexus', 'caddy-intake'] | zip_longest(__states) | list }}"
+        when: item.1 | default('unknown') != 'active'
+
+      - name: Nexus is writable (it can take a while after boot)
+        delegate_to: localhost
+        ansible.builtin.uri:
+          url: "{{ nexus_api }}/status/writable"
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          timeout: 30
+          status_code: 200
+        register: __writable
+        until: __writable.status | default(-1) == 200
+        retries: 90
+        delay: 10
+        changed_when: false
+        failed_when: false
+
+      - name: Writable problem
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['Nexus status/writable did not return 200 (got ' ~ __writable.status | default(-1) ~ ')'] }}"
+        when: __writable.status | default(-1) != 200
+
+      - name: Read Nexus's own health checks
+        delegate_to: localhost
+        ansible.builtin.uri:
+          url: "{{ nexus_api }}/status/check"
+          url_username: admin
+          url_password: "{{ lookup('ansible.builtin.file', lab_secrets_dir ~ '/nexus-admin-password') | trim }}"
+          force_basic_auth: true
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          timeout: 60
+          return_content: true
+        register: __check
+        changed_when: false
+        failed_when: false
+        no_log: true
+
+      - name: Nexus health problems
+        vars:
+          __unhealthy: "{{ ((__check.json | default({})) if (__check.json | default({}) is mapping) else {}) | dict2items | rejectattr('value.healthy', 'equalto', true) | map(attribute='key') | reject('in', __nexus_accepted) | list }}"
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['Nexus status/check unhealthy: ' ~ (__unhealthy | join(', '))] }}"
+        when: __check.status | default(-1) != 200 or __unhealthy | length > 0
+
+      # Home-lab-only exception (#33). Nexus calls this entry healthy even with no
+      # upload, so read its message. Skipped when the switch is off, or when the
+      # status call failed (that is already a problem above).
+      - name: Find the Baseline Telemetry message
+        ansible.builtin.set_fact:
+          __telemetry_msg: "{{ (((__check.json | default({})) if (__check.json | default({}) is mapping) else {})['Baseline Telemetry'] | default({})).message | default('') }}"
+        when: lab_telemetry_proxy | bool and __check.status | default(-1) == 200
+
+      - name: Work out the age of the last upload
+        ansible.builtin.include_tasks: tasks/telemetry_age.yml
+        when: lab_telemetry_proxy | bool and __check.status | default(-1) == 200
+
+      # Squid runs on the PXE VM, so ask it there. A stopped proxy shows up here, as a Nexus problem.
+      - name: Read the Squid service on the PXE VM
+        delegate_to: "{{ groups['pxe_servers'][0] }}"
+        ansible.builtin.command:
+          argv: [systemctl, is-active, squid]
+        register: __squid
+        changed_when: false
+        failed_when: false
+        when: lab_telemetry_proxy | bool
+
+      - name: Squid problem
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['Squid on the PXE VM (telemetry proxy) is ' ~ (__squid.stdout | default('') | trim | default('unknown', true))] }}"
+        when: lab_telemetry_proxy | bool and (__squid.stdout | default('') | trim) != 'active'
+
+      - name: Telemetry upload problem
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['Nexus telemetry: ' ~ __telemetry_problem] }}"
+        when: lab_telemetry_proxy | bool and __telemetry_problem | default('') != ''
+
+      - name: Record unreachable results
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['host did not answer during the checks'] }}"
+        when: "[__svc | default({}), __writable | default({}), __check | default({})] | selectattr('unreachable', 'defined') | selectattr('unreachable') | list | length > 0"
+      rescue:
+        - name: Record that the checks did not finish
+          ansible.builtin.set_fact:
+            __problems: "{{ (__problems | default([])) + ['checks did not finish: ' ~ (ansible_failed_task.name | default('?')) ~ ' (' ~ (ansible_failed_result.msg | default('error') | string | truncate(120)) ~ ')'] }}"
+
+- name: The acquire runner is up
+  hosts: acquire
+  gather_facts: false
+  # Every error or unreachable host becomes a recorded problem; only the Summary play fails the run.
+  ignore_unreachable: true
+  tasks:
+    - name: Checks
+      block:
+      - name: Read the rootless runner's state
+        become: true
+        ansible.builtin.command:
+          argv: [systemctl, --user, -M, "{{ acquire_runner_user }}@", is-active, gitlab-runner]
+        register: __runner
+        changed_when: false
+        failed_when: false
+
+      - name: The runner Quadlet is active
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['gitlab-runner (user ' ~ acquire_runner_user ~ ') is ' ~ (__runner.stdout | default('') | trim | default('unknown', true))] }}"
+        when: __runner.stdout | default('') | trim != 'active'
+
+      - name: Record unreachable results
+        ansible.builtin.set_fact:
+          __problems: "{{ (__problems | default([])) + ['host did not answer during the checks'] }}"
+        when: "[__runner | default({})] | selectattr('unreachable', 'defined') | selectattr('unreachable') | list | length > 0"
+      rescue:
+        - name: Record that the checks did not finish
+          ansible.builtin.set_fact:
+            __problems: "{{ (__problems | default([])) + ['checks did not finish: ' ~ (ansible_failed_task.name | default('?')) ~ ' (' ~ (ansible_failed_result.msg | default('error') | string | truncate(120)) ~ ')'] }}"
+
+- name: Summary
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Work out each host's state
+      vars:
+        __probs: "{{ hostvars[item].__problems | default(['no health data (host did not answer)']) }}"
+        __upd: "{{ hostvars[item].__updating | default(false) | bool }}"
+        __state: "{{ 'updating' if __upd else ('ok' if __probs | length == 0 else 'FAILED') }}"
+      ansible.builtin.set_fact:
+        __lines: "{{ __lines | default([]) + [('%-14s %-9s %s' | format(item, __state, (__probs | join('; ')) if __probs else '-'))] }}"
+        __failed: "{{ __failed | default([]) + ([item] if __state == 'FAILED' else []) }}"
+        __updating_hosts: "{{ __updating_hosts | default([]) + ([item] if __state == 'updating' else []) }}"
+      loop: "{{ groups['supply_chain'] }}"
+
+    - name: Lab health
+      ansible.builtin.debug:
+        msg: >-
+          {{ ['%-14s %-9s %s' | format('HOST', 'STATE', 'PROBLEMS')]
+             + __lines
+             + (['Some hosts are updating: re-run in a few minutes'] if __updating_hosts | default([]) | length > 0 else [])
+             + (['FAILED: ' ~ (__failed | join(', '))] if __failed | default([]) | length > 0 else ['No host FAILED']) }}
+
+    - name: Fail if any host is FAILED
+      ansible.builtin.fail:
+        msg: "FAILED: {{ __failed | join(', ') }}"
+      when: __failed | default([]) | length > 0

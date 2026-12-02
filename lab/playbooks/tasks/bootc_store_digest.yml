@@ -1,0 +1,29 @@
+---
+# Does the store's tag point at the digest the check expects? (P1-F8-S3, #175) Read-only.
+# Inputs, all required:
+#   __x_tag     the tag in the store's bootc catalog. The ref tag for the older image, stable for the newer
+#   __x_digest  the digest the pilot's slot should hold
+# The pilot's own trust reads the store. On the lab image that is system trust. On the vendor
+# image it is the CA that prep put in the CA folder, until the post step rebuilds system trust.
+# --no-creds, because the store reads are anonymous.
+- name: Read the digest the store's tag points at
+  ansible.builtin.command:
+    argv:
+      - skopeo
+      - inspect
+      - --no-creds
+      - --format
+      - "{% raw %}{{.Digest}}{% endraw %}"
+      - "docker://{{ bootc_pilot_registry }}/{{ bootc_pilot_catalog }}:{{ __x_tag }}"
+  register: __tag_digest
+  changed_when: false
+  check_mode: false
+
+# The import sets these tags, so a tag that disagrees with the bundle means a bad import.
+- name: The store's tag points at the expected digest
+  ansible.builtin.assert:
+    that: __tag_digest.stdout | trim == __x_digest
+    fail_msg: >-
+      Tag {{ __x_tag }} in the store points at {{ __tag_digest.stdout | trim }}, but this step
+      expects {{ __x_digest }}.
+    quiet: true

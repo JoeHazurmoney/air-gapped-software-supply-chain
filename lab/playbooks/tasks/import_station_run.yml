@@ -1,0 +1,86 @@
+---
+# One test import for import_station_checks.yml, on tgta-import01: make a test media, run import-bundle
+# on it, and read what changed. The folders are deleted at the end, also after a failure.
+# Input: __run_alter (a file to change one byte of, or ""), __run_open_repo (true for a repo with a
+# missing dependency), __run_key (the name of this run) and, from the play, __store, __fixtures_src,
+# __fixtures_dir, __media_dir.
+# Sets: __run_rc, __run_out (the wrapper's output lines), __run_record (the result line, parsed),
+# __run_alias_before and __run_alias_after (sha256 of the alias file), and __snaps[<key>-before] and
+# [<key>-after].
+- name: "Run {{ __run_key }}"
+  block:
+    - name: "Run {{ __run_key }} | The fixtures, copied to the host"
+      ansible.builtin.copy:
+        src: "{{ __fixtures_src }}/"
+        dest: "{{ __fixtures_dir }}/"
+        mode: preserve
+
+    - name: "Run {{ __run_key }} | The folder for the test media"
+      ansible.builtin.file:
+        path: "{{ __media_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Run {{ __run_key }} | The test media is made in the import-tools image"
+      ansible.builtin.command:
+        argv: >-
+          {{ ['podman', 'run', '--rm', '--pull', 'never', '--network', 'none',
+              '-v', __fixtures_dir ~ ':/fixtures:ro,Z', '-v', __media_dir ~ ':/out:Z',
+              import_tools_image, 'python3', '/opt/import/bin/make_test_bundle.py', '/out', '--fixtures', '/fixtures']
+             + (['--open-repo'] if __run_open_repo | bool else [])
+             + (['--alter', __run_alter] if __run_alter else []) }}
+      changed_when: true
+
+    - name: "Run {{ __run_key }} | The alias file before"
+      ansible.builtin.stat:
+        path: "{{ import_alias_file }}"
+        checksum_algorithm: sha256
+      register: __alias_a
+
+    - name: "Run {{ __run_key }} | The store before"
+      vars:
+        __snap_key: "{{ __run_key }}-before"
+      ansible.builtin.include_tasks: import_station_snapshot.yml
+
+    - name: "Run {{ __run_key }} | import-bundle"
+      ansible.builtin.command:
+        argv: ["{{ import_wrapper_path }}", --source, "{{ __media_dir }}"]
+      register: __run
+      changed_when: true
+      failed_when: false
+
+    # Nexus's search index follows the writes by a few seconds; the import waits for it, so does this.
+    - name: "Run {{ __run_key }} | Let the search index catch up"
+      ansible.builtin.wait_for:
+        timeout: 15
+
+    - name: "Run {{ __run_key }} | The store after"
+      vars:
+        __snap_key: "{{ __run_key }}-after"
+      ansible.builtin.include_tasks: import_station_snapshot.yml
+
+    - name: "Run {{ __run_key }} | The alias file after"
+      ansible.builtin.stat:
+        path: "{{ import_alias_file }}"
+        checksum_algorithm: sha256
+      register: __alias_b
+
+    - name: "Run {{ __run_key }} | Keep what happened"
+      vars:
+        __json_lines: "{{ __run.stdout_lines | default([]) | select('match', '^[{]') | list }}"
+      ansible.builtin.set_fact:
+        __run_rc: "{{ __run.rc | default(-1) }}"
+        __run_out: "{{ __run.stdout_lines | default([]) }}"
+        __run_record: "{{ (__json_lines | last) | from_json if __json_lines | length > 0 else {} }}"
+        __run_alias_before: "{{ __alias_a.stat.checksum | default('none') }}"
+        __run_alias_after: "{{ __alias_b.stat.checksum | default('none') }}"
+  always:
+    - name: "Run {{ __run_key }} | Delete the test folders"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ __fixtures_dir }}"
+        - "{{ __media_dir }}"

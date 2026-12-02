@@ -1,0 +1,29 @@
+{
+  "acquired_at": "2026-11-28T10:30:00Z",
+  "catalog_commit": "9b2f6c1d4e8a7035b1c2d3e4f5a60718293a4b5c",
+  "catalog_ref": "quay.io/acme/other@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "content": [
+    {
+      "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "media_type": "m",
+      "platform": "linux/amd64",
+      "size_bytes": 1
+    }
+  ],
+  "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "drop_path": "content/oci/img--0000000000000002",
+  "ecosystem": "oci",
+  "media_type": "application/vnd.oci.image.index.v1+json",
+  "product_id": "img",
+  "schema_version": 1,
+  "size_bytes": 1234,
+  "source_url": "docker://quay.io/acme/other@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "tool": {
+    "name": "t",
+    "version": "1"
+  },
+  "verification": {
+    "method": "digest",
+    "result": "verified"
+  }
+}

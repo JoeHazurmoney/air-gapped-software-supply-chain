@@ -1,0 +1,149 @@
+---
+# Home-lab-only exception (#33): Nexus CE must upload telemetry to Sonatype or
+# it goes read-only, and its host (vet-store01) has no internet. A Squid proxy
+# on the PXE VM lets it reach two Sonatype hosts over CONNECT 443, and nothing else.
+# On: installs Squid, writes its config, starts it after the lab IP exists, and
+#     adds a permanent firewall rule for each client in the internal zone.
+# Off: stops Squid and removes it, its rules and its drop-in. /var/log/squid stays.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/telemetry_proxy.yml
+#   lab/run-tools.sh ansible-playbook lab/playbooks/telemetry_proxy_checks.yml
+# Back out: set lab_telemetry_proxy to false (or pass -e lab_telemetry_proxy=false),
+# run this playbook, then nexus.yml.
+# Idempotent: a second run reports changed=0.
+- name: Telemetry proxy (Squid) on the PXE VM
+  hosts: pxe_servers
+  become: true
+  gather_facts: false
+  vars:
+    __on: "{{ lab_telemetry_proxy | bool }}"
+    __dropin_dir: /etc/systemd/system/squid.service.d
+    __rule: 'rule family="ipv4" source address="{{ item }}/32" port port="{{ telemetry_proxy_port }}" protocol="tcp" accept'
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart Squid
+      ansible.builtin.systemd_service:
+        name: squid
+        state: restarted
+      when: not ansible_check_mode
+
+  tasks:
+    - name: Install Squid
+      ansible.builtin.dnf:
+        name: squid
+        state: present
+      when: __on
+
+    - name: Write the Squid config
+      ansible.builtin.template:
+        src: squid-telemetry.conf.j2
+        dest: /etc/squid/squid.conf
+        owner: root
+        group: squid
+        mode: "0640"
+        validate: squid -k parse -f %s
+      when: __on
+      notify: Restart Squid
+
+    - name: Create the drop-in directory
+      ansible.builtin.file:
+        path: "{{ __dropin_dir }}"
+        state: directory
+        mode: "0755"
+      when: __on
+
+    # Squid must wait for the lab IP, or it fails to bind after a reboot.
+    - name: Make Squid wait for the network, and restart on failure
+      ansible.builtin.copy:
+        dest: "{{ __dropin_dir }}/lab-telemetry.conf"
+        content: |
+          # Managed by Ansible (telemetry_proxy.yml).
+          # Home-lab-only exception (#33). Back out: lab_telemetry_proxy false, run telemetry_proxy.yml.
+          [Unit]
+          Wants=network-online.target
+          After=network-online.target
+          # Never stop retrying. The default limit gives up after a few quick failures.
+          StartLimitIntervalSec=0
+
+          [Service]
+          Restart=on-failure
+          RestartSec=5s
+        owner: root
+        group: root
+        mode: "0644"
+      when: __on
+      notify:
+        - Reload systemd
+        - Restart Squid
+
+    # The spike's backup of the stock config. The template replaces it.
+    - name: Remove the spike's backup config
+      ansible.builtin.file:
+        path: /etc/squid/squid.conf.dist-spike
+        state: absent
+      when: __on
+
+    # Handlers run at the end, so flush now to start Squid on the new unit file.
+    - name: Apply pending changes before starting Squid
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable and start Squid
+      ansible.builtin.systemd_service:
+        name: squid
+        enabled: true
+        state: started
+      when: __on and not ansible_check_mode
+
+    # The spike's runtime-only rule is the same rule, so this adds the permanent copy.
+    - name: Admit each client to the proxy port (internal zone only)
+      ansible.posix.firewalld:
+        zone: internal
+        rich_rule: "{{ __rule }}"
+        permanent: true
+        immediate: true
+        state: enabled
+      loop: "{{ telemetry_proxy_clients }}"
+      when: __on
+
+    # Off form. The rules go first, so the port is closed even if a later step fails.
+    - name: Close the proxy port for each client
+      ansible.posix.firewalld:
+        zone: internal
+        rich_rule: "{{ __rule }}"
+        permanent: true
+        immediate: true
+        state: disabled
+      loop: "{{ telemetry_proxy_clients }}"
+      when: not __on
+
+    - name: Stop and disable Squid
+      ansible.builtin.systemd_service:
+        name: squid
+        enabled: false
+        state: stopped
+      when: not __on
+      failed_when: false
+
+    - name: Remove the systemd drop-in
+      ansible.builtin.file:
+        path: "{{ __dropin_dir }}/lab-telemetry.conf"
+        state: absent
+      when: not __on
+      notify: Reload systemd
+
+    # Last, so the stop and the rule removal above still find what they need.
+    - name: Remove the Squid package
+      ansible.builtin.dnf:
+        name: squid
+        state: absent
+      when: not __on
+
+    - name: Say what the off form removed
+      ansible.builtin.debug:
+        msg: >-
+          Removed: the Squid package, its service, the drop-in {{ __dropin_dir }}/lab-telemetry.conf
+          and the firewall rules for {{ telemetry_proxy_clients | join(', ') }}.
+          Kept: /var/log/squid.
+      when: not __on

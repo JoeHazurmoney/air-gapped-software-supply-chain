@@ -1,0 +1,54 @@
+# Release tools: the image the manifest bot and the lock check run in (P1-F1-S8, #146).
+# The bot reads the reviewed catalog, the approved index and the vetting records, asks Nexus and
+# the registry what they hold, and opens merge requests. The same image runs the manifests
+# pipeline's check-lock job, so the check there and the check in the bot are the same code.
+#   python3, python3-pyyaml  the bot's code uses the standard library and PyYAML
+#   git-core                 the clones of the four projects and the push of the bot's branches
+#   skopeo                   the registry reads (an image's manifest in the approved registry)
+#   createrepo_c             the bundle build's repodata (P1-F6-S2, #154); it also gives modifyrepo_c
+#   dnf-plugins-core         `dnf download`, which fetches the baseline RPMs of a closure
+#   zstd                     the bundle's compressed files
+#   python3-jsonschema       is here for bundle_manifest.py only. resolve.py and check_lock.py never
+#                            import it. test_ci.py keeps it so.
+#   oc-mirror                writes a bundle's OpenShift archive from the approved registry (P1-F6-S4,
+#                            #155). It isn't packaged for EL10, so it is Red Hat's release tarball.
+# rpm-build is not here. The test fixtures' RPMs are built in a throwaway container instead.
+# lab/playbooks/built_images.yml builds this image on the provisioning VM, and its digest is
+# pinned in group_vars/all.yml (bootstrap_built_images.release_tools).
+#
+# Base: AlmaLinux 10.3 (stand-in for UBI 10), pinned by digest, the same base as vet-tools,
+# acquire-tools and intake-tools. The distro's own Python 3.12 is used on purpose.
+# Moving the pin is its own commit.
+FROM quay.io/almalinuxorg/almalinux:10.3-20261116@sha256:498b0b31dab82c3be22ac50efb8bf865adce85576495da20de8cedc48b29eec6
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        python3 python3-pyyaml git-core skopeo \
+        createrepo_c dnf-plugins-core zstd python3-jsonschema \
+    && dnf clean all \
+    && python3 -c "import yaml" \
+    && git --version \
+    && skopeo --version \
+    && createrepo_c --version \
+    && modifyrepo_c --version \
+    && dnf download --help >/dev/null \
+    && python3 -c "import jsonschema"
+
+# oc-mirror is Red Hat's release tarball (not packaged for EL10), pinned to the catalog's
+# oc-mirror-client entry by version and sha256, the same pin as vet-tools and acquire-tools. The
+# rhel9 build runs here (newer glibc). The binary reports its build (4.22.0-<date>), never the
+# release, so the release file below is what the job checks against the catalog's oc_mirror_version.
+# Moving it is its own commit.
+ARG OC_MIRROR_VERSION=4.22.22
+ARG OC_MIRROR_SHA256=2f09eaea43efd7eec55d91e265efe19a8a17bcde3fe89eb30e35a15a899135a7
+RUN curl -fsSLo /tmp/oc-mirror.tar.gz \
+        "https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/${OC_MIRROR_VERSION}/oc-mirror.rhel9.tar.gz" \
+    && echo "${OC_MIRROR_SHA256}  /tmp/oc-mirror.tar.gz" | sha256sum -c - \
+    && tar --no-same-owner -xzf /tmp/oc-mirror.tar.gz -C /usr/local/bin oc-mirror \
+    && chmod 0755 /usr/local/bin/oc-mirror \
+    && rm -f /tmp/oc-mirror.tar.gz \
+    && mkdir -p /usr/local/share/oc-mirror \
+    && printf 'release=%s\ntarball_sha256=%s\n' "${OC_MIRROR_VERSION}" "${OC_MIRROR_SHA256}" \
+        > /usr/local/share/oc-mirror/release \
+    && oc-mirror --v2 version 2>&1 | grep -F "GitVersion:\"${OC_MIRROR_VERSION%.*}."
+
+WORKDIR /work

@@ -1,0 +1,63 @@
+---
+# Image-mode pilots that switch to the vendor AlmaLinux bootc image and upgrade from
+# target A's registry (P1-F8-S3, #175).
+# This group does not define target_store_url or pilot_raw_repo. The host is always in
+# podman_pilots too, and that group's file defines both (F8), so a copy here could drift.
+
+# The catalog entry whose image the pilot follows.
+bootc_pilot_catalog: almalinux-bootc-10.3
+
+# The catalog can list several platforms for one entry. Pick this one.
+bootc_pilot_platform: linux/amd64
+
+# Target A's registry, read the same way the import service reads it.
+bootc_pilot_registry: "{{ hostvars[groups['target_stores'][0]].import_registry }}"
+
+# The moving tag the pilot follows after the switch. host_vars sets it as the expected image.
+bootc_pilot_follow_ref: "{{ bootc_pilot_registry }}/{{ bootc_pilot_catalog }}:stable"
+
+# Where the lab image keeps the registry CA. Read on 2026-11-30 at 14:46 UTC. Prep copies it
+# into the new image's trust, because the vendor image doesn't carry it.
+bootc_pilot_ca_source: /usr/share/pki/ca-trust-source/anchors/internal-registry-ca.crt
+
+# The lab image's sshd hardening, copied for the same reason. Read on 2026-11-30 at 14:46 UTC.
+bootc_pilot_hardening_source: /etc/ssh/sshd_config.d/40-bootc-hardening.conf
+
+# Time source for the pilot. The vendor image's own pool is not reachable here.
+bootc_pilot_ntp: "{{ lab_pxe_ip }}"
+
+# The five paths prep writes on the pilot and every later check reads (F4). Prep, the staged
+# checks, the config-diff assert and the checks playbook all loop over this list, so no one
+# types a path twice.
+bootc_pilot_local_files:
+  - "/etc/containers/certs.d/{{ bootc_pilot_registry }}/ca.crt"
+  - /etc/pki/ca-trust/source/anchors/lab-ca.crt
+  - /etc/ssh/sshd_config.d/41-pilot-local.conf
+  - /etc/chrony.conf
+  # The mask link, so the vendor timer can't pull from the vendor registry on its own.
+  - /etc/systemd/system/bootc-fetch-apply-updates.timer
+
+# Files every vendor commit must hold. They are read with ostree ls, which does not follow a
+# symlink in the middle of a path. /usr/bin/python3 is itself a symlink to python3.12, which is
+# fine at the end of a path. /usr/sbin is a real folder on the lab image today (no sbin merge),
+# and /usr/bin/sshd does not exist. Read on 2026-11-30 at 14:30 UTC.
+bootc_pilot_required_files:
+  - /usr/bin/python3
+  - /usr/bin/sudo
+  - /usr/sbin/sshd
+
+# Read from the lab image, because the vendor image has no firewalld. Checked only when a
+# firewall is present.
+bootc_pilot_firewall_files:
+  - /usr/sbin/nft
+  - /usr/sbin/firewalld
+  - /usr/bin/firewall-cmd
+
+# Pull lines in the bootc journal. Proved on the real journal on 2026-11-30. The plays read only
+# bootc's own lines (-t bootc), because Ansible logs its own command line, pattern included.
+bootc_pilot_no_pull_pattern: "Pulling new image|layers needed|Successfully imported image"
+
+# Whether the upgrade step proves its own pattern first, so a pattern that matches nothing
+# can't pass the no-pull check by accident. The play also skips the control by itself when the
+# newer image is in the rollback slot. Set this false to skip it by hand.
+bootc_pilot_pull_control: true

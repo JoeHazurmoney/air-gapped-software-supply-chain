@@ -1,0 +1,294 @@
+---
+# One seed (gitlab_seed.yml, loop_var __seed): a branch with the files, an MR
+# to main, and (with gitlab_seed_merge) the merge once its pipeline passed.
+#   not seeded yet (no marker on main)        every file (created, or updated if main has it), on branch `seed`
+#   seeded, and listed in gitlab_seed_update  only the files that differ from
+#                                             main, on branch `seed-update`
+# Run once to open the MR, then again with gitlab_seed_merge=true to merge
+# that same MR. What a run does with the MR branch:
+#   branch missing                         commit to a new branch, open the MR
+#   branch exists, an open MR comes from it  add a commit with the files that differ
+#                                          from the branch (none if it is current),
+#                                          reuse the MR
+#   branch exists, no open MR comes from it  delete it, then as if missing. An old
+#                                          branch would carry stale changes.
+# The merge waits for the pipeline of the MR's current head commit, so a failed
+# pipeline from before a new commit is never read as the result.
+- name: "{{ __seed.project }} | Project path"
+  ansible.builtin.set_fact:
+    __p: "{{ (gitlab_group ~ '/' ~ __seed.project) | replace('/', '%2F') }}"
+    __actions: []
+    __files: []
+
+# Projects without a required pipeline (acquire: its rules skip MR pipelines) merge without waiting
+- name: "{{ __seed.project }} | Do its MRs need a passing pipeline"
+  ansible.builtin.set_fact:
+    __needs_pipeline: >-
+      {{ gitlab_projects | selectattr('name', 'equalto', __seed.project)
+         | map(attribute='pipeline_must_pass') | first | default(false) | bool }}
+
+- name: "{{ __seed.project }} | Already seeded? (marker on main)"
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __p }}/repository/files/{{ __seed.marker | replace('/', '%2F') }}?ref=main"
+    status_code: [200, 404]
+  register: __marker
+
+- name: "{{ __seed.project }} | Seed or update?"
+  ansible.builtin.set_fact:
+    __mode: >-
+      {{ 'seed' if __marker.status == 404 else
+         ('update' if __seed.project in gitlab_seed_update else 'none') }}
+    __mr_branch: >-
+      {{ 'seed' if __marker.status == 404 else 'seed-update' }}
+
+- name: "{{ __seed.project }} | Seed or update by MR"
+  when: __mode != 'none'
+  block:
+    - name: "{{ __seed.project }} | Find the seed files"
+      ansible.builtin.find:
+        paths: "{{ item.dir }}"
+        recurse: true
+        hidden: true
+        file_type: file
+      loop: "{{ __seed.sources }}"
+      loop_control:
+        label: "{{ item.dir }}"
+      register: __found
+
+    # Every file, at its path in the GitLab project; no caches or bytecode.
+    # skip_missing: the loop is evaluated before the block's when, so a
+    # project left alone gets here with a skipped find.
+    - name: "{{ __seed.project }} | The files"
+      ansible.builtin.set_fact:
+        __files: >-
+          {{ __files + [{
+               'file_path': item.0.item.prefix ~ (item.1.path | relpath(item.0.item.dir)),
+               'content': lookup('ansible.builtin.file', item.1.path, rstrip=false) | b64encode}] }}
+      loop: "{{ __found.results | subelements('files', skip_missing=True) }}"
+      loop_control:
+        label: "{{ item.0.item.prefix ~ (item.1.path | relpath(item.0.item.dir)) }}"
+      when:
+        - "'/__pycache__/' not in item.1.path"
+        - not item.1.path.endswith('.pyc')
+
+    # Files the seed renders from the inventory: `rendered` in the seed's entry, a list of {path, content}.
+    # They are committed like any other seed file, so a change shows in git history and goes through a
+    # merge request. The vetting job's promotion.json (the approvers and the pinned API address) is one.
+    - name: "{{ __seed.project }} | The files rendered from the inventory"
+      vars:
+        __nl: "\n"  # a real newline: a '\n' inside a Jinja string stays two characters here
+      ansible.builtin.set_fact:
+        __files: >-
+          {{ __files + [{'file_path': item.path, 'content': ((item.content | trim) ~ __nl) | b64encode}] }}
+      loop: "{{ __seed.rendered | default([]) }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    # Each seed file's state on main. Files only main has are left alone: nothing is ever deleted.
+    - name: "{{ __seed.project }} | Each file on main"
+      when: __mode in ['seed', 'update']
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __p }}/repository/files/{{ item.file_path | replace('/', '%2F') }}?ref=main"
+        status_code: [200, 404]
+      loop: "{{ __files }}"
+      loop_control:
+        label: "{{ item.file_path }}"
+      register: __on_main
+
+    - name: "{{ __seed.project }} | Create what's missing, update what differs (a seed takes every file)"
+      ansible.builtin.set_fact:
+        __actions: >-
+          {{ __actions + [{
+               'action': 'create' if item.status == 404 else 'update',
+               'file_path': item.item.file_path, 'encoding': 'base64', 'content': item.item.content}] }}
+      loop: "{{ __on_main.results }}"
+      loop_control:
+        label: "{{ item.item.file_path }}"
+      # One when key per task, so the mode test is in this expression. A seed takes every file: create if main lacks it, else update (a project made with a README already has one).
+      when: __mode == 'seed' or (__mode == 'update' and (item.status == 404 or (item.json.content | replace('\n', '')) != item.item.content))
+
+    - name: "{{ __seed.project }} | Changes (against main)"
+      ansible.builtin.debug:
+        msg: "{{ __actions | map(attribute='action') | zip(__actions | map(attribute='file_path')) | map('join', ' ') | list or 'none: main already matches' }}"
+
+    - name: "{{ __seed.project }} | Commit, MR, merge"
+      when: __actions | length > 0
+      block:
+        - name: "{{ __seed.project }} | Does branch {{ __mr_branch }} exist"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __p }}/repository/branches/{{ __mr_branch }}"
+            status_code: [200, 404]
+          register: __branch
+
+        - name: "{{ __seed.project }} | Open MRs from {{ __mr_branch }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __p }}/merge_requests?state=opened&source_branch={{ __mr_branch }}"
+          register: __open
+
+        # new: no branch. existing: a branch with an open MR. stale: a branch whose MR
+        # was closed, so nothing will ever merge it.
+        - name: "{{ __seed.project }} | State of branch {{ __mr_branch }}"
+          ansible.builtin.set_fact:
+            __branch_case: >-
+              {{ 'new' if __branch.status == 404 else
+                 ('existing' if __open.json | length > 0 else 'stale') }}
+
+        # A closed MR leaves its branch behind. Committing on top of it would carry
+        # its old changes into the new MR, so it starts again from main.
+        - name: "{{ __seed.project }} | Delete the stale branch {{ __mr_branch }} (no open MR comes from it)"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __p }}/repository/branches/{{ __mr_branch }}"
+            method: DELETE
+            status_code: 204
+          when: __branch_case == 'stale'
+          changed_when: true
+
+        # The files as the branch has them, not main: the branch may already hold
+        # an earlier push, and the commit must only add what is still missing.
+        - name: "{{ __seed.project }} | Each file on branch {{ __mr_branch }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __p }}/repository/files/{{ item.file_path | replace('/', '%2F') }}?ref={{ __mr_branch }}"
+            status_code: [200, 404]
+          loop: "{{ __files if __branch_case == 'existing' else [] }}"
+          loop_control:
+            label: "{{ item.file_path }}"
+          register: __on_branch
+
+        # A new or recreated branch takes everything that differs from main. An existing one
+        # takes what differs from itself. Files only the branch has are never deleted.
+        - name: "{{ __seed.project }} | What to commit"
+          ansible.builtin.set_fact:
+            __commit_actions: "{{ __actions if __branch_case != 'existing' else [] }}"
+
+        - name: "{{ __seed.project }} | Create what the branch lacks, update what differs"
+          ansible.builtin.set_fact:
+            __commit_actions: >-
+              {{ __commit_actions + [{
+                   'action': 'create' if item.status == 404 else 'update',
+                   'file_path': item.item.file_path, 'encoding': 'base64', 'content': item.item.content}] }}
+          loop: "{{ __on_branch.results }}"
+          loop_control:
+            label: "{{ item.item.file_path }}"
+          when: item.status == 404 or (item.json.content | replace('\n', '')) != item.item.content
+
+        - name: "{{ __seed.project }} | Branch {{ __mr_branch }}: which case"
+          ansible.builtin.debug:
+            msg: "{{ __mr_branch ~ ': ' ~ {'new': 'new, commit from main', 'stale': 'recreated (the old one had no open MR), commit from main', 'existing': ('open MR, add a commit' if __commit_actions | length > 0 else 'open MR, already current: no commit')}[__branch_case] ~ ' | ' ~ (__commit_actions | map(attribute='action') | zip(__commit_actions | map(attribute='file_path')) | map('join', ' ') | join(', ') or 'none: the branch already has every file') }}"
+
+        - name: "{{ __seed.project }} | Commit to a new or recreated branch {{ __mr_branch }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __p }}/repository/commits"
+            method: POST
+            body:
+              branch: "{{ __mr_branch }}"
+              start_branch: main
+              commit_message: "{{ __seed.title if __mode == 'seed' else gitlab_seed_update_title }}"
+              actions: "{{ __commit_actions }}"
+            status_code: 201
+          register: __commit_new
+          when: __branch_case in ['new', 'stale']
+          changed_when: true
+
+        # No start_branch: the commit goes on top of the branch's own head, which
+        # starts a new pipeline on the open MR.
+        - name: "{{ __seed.project }} | Add a commit to the open MR's branch {{ __mr_branch }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __p }}/repository/commits"
+            method: POST
+            body:
+              branch: "{{ __mr_branch }}"
+              commit_message: "{{ __seed.title if __mode == 'seed' else gitlab_seed_update_title }}"
+              actions: "{{ __commit_actions }}"
+            status_code: 201
+          register: __commit_add
+          when: __branch_case == 'existing' and __commit_actions | length > 0
+          changed_when: true
+
+        # The commit this run made, if any. The pipeline wait below needs it: right
+        # after a push the MR can still report its old head for a moment.
+        - name: "{{ __seed.project }} | The commit the pipeline must be for"
+          ansible.builtin.set_fact:
+            __want_sha: >-
+              {{ __commit_new.json.id if __commit_new is changed
+                 else (__commit_add.json.id if __commit_add is changed else '') }}
+
+        - name: "{{ __seed.project }} | Open the MR"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __p }}/merge_requests"
+            method: POST
+            body:
+              source_branch: "{{ __mr_branch }}"
+              target_branch: main
+              title: "{{ __seed.title if __mode == 'seed' else gitlab_seed_update_title }}"
+              description: >-
+                {{ 'Seeded by lab/playbooks/gitlab_seed.yml from the GitHub repo (bootstrap, P1-F1-S4).' if __mode == 'seed' else
+                   'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: '
+                   ~ (__actions | map(attribute='action') | zip(__actions | map(attribute='file_path')) | map('join', ' ') | join(', ')) ~ '.' }}
+              remove_source_branch: true
+            status_code: 201
+          register: __mr_new
+          when: __open.json | length == 0
+          changed_when: true
+
+        - name: "{{ __seed.project }} | MR"
+          ansible.builtin.set_fact:
+            __mr: "{{ __mr_new.json if __open.json | length == 0 else __open.json[0] }}"
+
+        - name: "{{ __seed.project }} | Merge after the pipeline passes"
+          when: gitlab_seed_merge | bool
+          block:
+            - name: "{{ __seed.project }} | Wait for the MR's pipeline"
+              when: __needs_pipeline
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __p }}/merge_requests/{{ __mr.iid }}"
+              register: __mr_now
+              # The pipeline must belong to the commit this run made, or else to the
+              # MR's current head. After a new commit, the old head pipeline stays on
+              # the MR until the new one appears, and its (maybe failed) status would
+              # be read as the result.
+              until: >-
+                __mr_now.json.head_pipeline is not none
+                and __mr_now.json.head_pipeline.sha == (__want_sha | trim or __mr_now.json.sha)
+                and __mr_now.json.head_pipeline.status in ['success', 'failed', 'canceled']
+              retries: 60
+              delay: 5
+
+            - name: "{{ __seed.project }} | The pipeline passed"
+              when: __needs_pipeline
+              ansible.builtin.assert:
+                that: __mr_now.json.head_pipeline.status == 'success'
+                fail_msg: "pipeline {{ __mr_now.json.head_pipeline.web_url }}: {{ __mr_now.json.head_pipeline.status }}"
+                quiet: true
+
+            # Mergeability is computed in the background; 405/422 until it's ready
+            - name: "{{ __seed.project }} | Merge"
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __p }}/merge_requests/{{ __mr.iid }}/merge"
+                method: PUT
+                body: {should_remove_source_branch: true}
+                status_code: [200, 405, 406, 422]
+              register: __merge
+              until: __merge.status == 200
+              retries: 12
+              delay: 5
+              changed_when: true
+
+- name: "{{ __seed.project }} | Result"
+  ansible.builtin.debug:
+    msg: >-
+      {{ gitlab_group ~ '/' ~ __seed.project ~ ': ' ~ (
+           ('already seeded (' ~ __seed.marker ~ ' on main)') if __mode == 'none' else
+           ('main already matches the repo') if __actions | length == 0 else
+           ('MR !' ~ __mr.iid ~ ' ' ~ __mr.web_url ~ ' (' ~ {
+              'new': 'committed to a new branch',
+              'stale': 'recreated the stale branch',
+              'existing': ('added a commit to the open MR' if __commit_actions | length > 0 else 'branch already current, no commit')}[__branch_case]
+            ~ ')' ~ (' merged' if (gitlab_seed_merge | bool) else ' open for review'))) }}
+
+- name: "{{ __seed.project }} | Reset per-seed facts"
+  ansible.builtin.set_fact:
+    __actions: []
+    __files: []
+    __commit_actions: []
+    __branch_case: ''
+    __want_sha: ''

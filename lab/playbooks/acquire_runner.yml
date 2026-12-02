@@ -1,0 +1,450 @@
+---
+# The acquire runner (P1-F2-S1): gitlab-runner on acquire01 as a rootless podman
+# Quadlet, registered to the DMZ GitLab's acquire project (group_vars/acquire.yml).
+#   host: a user of its own (gitlab-runner) with lingering and its own podman
+#         socket; the runner, helper and job images pulled by digest into its
+#         storage; config.toml and the user Quadlet
+#   API:  a project runner (tags dmz, acquire; protected refs only; no untagged
+#         jobs; locked to the project) and the pipeline schedule, made with
+#         dmz-git01's admin token on the control node. Only the runner's glrt-
+#         token reaches acquire01.
+# Every job runs in a fresh container from the acquire-tools image, the only
+# image the runner allows. There is no cache and no shared volume
+# (templates/gitlab-runner-config.toml.j2).
+#   lab/run-tools.sh ansible-playbook lab/playbooks/built_images.yml        # acquire-tools, once
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_runner.yml
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_runner_checks.yml  # proves the AC
+# Idempotent: a second run reports changed=0.
+# Removing the old unscoped secrets (#50): INTAKE_TOKEN and RH_PULL_SECRET_B64 now
+# live in the scope that acquire_secret_scopes names (group_vars/acquire.yml).
+# acquire_pull_secret.yml and intake_credential.yml create the scoped copy and
+# leave the old copy with scope `*` alone. This flag removes those old copies,
+# in a last play on the control node. It does nothing without the flag.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_runner.yml -e remove_unscoped_secrets=true
+# For each of the two keys, it first checks that the scoped copy exists, and it
+# fails before any delete if one is missing, so the last copy is never removed.
+# Run the removal without --limit: its play is on localhost, so a limit to
+# acquire01 makes it match nothing and it silently does nothing.
+- name: The acquire runner, rootless, on each acquire host
+  hosts: acquire
+  become: true
+  gather_facts: false
+  force_handlers: true
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    # Commands as the runner user, with its systemd and podman
+    __as_user:
+      - runuser
+      - -u
+      - "{{ acquire_runner_user }}"
+      - --
+      - env
+      - XDG_RUNTIME_DIR=/run/user/{{ __user.uid }}
+    __images:
+      - "{{ gitlab_runner_image }}"
+      - "{{ gitlab_runner_helper_image }}"
+      - "{{ acquire_job_image }}"
+    # The runner templates (shared with gitlab.yml)
+    __runner:
+      name: "{{ acquire_runner_name }}"
+      zone: DMZ, rootless
+      registered_to: "{{ acquire_runner_gitlab }}'s {{ __gl.gitlab_group }}/{{ acquire_runner_project }} project"
+      url: "{{ __gl.gitlab_external_url }}"
+      image: "{{ acquire_job_image }}"
+      config_dir: "{{ __user.home }}/runner"
+      rootless: true
+      cache: false
+  handlers:
+    - name: Reload the runner user's systemd
+      ansible.builtin.command:
+        argv: "{{ __as_user + ['systemctl', '--user', 'daemon-reload'] }}"
+        chdir: /
+
+    - name: Restart the runner
+      ansible.builtin.command:
+        argv: "{{ __as_user + ['systemctl', '--user', 'restart', 'gitlab-runner.service'] }}"
+        chdir: /
+
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    # --- The runner's own user: no sudo, no login shell, not the admin
+    - name: User {{ acquire_runner_user }}
+      ansible.builtin.user:
+        name: "{{ acquire_runner_user }}"
+        comment: GitLab Runner, rootless (P1-F2-S1)
+        shell: /sbin/nologin
+        create_home: true
+      register: __user
+
+    - name: Read the subordinate ID ranges
+      ansible.builtin.command:
+        argv: [grep, -c, "^{{ acquire_runner_user }}:", /etc/subuid, /etc/subgid]
+      register: __subids
+      changed_when: false
+      failed_when: false
+
+    # useradd adds them (login.defs SUB_UID_*); rootless podman needs both
+    - name: The user has subordinate UIDs and GIDs
+      ansible.builtin.assert:
+        that: __subids.stdout_lines | map('regex_replace', '^.*:', '') | list == ['1', '1']
+        fail_msg: "{{ __subids.stdout_lines }}: add ranges with usermod --add-subuids/--add-subgids"
+        quiet: true
+
+    # Its systemd user manager runs without a login session
+    - name: Lingering for {{ acquire_runner_user }}
+      ansible.builtin.command:
+        argv: [loginctl, enable-linger, "{{ acquire_runner_user }}"]
+        creates: /var/lib/systemd/linger/{{ acquire_runner_user }}
+
+    - name: Wait for the user's systemd
+      ansible.builtin.wait_for:
+        path: /run/user/{{ __user.uid }}/systemd/private
+        timeout: 60
+
+    - name: Is the user's podman socket enabled and listening
+      ansible.builtin.command:
+        argv: "{{ __as_user + ['systemctl', '--user', 'is-active', 'podman.socket'] }}"
+        chdir: /
+      register: __sock
+      changed_when: false
+      failed_when: false
+
+    - name: The user's podman socket
+      ansible.builtin.command:
+        argv: "{{ __as_user + ['systemctl', '--user', 'enable', '--now', 'podman.socket'] }}"
+        chdir: /
+      when: __sock.stdout | trim != 'active'
+      changed_when: true
+
+    - name: Runner config directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ acquire_runner_user }}"
+        group: "{{ acquire_runner_user }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ __runner.config_dir }}", mode: "0700"}
+        - {path: "{{ __runner.config_dir }}/certs", mode: "0755"}
+      loop_control:
+        label: "{{ item.path }}"
+
+    # --- Images, into the user's own storage, by digest from the lab registry
+    - name: Check which images the user has
+      ansible.builtin.command:
+        argv: "{{ __as_user + ['podman', 'image', 'exists', item] }}"
+        chdir: /
+      loop: "{{ __images }}"
+      register: __have_images
+      changed_when: false
+      failed_when: __have_images.rc not in [0, 1]
+
+    - name: Pull missing images
+      when: __have_images.results | rejectattr('rc', 'equalto', 0) | list | length > 0
+      block:
+        # Readable by the runner user only, and removed straight after
+        - name: Temporary registry auth file
+          ansible.builtin.tempfile:
+            suffix: .auth.json
+          register: __authfile
+
+        - name: Write the lab registry credentials
+          ansible.builtin.copy:
+            content: "{{ lab_registry_auth | to_json }}"
+            dest: "{{ __authfile.path }}"
+            owner: "{{ acquire_runner_user }}"
+            mode: "0600"
+          no_log: true
+
+        - name: Pull from the lab registry
+          ansible.builtin.command:
+            argv: "{{ __as_user + ['podman', 'pull', '--authfile', __authfile.path, item.item] }}"
+            chdir: /
+          loop: "{{ __have_images.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+          when: item.rc != 0
+          changed_when: true
+      always:
+        - name: Remove the temporary auth file
+          ansible.builtin.file:
+            path: "{{ __authfile.path }}"
+            state: absent
+          when: __authfile.path is defined
+
+    # --- The runner and the schedule, through dmz-git01's API (control node)
+    - name: API (control node)
+      delegate_to: localhost
+      become: false
+      module_defaults:
+        ansible.builtin.uri:
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          headers:
+            PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"
+          body_format: json
+          timeout: 60
+      block:
+        - name: Wait for {{ acquire_runner_gitlab }} over HTTPS
+          ansible.builtin.uri:
+            url: "{{ __gl.gitlab_external_url }}/users/sign_in"
+            headers: {}
+          register: __up
+          until: __up.status | default(-1) == 200
+          retries: 60
+          delay: 10
+
+        - name: Project {{ __gl.gitlab_group }}/{{ acquire_runner_project }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project_path }}"
+          register: __project
+
+        - name: Runner token (registered through the API)
+          ansible.builtin.include_tasks: tasks/gitlab_runner_token.yml
+          vars:
+            __rr:
+              config_host: "{{ inventory_hostname }}"
+              config_file: "{{ __runner.config_dir }}/config.toml"
+              description: "{{ acquire_runner_name }}"
+              runner_type: project_type
+              scope_id: "{{ __project.json.id }}"
+              settings:
+                tag_list: "{{ acquire_runner_tags }}"
+                run_untagged: false
+                access_level: ref_protected
+                locked: true
+
+        - name: Pipeline schedules
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+          register: __schedules
+
+        - name: The pipeline schedules on main, with their variables
+          ansible.builtin.include_tasks: tasks/acquire_schedule.yml
+          loop: "{{ acquire_schedules }}"
+          loop_control:
+            loop_var: __sch
+            label: "{{ __sch.description }}"
+
+        # --- The ledger of sent pins (P1-F2-S8). The acquire jobs push to the
+        # sent branch with the CI job token, so the project must allow a job
+        # token to push. The token acts as the pipeline's user, so a protected
+        # branch at Maintainer keeps out anyone below it.
+        - name: Allow a CI job token to push to this project's repository
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}"
+            method: PUT
+            body:
+              ci_push_repository_for_job_token_allowed: true
+            status_code: 200
+          when: not (__project.json.ci_push_repository_for_job_token_allowed | default(false))
+          changed_when: true
+
+        - name: Is there a {{ acquire_ledger_branch }} branch
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/repository/branches/{{ acquire_ledger_branch }}"
+            status_code: [200, 404]
+          register: __sent_branch
+
+        # The workflow rules (schedule, web, pipeline) keep this from starting a pipeline
+        - name: Create the {{ acquire_ledger_branch }} branch from main
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/repository/branches?branch={{ acquire_ledger_branch }}&ref=main"
+            method: POST
+            status_code: 201
+          when: __sent_branch.status == 404
+          changed_when: true
+
+        - name: Read the {{ acquire_ledger_branch }} protection
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/protected_branches/{{ acquire_ledger_branch }}"
+            status_code: [200, 404]
+          register: __sent_prot
+
+        - name: Protect {{ acquire_ledger_branch }} (push and merge maintainers, no force push)
+          vars:
+            __ok: >-
+              {{ __sent_prot.status == 200
+                 and (__sent_prot.json.push_access_levels | map(attribute='access_level') | list) == [40]
+                 and (__sent_prot.json.merge_access_levels | map(attribute='access_level') | list) == [40]
+                 and not __sent_prot.json.allow_force_push }}
+          when: not __ok
+          block:
+            - name: Remove the current protection
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/protected_branches/{{ acquire_ledger_branch }}"
+                method: DELETE
+                status_code: 204
+              when: __sent_prot.status == 200
+
+            - name: Protect the branch
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/protected_branches"
+                method: POST
+                body:
+                  name: "{{ acquire_ledger_branch }}"
+                  push_access_level: 40
+                  merge_access_level: 40
+                  allow_force_push: false
+                status_code: [201, 409]
+              changed_when: true
+
+            - name: Read the protection again
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/protected_branches/{{ acquire_ledger_branch }}"
+              register: __sent_prot2
+
+            - name: The branch is protected as intended
+              ansible.builtin.assert:
+                that:
+                  - (__sent_prot2.json.push_access_levels | map(attribute='access_level') | list) == [40]
+                  - (__sent_prot2.json.merge_access_levels | map(attribute='access_level') | list) == [40]
+                  - not __sent_prot2.json.allow_force_push
+                fail_msg: "{{ acquire_ledger_branch }}: {{ __sent_prot2.json }}. Run the playbook again."
+                quiet: true
+
+    # --- Runner files and the user Quadlet
+    - name: The runner trusts the lab CA
+      ansible.builtin.copy:
+        src: "{{ __ca }}"
+        dest: "{{ __runner.config_dir }}/certs/lab-ca.crt"
+        owner: "{{ acquire_runner_user }}"
+        group: "{{ acquire_runner_user }}"
+        mode: "0644"
+      notify: Restart the runner
+
+    - name: Runner config.toml
+      ansible.builtin.template:
+        src: gitlab-runner-config.toml.j2
+        dest: "{{ __runner.config_dir }}/config.toml"
+        owner: "{{ acquire_runner_user }}"
+        group: "{{ acquire_runner_user }}"
+        mode: "0600"
+      diff: false   # holds the runner token
+      notify: Restart the runner
+
+    # Root-owned: the runner user can't change its own unit
+    - name: User Quadlet directory
+      ansible.builtin.file:
+        path: /etc/containers/systemd/users/{{ __user.uid }}
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Runner Quadlet
+      ansible.builtin.template:
+        src: gitlab-runner.container.j2
+        dest: /etc/containers/systemd/users/{{ __user.uid }}/gitlab-runner.container
+        owner: root
+        group: root
+        mode: "0644"
+      notify: [Reload the runner user's systemd, Restart the runner]
+
+    - name: Apply runner changes now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Is the runner running
+      ansible.builtin.command:
+        argv: "{{ __as_user + ['systemctl', '--user', 'is-active', 'gitlab-runner.service'] }}"
+        chdir: /
+      register: __active
+      changed_when: false
+      failed_when: false
+
+    - name: Start the runner
+      ansible.builtin.command:
+        argv: "{{ __as_user + ['systemctl', '--user', 'start', 'gitlab-runner.service'] }}"
+        chdir: /
+      when: __active.stdout | trim != 'active'
+      changed_when: true
+
+    - name: Runner is online
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/{{ __runner_id }}"
+        ca_path: "{{ __ca }}"
+        headers:
+          PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"
+      delegate_to: localhost
+      become: false
+      register: __runner_state
+      until: __runner_state.json.status | default('') == 'online'
+      retries: 20
+      delay: 6
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "runner {{ acquire_runner_name }} (id {{ __runner_id }}) online on {{ __gl.gitlab_external_url }}"
+          - "tags {{ __runner_state.json.tag_list | sort | join(',') }}; access {{ __runner_state.json.access_level }}; run_untagged {{ __runner_state.json.run_untagged }}; locked {{ __runner_state.json.locked }}"
+          - "rootless as {{ acquire_runner_user }} (uid {{ __user.uid }}); job image {{ acquire_job_image }}"
+
+# Only with -e remove_unscoped_secrets=true (see the header). The play is skipped
+# otherwise; the guard is on each task, because hosts: localhost always matches.
+- name: Remove the old unscoped copies of the acquire secrets
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    __first: "{{ hostvars[groups['acquire'] | first] }}"
+    __gl: "{{ hostvars[__first.acquire_runner_gitlab] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ __first.acquire_runner_project) | replace('/', '%2F') }}"
+    __scopes: "{{ __first.acquire_secret_scopes }}"
+    # [key, scope] pairs only, no values, so the assert below can print its message
+    __pairs: "{{ (__have.json | map(attribute='key') | zip(__have.json | map(attribute='environment_scope')) | map('list') | list) if __have.json is defined else [] }}"
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"
+      timeout: 60
+  tasks:
+    - name: The variables now on the acquire project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_path }}/variables?per_page=100"
+      register: __have
+      when: remove_unscoped_secrets | default(false) | bool
+      no_log: true
+
+    # A scope of `*` for a key would make the old and the scoped copy the same
+    # one, so refuse it before anything is deleted
+    - name: Each secret has its own scope, and its scoped copy exists
+      vars:
+        __scoped: "{{ __pairs | select('equalto', [item.key, item.value]) | list }}"
+      ansible.builtin.assert:
+        that:
+          - item.value != '*'
+          - __scoped | length == 1
+        quiet: true
+        fail_msg: >-
+          {{ item.key }} has no copy with scope {{ item.value }} (or its scope is '*'), so its unscoped copy is not
+          removed. Run acquire_pull_secret.yml and intake_credential.yml first.
+      loop: "{{ __scopes | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: remove_unscoped_secrets | default(false) | bool
+
+    - name: Delete the unscoped copy of each secret
+      vars:
+        __unscoped: "{{ __have.json | selectattr('key', 'equalto', item.key) | selectattr('environment_scope', 'equalto', '*') | list }}"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_path }}/variables/{{ item.key }}?filter[environment_scope]=%2A"
+        method: DELETE
+        status_code: [204]
+      loop: "{{ __scopes | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when:
+        - remove_unscoped_secrets | default(false) | bool
+        - __unscoped | length == 1
+      changed_when: true
+      no_log: true

@@ -1,0 +1,49 @@
+# Import tools: the image the import station runs in on target A (P1-F7-S2, #159).
+# The station reads a transfer bundle, checks it, and loads it into the target's own stores.
+#   python3, python3-pyyaml  the station's code uses the standard library and PyYAML
+#   skopeo                   copies the bundle's images into the target's registry
+#   coreutils-single         is already in the base and gives sha256sum for checking the bundle's files.
+#                            The full `coreutils` package conflicts with it, so it isn't installed.
+#   oc-mirror                `ocp-load` runs it disk-to-mirror on target A (P1-F8-S5, #176) to load the bundle's
+#                            OpenShift images into the registry. It isn't packaged for EL10, so it is Red Hat's
+#                            release tarball. Its block below needs curl, tar, gzip and sha256sum. The base
+#                            already has all four (checked on the pinned image), so dnf installs nothing extra.
+# The Python files are the station's code. Each is named here, with no glob, so a new file
+# has to be added on purpose. layers.py and oci.py are byte-for-byte copies of the release build's
+# readers in lab/seed/release/bin. closure_check.py uses them to read each bootc image in a bundle.
+# A test fails if a copy differs from its original.
+# lab/playbooks/built_images.yml builds this image on the provisioning VM, and its digest is
+# pinned in group_vars/all.yml (bootstrap_built_images.import_tools).
+#
+# Base: AlmaLinux 10.3 (stand-in for UBI 10), pinned by digest, the same base as release-tools.
+# The distro's own Python 3.12 is used on purpose. Moving the pin is its own commit.
+FROM quay.io/almalinuxorg/almalinux:10.3-20261116@sha256:498b0b31dab82c3be22ac50efb8bf865adce85576495da20de8cedc48b29eec6
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        python3 python3-pyyaml skopeo \
+    && dnf clean all \
+    && python3 -c "import yaml" \
+    && skopeo --version \
+    && sha256sum --version
+
+# oc-mirror is Red Hat's release tarball (not packaged for EL10), pinned to the catalog's
+# oc-mirror-client entry by version and sha256, the same pin as release-tools, vet-tools and
+# acquire-tools. The rhel9 build runs here (newer glibc). The binary reports its build
+# (4.22.0-<date>), never the release, so the release file below is what a job checks against the
+# catalog's oc_mirror_version. Moving it is its own commit.
+ARG OC_MIRROR_VERSION=4.22.22
+ARG OC_MIRROR_SHA256=2f09eaea43efd7eec55d91e265efe19a8a17bcde3fe89eb30e35a15a899135a7
+RUN curl -fsSLo /tmp/oc-mirror.tar.gz \
+        "https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/${OC_MIRROR_VERSION}/oc-mirror.rhel9.tar.gz" \
+    && echo "${OC_MIRROR_SHA256}  /tmp/oc-mirror.tar.gz" | sha256sum -c - \
+    && tar --no-same-owner -xzf /tmp/oc-mirror.tar.gz -C /usr/local/bin oc-mirror \
+    && chmod 0755 /usr/local/bin/oc-mirror \
+    && rm -f /tmp/oc-mirror.tar.gz \
+    && mkdir -p /usr/local/share/oc-mirror \
+    && printf 'release=%s\ntarball_sha256=%s\n' "${OC_MIRROR_VERSION}" "${OC_MIRROR_SHA256}" \
+        > /usr/local/share/oc-mirror/release \
+    && oc-mirror --v2 version 2>&1 | grep -F "GitVersion:\"${OC_MIRROR_VERSION%.*}."
+
+COPY import_bundle.py store.py archive.py closure_check.py layers.py oci.py make_test_bundle.py ocp_check.py ocp_load.py /opt/import/bin/
+
+WORKDIR /work

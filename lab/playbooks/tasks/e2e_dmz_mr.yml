@@ -1,0 +1,184 @@
+---
+# Phase A, step one (e2e_acquire.yml): the catalog change goes into the DMZ catalog as an MR
+# and is merged. The merge is what starts the acquire pipeline, so the id of the newest
+# acquire pipeline is read just before it. The steps copy check 3 of acquire_changed_checks.yml;
+# that playbook stays as S8 proved it.
+# Input: e2e_change_files, e2e_change_title, __stamp, __repo, __main_paths (from the preflight),
+# and from the play __api, __catalog_path, __project.
+# Sets: __mr_branch, __dmz_mr {iid, url}, __merge_commit, __merged_at, __acq_before (the
+# newest acquire pipeline id before the merge).
+# Every call carries the DMZ token from the play's module_defaults, so each is no_log.
+- name: Phase A | The MR into the DMZ catalog
+  delegate_to: localhost
+  block:
+    - name: Phase A | MR | The branch and the commit's actions, from the lab copy's files
+      vars:
+        # rstrip=false keeps the final newline, so the file on main is the lab copy's bytes
+        __act_txt: >-
+          {%- set out = [] -%}
+          {%- for f in e2e_change_files -%}
+          {%- set _ = out.append({'action': ('update' if f in __main_paths else 'create'), 'file_path': f,
+                                  'content': lookup('ansible.builtin.file', __repo ~ '/' ~ f, rstrip=false)}) -%}
+          {%- endfor -%}{{ out | to_json }}
+      ansible.builtin.set_fact:
+        __mr_branch: "e2e/{{ __stamp }}"
+        __actions: "{{ __act_txt | from_json }}"
+
+    # Ansible would read two opening braces in a file's text as a template when the actions are
+    # sent. The pattern says "an opening brace, then a brace, a percent sign or a hash sign",
+    # with each brace in its own bracket so that this file holds no template mark itself.
+    - name: Phase A | MR | No change file holds template marks
+      ansible.builtin.assert:
+        that: __actions | selectattr('content', 'search', '[{][{]|[{][%]|[{][#]') | list | length == 0
+        fail_msg: >-
+          A change file holds a template mark (an opening brace followed by a brace, a percent sign or a
+          hash sign), so this playbook can't send it. Send that change by hand.
+        quiet: true
+
+    - name: Phase A | MR | Commit the change files to the branch (from main)
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/commits"
+        method: POST
+        body:
+          branch: "{{ __mr_branch }}"
+          start_branch: main
+          commit_message: "catalog: {{ e2e_change_title }} (P1-F2-S7 e2e)"
+          actions: "{{ __actions }}"
+        status_code: 201
+      register: __mr_commit
+      changed_when: true
+      failed_when: false
+      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+    - name: "Phase A | MR | Commit the change files to the branch (from main) | answered"
+      ansible.builtin.assert:
+        that: __mr_commit.status | default(0) in [201]
+        fail_msg: "Phase A | MR | Commit: HTTP {{ __mr_commit.status | default('none') }} {{ __mr_commit.msg | default('') }}"
+        quiet: true
+
+    - name: Phase A | MR | Open the MR
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/merge_requests"
+        method: POST
+        body:
+          source_branch: "{{ __mr_branch }}"
+          target_branch: main
+          title: "catalog: {{ e2e_change_title }} (P1-F2-S7 e2e)"
+          description: >-
+            Opened by lab/playbooks/e2e_acquire.yml for the P1-F2-S7 end-to-end run {{ __stamp }}.
+            It changes {{ e2e_change_files | join(', ') }}. Merging it starts the acquire pipeline.
+          remove_source_branch: true
+        status_code: 201
+      register: __mr_new
+      changed_when: true
+      failed_when: false
+      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+    - name: "Phase A | MR | Open the MR | answered"
+      ansible.builtin.assert:
+        that: __mr_new.status | default(0) in [201]
+        fail_msg: "Phase A | MR | Open the MR: HTTP {{ __mr_new.status | default('none') }} {{ __mr_new.msg | default('') }}"
+        quiet: true
+
+    - name: Phase A | MR | Its number
+      ansible.builtin.set_fact:
+        __mr_iid: "{{ __mr_new.json.iid }}"
+        __dmz_mr: {iid: "{{ __mr_new.json.iid }}", url: "{{ __mr_new.json.web_url }}"}
+
+    # The MR's own pipeline checks the catalog. Wait for it, up to 90 minutes. A status
+    # outside 200 ends the retries at once, and is tested first so `.json` is never read
+    # when it is absent.
+    - name: Phase A | MR | Wait for the MR's pipeline
+      block:
+        - name: Phase A | MR | Poll the MR for its pipeline's end
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog_path }}/merge_requests/{{ __mr_iid }}"
+          register: __mr_now
+          until: >-
+            __mr_now.status | default(200) != 200
+            or (__mr_now.json.head_pipeline is not none
+                and __mr_now.json.head_pipeline.status in ['success', 'failed', 'canceled'])
+          retries: 180
+          delay: 30
+          no_log: true   # the token is in module_defaults or headers; a failure would print it
+      rescue:
+        - name: Phase A | MR | The MR's pipeline wait failed
+          ansible.builtin.fail:
+            msg: "Phase A | MR | Wait for the MR's pipeline: HTTP {{ __mr_now.status | default('none') }} {{ __mr_now.msg | default('') }} after {{ __mr_now.attempts | default('?') }} tries (timed out, or an unexpected answer)"
+
+    - name: Phase A | MR | The MR's pipeline passed
+      ansible.builtin.assert:
+        that: __mr_now.json.head_pipeline.status == 'success'
+        fail_msg: "Phase A | MR | pipeline {{ __mr_now.json.head_pipeline.web_url }}: {{ __mr_now.json.head_pipeline.status }}. The MR !{{ __mr_iid }} is left open for a person."
+        quiet: true
+
+    - name: Phase A | MR | The newest acquire pipeline before the merge
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=1&order_by=id&sort=desc"
+      register: __mr_before
+      failed_when: false
+      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+    - name: "Phase A | MR | The newest acquire pipeline before the merge | answered"
+      ansible.builtin.assert:
+        that: __mr_before.status | default(0) in [200]
+        fail_msg: "Phase A | MR | The newest acquire pipeline before the merge: HTTP {{ __mr_before.status | default('none') }} {{ __mr_before.msg | default('') }}"
+        quiet: true
+
+    - name: Phase A | MR | Keep its id
+      ansible.builtin.set_fact:
+        __acq_before: "{{ (__mr_before.json | first).id if __mr_before.json else 0 }}"
+
+    # Mergeability is computed in the background: 405, 406 or 422 until it is ready
+    - name: Phase A | MR | Merge
+      block:
+        - name: Phase A | MR | Merge, again until GitLab accepts it
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog_path }}/merge_requests/{{ __mr_iid }}/merge"
+            method: PUT
+            body: {should_remove_source_branch: true}
+            status_code: [200, 405, 406, 422]
+          register: __mr_merge
+          until: __mr_merge.status | default(0) == 200
+          retries: 12
+          delay: 5
+          changed_when: true
+          no_log: true   # the token is in module_defaults or headers; a failure would print it
+      rescue:
+        - name: Phase A | MR | The merge failed
+          ansible.builtin.fail:
+            msg: "Phase A | MR | Merge: HTTP {{ __mr_merge.status | default('none') }} {{ __mr_merge.msg | default('') }} after {{ __mr_merge.attempts | default('?') }} tries (timed out, or an unexpected answer). The MR !{{ __mr_iid }} is left open."
+
+    - name: Phase A | MR | Main's head after the merge
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/branches/main"
+      register: __mr_main
+      failed_when: false
+      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+    - name: "Phase A | MR | Main's head after the merge | answered"
+      ansible.builtin.assert:
+        that: __mr_main.status | default(0) in [200]
+        fail_msg: "Phase A | MR | Main's head after the merge: HTTP {{ __mr_main.status | default('none') }} {{ __mr_main.msg | default('') }}"
+        quiet: true
+
+    # The commit that the pipeline runs on is main's head, whatever the project's merge method
+    # (a merge commit, a squash or a fast-forward). The MR's own field is used when it is set,
+    # and must agree.
+    - name: Phase A | MR | The merge commit, and when it was merged
+      vars:
+        __from_mr: "{{ __mr_merge.json.merge_commit_sha | default(none) or __mr_merge.json.squash_commit_sha | default(none) or __mr_main.json.commit.id }}"
+      ansible.builtin.set_fact:
+        __merge_commit: "{{ __from_mr }}"
+        __merged_at: "{{ __mr_merge.json.merged_at | default(none) or lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}"
+
+    - name: Phase A | MR | The merge commit is main's head
+      ansible.builtin.assert:
+        that:
+          - __mr_merge.json.state == 'merged'
+          - __merge_commit == __mr_main.json.commit.id
+          - __merge_commit | regex_search('^[0-9a-f]{40}$') is not none
+        fail_msg: >-
+          Phase A | MR | MR !{{ __mr_iid }} is {{ __mr_merge.json.state }}; its merge commit {{ __merge_commit }} is not
+          main's head {{ __mr_main.json.commit.id }} (or not 40 hex digits). Someone else may have merged to main.
+        quiet: true

@@ -1,0 +1,8 @@
+---
+# One read of the statuses in a pass (e2e_intake_pass.yml). It does nothing once every drop
+# is final: the `when` on the block is read when the block is reached, which a `when` on a
+# looped include is not. acquire_intake_poll.yml reads, and waits a minute if a drop is not final.
+# Input: __poll, __s6_drops, __s6_final, __s6_done, and from the play __vapi, __vgl, __ledger_path.
+- name: "Intake read {{ __poll }}"
+  when: not (__s6_done | bool)
+  ansible.builtin.include_tasks: acquire_intake_poll.yml

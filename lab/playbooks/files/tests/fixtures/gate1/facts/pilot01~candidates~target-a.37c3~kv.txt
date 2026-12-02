@@ -1,0 +1,7 @@
+/tmp/tmp.Qe3kF9xT2a/nginx-core-1.26.3-16.el10_3.3.alma.1.x86_64.rpm:
+    Header V4 RSA/SHA256 Signature, key ID c2a1e572: OK
+    Header SHA256 digest: OK
+    Header SHA1 digest: OK
+    Payload SHA256 digest: OK
+    V4 RSA/SHA256 Signature, key ID c2a1e572: OK
+    MD5 digest: OK

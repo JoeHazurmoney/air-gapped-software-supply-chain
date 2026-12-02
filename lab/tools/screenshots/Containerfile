@@ -1,0 +1,6 @@
+# Headless Chromium for lab screenshots (shots.py). Built on bootc-lab-pxe by
+# run.sh. The base image carries the browsers but not the Python package, so
+# the same Playwright version is installed on top. Upgrade both together, in a
+# commit of their own.
+FROM mcr.microsoft.com/playwright/python:v1.65.2-noble@sha256:38dd67fc654b56b3cba611e4c8eb71cd33750e1cd29eea2a5dc00b484817a75f
+RUN pip install --no-cache-dir --break-system-packages playwright==1.65.2

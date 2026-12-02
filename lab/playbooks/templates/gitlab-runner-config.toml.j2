@@ -1,0 +1,41 @@
+# {{ ansible_managed }}
+# GitLab Runner on {{ inventory_hostname }} ({{ __runner.zone }}). Registered to {{ __runner.registered_to }}.
+concurrent = 1
+check_interval = 0
+shutdown_timeout = 0
+
+[[runners]]
+  name = "{{ __runner.name }}"
+  url = "{{ __runner.url }}"
+  token = "{{ __runner_token }}"
+  tls-ca-file = "/etc/gitlab-runner/certs/lab-ca.crt"
+  executor = "docker"
+  [runners.docker]
+    host = "unix:///var/run/docker.sock"
+    image = "{{ __runner.image }}"
+    helper_image = "{{ gitlab_runner_helper_image }}"
+    # Jobs run only images already on this host (pulled by Ansible, by
+    # digest). Nothing is pulled at job time, and there's nowhere to pull from.
+    pull_policy = ["never"]
+    allowed_pull_policies = ["never"]
+    privileged = false
+{% if __runner.memory_mb is defined %}
+    # A memory cap for the job container. Swap is set to the same size, so the
+    # container gets no swap. Only runners that set memory_mb get these lines.
+    memory = "{{ __runner.memory_mb }}m"
+    memory_swap = "{{ __runner.memory_mb }}m"
+{% endif %}
+{% if __runner.cache %}
+    volumes = {{ __runner.volumes | default(["/cache"]) | to_json }}
+{% else %}
+    # A fresh container for every job (P1-F2-S1). The job image is the only
+    # one a job may name, as its image or as a service (an empty
+    # allowed_services would allow any). There is no cache and no host or
+    # shared volume unless the runner sets `volumes` (the bundle runner does,
+    # for its one folder): the build directory is a temporary volume, removed
+    # with the job's containers.
+    allowed_images = ["{{ __runner.image }}"]
+    allowed_services = ["{{ __runner.image }}"]
+    disable_cache = true
+    volumes = {{ __runner.volumes | default([]) | to_json }}
+{% endif %}

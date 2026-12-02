@@ -1,0 +1,85 @@
+---
+# The acquire runner on acquire hosts (P1-F2-S1, lab/playbooks/acquire_runner.yml):
+# a rootless gitlab-runner registered to the DMZ GitLab's acquire project. It
+# runs every acquire job in a fresh container from the acquire-tools image.
+
+# An unprivileged user of its own: no sudo, and not the admin user. Its podman
+# storage and socket hold only the runner, its helper and the job image.
+acquire_runner_user: gitlab-runner
+# The GitLab it registers to (an inventory host in gitlab_servers), and the project
+acquire_runner_gitlab: dmz-git01
+acquire_runner_project: acquire
+acquire_runner_name: "{{ inventory_hostname }}-acquire"
+# A job runs here only if all its tags are among these. Untagged jobs and
+# jobs from unprotected refs never run here.
+acquire_runner_tags: [dmz, acquire]
+
+# The only image a job may run (bootstrap_built_images.acquire_tools)
+acquire_job_image: "{{ bootstrap_ref_base }}/{{ bootstrap_built_images.acquire_tools.repo }}@{{ bootstrap_built_images.acquire_tools.digest }}"
+
+# The acquire pipeline's schedules on the protected main. The nightly one
+# uploads a drop (P1-F2-S5). It is on because the vetting side's intake job
+# now loads and cleans up drops (P1-F3-S2; Joe, 2026-11-24). The two check
+# schedules stay off; the checks run them by hand. The check schedule sets
+# DROP_PUSH=false, so a check run never uploads or seals.
+# A schedule's variables override the defaults at the top of .gitlab-ci.yml.
+acquire_schedule:
+  description: acquire (nightly)
+  cron: "0 2 * * *"
+  active: true
+  # No variables: the nightly run keeps the pipeline's defaults. S8's ledger
+  # skips an ocp entry that was already sent (its key is a hash of the entry's
+  # source and verification), so the nightly run no longer needs ACQUIRE_OCP=false.
+acquire_check_schedule:
+  description: acquire checks (no upload)
+  cron: "0 3 * * *"
+  active: false
+  variables: {DROP_PUSH: "false"}
+acquire_drop_check_schedule:
+  description: acquire drop checks
+  cron: "0 4 * * *"
+  active: false
+  variables: {}
+acquire_schedules: "{{ [acquire_schedule, acquire_check_schedule, acquire_drop_check_schedule] }}"
+
+# The branch of the acquire project that holds the ledger of sent pins (P1-F2-S8).
+# Jobs push to it with the CI job token; it is protected at Maintainer.
+acquire_ledger_branch: sent
+
+# The only CI/CD variables an acquire job may see that are secrets. Each must
+# be protected and masked (acquire_runner_checks.yml):
+#   RH_PULL_SECRET_B64  Red Hat pull secret, base64 so it can be masked. Created by acquire_pull_secret.yml (P1-F2-S6)
+#   INTAKE_TOKEN        write-only credential for the quarantine intake (P1-F3-S1)
+acquire_job_secrets: [RH_PULL_SECRET_B64, INTAKE_TOKEN]
+# The GitLab environment scope of each secret (#50). A job sees a scoped variable
+# only if its `environment: name` matches. One copy of each secret may exist, and
+# it must never have the default scope `*`, which every job (unit-tests too) matches.
+# acquire_pull_secret.yml, intake_credential.yml, acquire_runner.yml and
+# acquire_runner_checks.yml read this one list, and so does a unit test that
+# compares it with the jobs' `environment:` names in the seeded CI file.
+#   RH_PULL_SECRET_B64  drop/ocp: only acquire-ocp pulls from Red Hat's registry
+#   INTAKE_TOKEN        drop/*:   every drop job pushes to the intake, and a future
+#                       drop/catalog job (#56) is covered without a change here
+acquire_secret_scopes:
+  RH_PULL_SECRET_B64: "drop/ocp"
+  INTAKE_TOKEN: "drop/*"
+# Variables that aren't secrets and may be visible to acquire jobs
+# INTAKE_USER, INTAKE_URL and INTAKE_CA are the intake gateway's address and
+# CA, next to INTAKE_TOKEN (P1-F3-S1)
+# DROP_PUSH, ACQUIRE_ONLY_* (OCI, RPM, RAW, FEED, OCP), ACQUIRE_OCP (P1-F2-S6),
+# RESEND (P1-F2-S8, the catalog entry IDs to send again) and DROP_BUDGET_GIB steer
+# a run (P1-F2-S5); a schedule may set them.
+acquire_job_config_vars:
+  - CATALOG_TOOLS_IMAGE
+  - INTAKE_USER
+  - INTAKE_URL
+  - INTAKE_CA
+  - DROP_PUSH
+  - ACQUIRE_ONLY_OCI
+  - ACQUIRE_ONLY_RPM
+  - ACQUIRE_ONLY_RAW
+  - ACQUIRE_ONLY_FEED
+  - ACQUIRE_ONLY_OCP
+  - ACQUIRE_OCP
+  - RESEND
+  - DROP_BUDGET_GIB

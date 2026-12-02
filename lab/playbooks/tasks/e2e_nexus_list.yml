@@ -1,0 +1,27 @@
+---
+# Lists the assets of a Nexus repository that match a name pattern, all pages, as Nexus admin
+# (e2e_acquire.yml). Nexus gives 50 to a page and a continuationToken for the next. Ansible
+# expands a loop at once, so each page's file stops itself with `when` after the last one.
+# Input: __nx_repo, __nx_q (the pattern, such as drops/<drop>/records/*; empty means every asset of
+# the repository), __nx_what, and from the play __store.
+# Sets: __nx_items (the assets: path, id, fileSize, ...). The path has a leading slash.
+- name: "{{ __nx_what }} | Start the list"
+  ansible.builtin.set_fact:
+    __nx_items: []
+    __nx_token: ""
+    __nx_more: true
+
+# 300 pages is 15000 assets, far more than a drop's records
+- name: "{{ __nx_what }} | Each page"
+  ansible.builtin.include_tasks: e2e_nexus_page.yml
+  loop: "{{ range(0, 300) | list }}"
+  loop_control:
+    loop_var: __np
+    label: "page {{ __np }}"
+  when: __nx_more | bool
+
+- name: "{{ __nx_what }} | The last page was reached"
+  ansible.builtin.assert:
+    that: not (__nx_more | bool)
+    fail_msg: "{{ __nx_what }}: still more after 300 pages of 50; narrow the pattern"
+    quiet: true

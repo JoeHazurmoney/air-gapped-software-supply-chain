@@ -1,0 +1,92 @@
+---
+# One bad change to target-a.yaml (manifest_checks.yml, loop_var __case): an MR
+# whose pipeline must fail with __case.code and which GitLab must not merge.
+- name: "{{ __case.code }} | Branch name"
+  ansible.builtin.set_fact:
+    __branch: check-{{ __case.code | lower | replace('_', '-') }}-{{ __run }}
+
+- name: "{{ __case.code }} | MR that {{ __case.what }}"
+  block:
+    - name: "{{ __case.code }} | Commit the change on {{ __branch }}"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __m }}/repository/commits"
+        method: POST
+        body:
+          branch: "{{ __branch }}"
+          start_branch: main
+          commit_message: "check: {{ __case.what }} (must fail)"
+          actions:
+            - action: update
+              file_path: target-a.yaml
+              content: "{{ __manifest | combine({'entries': __case.entries}) | to_nice_yaml(indent=2, sort_keys=false) }}"
+        status_code: 201
+      changed_when: false
+
+    - name: "{{ __case.code }} | Open the MR"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __m }}/merge_requests"
+        method: POST
+        body:
+          source_branch: "{{ __branch }}"
+          target_branch: main
+          title: "check: {{ __case.what }} (closed by manifest_checks.yml)"
+        status_code: 201
+      register: __mr
+      changed_when: false
+
+    - name: "{{ __case.code }} | Wait for the MR's pipeline"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __m }}/merge_requests/{{ __mr.json.iid }}"
+      register: __mr_now
+      until: >-
+        __mr_now.json.head_pipeline is not none
+        and __mr_now.json.head_pipeline.status in ['success', 'failed', 'canceled']
+      retries: 60
+      delay: 5
+
+    - name: "{{ __case.code }} | Read the job"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __m }}/pipelines/{{ __mr_now.json.head_pipeline.id }}/jobs"
+      register: __jobs
+
+    - name: "{{ __case.code }} | Read the job log"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __m }}/jobs/{{ __jobs.json[0].id }}/trace"
+        return_content: true
+      register: __trace
+
+    - name: "{{ __case.code }} | Try to merge (as a Maintainer)"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __m }}/merge_requests/{{ __mr.json.iid }}/merge"
+        method: PUT
+        status_code: [200, 405, 406, 422]
+      register: __merge
+      changed_when: false
+
+    - name: "{{ __case.code }} | Pipeline failed with {{ __case.code }}, and the merge was refused"
+      vars:
+        __line: "{{ __trace.content | regex_search('ERROR +' ~ __case.code ~ '.*') | default('', true) }}"
+      ansible.builtin.assert:
+        that:
+          - __mr_now.json.head_pipeline.status == 'failed'
+          - __line | length > 0
+          - __merge.status != 200
+        fail_msg: "pipeline {{ __mr_now.json.head_pipeline.status }}, merge HTTP {{ __merge.status }}: {{ __trace.content | default('') | truncate(2000) }}"
+        success_msg: >-
+          pipeline {{ __mr_now.json.head_pipeline.id }} failed: {{ __line | regex_replace('\s+', ' ') | truncate(200) }};
+          merge refused (HTTP {{ __merge.status }})
+  always:
+    - name: "{{ __case.code }} | Close the MR"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __m }}/merge_requests/{{ __mr.json.iid }}"
+        method: PUT
+        body: {state_event: close}
+      when: __mr.json.iid is defined
+      changed_when: false
+
+    - name: "{{ __case.code }} | Delete the branch"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __m }}/repository/branches/{{ __branch }}"
+        method: DELETE
+        status_code: [204, 404]
+      changed_when: false

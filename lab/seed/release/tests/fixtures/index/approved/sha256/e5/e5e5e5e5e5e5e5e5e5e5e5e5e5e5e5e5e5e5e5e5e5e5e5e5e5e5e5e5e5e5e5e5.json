@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "sha256": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
+  "kind": "ocp-archive",
+  "product_id": "openshift-mirror",
+  "size_bytes": 4000000,
+  "approved": {
+    "repository": "approved-docker",
+    "namespace": "ocp/0123456789ab",
+    "set_json": "ocp/0123456789ab/set.json"
+  },
+  "record": {
+    "path": "records/sha256/e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5/drop-20261120-4-ocp.44ee44ee44ee44ee.json",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "vetting": {
+    "drop": "drop-20261120-4-ocp",
+    "record_path": "records/sha256/e5/e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5/drop-20261120-4-ocp/44ee44ee44ee44ee.json",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "decision": {
+    "result": "auto",
+    "reasons": [],
+    "policy_commit": "5555555555555555555555555555555555555555",
+    "exceptions_sha256": null,
+    "decided_at": "2026-11-20T09:00:00Z"
+  },
+  "approval": {
+    "approved_by": {
+      "policy": "5555555555555555555555555555555555555555"
+    },
+    "approved_at": "2026-11-20T10:00:00Z",
+    "pipeline": {
+      "project": "supply-chain/promotions",
+      "id": 41,
+      "url": "https://gitlab.lab.example/supply-chain/promotions/-/pipelines/41",
+      "job_id": 77
+    },
+    "environment": "approved"
+  },
+  "promoted_at": "2026-11-20T10:05:00Z",
+  "pipeline": {
+    "project": "supply-chain/promotions",
+    "id": 41,
+    "url": "https://gitlab.lab.example/supply-chain/promotions/-/pipelines/41",
+    "job_id": 77
+  },
+  "seen": []
+}

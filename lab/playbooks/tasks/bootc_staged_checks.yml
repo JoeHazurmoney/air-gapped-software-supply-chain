@@ -1,0 +1,104 @@
+---
+# Checks on the staged image, run before a reboot (P1-F8-S3, #175). Read-only.
+# Input: __fw_loss_allowed (bool). True only for the switch to the vendor image on a host the
+# owner exempted from the firewall (2026-11-27). Every upgrade passes false.
+# The staged deployment's folder may not exist before the reboot, so the files are read from
+# the staged commit with ostree ls. ostree ls does not follow a symlink in the middle of a path.
+- name: Read bootc status
+  ansible.builtin.command:
+    argv: [bootc, status, --format=json]
+  register: __staged_status
+  changed_when: false
+  check_mode: false
+
+- name: Find the staged commit
+  delegate_to: localhost
+  become: false
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/bootc_status.py", staged-checksum]
+    stdin: "{{ __staged_status.stdout }}"
+  register: __staged_out
+  changed_when: false
+  check_mode: false
+
+- name: Keep the staged checksum
+  ansible.builtin.set_fact:
+    __staged_checksum: "{{ __staged_out.stdout | trim }}"
+
+# failed_when is off so the assert below can name the missing path.
+- name: Read each required file from the staged commit
+  ansible.builtin.command:
+    argv: [ostree, ls, --repo=/sysroot/ostree/repo, "{{ __staged_checksum }}", "{{ item }}"]
+  loop: "{{ bootc_pilot_required_files }}"
+  register: __required_reads
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Every required file is in the staged commit
+  ansible.builtin.assert:
+    that: item.rc == 0
+    fail_msg: "{{ item.item }} is missing from the staged image: {{ item.stderr }}"
+    quiet: true
+  loop: "{{ __required_reads.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+# A missing firewall file is a finding, not an error, so these reads never fail.
+- name: Read each firewall file from the staged commit
+  ansible.builtin.command:
+    argv: [ostree, ls, --repo=/sysroot/ostree/repo, "{{ __staged_checksum }}", "{{ item }}"]
+  loop: "{{ bootc_pilot_firewall_files }}"
+  register: __firewall_reads
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Keep whether the staged image has the firewall
+  ansible.builtin.set_fact:
+    __staged_fw: "{{ (__firewall_reads.results | rejectattr('rc', 'equalto', 0) | list | length) == 0 }}"
+
+- name: Is there a firewall on the running host
+  ansible.builtin.import_tasks: bootc_firewall_fact.yml
+
+# A firewall must not vanish in an upgrade. Only the switch to the vendor image may lose it,
+# and only on a host the owner exempted.
+- name: A firewall on the running host must be in the staged image
+  ansible.builtin.fail:
+    msg: "The running host has firewalld and nftables, but the staged image lacks one of its files. A firewall must not vanish in an upgrade."
+  when: __booted_fw | bool and not (__staged_fw | bool) and not (__fw_loss_allowed | bool)
+
+# The both-packages test above can't fire on the vendor image, which has no firewalld. nftables
+# is the one protection left there, so it gets its own guard. The firewall_files list names
+# the same path. It is typed here so a changed list fails closed instead of skipping the guard.
+- name: Ask the package list for nftables
+  ansible.builtin.command:
+    argv: [rpm, -q, nftables]
+  register: __nft_rpm
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Keep whether nftables is installed and staged
+  ansible.builtin.set_fact:
+    __booted_nft: "{{ __nft_rpm.rc == 0 }}"
+    __staged_nft: "{{ (__firewall_reads.results | selectattr('item', 'equalto', '/usr/sbin/nft') | map(attribute='rc') | list | first | default(1)) == 0 }}"
+
+- name: Installed nftables must be in the staged image
+  ansible.builtin.fail:
+    msg: "The running host has nftables, but /usr/sbin/nft is missing from the staged image. nftables must not vanish in an upgrade."
+  when: __booted_nft | bool and not (__staged_nft | bool) and not (__fw_loss_allowed | bool)
+
+- name: Note the firewall the owner let go
+  ansible.builtin.debug:
+    msg: "firewall not carried to the vendor image (owner exemption, 2026-11-27)"
+  when: __booted_fw | bool and not (__staged_fw | bool) and (__fw_loss_allowed | bool)
+
+- name: Note a host with no firewall
+  ansible.builtin.debug:
+    msg: "no firewalld on the pilot (owner exemption, 2026-11-27)"
+  when: not (__booted_fw | bool) and not (__staged_fw | bool)
+
+# Prep's files and the masked timer must be on the running host, or the next boot loses them.
+- name: Check that prep ran
+  ansible.builtin.import_tasks: bootc_prep_done.yml

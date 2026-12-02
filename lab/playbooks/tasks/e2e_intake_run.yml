@@ -1,0 +1,52 @@
+---
+# Gets each named drop through the intake on vet-git01, and reads its final status
+# (e2e_acquire.yml, Phases A and B). In order:
+#   1  wait until the gateway's log summary shows each drop's SHA256SUMS upload. The intake
+#      keeps a sealed drop as "wait-log" until it does, so a pass that starts too early
+#      loads nothing (seed/intake/bin/intake_drop.py)
+#   2  play the intake-drop schedule once and wait for its pipeline; the catalog import job
+#      is in that pipeline
+#   3  read each drop's status a few times, a minute apart
+#   4  if a drop is still not final, play the schedule again, up to e2e_intake_passes passes
+#      (default 4). The schedule is inactive for the whole run (the wrapper in
+#      e2e_acquire.yml), so nothing else plays it
+# The run fails if a drop is still not final after the last pass.
+# Input: __ir_label (for the messages), __ir_drops (a list of drop IDs), and from the play
+# the vet-git01 facts (__vapi, __vgl, __iproject, __ledger_path, __hdr_vet, __ca) and the
+# Nexus facts (__store).
+# Sets: __ir_status (a dict from drop to its status, or "no record yet") and __ir_pipe
+# ({iid, status, jobs} of the last pass), __ir_passes (how many passes it took).
+# Overwrites __pipe, __jobs, __job, __log, __drops, __sealed and __nothing
+# (acquire_pipeline_read.yml does), so a caller copies what it needs first.
+- name: "{{ __ir_label }} | Wait for the gateway log to show each upload"
+  ansible.builtin.include_tasks: e2e_intake_logwait.yml
+  loop: "{{ __ir_drops }}"
+  loop_control:
+    loop_var: __lw_drop
+
+- name: "{{ __ir_label }} | Each drop's status starts empty"
+  ansible.builtin.set_fact:
+    __s6_status: {}
+    __s6_done: false
+    __s6_final: [loaded, rejected, expired-unsealed, stray]
+    __s6_drops: "{{ __ir_drops }}"
+    __ir_passes: 0
+
+# A loop of includes is expanded at once, so each pass stops itself once every drop is final
+- name: "{{ __ir_label }} | Play the intake until every drop is final"
+  ansible.builtin.include_tasks: e2e_intake_pass.yml
+  loop: "{{ range(0, e2e_intake_passes | default(4) | int) | list }}"
+  loop_control:
+    loop_var: __ir_try
+
+- name: "{{ __ir_label }} | Every drop is final"
+  ansible.builtin.assert:
+    that: __s6_done | bool
+    fail_msg: >-
+      {{ __ir_label }} | after {{ __ir_passes }} intake passes, not every drop is final: {{ __s6_status }}.
+      A drop kept as wait-log has no upload in the gateway log yet.
+    quiet: true
+
+- name: "{{ __ir_label }} | Keep the statuses"
+  ansible.builtin.set_fact:
+    __ir_status: "{{ __s6_status }}"

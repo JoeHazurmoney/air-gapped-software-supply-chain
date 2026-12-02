@@ -1,0 +1,139 @@
+---
+# Day-1 and checks for isolated hosts (lab NIC only: the vetting enclave, and
+# later the targets). Proves each one has no path to the internet.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/isolated.yml
+#   ... --limit vetting
+# Idempotent: a second run reports changed=0.
+- name: Isolated hosts are installed, ready, and cut off from the internet
+  hosts: isolated
+  gather_facts: false
+  vars:
+    # Reached only if a route exists; nothing on the lab network answers on it
+    isolated_probe_ip: 1.1.1.1
+  tasks:
+    - name: Wait for SSH (a PXE install takes 10-20 minutes)
+      ansible.builtin.wait_for_connection:
+        timeout: 1800
+        sleep: 15
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    # Hosts with a data_disk (vet-store01: the Nexus blob store). Formats it
+    # only if it has no filesystem yet, and refuses any disk that isn't the
+    # expected empty one.
+    - name: Data disk (Day-1)
+      when: data_disk is defined
+      become: true
+      vars:
+        # data_disk.device is a by-path link; facts are keyed by today's sdX name
+        __dev: "{{ __real.stdout | default('') | basename }}"
+        __facts: "{{ ansible_facts['devices'][__dev] | default({}) }}"
+        __bytes: "{{ (__facts.sectors | default(0) | int) * (__facts.sectorsize | default(512) | int) }}"
+      block:
+        - name: Find the data disk's current name (sdX names can swap between boots)
+          ansible.builtin.command:
+            argv: [readlink, --canonicalize-existing, "{{ data_disk.device }}"]
+          register: __real
+          changed_when: false
+          failed_when: false
+          check_mode: false   # read-only, and the next tasks need its answer under --check
+
+        - name: The data disk is the expected size, with no partitions
+          ansible.builtin.assert:
+            that:
+              - __facts | length > 0
+              - (__bytes | int) == (data_disk.size_gb * 1024 * 1024 * 1024)
+              - __facts.partitions | default({}) | length == 0
+            fail_msg: >-
+              {{ data_disk.device }} ({{ __real.stdout or 'not found' }}) is missing, {{ __bytes }} bytes, or partitioned.
+              Expected an empty {{ data_disk.size_gb }} GiB disk (New-SupplyChainVm.ps1 DataDiskGB).
+            quiet: true
+
+        - name: XFS on the data disk (skipped if it already has a filesystem)
+          community.general.filesystem:
+            dev: "{{ data_disk.device }}"
+            fstype: xfs
+            opts: -L {{ data_disk.label }}
+
+        - name: Mount it by label
+          ansible.posix.mount:
+            path: "{{ data_disk.mount }}"
+            src: LABEL={{ data_disk.label }}
+            fstype: xfs
+            opts: defaults,nofail
+            state: mounted
+
+        - name: The data disk is mounted
+          ansible.builtin.command:
+            argv: [findmnt, --noheadings, --output, "SOURCE,LABEL", "{{ data_disk.mount }}"]
+          register: __mnt
+          changed_when: false
+          failed_when: __mnt.rc != 0 or data_disk.label not in __mnt.stdout
+
+    - name: Hostname, and for image hosts the booted image and podman
+      ansible.builtin.include_tasks: tasks/host_checks.yml
+
+    # Package-mode hosts (P1-F0-S3) are plain dnf installs: check the packages, not the image.
+    - name: Package-mode host checks
+      ansible.builtin.include_tasks: tasks/package_host_checks.yml
+      when: lab_host_mode == 'package'
+
+    # Physical NICs only: they have a driver module (hv_netvsc). Podman's
+    # bridge and veth pairs (GitLab on vet-git01, P1-F1-S3) don't.
+    - name: Only the lab NIC exists
+      vars:
+        __nics: >-
+          {{ ansible_facts['interfaces']
+             | map('regex_replace', '-', '_')
+             | map('extract', ansible_facts)
+             | selectattr('module', 'defined')
+             | map(attribute='device') | list }}
+      ansible.builtin.assert:
+        that: __nics | length == 1
+        fail_msg: "NICs: {{ __nics }}. An isolated host has the lab NIC only (New-SupplyChainVm.ps1 NoUplink)."
+        success_msg: "NIC: {{ __nics | first }}"
+
+    - name: Read the default routes
+      ansible.builtin.command:
+        argv: [ip, route, show, default]
+      register: __routes4
+      changed_when: false
+
+    - name: Read the IPv6 default routes
+      ansible.builtin.command:
+        argv: [ip, -6, route, show, default]
+      register: __routes6
+      changed_when: false
+
+    - name: No default route (IPv4 or IPv6)
+      ansible.builtin.assert:
+        that:
+          - __routes4.stdout | trim | length == 0
+          - __routes6.stdout | trim | length == 0
+          - ansible_facts['default_ipv4'] | default({}) | length == 0
+        fail_msg: "default routes: {{ __routes4.stdout_lines + __routes6.stdout_lines }}"
+        quiet: true
+
+    - name: A vendor registry is unreachable (https://quay.io/v2/)
+      ansible.builtin.uri:
+        url: https://quay.io/v2/
+        timeout: 10
+      register: __quay
+      failed_when: __quay.status | default(-1) in [200, 401]
+
+    # Without DNS the check above passes on name resolution alone. Connect to a
+    # public IP directly too, so it proves there's no route, not just no DNS.
+    - name: A public IP is unreachable ({{ isolated_probe_ip }}:443)
+      ansible.builtin.command:
+        argv: [timeout, "5", bash, -c, "exec 3<>/dev/tcp/{{ isolated_probe_ip }}/443"]
+      register: __probe
+      changed_when: false
+      failed_when: __probe.rc == 0
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "{{ inventory_hostname }}: {{ __podman.stdout if lab_host_mode == 'image' else 'package mode' }}, lab NIC {{ ansible_host }} only"
+          - "no default route; quay.io: {{ __quay.msg | default('unreachable') | truncate(80) }}; {{ isolated_probe_ip }}:443 rc={{ __probe.rc }}"
+          - "{{ ('data disk ' ~ data_disk.device ~ ' (' ~ data_disk.label ~ ') on ' ~ data_disk.mount) if data_disk is defined else 'no data disk' }}"

@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+
+# Joe's working documents: kept here locally, copies in iCloud, never committed
+/Architectural Overview.pptx
+/Cross-Enclave Software Supply Chain Architecture.docx
+/Tech_Approach_Mission_System_Refresh.docx
+/Platform_Backlog_BareMetal_to_Services.md
+
+# Files an end-to-end run (lab/playbooks/e2e_acquire.yml) writes in the lab copy
+.e2e/
+
+# Facts a Gate 1 walk (lab/playbooks/gate1_trace.yml) saves in the lab copy
+.gate1/

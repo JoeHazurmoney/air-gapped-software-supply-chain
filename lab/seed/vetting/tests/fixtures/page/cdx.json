@@ -1,0 +1,9 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "metadata": {"component": {"type": "container", "name": "example-image"}},
+  "components": [
+    {"type": "operating-system", "name": "ubuntu", "version": "24.04"},
+    {"type": "library", "name": "curl", "version": "8.5.0-2"}
+  ]
+}

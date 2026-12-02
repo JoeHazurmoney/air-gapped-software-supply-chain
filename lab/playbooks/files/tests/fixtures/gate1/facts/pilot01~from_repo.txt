@@ -1,0 +1,1 @@
+target-a-almalinux-10-appstream

@@ -1,0 +1,398 @@
+---
+# Proves the lab's Nexus telemetry proxy (#33) works and stays narrow.
+# Home-lab-only exception (#33): Nexus CE must upload telemetry to Sonatype or
+# it goes read-only, and its host (vet-store01) has no internet. A Squid proxy on
+# the PXE VM lets it reach two Sonatype hosts and nothing else. Back out: set
+# lab_telemetry_proxy to false, run telemetry_proxy.yml, then nexus.yml.
+# Then these checks assert the opposite (no proxy anywhere).
+#   Play 1  PXE VM    the lab IP is the only :3128 listener (not the uplink); the
+#                     host rule uses dstdomain -n; the permanent firewall rule
+#                     admits only Nexus; the public zone doesn't mention the port;
+#                     no spike backup file is left
+#   Play 2  Nexus     through the proxy, both Sonatype hosts give CONNECT 200 and
+#                     example.com gives 403; so do port 8443, plain HTTP and an
+#                     IP address; no default route, no DNS; the spike drop-in
+#                     is gone; the JVM has the proxy and memory flags
+#   Play 3  PXE VM    Squid logged a new 403 for example.com:443, from Nexus
+#   Play 4  vet-git01 can't reach the proxy (only Nexus may)
+#   Play 5  Nexus API proxy settings, telemetry acknowledgement, last upload
+#                     is 7 days old or newer
+# Each play lists every check as ok or FAIL. A last play fails once, listing all
+# failures, so one run shows everything that is wrong.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/telemetry_proxy_checks.yml
+#   -e lab_telemetry_proxy=false   # after the back-out
+# Changes nothing on any host. The only extra traffic is the test requests
+# through the proxy in play 2.
+
+- name: "Telemetry proxy | PXE VM: listener, firewall, files"
+  hosts: pxe_servers
+  become: true
+  gather_facts: false
+  vars:
+    __on: "{{ lab_telemetry_proxy | bool }}"
+    __port: "{{ telemetry_proxy_port | string }}"
+    __rule: 'rule family="ipv4" source address="{{ item }}/32" port port="{{ telemetry_proxy_port }}" protocol="tcp" accept'
+  tasks:
+    - name: Start with no results
+      ansible.builtin.set_fact:
+        __results: []
+
+    # Play 3 compares against this, so it counts only refusals from this run.
+    - name: Count the old 403 lines for example.com:443 (before the test requests)
+      ansible.builtin.shell:
+        cmd: grep -cE 'TCP_DENIED/403 [^ ]+ CONNECT example\.com:443 ' /var/log/squid/access.log || true
+      register: __denied_before
+      changed_when: false
+      when: __on
+
+    - name: Look for the host rule in the Squid config
+      ansible.builtin.command:
+        argv: [grep, -cE, '^acl telemetry dstdomain -n ', /etc/squid/squid.conf]
+      register: __dstn
+      changed_when: false
+      failed_when: false
+      when: __on
+
+    - name: Read the TCP listeners
+      ansible.builtin.command:
+        argv: [ss, -ltnH]
+      register: __ss
+      changed_when: false
+
+    - name: Read the permanent firewall rule for each client
+      ansible.builtin.command:
+        argv:
+          - firewall-cmd
+          - --permanent
+          - --zone=internal
+          - "--query-rich-rule={{ __rule }}"
+      loop: "{{ telemetry_proxy_clients }}"
+      register: __rules
+      changed_when: false
+      failed_when: false
+
+    - name: Read the public zone
+      ansible.builtin.command:
+        argv: [firewall-cmd, --zone=public, --list-all]
+      register: __public
+      changed_when: false
+
+    - name: Look for the squid package
+      ansible.builtin.command:
+        argv: [rpm, -q, squid]
+      register: __rpm
+      changed_when: false
+      failed_when: false
+
+    - name: Look for the spike backup file
+      ansible.builtin.stat:
+        path: /etc/squid/squid.conf.dist-spike
+      register: __dist
+
+    - name: Check | Squid listens on the lab IP
+      vars:
+        __local: "{{ __ss.stdout_lines | map('split') | map(attribute=3) | list }}"
+      ansible.builtin.set_fact:
+        __results: >-
+          {{ __results + [
+            {'name': 'Squid listens on ' ~ lab_pxe_ip ~ ':' ~ __port, 'ok': (lab_pxe_ip ~ ':' ~ __port) in __local, 'info': __local | select('search', ':' ~ __port ~ '$') | join(' ')},
+            {'name': 'the lab IP is the only :' ~ __port ~ ' listener', 'ok': (__local | select('search', ':' ~ __port ~ '$') | list | sort) == [lab_pxe_ip ~ ':' ~ __port], 'info': __local | select('search', ':' ~ __port ~ '$') | join(' ')},
+            {'name': 'the telemetry host rule is dstdomain -n (no reverse DNS)', 'ok': (__dstn.stdout | default('0') | trim) == '1', 'info': 'grep rc ' ~ (__dstn.rc | default('?')) ~ ', ' ~ (__dstn.stdout | default('') | trim) ~ ' line(s)'}
+          ] if __on else [
+            {'name': 'nothing listens on port ' ~ __port, 'ok': (__local | select('search', ':' ~ __port ~ '$') | list | length) == 0, 'info': __local | select('search', ':' ~ __port ~ '$') | join(' ')},
+            {'name': 'the squid package is not installed', 'ok': __rpm.rc != 0, 'info': __rpm.stdout}
+          ] }}
+
+    - name: Check | The permanent rule admits each client
+      ansible.builtin.set_fact:
+        __results: "{{ __results + [{'name': 'permanent internal-zone rule for ' ~ item.item ~ ' (' ~ ('present' if __on else 'absent') ~ ')', 'ok': (item.rc == 0) == __on, 'info': 'firewall-cmd rc ' ~ item.rc}] }}"
+      loop: "{{ __rules.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Check | The public zone does not mention the port
+      ansible.builtin.set_fact:
+        __results: "{{ __results + [{'name': 'public zone does not mention ' ~ __port, 'ok': not (__public.stdout is search('(^|[^0-9])' ~ __port ~ '([^0-9]|$)')), 'info': ''}] }}"
+
+    - name: Check | The spike backup file is gone
+      ansible.builtin.set_fact:
+        __results: "{{ __results + [{'name': '/etc/squid/squid.conf.dist-spike is absent', 'ok': not __dist.stat.exists, 'info': ''}] }}"
+      when: __on
+
+    - name: Show the results
+      ansible.builtin.debug:
+        msg: |-
+          {% for r in __results %}
+          {{ 'ok  ' if r.ok else 'FAIL' }} {{ r.name }}{{ ' (' ~ r.info ~ ')' if r.info else '' }}
+          {% endfor %}
+
+    - name: Keep the results for the verdict
+      ansible.builtin.set_fact:
+        __all: "{{ __all | default([]) + __results }}"
+
+- name: "Telemetry proxy | Nexus host: through the proxy, no other way out, JVM flags"
+  hosts: nexus_servers
+  become: true
+  gather_facts: false
+  vars:
+    __on: "{{ lab_telemetry_proxy | bool }}"
+    # One of Sonatype's own addresses (seen in Squid's log for nxrm.telemetry.sonatype.com).
+    # The rule is by name, so a request to a bare IP must be refused.
+    __ip_literal: 99.84.105.95
+  tasks:
+    - name: Start with no results
+      ansible.builtin.set_fact:
+        __results: []
+
+    # curl prints the CONNECT status even when the proxy refuses (curl then exits non-zero)
+    - name: Try CONNECT through the proxy, from inside the Nexus container
+      ansible.builtin.command:
+        argv: [podman, exec, nexus, curl, -sS, -o, /dev/null, -m, "15", -x, "{{ telemetry_proxy_url }}", -w, "%{http_connect}", "https://{{ item }}/"]
+      loop: "{{ telemetry_proxy_hosts + ['example.com'] }}"
+      register: __connect
+      changed_when: false
+      failed_when: false
+      when: __on
+
+    # Each of these breaks one Squid rule, so each must give 403: port, method, address.
+    - name: Try requests the proxy must refuse, from inside the Nexus container
+      ansible.builtin.command:
+        argv: [podman, exec, nexus, curl, -sS, -o, /dev/null, -m, "15", -x, "{{ telemetry_proxy_url }}", -w, "{{ item.fmt }}", "{{ item.url }}"]
+      loop:
+        - {name: 'CONNECT to port 8443 on a Sonatype host', url: 'https://nxrm.telemetry.sonatype.com:8443/', fmt: '%{http_connect}'}
+        - {name: 'plain HTTP (not CONNECT) to a Sonatype host', url: 'http://nxrm.telemetry.sonatype.com/', fmt: '%{http_code}'}
+        - {name: 'CONNECT to a Sonatype IP address', url: 'https://{{ __ip_literal }}/', fmt: '%{http_connect}'}
+      loop_control:
+        label: "{{ item.name }}"
+      register: __refused
+      changed_when: false
+      failed_when: false
+      when: __on
+
+    - name: Read the default route
+      ansible.builtin.command:
+        argv: [ip, route, show, default]
+      register: __route
+      changed_when: false
+
+    - name: Read the resolver config
+      ansible.builtin.command:
+        argv: [cat, /etc/resolv.conf]
+      register: __resolv
+      changed_when: false
+      failed_when: false
+
+    - name: Look for the spike drop-in
+      ansible.builtin.stat:
+        path: /etc/containers/systemd/nexus.container.d/spike-33-proxy.conf
+      register: __dropin
+
+    - name: Read the running Java command line
+      ansible.builtin.command:
+        argv: [ps, -o, args=, -C, java]
+      register: __java
+      changed_when: false
+      failed_when: false
+
+    - name: Check | CONNECT results
+      ansible.builtin.set_fact:
+        __results: "{{ __results + [{'name': 'CONNECT to ' ~ item.item ~ ' gives ' ~ ('403' if item.item == 'example.com' else '200'), 'ok': (item.stdout | default('') | trim) == ('403' if item.item == 'example.com' else '200'), 'info': 'got ' ~ (item.stdout | default('') | trim | default('nothing', true)) ~ (', ' ~ item.stderr if item.stderr | default('') else '')}] }}"
+      loop: "{{ __connect.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: __on
+
+    - name: Check | The proxy refuses what it should
+      ansible.builtin.set_fact:
+        __results: "{{ __results + [{'name': item.item.name ~ ' gives 403', 'ok': (item.stdout | default('') | trim) == '403', 'info': 'got ' ~ (item.stdout | default('') | trim | default('nothing', true)) ~ (', ' ~ item.stderr if item.stderr | default('') else '')}] }}"
+      loop: "{{ __refused.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: __on
+
+    - name: Check | No way out
+      ansible.builtin.set_fact:
+        __results: >-
+          {{ __results + [
+            {'name': 'no default route', 'ok': __route.stdout | trim == '', 'info': __route.stdout | trim},
+            {'name': 'no nameserver in /etc/resolv.conf', 'ok': not (__resolv.stdout | default('') is search('(?m)^\s*nameserver')), 'info': ''},
+            {'name': 'the spike drop-in spike-33-proxy.conf is absent', 'ok': not __dropin.stat.exists, 'info': ''}
+          ] }}
+
+    - name: Check | The Java command line can be read
+      ansible.builtin.set_fact:
+        __results: "{{ __results + [{'name': 'the Java command line can be read', 'ok': false, 'info': 'ps rc ' ~ __java.rc}] }}"
+      when: __java.rc != 0
+
+    # JAVA_TOOL_OPTIONS (the spike's way) doesn't show here: the flags must be on Nexus's own command line
+    - name: Check | The Java flags
+      ansible.builtin.set_fact:
+        __results: "{{ __results + [{'name': 'Java command line ' ~ ('has ' if __on else 'does not have ') ~ item, 'ok': (item in (__java.stdout | default(''))) == __on, 'info': ''}] }}"
+      loop: "{{ ['-Xmx2g', '-XX:MaxDirectMemorySize=1g', '-Dhttps.proxyHost=' ~ lab_pxe_ip, '-Dhttps.proxyPort=' ~ telemetry_proxy_port] if __on else ['-Dhttps.proxyHost'] }}"
+      when: __java.rc == 0
+
+    - name: Show the results
+      ansible.builtin.debug:
+        msg: |-
+          {% for r in __results %}
+          {{ 'ok  ' if r.ok else 'FAIL' }} {{ r.name }}{{ ' (' ~ r.info ~ ')' if r.info else '' }}
+          {% endfor %}
+
+    - name: Keep the results for the verdict
+      ansible.builtin.set_fact:
+        __all: "{{ __all | default([]) + __results }}"
+
+- name: "Telemetry proxy | PXE VM: Squid refused example.com"
+  hosts: pxe_servers
+  become: true
+  gather_facts: false
+  vars:
+    __client_re: "({{ telemetry_proxy_clients | map('regex_escape') | join('|') }})"
+  tasks:
+    - name: Count the 403 lines for example.com:443 from a client
+      ansible.builtin.shell:
+        cmd: grep -cE '^\s*\S+\s+\S+\s+{{ __client_re }}\s+TCP_DENIED/403 \S+ CONNECT example\.com:443 ' /var/log/squid/access.log || true
+      register: __denied
+      changed_when: false
+      when: lab_telemetry_proxy | bool
+
+    - name: Check | Squid logged the refusal
+      ansible.builtin.set_fact:
+        __all: "{{ __all | default([]) + [{'name': 'Squid logged a new TCP_DENIED/403 for example.com:443 from ' ~ (telemetry_proxy_clients | join(', ')), 'ok': (__denied.stdout | trim | int) > (__denied_before.stdout | default('0') | trim | int), 'info': (__denied_before.stdout | default('0') | trim) ~ ' line(s) before, ' ~ (__denied.stdout | trim) ~ ' after'}] }}"
+      when: lab_telemetry_proxy | bool
+
+- name: "Telemetry proxy | vet-git01 cannot use the proxy"
+  hosts: vet-git01
+  gather_facts: false
+  tasks:
+    # An unreachable host fails the play on purpose: no answer proves nothing
+    - name: Try to open the proxy port
+      ansible.builtin.command:
+        argv: [timeout, "5", bash, -c, "</dev/tcp/{{ lab_pxe_ip }}/{{ telemetry_proxy_port }}"]
+      register: __probe
+      changed_when: false
+      failed_when: false
+
+    - name: Check | The connection failed
+      ansible.builtin.set_fact:
+        __all: "{{ __all | default([]) + [{'name': 'vet-git01 cannot connect to ' ~ lab_pxe_ip ~ ':' ~ telemetry_proxy_port, 'ok': __probe.rc != 0, 'info': 'rc ' ~ __probe.rc}] }}"
+
+- name: "Telemetry proxy | Nexus API: proxy settings, acknowledgement, last upload"
+  hosts: nexus_servers
+  gather_facts: false
+  vars:
+    __on: "{{ lab_telemetry_proxy | bool }}"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+  module_defaults:
+    ansible.builtin.uri:
+      url_username: admin
+      url_password: "{{ lookup('ansible.builtin.file', lab_secrets_dir ~ '/nexus-admin-password') | trim }}"
+      force_basic_auth: true
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      timeout: 60
+      return_content: true
+  tasks:
+    - name: Start with no results
+      ansible.builtin.set_fact:
+        __results: []
+
+    - name: Read the HTTP proxy settings
+      ansible.builtin.uri:
+        url: "{{ nexus_api }}/http"
+      delegate_to: localhost
+      register: __http
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Check | The proxy settings
+      vars:
+        __s: "{{ __http.json | default({}) if __http.status | default(-1) == 200 and __http.json | default({}) is mapping else {} }}"
+        __https: "{{ __s.httpsProxy | default({}) }}"
+        __httpp: "{{ __s.httpProxy | default({}) }}"
+        __seen: "https {{ __https.enabled | default('?') }} {{ __https.host | default('') }}:{{ __https.port | default('') }}, http {{ __httpp.enabled | default('?') }}"
+      ansible.builtin.set_fact:
+        __results: >-
+          {{ __results + ([
+            {'name': 'Nexus HTTPS proxy is ' ~ lab_pxe_ip ~ ':' ~ telemetry_proxy_port ~ ' and enabled', 'ok': __https.enabled | default(false) | bool and __https.host | default('') == lab_pxe_ip and (__https.port | default(0) | int) == (telemetry_proxy_port | int), 'info': __seen},
+            {'name': 'Nexus HTTP proxy is disabled', 'ok': not (__httpp.enabled | default(false) | bool), 'info': __seen}
+          ] if __on else [
+            {'name': 'Nexus HTTPS proxy is disabled', 'ok': __s | length > 0 and not (__https.enabled | default(false) | bool), 'info': __seen}
+          ]) }}
+
+    - name: Read the telemetry acknowledgement
+      ansible.builtin.uri:
+        url: "{{ nexus_api }}/system/mandatory-telemetry-acknowledgement"
+      delegate_to: localhost
+      register: __ack
+      changed_when: false
+      failed_when: false
+      no_log: true
+      when: __on
+
+    - name: Read Nexus's own health checks
+      ansible.builtin.uri:
+        url: "{{ nexus_api }}/status/check"
+      delegate_to: localhost
+      register: __check
+      changed_when: false
+      failed_when: false
+      no_log: true
+      when: __on
+
+    - name: Check | The acknowledgement
+      ansible.builtin.set_fact:
+        __results: "{{ __results + [{'name': 'mandatory telemetry is acknowledged', 'ok': __ack.status | default(-1) == 200 and (__ack.json.acknowledgement | default(__ack.json | default('')) | string | lower) == 'true', 'info': 'status ' ~ __ack.status | default(-1) ~ ', body ' ~ (__ack.json | default('') | string)}] }}"
+      when: __on
+
+    - name: Find the Baseline Telemetry message
+      ansible.builtin.set_fact:
+        __telemetry_msg: "{{ (((__check.json | default({})) if (__check.json | default({}) is mapping) else {})['Baseline Telemetry'] | default({})).message | default('') }}"
+      when: __on
+
+    - name: Work out the age of the last upload
+      ansible.builtin.include_tasks: tasks/telemetry_age.yml
+      when: __on
+
+    - name: Check | The last upload is recent
+      ansible.builtin.set_fact:
+        __results: "{{ __results + [{'name': 'last telemetry upload is 7 days old or newer', 'ok': __telemetry_problem == '', 'info': __telemetry_problem}] }}"
+      when: __on
+
+    - name: Show the results
+      ansible.builtin.debug:
+        msg: |-
+          {% for r in __results %}
+          {{ 'ok  ' if r.ok else 'FAIL' }} {{ r.name }}{{ ' (' ~ r.info ~ ')' if r.info else '' }}
+          {% endfor %}
+
+    - name: Keep the results for the verdict
+      ansible.builtin.set_fact:
+        __all: "{{ __all | default([]) + __results }}"
+
+- name: "Telemetry proxy | Verdict"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Gather every host's failed checks
+      ansible.builtin.set_fact:
+        __failed: "{{ __failed | default([]) + (hostvars[item].__all | default([]) | rejectattr('ok') | map(attribute='name') | map('regex_replace', '^', item ~ ': ') | list) }}"
+      loop: "{{ (groups['pxe_servers'] + groups['nexus_servers'] + ['vet-git01']) | unique }}"
+
+    - name: Show the checks that passed
+      ansible.builtin.debug:
+        msg: "{{ ['ok: ' ~ item ~ ': ' ~ hostvars[item].__all | default([]) | selectattr('ok') | map(attribute='name') | join('; ')] }}"
+      loop: "{{ (groups['pxe_servers'] + groups['nexus_servers'] + ['vet-git01']) | unique }}"
+
+    - name: Fail once, listing every failed check
+      ansible.builtin.fail:
+        msg: "{{ __failed | length }} check(s) failed:
+{{ __failed | join('
+') }}"
+      when: __failed | length > 0
+
+    - name: All checks passed
+      ansible.builtin.debug:
+        msg: all telemetry proxy checks passed

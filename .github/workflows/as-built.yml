@@ -1,0 +1,33 @@
+# Check the as-built pages on every change to them (issue #73).
+# The pages have rules: short sentences, no vault paths, no secrets, links and
+# repo paths that resolve, and the stage-page skeleton. Without a CI run, the
+# rules decay the first time someone edits a page and forgets the checker.
+# Kept apart from catalog.yml because it has different paths and needs no pip deps.
+name: as-built
+
+on:
+  pull_request:
+    paths: ["docs/as-built/**", ".github/workflows/as-built.yml"]
+  push:
+    branches: [main]
+    paths: ["docs/as-built/**", ".github/workflows/as-built.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    container:
+      # Same Python pin as catalog.yml. The checker uses only the standard library.
+      image: docker.io/library/python:3.15.2-slim-trixie@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Run from the repo root: the checker looks up repo paths from there.
+      - name: Unit tests for the page checker
+        run: python -m unittest docs/as-built/test_check_pages.py -v
+      - name: Check the as-built pages
+        run: python docs/as-built/check_pages.py

@@ -1,0 +1,25 @@
+---
+# Puts this repo's hosts on the provisioning server: per-MAC GRUB entries,
+# Kickstarts and DHCP reservations, with the pinned bootc_pxe role.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/pxe_hosts.yml
+- name: Register supply-chain hosts for zero-touch PXE installs
+  hosts: pxe_servers
+  become: true
+  pre_tasks:
+    # Same lookup as bootc-airgap's lab_site.yml: dnsmasq binds to this interface
+    - name: Find the lab interface (the one holding {{ lab_pxe_ip }})
+      ansible.builtin.set_fact:
+        lab_iface: >-
+          {{ ansible_facts['interfaces']
+             | map('regex_replace', '-', '_')
+             | map('extract', ansible_facts)
+             | selectattr('ipv4', 'defined')
+             | selectattr('ipv4.address', 'equalto', lab_pxe_ip)
+             | map(attribute='device') | first }}
+  roles:
+    - role: bootc_pxe
+
+  post_tasks:
+    - name: Hosts now registered
+      ansible.builtin.debug:
+        msg: "{{ bootc_pxe_hosts | map(attribute='name') | list }}"

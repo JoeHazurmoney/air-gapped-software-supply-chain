@@ -1,0 +1,851 @@
+---
+# Gate 1 walk (P1-F8-S4, #183): follow one installed file back to its vendor, on the live lab.
+# Run it from the PXE VM, as pilot_dnf_checks.yml is run (README step 2 copies lab/ first):
+#   lab/run-tools.sh ansible-playbook lab/playbooks/gate1_trace.yml -e trace_file=/usr/sbin/nginx
+#   ... -e trace_file=/usr/sbin/nginx -e trace_bootc=false      RPM links only, no bootc image
+#   ... -e trace_out=/work/.gate1/<name>                        keep the facts in a folder you choose
+# Vars: trace_file (required, an absolute path on tgta-pilot01), trace_bootc (default true: also trace the
+# image tgta-pilot02 booted), trace_out (default /work/.gate1/<UTC stamp>, inside the tools container).
+#
+# The play only reads. It saves what each host and service prints into the facts folder, and
+# files/trace_chain.py checks the folder link by link. Reads go in this order, because each one
+# plans from the facts saved before it:
+#   play 0  the window check, meta.json, the store snapshot, and the branch heads, all before the walk
+#   play 1  tgta-import01: the import journal, markers, runs logs and alias files, with an idle check
+#   play 2  the pilots: the file, its package and its bootc status
+#   play 3  the bundles' files and the plan for the package downloads
+#   play 4  the pilots again: download each candidate package to a temp folder, hash and verify it
+#           (removed in always:), and ask the registry for the booted image by digest and by tag
+#   play 5  GitLab and the vetting store, then the check, then the store snapshot and heads again
+#           and the compare. The play fails if the check or the compare is not clean.
+# Read-only on every host. The only thing written outside the facts folder is the temp folder on
+# tgta-pilot01 (removed in always:). dnf repoquery runs with --cacheonly, so it never refreshes the cache, and
+# with --setopt=logdir in that temp folder, so dnf's logs go there too. dnf's lock file under /run is on tmpfs
+# and transient, and is accepted.
+# No run in the quiet windows (01:40 to 02:35 UTC): play 0 stops there. Reads are fine at :47 to :58 and :17 to :30.
+# The helper is run with `python3 -I` from the playbook's own folder. A failed check prints each link and
+# the play fails after saving check.txt.
+
+- name: "Gate 1 walk | Start the facts folder, snapshot target A's store, save the branch heads"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  check_mode: false   # reads only, so a --check run reads the real state too
+  vars: &local_vars
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __script: "{{ playbook_dir }}/files/trace_chain.py"
+    __with_bootc: "{{ trace_bootc | default(true) | bool }}"
+    # The helper's flag for a run with no bootc image. A leading space, so it joins the command.
+    __nb: "{{ '' if (trace_bootc | default(true) | bool) else ' --no-bootc' }}"
+    # One real newline. Ansible 2.22 leaves a Jinja '\n' as two characters, so a join('\n') made one long line.
+    # YAML turns this double-quoted \n into the newline itself. The pilots play sets its own copy.
+    __nl: "\n"
+    # Where the lab keeps things in GitLab. They go into meta.json, and the helper reads them from there.
+    __lock_path: lockfiles/target-a.resolved.yaml
+    __system_manifest_path: target-a.yaml
+    __catalog_dir: catalog/entries
+  module_defaults: &local_defaults
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      timeout: 60
+  tasks:
+    # First, before any read. Nothing here changes a store, but a check run is still not wanted in the window.
+    - name: Window | Not in the quiet window (01:40 to 02:35 UTC)
+      vars:
+        __hm: "{{ now(utc=true, fmt='%H%M') }}"
+      ansible.builtin.assert:
+        that: not (__hm >= '0140' and __hm <= '0235')
+        fail_msg: "It is {{ __hm }} UTC. The window from 01:40 to 02:35 UTC is closed. Run the walk after 02:35."
+        quiet: true
+
+    - name: Inputs | trace_file is an absolute path
+      ansible.builtin.assert:
+        that:
+          - trace_file is defined
+          - trace_file is string
+          - trace_file is match('^/[A-Za-z0-9._+~/-]+$')
+        fail_msg: "Give the installed file to trace, as an absolute path: -e trace_file=/usr/sbin/nginx"
+        quiet: true
+
+    - name: Facts folder | The time stamp
+      ansible.builtin.set_fact:
+        gate1_stamp: "{{ now(utc=true, fmt='%Y%m%dT%H%M%S') }}"
+
+    - name: Facts folder | Its path
+      ansible.builtin.set_fact:
+        gate1_out: "{{ trace_out | default('/work/.gate1/' ~ gate1_stamp) }}"
+
+    - name: Facts folder | Make it and its folders
+      ansible.builtin.file:
+        path: "{{ gate1_out }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [".", pilot01, pilot01/candidates, pilot02, import01, import01/imported, import01/runs]
+
+    # target_registry is the booted ref's registry, as the target store serves it. The group is the one GitLab uses.
+    - name: Facts folder | Write meta.json
+      ansible.builtin.copy:
+        content: "{{ meta | to_nice_json }}\n"
+        dest: "{{ gate1_out }}/meta.json"
+        mode: "0644"
+      vars:
+        meta:
+          trace_file: "{{ trace_file }}"
+          bootc: "{{ __with_bootc | bool }}"
+          stamp: "{{ gate1_stamp }}"
+          target_registry: "{{ hostvars['tgta-import01'].import_registry }}"
+          gitlab_group: "{{ hostvars['vet-git01'].gitlab_group }}"
+          lock_path: "{{ __lock_path }}"
+          system_manifest_path: "{{ __system_manifest_path }}"
+          catalog_dir: "{{ __catalog_dir }}"
+
+    - name: Snapshot | Target A's store before the walk
+      ansible.builtin.include_tasks: tasks/import_station_snapshot.yml
+      vars:
+        __snap_key: before
+        __store: "{{ hostvars['tgta-import01'] }}"
+
+    - name: Snapshot | Save snap-before.txt
+      ansible.builtin.copy:
+        content: |
+          {{ __snaps.before | join(__nl) }}
+        dest: "{{ gate1_out }}/snap-before.txt"
+        mode: "0644"
+
+    - name: Heads before | Plan the reads
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} reads {{ gate1_out }} heads --as before"
+      register: __plan_heads_before
+      changed_when: false
+      check_mode: false
+
+    - name: Heads before | Fetch them
+      ansible.builtin.include_tasks: tasks/gate1_fetch.yml
+      vars:
+        __reads: "{{ __plan_heads_before.stdout | from_json }}"
+        __out: "{{ gate1_out }}"
+
+
+- name: "Gate 1 walk | Read the import station on tgta-import01"
+  hosts: tgta-import01
+  become: true
+  gather_facts: false
+  check_mode: false
+  vars:
+    __out: "{{ hostvars['localhost'].gate1_out }}"
+    # The two containers that run on the store when nothing is importing.
+    __store_containers: [nexus, caddy-nexus]
+    __lock_file: "{{ import_state_dir }}/.import.lock"
+  tasks:
+    # The import takes an flock on .import.lock for its whole run. This check never takes it: lslocks lists
+    # who holds it, and an import's container shows in podman ps. Taking it here could block an import.
+    - name: Idle before | Which containers run
+      ansible.builtin.command:
+        argv: [podman, ps, --format, "{{ '{{' }}.Names{{ '}}' }}"]
+      register: __ps_before
+      changed_when: false
+      check_mode: false
+
+    - name: Idle before | Who holds a lock
+      ansible.builtin.command:
+        argv: [lslocks, --noheadings, --output, PATH]
+      register: __locks_before
+      changed_when: false
+      check_mode: false
+
+    - name: Idle before | Judge it
+      ansible.builtin.set_fact:
+        __idle_before:
+          others: "{{ __ps_before.stdout_lines | map('trim') | reject('equalto', '') | difference(__store_containers) | sort }}"
+          lock_held: "{{ __lock_file in (__locks_before.stdout_lines | map('trim') | list) }}"
+
+    - name: Idle before | Save idle-before.txt
+      ansible.builtin.copy:
+        content: |
+          containers besides {{ __store_containers | join(' and ') }}: {{ __idle_before.others | join(' ') or 'none' }}
+          {{ __lock_file }} held: {{ __idle_before.lock_held | lower }}
+          idle: {{ ((__idle_before.others | length == 0) and not __idle_before.lock_held) | lower }}
+        dest: "{{ __out }}/import01/idle-before.txt"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+
+    - name: Idle before | The station is idle
+      ansible.builtin.assert:
+        that:
+          - __idle_before.others | length == 0
+          - not __idle_before.lock_held
+        fail_msg: >-
+          The import station is busy: containers {{ __idle_before.others | join(' ') or 'none' }},
+          lock held {{ __idle_before.lock_held | lower }}. A walk during an import would compare moving data.
+          Wait for it to finish and run again.
+        quiet: true
+
+    - name: Journal | Read the import results
+      ansible.builtin.command:
+        argv: [journalctl, -t, "{{ import_log_tag }}", -o, cat, --no-pager]
+      register: __journal
+      changed_when: false
+      check_mode: false
+
+    - name: Journal | Save journal.jsonl
+      ansible.builtin.copy:
+        content: "{{ __journal.stdout }}\n"
+        dest: "{{ __out }}/import01/journal.jsonl"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+
+    - name: Markers | Find the imported markers
+      ansible.builtin.command:
+        argv: [find, "{{ import_state_dir }}/imported", -maxdepth, "1", -type, f, -name, "*.json"]
+      register: __markers
+      changed_when: false
+      check_mode: false
+
+    - name: Markers | Read each one
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop: "{{ __markers.stdout_lines | sort }}"
+      register: __marker_data
+      check_mode: false
+
+    - name: Markers | Save each one
+      ansible.builtin.copy:
+        content: "{{ item.content | b64decode }}"
+        dest: "{{ __out }}/import01/imported/{{ item.item | basename }}"
+        mode: "0644"
+      loop: "{{ __marker_data.results }}"
+      loop_control:
+        label: "{{ item.item | basename }}"
+      delegate_to: localhost
+      become: false
+
+    - name: Runs logs | Find them
+      ansible.builtin.command:
+        argv: [find, "{{ import_state_dir }}/runs", -maxdepth, "1", -type, f, -name, "*.json"]
+      register: __runs
+      changed_when: false
+      check_mode: false
+
+    - name: Runs logs | Read each one
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop: "{{ __runs.stdout_lines | sort }}"
+      register: __run_data
+      check_mode: false
+
+    - name: Runs logs | Save each one
+      ansible.builtin.copy:
+        content: "{{ item.content | b64decode }}"
+        dest: "{{ __out }}/import01/runs/{{ item.item | basename }}"
+        mode: "0644"
+      loop: "{{ __run_data.results }}"
+      loop_control:
+        label: "{{ item.item | basename }}"
+      delegate_to: localhost
+      become: false
+
+    # The alias the import wrote last, and the one it replaced. The old one is missing after a first import.
+    - name: Alias | Read the current file and the previous one
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop:
+        - "{{ import_alias_file }}"
+        - "{{ import_state_dir }}/alias.caddy.prev"
+      register: __alias_data
+      failed_when: false
+      check_mode: false
+
+    - name: Alias | Save the ones that exist
+      ansible.builtin.copy:
+        content: "{{ item.content | b64decode }}"
+        dest: "{{ __out }}/import01/{{ item.item | basename }}"
+        mode: "0644"
+      loop: "{{ __alias_data.results }}"
+      loop_control:
+        label: "{{ item.item | basename }}"
+      when: item.content is defined
+      delegate_to: localhost
+      become: false
+
+    - name: Idle after | Which containers run
+      ansible.builtin.command:
+        argv: [podman, ps, --format, "{{ '{{' }}.Names{{ '}}' }}"]
+      register: __ps_after
+      changed_when: false
+      check_mode: false
+
+    - name: Idle after | Who holds a lock
+      ansible.builtin.command:
+        argv: [lslocks, --noheadings, --output, PATH]
+      register: __locks_after
+      changed_when: false
+      check_mode: false
+
+    - name: Idle after | Judge it
+      ansible.builtin.set_fact:
+        __idle_after:
+          others: "{{ __ps_after.stdout_lines | map('trim') | reject('equalto', '') | difference(__store_containers) | sort }}"
+          lock_held: "{{ __lock_file in (__locks_after.stdout_lines | map('trim') | list) }}"
+
+    - name: Idle after | Save idle-after.txt
+      ansible.builtin.copy:
+        content: |
+          containers besides {{ __store_containers | join(' and ') }}: {{ __idle_after.others | join(' ') or 'none' }}
+          {{ __lock_file }} held: {{ __idle_after.lock_held | lower }}
+          idle: {{ ((__idle_after.others | length == 0) and not __idle_after.lock_held) | lower }}
+        dest: "{{ __out }}/import01/idle-after.txt"
+        mode: "0644"
+      delegate_to: localhost
+      become: false
+
+    - name: Idle after | The station is still idle
+      ansible.builtin.assert:
+        that:
+          - __idle_after.others | length == 0
+          - not __idle_after.lock_held
+        fail_msg: >-
+          The import station became busy during the walk: containers {{ __idle_after.others | join(' ') or 'none' }},
+          lock held {{ __idle_after.lock_held | lower }}. The facts may mix two states. Run the walk again.
+        quiet: true
+
+
+- name: "Gate 1 walk | Read the pilots"
+  hosts: tgta-pilot01:tgta-pilot02
+  become: true
+  gather_facts: false
+  check_mode: false
+  vars:
+    __out: "{{ hostvars['localhost'].gate1_out }}"
+    __with_bootc: "{{ trace_bootc | default(true) | bool }}"
+    __repo_file: /etc/yum.repos.d/target-a.repo
+    # A real newline for the key file list. See the first play for why a Jinja '\n' will not do.
+    __nl: "\n"
+  tasks:
+    - name: Pilot 01 | The package side
+      when: inventory_hostname == 'tgta-pilot01'
+      block:
+        # A path that is not on the pilot makes sha256sum fail. The text and code are saved, so L1 can say so.
+        - name: L1 | The file's sha256
+          ansible.builtin.command:
+            argv: [sha256sum, --, "{{ trace_file }}"]
+          register: __sha
+          failed_when: false
+          changed_when: false
+          check_mode: false
+
+        # A file no package owns makes rpm fail. The text and the code are saved, so L1 can say so.
+        - name: L1 | The package that owns it
+          ansible.builtin.command:
+            argv: [rpm, -qf, --qf, '%{NAME}|%{EPOCH}|%{VERSION}|%{RELEASE}|%{ARCH}\n', "{{ trace_file }}"]
+          register: __qf
+          failed_when: false
+          changed_when: false
+          check_mode: false
+
+        - name: L1 | Save what is known so far
+          ansible.builtin.copy:
+            content: "{{ item.c }}"
+            dest: "{{ __out }}/pilot01/{{ item.p }}"
+            mode: "0644"
+          loop:
+            - {p: sha256sum.txt, c: "{{ __sha.stdout if __sha.rc == 0 else (__sha.stdout ~ __sha.stderr) }}\n"}
+            - {p: sha256sum.rc, c: "{{ __sha.rc }}\n"}
+            - {p: rpm-qf.txt, c: "{{ __qf.stdout if __qf.rc == 0 else (__qf.stdout ~ __qf.stderr) }}\n"}
+            - {p: rpm-qf.rc, c: "{{ __qf.rc }}\n"}
+          loop_control:
+            label: "{{ item.p }}"
+          delegate_to: localhost
+          become: false
+
+        # Only when exactly one package owns the file. Otherwise L1 stops at the owner count.
+        - name: Package | The rest of the reads
+          when: __qf.rc == 0 and (__qf.stdout_lines | length) == 1
+          vars:
+            __owner: "{{ (__qf.stdout_lines | first).split('|') }}"
+            __nvra: "{{ __owner[0] }}-{{ __owner[2] }}-{{ __owner[3] }}.{{ __owner[4] }}"
+          block:
+            - name: L1 | rpm -V on the package
+              ansible.builtin.command:
+                argv: [rpm, -V, "{{ __nvra }}"]
+              register: __rpm_v
+              failed_when: false
+              changed_when: false
+              check_mode: false
+
+            - name: L1 | rpm's file digests
+              ansible.builtin.command:
+                argv: [rpm, -q, --qf, '[%{FILENAMES} %{FILEDIGESTS}\n]', "{{ __nvra }}"]
+              register: __rpm_fd
+              changed_when: false
+              check_mode: false
+
+            - name: L1 | The header and payload digests and the signature
+              ansible.builtin.command:
+                argv: [rpm, -q, --qf, '%{SHA256HEADER}|%{PAYLOADDIGEST}|%{INSTALLTIME}|%{SIGPGP:pgpsig}\n', "{{ __nvra }}"]
+              register: __rpm_pkg
+              changed_when: false
+              check_mode: false
+
+            - name: L8 | The repo file
+              ansible.builtin.command:
+                argv: [cat, "{{ __repo_file }}"]
+              register: __repo
+              changed_when: false
+              check_mode: false
+
+            # Every gpgkey=file:// path in the repo file. The helper picks the one for the repo that served the package.
+            - name: L8 | Hash the key files
+              ansible.builtin.command:
+                argv: [sha256sum, --, "{{ item }}"]
+              loop: "{{ __repo.stdout_lines | select('match', '^\\s*gpgkey\\s*=\\s*file://') | map('regex_replace', '^\\s*gpgkey\\s*=\\s*file://', '') | map('trim') | list }}"
+              register: __key_sums
+              failed_when: false
+              changed_when: false
+              check_mode: false
+
+            - name: Package | Save the reads
+              ansible.builtin.copy:
+                content: "{{ item.c }}"
+                dest: "{{ __out }}/pilot01/{{ item.p }}"
+                mode: "0644"
+              loop:
+                - {p: rpm-V.txt, c: "{{ __rpm_v.stdout }}\n"}
+                - {p: rpm-V.rc, c: "{{ __rpm_v.rc }}\n"}
+                - {p: filedigests.txt, c: "{{ __rpm_fd.stdout }}\n"}
+                - {p: pkg.txt, c: "{{ __rpm_pkg.stdout }}\n"}
+                - {p: target-a.repo, c: "{{ __repo.stdout }}\n"}
+                - {p: keyfiles.txt, c: "{{ __key_sums.results | map(attribute='stdout') | select | join(__nl) }}\n"}
+              loop_control:
+                label: "{{ item.p }}"
+              delegate_to: localhost
+              become: false
+
+    - name: Pilot 02 | The booted image
+      when: inventory_hostname == 'tgta-pilot02' and __with_bootc
+      block:
+        - name: B1 | bootc status
+          ansible.builtin.command:
+            argv: [bootc, status, --json]
+          register: __bootc_status
+          changed_when: false
+          check_mode: false
+
+        - name: B1 | Save bootc-status.json
+          ansible.builtin.copy:
+            content: "{{ __bootc_status.stdout }}\n"
+            dest: "{{ __out }}/pilot02/bootc-status.json"
+            mode: "0644"
+          delegate_to: localhost
+          become: false
+
+
+- name: "Gate 1 walk | Read the bundles and plan the package downloads"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  check_mode: false
+  vars: *local_vars
+  module_defaults: *local_defaults
+  tasks:
+    - name: Bundles | Plan the reads
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} reads {{ gate1_out }} bundles{{ __nb }}"
+      register: __plan_bundles
+      changed_when: false
+      check_mode: false
+
+    - name: Bundles | Fetch them
+      ansible.builtin.include_tasks: tasks/gate1_fetch.yml
+      vars:
+        __reads: "{{ __plan_bundles.stdout | from_json }}"
+        __out: "{{ gate1_out }}"
+
+    # These are the package files the pilot downloads in play 4. Nothing is fetched here.
+    - name: Store | Plan the package downloads
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} reads {{ gate1_out }} store{{ __nb }}"
+      register: __plan_store
+      changed_when: false
+      check_mode: false
+
+    - name: Store | Keep the plan for the pilots
+      ansible.builtin.set_fact:
+        gate1_store_reads: "{{ __plan_store.stdout | from_json }}"
+
+
+- name: "Gate 1 walk | Download and verify the candidate packages, and ask the registry"
+  hosts: tgta-pilot01:tgta-pilot02
+  become: true
+  gather_facts: false
+  check_mode: false
+  vars:
+    __out: "{{ hostvars['localhost'].gate1_out }}"
+    __with_bootc: "{{ trace_bootc | default(true) | bool }}"
+    __cands: "{{ hostvars['localhost'].gate1_store_reads }}"
+    __raw: "{{ hostvars['tgta-import01'].nexus_url }}/repository/raw-hosted"
+  tasks:
+    # The pilot trusts the lab CA system-wide (pilot_dnf.yml), so get_url checks the store's certificate.
+    # The package files go in a temp folder that always: removes. No package is installed.
+    - name: Pilot 01 | The candidates
+      when: inventory_hostname == 'tgta-pilot01'
+      block:
+        - name: Candidates | A temp folder
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: gate1.
+          register: __tmp
+          check_mode: false
+
+        # The repo that served the installed package (L8). It runs here so that dnf's own logs go in the temp
+        # folder: as root, dnf appends to /var/log/dnf.log, hawkey.log and dnf.librepo.log, and --setopt=logdir
+        # sends them to the folder that always: removes. --cacheonly stops a metadata refresh. An empty cache gives
+        # no output or a non-zero rc. Both are saved, and trace_chain.py L8 fails on an empty repo id.
+        # dnf's lock file under /run is on tmpfs and goes away on its own. That is accepted.
+        - name: L8 | The repo that served the package
+          ansible.builtin.command:
+            argv:
+              - dnf
+              - repoquery
+              - --cacheonly
+              - "--setopt=logdir={{ __tmp.path }}"
+              - --installed
+              - --qf
+              - '%{from_repo}\n'
+              - "{{ __owner }}"
+          when: __qf is defined and __qf.rc == 0 and (__qf.stdout_lines | length) == 1
+          vars:
+            __owner: "{{ (__qf.stdout_lines | first).split('|') | first }}"
+          register: __from_repo
+          failed_when: false
+          changed_when: false
+          check_mode: false
+
+        - name: L8 | Save the repo that served the package
+          ansible.builtin.copy:
+            content: "{{ item.c }}"
+            dest: "{{ __out }}/pilot01/{{ item.p }}"
+            mode: "0644"
+          loop:
+            - {p: from_repo.txt, c: "{{ __from_repo.stdout }}\n"}
+            - {p: from_repo.rc, c: "{{ __from_repo.rc }}\n"}
+          loop_control:
+            label: "{{ item.p }}"
+          when: __from_repo is not skipped
+          delegate_to: localhost
+          become: false
+
+        - name: Candidates | Download each package
+          ansible.builtin.get_url:
+            url: "{{ __raw }}/{{ item.path }}"
+            dest: "{{ __tmp.path }}/{{ item.save | basename }}-{{ item.path | basename }}"
+            mode: "0600"
+            timeout: 120
+          loop: "{{ __cands }}"
+          loop_control:
+            label: "{{ item.path }}"
+          changed_when: false
+          check_mode: false
+
+        - name: Candidates | sha256 of each file
+          ansible.builtin.command:
+            argv: [sha256sum, --, "{{ __tmp.path }}/{{ item.save | basename }}-{{ item.path | basename }}"]
+          loop: "{{ __cands }}"
+          loop_control:
+            label: "{{ item.path }}"
+          register: __c_sha
+          changed_when: false
+          check_mode: false
+
+        - name: Candidates | Header and payload digests and signature of each
+          ansible.builtin.command:
+            argv: [rpm, -qp, --qf, '%{SHA256HEADER}|%{PAYLOADDIGEST}|%{INSTALLTIME}|%{SIGPGP:pgpsig}\n', "{{ __tmp.path }}/{{ item.save | basename }}-{{ item.path | basename }}"]
+          loop: "{{ __cands }}"
+          loop_control:
+            label: "{{ item.path }}"
+          register: __c_qp
+          changed_when: false
+          check_mode: false
+
+        - name: Candidates | File digests of each
+          ansible.builtin.command:
+            argv: [rpm, -qp, --qf, '[%{FILENAMES} %{FILEDIGESTS}\n]', "{{ __tmp.path }}/{{ item.save | basename }}-{{ item.path | basename }}"]
+          loop: "{{ __cands }}"
+          loop_control:
+            label: "{{ item.path }}"
+          register: __c_fd
+          changed_when: false
+          check_mode: false
+
+        # rpm -Kv exits non-zero for a bad or unknown signature. The code is saved, and the helper judges it.
+        - name: Candidates | Signature check of each
+          ansible.builtin.command:
+            argv: [rpm, -Kv, "{{ __tmp.path }}/{{ item.save | basename }}-{{ item.path | basename }}"]
+          loop: "{{ __cands }}"
+          loop_control:
+            label: "{{ item.path }}"
+          register: __c_kv
+          failed_when: false
+          changed_when: false
+          check_mode: false
+
+        - name: Candidates | A folder in the facts for each bundle
+          ansible.builtin.file:
+            path: "{{ __out }}/{{ item.save }}"
+            state: directory
+            mode: "0755"
+          loop: "{{ __cands }}"
+          loop_control:
+            label: "{{ item.save }}"
+          delegate_to: localhost
+          become: false
+
+        - name: Candidates | Save sha256.txt
+          ansible.builtin.copy:
+            content: "{{ item.stdout }}\n"
+            dest: "{{ __out }}/{{ item.item.save }}/sha256.txt"
+            mode: "0644"
+          loop: "{{ __c_sha.results }}"
+          loop_control:
+            label: "{{ item.item.save }}"
+          delegate_to: localhost
+          become: false
+
+        - name: Candidates | Save qp.txt
+          ansible.builtin.copy:
+            content: "{{ item.stdout }}\n"
+            dest: "{{ __out }}/{{ item.item.save }}/qp.txt"
+            mode: "0644"
+          loop: "{{ __c_qp.results }}"
+          loop_control:
+            label: "{{ item.item.save }}"
+          delegate_to: localhost
+          become: false
+
+        - name: Candidates | Save filedigests.txt
+          ansible.builtin.copy:
+            content: "{{ item.stdout }}\n"
+            dest: "{{ __out }}/{{ item.item.save }}/filedigests.txt"
+            mode: "0644"
+          loop: "{{ __c_fd.results }}"
+          loop_control:
+            label: "{{ item.item.save }}"
+          delegate_to: localhost
+          become: false
+
+        - name: Candidates | Save kv.txt
+          ansible.builtin.copy:
+            content: "{{ item.stdout }}\n"
+            dest: "{{ __out }}/{{ item.item.save }}/kv.txt"
+            mode: "0644"
+          loop: "{{ __c_kv.results }}"
+          loop_control:
+            label: "{{ item.item.save }}"
+          delegate_to: localhost
+          become: false
+
+        - name: Candidates | Save kv.rc
+          ansible.builtin.copy:
+            content: "{{ item.rc }}\n"
+            dest: "{{ __out }}/{{ item.item.save }}/kv.rc"
+            mode: "0644"
+          loop: "{{ __c_kv.results }}"
+          loop_control:
+            label: "{{ item.item.save }}"
+          delegate_to: localhost
+          become: false
+      always:
+        - name: Candidates | Remove the temp folder
+          ansible.builtin.file:
+            path: "{{ __tmp.path }}"
+            state: absent
+          when: __tmp.path is defined
+
+    # The registry answers for the platform manifest by its digest and for the tag the pilot follows. Both
+    # raw manifests are hashed. skopeo has no login (--no-creds), as the pilot has none. pipefail makes a
+    # failed skopeo fail the task, so empty input is never hashed and passed off as a manifest hash.
+    - name: Pilot 02 | The registry's answers
+      when: inventory_hostname == 'tgta-pilot02' and __with_bootc
+      vars:
+        __booted: "{{ (__bootc_status.stdout | from_json).status.booted.image }}"
+        __tag_ref: "{{ __booted.image.image }}"
+        __digest_ref: "{{ (__tag_ref | regex_replace('[:@][^/]*$', '')) ~ '@' ~ __booted.imageDigest }}"
+      block:
+        - name: B2 | The manifest at the booted digest
+          ansible.builtin.shell:
+            cmd: "set -o pipefail; skopeo inspect --raw --no-creds {{ ('docker://' ~ __digest_ref) | quote }} | sha256sum"
+            executable: /bin/bash
+          register: __skopeo_digest
+          changed_when: false
+          check_mode: false
+
+        - name: B2 | The manifest at the booted tag
+          ansible.builtin.shell:
+            cmd: "set -o pipefail; skopeo inspect --raw --no-creds {{ ('docker://' ~ __tag_ref) | quote }} | sha256sum"
+            executable: /bin/bash
+          register: __skopeo_tag
+          changed_when: false
+          check_mode: false
+
+        - name: B2 | Save the two hashes
+          ansible.builtin.copy:
+            content: "{{ item.c }}\n"
+            dest: "{{ __out }}/pilot02/{{ item.p }}"
+            mode: "0644"
+          loop:
+            - {p: skopeo-digest.txt, c: "{{ __skopeo_digest.stdout }}"}
+            - {p: skopeo-tag.txt, c: "{{ __skopeo_tag.stdout }}"}
+          loop_control:
+            label: "{{ item.p }}"
+          delegate_to: localhost
+          become: false
+
+
+- name: "Gate 1 walk | Read GitLab and the vetting store, check the chain, compare before and after"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  check_mode: false
+  vars: *local_vars
+  module_defaults: *local_defaults
+  tasks:
+    - name: Chain | Plan the reads
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} reads {{ gate1_out }} chain{{ __nb }}"
+      register: __plan_chain
+      changed_when: false
+      check_mode: false
+
+    - name: Chain | Fetch them
+      ansible.builtin.include_tasks: tasks/gate1_fetch.yml
+      vars:
+        __reads: "{{ __plan_chain.stdout | from_json }}"
+        __out: "{{ gate1_out }}"
+
+    - name: Commits | Plan the reads
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} reads {{ gate1_out }} commits{{ __nb }}"
+      register: __plan_commits
+      changed_when: false
+      check_mode: false
+
+    - name: Commits | Fetch them
+      ansible.builtin.include_tasks: tasks/gate1_fetch.yml
+      vars:
+        __reads: "{{ __plan_commits.stdout | from_json }}"
+        __out: "{{ gate1_out }}"
+
+    - name: History | Plan the reads
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} reads {{ gate1_out }} history{{ __nb }}"
+      register: __plan_history
+      changed_when: false
+      check_mode: false
+
+    - name: History | Fetch them
+      ansible.builtin.include_tasks: tasks/gate1_fetch.yml
+      vars:
+        __reads: "{{ __plan_history.stdout | from_json }}"
+        __out: "{{ gate1_out }}"
+
+    - name: Records | Plan the reads
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} reads {{ gate1_out }} records{{ __nb }}"
+      register: __plan_records
+      changed_when: false
+      check_mode: false
+
+    - name: Records | Fetch them
+      ansible.builtin.include_tasks: tasks/gate1_fetch.yml
+      vars:
+        __reads: "{{ __plan_records.stdout | from_json }}"
+        __out: "{{ gate1_out }}"
+
+    - name: Merge requests | Plan the reads
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} reads {{ gate1_out }} mrs{{ __nb }}"
+      register: __plan_mrs
+      changed_when: false
+      check_mode: false
+
+    - name: Merge requests | Fetch them
+      ansible.builtin.include_tasks: tasks/gate1_fetch.yml
+      vars:
+        __reads: "{{ __plan_mrs.stdout | from_json }}"
+        __out: "{{ gate1_out }}"
+
+    # The check exits 2 when a link fails, so a failed check is saved and printed before the play stops.
+    - name: Check | Run it
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} check {{ gate1_out }}{{ __nb }}"
+      register: __check
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Check | Save check.txt and check.rc
+      ansible.builtin.copy:
+        content: "{{ item.c }}"
+        dest: "{{ gate1_out }}/{{ item.p }}"
+        mode: "0644"
+      loop:
+        - {p: check.txt, c: "{{ __check.stdout }}\n{{ __check.stderr }}\n"}
+        - {p: check.rc, c: "{{ __check.rc }}\n"}
+      loop_control:
+        label: "{{ item.p }}"
+
+    - name: Check | The result
+      ansible.builtin.debug:
+        msg: "{{ (__check.stdout_lines + __check.stderr_lines) | list }}"
+
+    - name: Snapshot | Target A's store after the walk
+      ansible.builtin.include_tasks: tasks/import_station_snapshot.yml
+      vars:
+        __snap_key: after
+        __store: "{{ hostvars['tgta-import01'] }}"
+
+    - name: Snapshot | Save snap-after.txt
+      ansible.builtin.copy:
+        content: |
+          {{ __snaps.after | join(__nl) }}
+        dest: "{{ gate1_out }}/snap-after.txt"
+        mode: "0644"
+
+    - name: Heads after | Plan the reads
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} reads {{ gate1_out }} heads --as after"
+      register: __plan_heads_after
+      changed_when: false
+      check_mode: false
+
+    - name: Heads after | Fetch them
+      ansible.builtin.include_tasks: tasks/gate1_fetch.yml
+      vars:
+        __reads: "{{ __plan_heads_after.stdout | from_json }}"
+        __out: "{{ gate1_out }}"
+
+    - name: Compare | Before and after
+      ansible.builtin.command:
+        cmd: "python3 -I {{ __script }} compare {{ gate1_out }}"
+      register: __compare
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Compare | The result
+      ansible.builtin.debug:
+        msg: "{{ (__compare.stdout_lines + __compare.stderr_lines) | list }}"
+
+    # Both results are printed above before the play fails, so one failure never hides the other.
+    - name: Verdict | The chain is intact and nothing moved
+      ansible.builtin.assert:
+        that:
+          - __check.rc == 0
+          - __compare.rc == 0
+        fail_msg: >-
+          The Gate 1 walk did not pass. The chain check exited {{ __check.rc }} (0 is clean, 2 is a failed
+          link, 1 is an unreadable fact). The compare exited {{ __compare.rc }} (0 is the same, 2 is a
+          difference). The lines are printed above and saved in {{ gate1_out }}.
+        success_msg: "The chain checks out and nothing moved. The facts are in {{ gate1_out }}."

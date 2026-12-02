@@ -1,0 +1,28 @@
+---
+apiVersion: config.openshift.io/v1
+kind: ImageDigestMirrorSet
+metadata:
+  annotations:
+    createdAt: Monday, 30-Nov-26 14:35:02 UTC
+    createdBy: oc-mirror v2
+    oc-mirror_version: 4.22.0-202611031655.p2.g7860a5e.assembly.stream.el9-7860a5e
+  name: idms-operator-0
+spec:
+  imageDigestMirrors:
+  - mirrors:
+    - 10.77.0.140:5000/spike-f8s5/compliance
+    source: registry.redhat.io/compliance
+---
+apiVersion: config.openshift.io/v1
+kind: ImageDigestMirrorSet
+metadata:
+  annotations:
+    createdAt: Monday, 30-Nov-26 14:35:02 UTC
+    createdBy: oc-mirror v2
+    oc-mirror_version: 4.22.0-202611031655.p2.g7860a5e.assembly.stream.el9-7860a5e
+  name: idms-generic-0
+spec:
+  imageDigestMirrors:
+  - mirrors:
+    - 10.77.0.140:5000/spike-f8s5/ubi10
+    source: registry.access.redhat.com/ubi10

@@ -1,0 +1,129 @@
+---
+# The ledger's setup checks, shared by acquire_runner_checks.yml (AC4 and S8) and
+# acquire_changed_checks.yml (P1-F2-S8 check 1), so the logic lives once.
+# Input: from the play __api, __project (the acquire project, read through the
+# API), and the inventory's acquire_job_config_vars, acquire_job_secrets and
+# acquire_ledger_branch. Runs on the control node (delegate_to localhost).
+# Asserts: every CI/CD variable (instance, group, project, schedules) is allowed
+# config or an allowed secret that is protected and masked; job-token push is on;
+# acquire_job_secrets is exactly the two names; the ledger branch is protected
+# (push and merge 40, no force push).
+# Sets: __sched_list (the project's schedules) and __vars (the variable reads),
+# which acquire_runner_checks.yml uses after the include.
+# ---- AC4: CI/CD variables an acquire job could see
+- name: AC4 | Pipeline schedules
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+  delegate_to: localhost
+  register: __sched_list
+  failed_when: false
+  no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+- name: "AC4 | Pipeline schedules | answered"
+  ansible.builtin.assert:
+    that: __sched_list.status | default(0) in [200]
+    fail_msg: "AC4 | Pipeline schedules: HTTP {{ __sched_list.status | default('none') }} {{ __sched_list.msg | default('') }}"
+    quiet: true
+
+# Schedule variables reach the schedule's jobs too; the list doesn't show them.
+# no_log on this and the next fetch: GitLab returns masked values to the API.
+- name: AC4 | Each schedule's variables
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ item.id }}"
+  delegate_to: localhost
+  loop: "{{ __sched_list.json }}"
+  loop_control:
+    label: "{{ item.description }}"
+  register: __sched_vars
+  failed_when: false
+  no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+- name: "AC4 | Each schedule's variables | answered"
+  vars:
+    __live: "{{ __sched_vars.results | selectattr('skipped', 'undefined') | list }}"
+    __ok: "{{ __live | selectattr('status', 'defined') | selectattr('status', 'in', [200]) | list }}"
+  ansible.builtin.assert:
+    that: __ok | length == __live | length
+    fail_msg: >-
+      AC4 | Each schedule's variables: HTTP not 200 for
+      {{ __live | map(attribute='item.description') | list | difference(__ok | map(attribute='item.description') | list) }}
+      (statuses {{ __live | map(attribute='status', default='none') | list }})
+    quiet: true
+
+# supply-chain is a top-level group, so it has no parent groups to check
+- name: AC4 | Instance, group and project CI/CD variables
+  ansible.builtin.uri:
+    url: "{{ __api }}/{{ item }}"
+  delegate_to: localhost
+  loop:
+    - admin/ci/variables?per_page=100
+    - groups/{{ __project.json.namespace.id }}/variables?per_page=100
+    - projects/{{ __project.json.id }}/variables?per_page=100
+  register: __vars
+  failed_when: false
+  no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+- name: "AC4 | Instance, group and project CI/CD variables | answered"
+  vars:
+    __live: "{{ __vars.results | selectattr('skipped', 'undefined') | list }}"
+    __ok: "{{ __live | selectattr('status', 'defined') | selectattr('status', 'in', [200]) | list }}"
+  ansible.builtin.assert:
+    that: __ok | length == __live | length
+    fail_msg: >-
+      AC4 | Instance, group and project CI/CD variables: HTTP not 200 for
+      {{ __live | map(attribute='item') | list | difference(__ok | map(attribute='item') | list) }}
+      (statuses {{ __live | map(attribute='status', default='none') | list }})
+    quiet: true
+
+# Schedule variables have no protected or masked flag, so a secret there fails
+- name: AC4 | Every variable is allowed config, or an allowed secret that is protected and masked
+  vars:
+    __all: >-
+      {{ __vars.results | map(attribute='json') | flatten
+         + (__sched_vars.results | map(attribute='json') | map(attribute='variables') | flatten) }}
+    __bad: >-
+      {{ __all | rejectattr('key', 'in', acquire_job_config_vars + acquire_job_secrets) | map(attribute='key') | list
+         + (__all | selectattr('key', 'in', acquire_job_secrets) | rejectattr('protected') | map(attribute='key') | list)
+         + (__all | selectattr('key', 'in', acquire_job_secrets) | rejectattr('masked') | map(attribute='key') | list) }}
+  ansible.builtin.assert:
+    that: __bad | length == 0
+    fail_msg: "not allowed, or not protected and masked: {{ __bad | unique }}"
+    success_msg: >-
+      variables: {{ __all | map(attribute='key') | list }}; secrets allowed when protected and
+      masked: {{ acquire_job_secrets }}
+
+# ---- P1-F2-S8: the ledger's branch and the job token's push
+- name: S8 | Job-token push is on, and acquire_job_secrets is still the two names
+  ansible.builtin.assert:
+    that:
+      - __project.json.ci_push_repository_for_job_token_allowed | default(false) | bool
+      - acquire_job_secrets | sort == ['INTAKE_TOKEN', 'RH_PULL_SECRET_B64']
+      - acquire_job_secrets | length == 2
+    fail_msg: >-
+      ci_push_repository_for_job_token_allowed is
+      {{ __project.json.ci_push_repository_for_job_token_allowed | default('missing') }};
+      acquire_job_secrets is {{ acquire_job_secrets }} (run lab/playbooks/acquire_runner.yml)
+    success_msg: "job-token push is allowed; acquire_job_secrets is {{ acquire_job_secrets }}, no new token"
+
+- name: S8 | The {{ acquire_ledger_branch }} branch protection
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project.json.id }}/protected_branches/{{ acquire_ledger_branch }}"
+  delegate_to: localhost
+  register: __s8_prot
+  failed_when: false
+  no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+- name: "S8 | The {{ acquire_ledger_branch }} branch protection | answered"
+  ansible.builtin.assert:
+    that: __s8_prot.status | default(0) in [200]
+    fail_msg: "S8 | The {{ acquire_ledger_branch }} branch protection: HTTP {{ __s8_prot.status | default('none') }} {{ __s8_prot.msg | default('') }}"
+    quiet: true
+
+- name: S8 | The ledger branch is protected (push and merge Maintainer only, no force push)
+  ansible.builtin.assert:
+    that:
+      - (__s8_prot.json.push_access_levels | map(attribute='access_level') | list) == [40]
+      - (__s8_prot.json.merge_access_levels | map(attribute='access_level') | list) == [40]
+      - not __s8_prot.json.allow_force_push
+    fail_msg: "{{ acquire_ledger_branch }}: {{ __s8_prot.json }}"
+    success_msg: "{{ acquire_ledger_branch }} is protected: push 40, merge 40, no force push"

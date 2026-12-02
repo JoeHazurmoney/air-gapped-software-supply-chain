@@ -1,0 +1,58 @@
+---
+# Is Nexus's last telemetry upload recent? Part of the home-lab-only exception (#33):
+# the proxy exists so these uploads work. Back out: set lab_telemetry_proxy to
+# false, run telemetry_proxy.yml, then nexus.yml (the checks then skip this).
+# In:  __telemetry_msg, the message of the "Baseline Telemetry" entry in
+#      GET status/check, e.g. "Baseline Telemetry status: Active. Last successful upload: never."
+# Out: __telemetry_problem, '' when the last upload is 7 days old or newer,
+#      else a sentence that says why. This file never fails the play; the caller decides.
+# The date format of a real upload isn't known yet. One we can't parse is a
+# problem that shows the raw message, never a silent pass.
+
+- name: Telemetry age | Start with no problem
+  ansible.builtin.set_fact:
+    __telemetry_problem: ""
+
+- name: Telemetry age | Cut the date out of the message
+  ansible.builtin.set_fact:
+    __tel_raw: "{{ (__telemetry_msg | default('') | trim | regex_search('Last successful upload: (.+?)\\.?$', '\\1') or [''])[0] | trim }}"
+
+- name: Telemetry age | The message has no date
+  ansible.builtin.set_fact:
+    __telemetry_problem: "cannot read the upload date: {{ __telemetry_msg | default('') }}"
+  when: __tel_raw == ''
+
+- name: Telemetry age | No upload yet
+  ansible.builtin.set_fact:
+    __telemetry_problem: no successful upload yet (the first can take a day or more)
+  when: __tel_raw | lower == 'never'
+
+- name: Telemetry age | Compare a date with now
+  when: __tel_raw != '' and __tel_raw | lower != 'never'
+  block:
+    # ISO 8601: date, optional time (with T or a space), optional fraction,
+    # optional zone. No zone means UTC. The fraction doesn't matter at 7 days.
+    - name: Telemetry age | Split the date into parts
+      ansible.builtin.set_fact:
+        __tel_parts: "{{ __tel_raw | regex_search('^(\\d{4}-\\d{2}-\\d{2})(?:[T ](\\d{2}:\\d{2}(?::\\d{2})?)(?:\\.\\d+)?)?\\s*(Z|[+-]\\d{2}:?\\d{2})?$', '\\1', '\\2', '\\3') or [] }}"
+
+    - name: Telemetry age | The date is in a form we don't know
+      ansible.builtin.set_fact:
+        __telemetry_problem: "cannot read the upload date: {{ __telemetry_msg }}"
+      when: __tel_parts | length == 0
+
+    - name: Telemetry age | Parse the date and compare it
+      when: __tel_parts | length > 0
+      vars:
+        __tel_time: "{{ __tel_parts[1] | default('00:00:00', true) }}"
+        __tel_iso: "{{ __tel_parts[0] }}T{{ __tel_time if __tel_time | length > 5 else __tel_time ~ ':00' }}{{ __tel_parts[2] | default('Z', true) }}"
+        __tel_parsed: "{{ __tel_iso | to_datetime('%Y-%m-%dT%H:%M:%S%z') }}"
+        # now(utc=true) has no zone here, so bring the date to UTC without one too
+        __tel_utc: "{{ __tel_parsed.replace(tzinfo=none) - __tel_parsed.utcoffset() }}"
+      ansible.builtin.set_fact:
+        __telemetry_problem: "{{ ('last upload ' ~ __tel_raw ~ ', older than 7 days') if (now(utc=true).replace(tzinfo=none) - __tel_utc).total_seconds() > 7 * 86400 else '' }}"
+  rescue:
+    # Right shape but not a real date, such as month 13
+    - name: Telemetry age | The date did not parse
+      ansible.builtin.set_fact:
+        __telemetry_problem: "cannot read the upload date: {{ __telemetry_msg }}"

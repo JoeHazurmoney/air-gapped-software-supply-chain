@@ -1,0 +1,26 @@
+---
+# One read-only GET of a GitLab API URL (e2e_acquire.yml), with its answer checked.
+# The call carries a token, so it is no_log; the assert says what went wrong from the
+# status and message only.
+# Input: __what (a label), __url, __hdr (the headers, default the DMZ's token),
+# __ok (the statuses that are fine, default [200]), __content (true to keep the body as
+# text, for the raw file endpoints).
+# Sets: __got (the uri result: status, json or content, and the response headers such
+# as x_next_page). Runs under --check too, because it only reads.
+- name: "{{ __what }}"
+  ansible.builtin.uri:
+    url: "{{ __url }}"
+    headers: "{{ __hdr | default(__hdr_dmz) }}"
+    return_content: "{{ __content | default(false) | bool }}"
+    status_code: "{{ __ok | default([200]) }}"
+  delegate_to: localhost
+  check_mode: false
+  register: __got
+  failed_when: false
+  no_log: true   # the token is in the headers; a failure would print it
+
+- name: "{{ __what }} | answered"
+  ansible.builtin.assert:
+    that: __got.status | default(0) in (__ok | default([200]))
+    fail_msg: "{{ __what }}: HTTP {{ __got.status | default('none') }} {{ __got.msg | default('') }}"
+    quiet: true

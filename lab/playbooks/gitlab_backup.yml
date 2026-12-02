@@ -1,0 +1,159 @@
+---
+# Backup and restore of a GitLab instance's data: vet-git01 (P1-F1-S3 AC5),
+# dmz-git01 (P1-F2-S0 AC7).
+#
+#   Backup:  lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_backup.yml [--limit <host>]
+#   Restore: lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_backup.yml --limit <host> -e gitlab_restore=<BACKUP>
+#            then lab/run-tools.sh ansible-playbook lab/playbooks/gitlab.yml --limit <host>
+#            (a restore refuses to run on more than one host)
+#
+# A backup is two things, both in {{ gitlab_dir }}/data/backups/ on the GitLab host:
+#   <BACKUP>_gitlab_backup.tar   gitlab-backup create: database, repositories, uploads
+#   <BACKUP>_gitlab-secrets.json the keys that decrypt the database's secrets
+#                                (CI variables, runner tokens, 2FA); gitlab-backup
+#                                leaves it out on purpose, and a restore without it
+#                                loses them
+# gitlab.rb and the TLS key aren't in the backup: gitlab.yml writes them again.
+# A restore needs the same GitLab version as the backup (the pinned image).
+# gitlab-backup prunes its tars after 7 days (backup_keep_time in gitlab.rb);
+# the secrets copies beside them are not pruned. Keeping the backups off
+# the GitLab host (vet-store01 or transfer media) is later work.
+#
+# The same steps by hand, on the GitLab host as root:
+#   podman exec gitlab gitlab-backup create STRATEGY=copy
+#   cp /var/lib/gitlab/config/gitlab-secrets.json /var/lib/gitlab/data/backups/<BACKUP>_gitlab-secrets.json
+#   podman exec gitlab gitlab-ctl stop puma; podman exec gitlab gitlab-ctl stop sidekiq
+#   podman exec gitlab gitlab-backup restore BACKUP=<BACKUP> force=yes
+#   cp /var/lib/gitlab/data/backups/<BACKUP>_gitlab-secrets.json /var/lib/gitlab/config/gitlab-secrets.json
+#   systemctl restart gitlab
+#   podman exec gitlab gitlab-rake gitlab:doctor:secrets
+- name: GitLab backup or restore
+  hosts: gitlab_servers
+  become: true
+  gather_facts: false
+  vars:
+    __backups: "{{ gitlab_dir }}/data/backups"
+    __restore: "{{ gitlab_restore | default('') }}"
+  tasks:
+    - name: A restore names one host
+      ansible.builtin.assert:
+        that: ansible_play_hosts_all | length == 1
+        fail_msg: "Restore one GitLab at a time: add --limit <host> (this run has {{ ansible_play_hosts_all }})"
+        quiet: true
+      when: __restore | length > 0
+      run_once: true
+
+    # ---- Backup
+    - name: Backup
+      when: __restore | length == 0
+      block:
+        - name: gitlab-backup create
+          ansible.builtin.command:
+            argv: [podman, exec, gitlab, gitlab-backup, create, STRATEGY=copy]
+          register: __create
+          changed_when: true
+
+        - name: Backup name
+          ansible.builtin.set_fact:
+            __backup: "{{ __create.stdout | regex_search('Backup (\\S+) is done', '\\1') | first }}"
+
+        - name: Keep gitlab-secrets.json beside it
+          ansible.builtin.copy:
+            src: "{{ gitlab_dir }}/config/gitlab-secrets.json"
+            dest: "{{ __backups }}/{{ __backup }}_gitlab-secrets.json"
+            remote_src: true
+            mode: "0600"
+          diff: false
+
+        - name: List the backup's files
+          ansible.builtin.command:
+            argv: [ls, -l, "{{ __backups }}/{{ __backup }}_gitlab_backup.tar", "{{ __backups }}/{{ __backup }}_gitlab-secrets.json"]
+          register: __files
+          changed_when: false
+
+        - name: Backup done
+          ansible.builtin.debug:
+            msg:
+              - "BACKUP={{ __backup }}"
+              - "{{ __files.stdout_lines }}"
+              - "restore: lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_backup.yml -e gitlab_restore={{ __backup }}"
+
+    # ---- Restore
+    - name: Restore
+      when: __restore | length > 0
+      block:
+        - name: The backup and its secrets file exist
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop:
+            - "{{ __backups }}/{{ __restore }}_gitlab_backup.tar"
+            - "{{ __backups }}/{{ __restore }}_gitlab-secrets.json"
+          register: __have
+          failed_when: not __have.stat.exists
+
+        # Everything that writes to the database stops; the rest stays up for the restore
+        - name: Stop puma and sidekiq
+          ansible.builtin.command:
+            argv: [podman, exec, gitlab, gitlab-ctl, stop, "{{ item }}"]
+          loop: [puma, sidekiq]
+          changed_when: true
+
+        # A failed restore must not leave GitLab half-stopped
+        - name: gitlab-backup restore
+          block:
+            - name: gitlab-backup restore
+              ansible.builtin.command:
+                argv: [podman, exec, gitlab, gitlab-backup, restore, "BACKUP={{ __restore }}", force=yes]
+              register: __restored
+              changed_when: true
+          rescue:
+            - name: Restore failed; start puma and sidekiq again
+              ansible.builtin.command:
+                argv: [podman, exec, gitlab, gitlab-ctl, start]
+              changed_when: true
+
+            - name: Stop here
+              ansible.builtin.fail:
+                msg: "gitlab-backup restore failed: {{ __restored.stderr | default('') | truncate(2000) }}"
+
+        - name: Put back the backup's gitlab-secrets.json
+          ansible.builtin.copy:
+            src: "{{ __backups }}/{{ __restore }}_gitlab-secrets.json"
+            dest: "{{ gitlab_dir }}/config/gitlab-secrets.json"
+            remote_src: true
+            mode: "0600"
+          diff: false
+
+        # A start runs reconfigure with the restored secrets
+        - name: Restart GitLab
+          ansible.builtin.systemd_service:
+            name: gitlab
+            state: restarted
+
+        - name: Wait for GitLab over HTTPS
+          ansible.builtin.uri:
+            url: "{{ gitlab_external_url }}/users/sign_in"
+            ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+          delegate_to: localhost
+          become: false
+          register: __up
+          until: __up.status == 200
+          retries: 60
+          delay: 10
+
+        - name: The restored secrets decrypt the database
+          ansible.builtin.command:
+            argv: [podman, exec, gitlab, gitlab-rake, "gitlab:doctor:secrets"]
+          register: __doctor
+          changed_when: false
+          # One "failures: N" line per model with encrypted columns
+          failed_when: >-
+            __doctor.rc != 0 or 'Done!' not in __doctor.stdout
+            or __doctor.stdout_lines | select('search', 'failures: [1-9]') | list | length > 0
+
+        - name: Restore done
+          ansible.builtin.debug:
+            msg:
+              - "restored {{ __restore }}"
+              - "gitlab:doctor:secrets: {{ __doctor.stdout_lines | select('search', 'failures: 0') | list | length }} models checked, no decryption failures"
+              - "next: lab/run-tools.sh ansible-playbook lab/playbooks/gitlab.yml (re-registers the runner if the backup predates it)"

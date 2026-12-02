@@ -1,0 +1,17 @@
+{
+  "branch": "dmz/9b2f6c1d4e8a",
+  "bundle_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+  "dmz_commit": "9b2f6c1d4e8a7035b1c2d3e4f5a60718293a4b5c",
+  "first_import": false,
+  "handled_at": "2026-11-28T11:20:00Z",
+  "last_imported": null,
+  "mr": {
+    "iid": 3,
+    "url": "https://vet-git01.lab.example/catalog/-/merge_requests/3"
+  },
+  "name": "drop-20261128-57-catalog",
+  "reason": null,
+  "schema": 1,
+  "status": "mr-opened",
+  "superseded_by": null
+}

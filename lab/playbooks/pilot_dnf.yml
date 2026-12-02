@@ -1,0 +1,169 @@
+---
+# Point package-mode hosts at target A's store (P1-F8-S1): the lab CA, each repo's GPG key
+# checked against the catalog's pin, then one repo file with four repos.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/pilot_dnf.yml --limit tgta-pilot01
+#   ... --check --diff     (writes only /var/tmp/p1-f8-s1/, which the play removes)
+# AC2, a wrong key is refused:   -e '{"pilot_key_fingerprint_override": {"epel-10": "<40 hex>"}}'
+# Idempotent: a second run reports changed=0.
+# This play only reads the store. A missing package is fixed in the catalog, never on the pilot.
+- name: Point package-mode hosts at target A's store, with checked keys
+  hosts: package_mode
+  become: true
+  gather_facts: false
+  vars:
+    # Changes the expected fingerprint in the key check only (loop 1). Keyed by product id.
+    pilot_key_fingerprint_override: {}
+    __work: /var/tmp/p1-f8-s1
+  tasks:
+    # The CA goes first: the keys come over HTTPS, so system trust must work before the fetch.
+    - name: Trust the lab CA
+      ansible.builtin.copy:
+        src: "{{ lab_secrets_dir }}/lab-ca.crt"
+        dest: /etc/pki/ca-trust/source/anchors/lab-ca.crt
+        owner: root
+        group: root
+        mode: "0644"
+      register: __anchor
+
+    # A run that stops between the copy and the rebuild leaves the anchor in place but untrusted,
+    # and the next run's copy then reports no change. So also ask the extracted bundle. The test
+    # is a 60-character slice from the middle of the certificate, with line breaks removed, so it
+    # doesn't depend on how the PEM is wrapped.
+    - name: Is the lab CA already in the extracted trust bundle
+      vars:
+        __ca_slice: "{{ (lookup('ansible.builtin.file', lab_secrets_dir ~ '/lab-ca.crt') | regex_replace('-----[A-Z ]+-----|\\s', ''))[200:260] }}"
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - 'tr -d "\n" < /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem | grep -qF -- "$1"'
+          - sh
+          - "{{ __ca_slice }}"
+      register: __ca_trusted
+      changed_when: false
+      failed_when: __ca_trusted.rc not in [0, 1]
+      check_mode: false
+
+    # A task, not a handler: handlers run at the end of the play, after the key fetch needs it.
+    - name: Rebuild the trust store when the anchor changed or is not yet trusted
+      ansible.builtin.command:
+        argv: [update-ca-trust]
+      when: __anchor is changed or __ca_trusted.rc != 0
+
+    - name: Read the bundle and the repo list
+      ansible.builtin.import_tasks: tasks/pilot_repo_list.yml
+
+    - name: Check every key, then import them and write the repo file
+      block:
+        # --check does nothing for get_url and command, so check-key would read empty input.
+        # Everything that touches only the work folder runs for real (check_mode: false) and
+        # says "no change" (changed_when: false), so --check works and a second run is changed=0.
+        - name: Make the work folder
+          ansible.builtin.file:
+            path: "{{ __work }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0700"
+          changed_when: false
+          check_mode: false
+
+        # The anchor above isn't written under --check, so the fetch trusts this copy instead.
+        - name: Put a temporary copy of the lab CA in the work folder
+          ansible.builtin.copy:
+            src: "{{ lab_secrets_dir }}/lab-ca.crt"
+            dest: "{{ __work }}/lab-ca.crt"
+            owner: root
+            group: root
+            mode: "0600"
+          changed_when: false
+          check_mode: false
+
+        # Loop 1: fetch and check all four keys. Nothing is imported until every one passes.
+        - name: Fetch each key from the store
+          ansible.builtin.get_url:
+            url: "{{ item.key_url }}"
+            dest: "{{ __work }}/{{ item.product_id }}.asc"
+            validate_certs: true
+            force: true     # a file left by a failed run must not stand in for the fetch
+            owner: root
+            group: root
+            mode: "0600"
+          # This get_url has no ca_path, so OpenSSL's own variable points the check at the temp CA copy.
+          environment:
+            SSL_CERT_FILE: "{{ __work }}/lab-ca.crt"
+          loop: "{{ __repos }}"
+          loop_control:
+            label: "{{ item.product_id }}"
+          changed_when: false
+          check_mode: false
+
+        # GNUPGHOME in the work folder keeps gpg from writing to root's home.
+        - name: Read each key file with gpg
+          ansible.builtin.command:
+            argv: [gpg, --show-keys, --with-colons, "{{ __work }}/{{ item.product_id }}.asc"]
+          environment:
+            GNUPGHOME: "{{ __work }}"
+          loop: "{{ __repos }}"
+          loop_control:
+            label: "{{ item.product_id }}"
+          register: __gpg
+          changed_when: false
+          check_mode: false
+
+        # On the control node, so the pin check is the same code the unit tests cover.
+        - name: Check each key's fingerprint against the catalog's pin
+          delegate_to: localhost
+          become: false
+          ansible.builtin.command:
+            argv:
+              - python3
+              - -I
+              - "{{ playbook_dir }}/files/pilot_repos.py"
+              - check-key
+              - --expected
+              - "{{ pilot_key_fingerprint_override[item.item.product_id] | default(item.item.fingerprint) }}"
+            stdin: "{{ item.stdout }}"
+          loop: "{{ __gpg.results }}"
+          loop_control:
+            label: "{{ item.item.product_id }}"
+          changed_when: false
+          check_mode: false
+
+        # Loop 2: every key passed, so import them. These writes obey --check.
+        - name: Keep each checked key file
+          ansible.builtin.copy:
+            src: "{{ __work }}/{{ item.product_id }}.asc"
+            remote_src: true
+            dest: "{{ item.keyfile }}"
+            owner: root
+            group: root
+            mode: "0644"
+          loop: "{{ __repos }}"
+          loop_control:
+            label: "{{ item.product_id }}"
+
+        # From the checked temp file, not the kept copy: under --check the kept copy isn't written.
+        - name: Import each key into the rpm database
+          ansible.builtin.rpm_key:
+            key: "{{ __work }}/{{ item.product_id }}.asc"
+            state: present
+          loop: "{{ __repos }}"
+          loop_control:
+            label: "{{ item.product_id }}"
+
+        - name: Write the repo file
+          ansible.builtin.template:
+            src: target-a.repo.j2
+            dest: /etc/yum.repos.d/target-a.repo
+            owner: root
+            group: root
+            mode: "0644"
+      always:
+        # Also on a failed check, so a refused key leaves nothing behind.
+        - name: Remove the work folder
+          ansible.builtin.file:
+            path: "{{ __work }}"
+            state: absent
+          changed_when: false
+          check_mode: false

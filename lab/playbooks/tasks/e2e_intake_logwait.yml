@@ -1,0 +1,37 @@
+---
+# Waits until the gateway's log summary for one drop shows an accepted upload of its
+# SHA256SUMS (e2e_intake_run.yml). The summary is the file intake-log/<drop>.json in Nexus.
+# The intake reads the same fact (sums_logged in seed/intake/bin/verify.py): until it shows,
+# a sealed drop stays "wait-log". Same wait as intake_drop_checks.yml check 12a, but longer:
+# 36 tries, 10 seconds apart.
+# Input: __lw_drop, and from the play __store. Calls Nexus as admin, so every call is no_log.
+- name: "Log wait {{ __lw_drop }} | Poll the summary"
+  ansible.builtin.uri:
+    url: "{{ __store.nexus_url }}/repository/intake-log/{{ __lw_drop }}.json"
+    url_username: admin
+    url_password: "{{ __store.nexus_admin_password }}"
+    force_basic_auth: true
+    headers: {}
+    status_code: [200, 404]
+    return_content: true
+  delegate_to: localhost
+  check_mode: false
+  register: __lw
+  until: >-
+    __lw.status | default(200) not in [200, 404]
+    or (__lw.status == 200 and
+        (__lw.content | from_json).requests | default([])
+        | selectattr('method', 'equalto', 'PUT') | selectattr('path', 'equalto', 'SHA256SUMS')
+        | selectattr('status', 'ge', 200) | selectattr('status', 'lt', 300) | list | length > 0)
+  retries: 36
+  delay: 10
+  failed_when: false
+  no_log: true   # the admin password is in the request; a failure would print it
+
+- name: "Log wait {{ __lw_drop }} | It answered"
+  ansible.builtin.assert:
+    that:
+      - __lw.status | default(0) == 200
+      - (__lw.content | from_json).requests | default([]) | selectattr('method', 'equalto', 'PUT') | selectattr('path', 'equalto', 'SHA256SUMS') | selectattr('status', 'ge', 200) | selectattr('status', 'lt', 300) | list | length > 0
+    fail_msg: "Log wait {{ __lw_drop }}: after the wait, HTTP {{ __lw.status | default('none') }}; the summary does not show an accepted SHA256SUMS upload (tries used: {{ __lw.attempts | default('?') }})"
+    quiet: true

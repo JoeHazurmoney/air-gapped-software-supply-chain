@@ -1,0 +1,113 @@
+---
+# Target A's local store: Nexus CE on tgta-import01 (lab/playbooks/nexus.yml),
+# P1-F7-S1. The settings it shares with the vetting store are in
+# nexus_hosts.yml. Only the `import` account writes. Pilots read.
+
+# Per-store files: a leak of one store's admin password or key doesn't open
+# the other. Generated on first use beside the other lab secrets on the
+# provisioning VM. Back them up with the other lab secrets.
+nexus_admin_password_file: "{{ lab_secrets_dir }}/tgta-nexus-admin-password"
+nexus_secrets_key_file: "{{ lab_secrets_dir }}/tgta-nexus-secrets-key"
+
+# Target A has no DMZ, so no caddy-intake. Pilots read with no login (Call 2).
+nexus_intake_gateway: false
+nexus_anonymous: {enabled: true, roles: [tgt-read]}
+# Nexus's anonymous docker pull also needs this realm (Bearer token login).
+nexus_active_realms_add: [DockerToken]
+
+# The registry is on the usual port, so pilots name 10.77.0.140:5000/<repo>:<tag>.
+nexus_docker_ports:
+  docker-hosted: {nexus: 8082, caddy: 5000}
+
+# docker-hosted: tags such as `stable` move to the newest bundle, so ALLOW.
+# force_basic_auth is off so pilots can pull with no login.
+# raw-hosted: bundle paths are unique, so nothing is replaced (ALLOW_ONCE). Not
+# strict: a repo tree mixes .rpm, .xml.gz and .zst files.
+# No yum-hosted repository: Nexus would rebuild the yum metadata, and the
+# vendor's updateinfo and the bundle's hashes would be lost.
+nexus_repositories:
+  - {name: docker-hosted, format: docker, write_policy: ALLOW,      strict: true,  docker_port: "{{ nexus_docker_ports['docker-hosted'].nexus }}", force_basic_auth: false}
+  - {name: raw-hosted,    format: raw,    write_policy: ALLOW_ONCE, strict: false}
+
+# Privileges are written <format>-<repo>-<action>; nx-repository-view- is added.
+# `delete` lets the import undo a load that failed partway.
+nexus_roles:
+  - id: tgt-import
+    privileges:
+      - raw-raw-hosted-add
+      - raw-raw-hosted-edit
+      - raw-raw-hosted-read
+      - raw-raw-hosted-browse
+      - raw-raw-hosted-delete
+      - docker-docker-hosted-add
+      - docker-docker-hosted-edit
+      - docker-docker-hosted-read
+      - docker-docker-hosted-browse
+      - docker-docker-hosted-delete
+  - id: tgt-read
+    privileges:
+      - raw-raw-hosted-read
+      - raw-raw-hosted-browse
+      - docker-docker-hosted-read
+      - docker-docker-hosted-browse
+
+# The one writer. P1-F7-S2 copies this password to tgta-import01, root-only.
+nexus_users:
+  - {id: import, role: tgt-import, password_file: "{{ lab_secrets_dir }}/tgta-nexus-import-password"}
+
+# Only target A's hosts and the PXE VM (the control node) get past caddy-nexus;
+# any other client gets 403 on 443 and 5000. Whole group, so tgta-pilot01 is
+# covered when it joins. The zone firewall (P1-F0-S4) is a second layer in front of it.
+nexus_allowed_sources: "{{ ([lab_pxe_ip] + (groups['target_a'] | map('extract', hostvars, 'ansible_host') | list)) | unique }}"
+
+# caddy-nexus imports this file for the stable alias (P1-F7-S2 writes it).
+nexus_alias_include: true
+
+# Whether this Nexus sends its telemetry through the lab proxy (#33). On only
+# when both switches are on: target_store_telemetry (this store alone) and the
+# lab-wide lab_telemetry_proxy, read from the PXE VM so this line doesn't refer
+# to itself. The README back-out (the lab-wide switch off) then also takes this
+# Nexus off the proxy. -e lab_telemetry_proxy=false does the same.
+lab_telemetry_proxy: "{{ target_store_telemetry | bool and (hostvars[groups['pxe_servers'][0]].lab_telemetry_proxy | bool) }}"
+
+# ===== The import station (P1-F7-S2, #159) =====
+# lab/playbooks/import_station.yml installs the import-bundle command on tgta-import01.
+# The images, by digest. The closure check runs in the plain base on purpose: any extra package in its
+# image would hide a dependency that a bare target is missing.
+import_tools_image: "{{ bootstrap_ref_base }}/{{ bootstrap_built_images.import_tools.repo }}@{{ bootstrap_built_images.import_tools.digest }}"
+import_base_image: "{{ bootstrap_ref_base }}/{{ bootstrap_images.almalinux.repo }}@{{ bootstrap_images.almalinux.digest }}"
+import_closure_image: "{{ import_base_image }}"
+
+# The host's own address, never loopback: caddy-nexus lets only the lab's allowed sources through.
+import_store_url: "{{ nexus_url }}"
+import_registry: "{{ ansible_host }}:{{ nexus_docker_ports['docker-hosted'].caddy }}"
+
+# State (journals, the closure reply, the old alias) and scratch (the store client's temp files, dnf's cache).
+# Both are root-only.
+import_state_dir: /var/lib/sc-import
+import_scratch_dir: /var/tmp/sc-import-scratch
+# The lab CA, so the station checks caddy-nexus's certificate.
+import_ca_dir: /etc/sc-import/ca
+# The journal tag of the import's result line (journalctl -t sc-import).
+import_log_tag: sc-import
+
+# The podman secret that holds the `import` account's password. It is made from the `import` user's
+# password_file in nexus_users on the PXE VM (tgta-nexus-import-password).
+import_password_secret: tgta-import-password
+
+# The stable-alias file that caddy-nexus imports (nexus.yml makes it) and the unit that serves it.
+import_alias_file: /etc/caddy-nexus/alias.caddy
+import_caddy_unit: caddy-nexus
+# Where the command goes. On a bootc host /usr is read-only, so it goes in /var/usrlocal/sbin.
+# sudo's secure_path leaves that folder out, so operators run it by its full path (F7S2-wrapper-path).
+import_wrapper_path: /var/usrlocal/sbin/import-bundle
+
+# ===== ocp-load (P1-F8-S5, #176) =====
+# Where the second command goes. Same folder as import-bundle, for the same reason: bootc's /usr is read-only.
+ocp_load_wrapper_path: /var/usrlocal/sbin/ocp-load
+# The journal tag of the load's result line (journalctl -t sc-ocp-load). It is not sc-import, so a load
+# is never mistaken for an import.
+ocp_load_log_tag: sc-ocp-load
+# The load container's memory cap in MB. It is the spike's measured peak plus 300, rounded up.
+# tests/test_ocp_vars.py keeps it equal to memory_cap_mb in the spike's FACTS.yaml.
+ocp_load_memory_mb: 1900

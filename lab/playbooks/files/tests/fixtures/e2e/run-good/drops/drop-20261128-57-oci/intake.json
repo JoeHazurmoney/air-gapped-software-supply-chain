@@ -1,0 +1,10 @@
+{
+  "file_count": 10,
+  "handled_at": "2026-11-28T11:17:00Z",
+  "index": "drops/drop-20261128-57-oci/index.json",
+  "name": "drop-20261128-57-oci",
+  "reasons": [],
+  "schema": 1,
+  "status": "loaded",
+  "sums_sha256": "a64d520e051d27c16fc8b48285ef228925b10779197bb7490271296f3025fdc0"
+}

@@ -1,0 +1,67 @@
+---
+# This repo owns the provisioning server's host list. bootc_pxe deletes the
+# per-MAC GRUB file and Kickstart of any host not listed here, so re-running
+# bootc-airgap's lab_site.yml puts its own hosts back and drops these: run
+# lab/playbooks/pxe_hosts.yml again afterwards.
+#
+# Addressing: 10.77.0.120+ for supply-chain hosts; the lab NIC's MAC ends in
+# the IP's last octet in hex (120 = 0x78), the uplink MAC in 01:00:<same>.
+#
+# Install disk: named by its SCSI slot, never by sdX (issue #91). On Hyper-V the
+# kernel can swap sda and sdb between boots, and the Kickstart wipes the disk it
+# names. New-SupplyChainVm.ps1 always puts the OS disk on slot 0 and a data disk
+# on slot 1, so slot 0 is the OS disk on every host. A test install that named
+# slot 1 put the OS there and left slot 0 blank (2026-11-27).
+os_disk_slot0: &os_disk disk/by-path/acpi-MSFT1000:00-scsi-0:0:0:0
+bootc_pxe_hosts:
+  - name: acquire01
+    mac: "02:00:77:00:00:78"
+    profile: server
+    disk: *os_disk
+    ip: 10.77.0.120
+    state: install
+  # DMZ GitLab (P1-F2-S0, plan P.12): lab NIC only, no uplink
+  - name: dmz-git01
+    mac: "02:00:77:00:00:79"
+    profile: server
+    disk: *os_disk
+    ip: 10.77.0.121
+    state: install
+  # Vetting enclave: lab NIC only, no uplink (P1-F0-S1). vet-store01's data disk
+  # sits on slot 1, so a reinstall leaves it alone.
+  - name: vet-git01
+    mac: "02:00:77:00:00:82"
+    profile: server
+    disk: *os_disk
+    ip: 10.77.0.130
+    state: install
+  - name: vet-store01
+    mac: "02:00:77:00:00:83"
+    profile: server
+    disk: *os_disk
+    ip: 10.77.0.131
+    state: install
+  # Target A (P1-F0-S2): lab NIC only, no uplink. The range is .140 to .149.
+  # tgta-import01's data disk is on slot 1.
+  - name: tgta-import01
+    mac: "02:00:77:00:00:8c"
+    profile: server
+    disk: *os_disk
+    ip: 10.77.0.140
+    state: install
+  # Package-mode pilot (P1-F0-S3): a plain AlmaLinux install, not a bootc image.
+  # ks_url makes bootc_pxe skip its own Kickstart and point the installer at ours
+  # (lab/playbooks/package_pilot_media.yml renders it; it is deleted after the install).
+  - name: tgta-pilot01
+    mac: "02:00:77:00:00:8d"
+    profile: server
+    disk: *os_disk
+    ip: 10.77.0.141
+    state: install
+    ks_url: http://{{ lab_pxe_ip }}/bootc/supply-chain/tgta-pilot01.ks
+  - name: tgta-pilot02
+    mac: "02:00:77:00:00:8e"
+    profile: server
+    disk: *os_disk
+    ip: 10.77.0.142
+    state: install

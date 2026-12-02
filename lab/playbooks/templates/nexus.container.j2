@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+# Nexus Community Edition on {{ inventory_hostname }}. The image is the bootstrap copy in the lab registry,
+# pinned by digest (group_vars/all.yml bootstrap_images); Ansible pulls it.
+# No PublishPort: only containers on the nexus network reach it (nexus:8081).
+[Unit]
+Description=Nexus Repository CE
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=nexus
+Image={{ nexus_image }}
+Pull=never
+Network=nexus.network
+Volume={{ nexus_data_dir }}:/nexus-data:Z
+# The secrets key file (#52), read-only; nexus.properties points at it
+Volume={{ nexus_secrets_dir }}:{{ nexus_secrets_mount }}:ro,Z
+# The whole assignment is quoted: Quadlet splits an unquoted value on spaces,
+# so only -Xms2g reached the JVM (the P1-F3-S1 bug).
+# The proxy flags are a home-lab-only exception (#33). Java's built-in client
+# (the telemetry key fetch) ignores Nexus's own proxy setting.
+# Back out: set lab_telemetry_proxy to false, run telemetry_proxy.yml, then nexus.yml.
+Environment="INSTALL4J_ADD_VM_PARAMS=-Xms2g -Xmx2g -XX:MaxDirectMemorySize=1g -Djava.util.prefs.userRoot=/nexus-data/javaprefs{% if lab_telemetry_proxy | bool %} -Dhttps.proxyHost={{ lab_pxe_ip }} -Dhttps.proxyPort={{ telemetry_proxy_port }}{% endif %}"
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

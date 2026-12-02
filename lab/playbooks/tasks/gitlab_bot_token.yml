@@ -1,0 +1,77 @@
+---
+# A project access token, kept on the control node and made again only when
+# GitLab refuses it. Used by intake_job.yml for intake-bot and catalog-import-bot.
+# Input __bt: {project_id, name, scopes, access_level, file}
+# Output: __bot_token_value (the token; never shown, every task has no_log)
+# Runs inside the caller's "API (control node)" block, so the admin token and the
+# lab CA come from its module_defaults. Needs __api from the play.
+- name: Read the stored bot token ({{ __bt.name }})
+  ansible.builtin.slurp:
+    src: "{{ __bt.file }}"
+  register: __token_file
+  failed_when: false
+  no_log: true
+
+- name: Stored bot token ({{ __bt.name }})
+  ansible.builtin.set_fact:
+    __bot_token_value: "{{ (__token_file.content | b64decode | trim) if __token_file.content is defined else '' }}"
+  no_log: true
+
+# 200 = valid. 401 = revoked, expired or unknown.
+- name: Does GitLab accept the bot token ({{ __bt.name }})
+  ansible.builtin.uri:
+    url: "{{ __api }}/personal_access_tokens/self"
+    headers:
+      PRIVATE-TOKEN: "{{ __bot_token_value }}"
+    status_code: [200, 401]
+  register: __token_check
+  when: __bot_token_value | length > 0
+  no_log: true
+
+- name: Make the bot token again ({{ __bt.name }})
+  when: __bot_token_value | length == 0 or __token_check.status != 200
+  block:
+    - name: The tokens on the project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __bt.project_id }}/access_tokens?per_page=100"
+      register: __old_tokens
+      no_log: true
+
+    # So that only one live token of this name exists
+    - name: Revoke the old {{ __bt.name }} tokens
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __bt.project_id }}/access_tokens/{{ item.id }}"
+        method: DELETE
+        status_code: [204]
+      loop: "{{ __old_tokens.json | selectattr('name', 'equalto', __bt.name) | selectattr('active', 'equalto', true) | list }}"
+      loop_control:
+        label: "{{ item.id }}"
+      changed_when: true
+      no_log: true
+
+    # 364 days: exactly 365 can pass GitLab's maximum and give a 400
+    - name: Create the bot token ({{ __bt.name }}, 364 days)
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __bt.project_id }}/access_tokens"
+        method: POST
+        body:
+          name: "{{ __bt.name }}"
+          scopes: "{{ __bt.scopes }}"
+          access_level: "{{ __bt.access_level | int }}"
+          expires_at: "{{ '%Y-%m-%d' | strftime((now(utc=true).timestamp() | int) + 364 * 86400, utc=true) }}"
+        status_code: 201
+      register: __new_token
+      changed_when: true
+      no_log: true
+
+    - name: Keep the bot token on the control node (root only)
+      ansible.builtin.copy:
+        content: "{{ __new_token.json.token }}\n"
+        dest: "{{ __bt.file }}"
+        mode: "0600"
+      no_log: true
+
+    - name: Use the new bot token
+      ansible.builtin.set_fact:
+        __bot_token_value: "{{ __new_token.json.token }}"
+      no_log: true

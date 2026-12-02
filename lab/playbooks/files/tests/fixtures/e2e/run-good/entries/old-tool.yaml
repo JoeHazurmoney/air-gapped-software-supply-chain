@@ -1,0 +1,8 @@
+# fixture entry
+id: old-tool
+ecosystem: raw
+source:
+  url: https://example.com/old-tool-3.tgz
+verification:
+  method: sha256
+  sha256: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

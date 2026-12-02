@@ -1,0 +1,11 @@
+# fixture entry
+id: img
+ecosystem: oci
+source:
+  images:
+  - docker.io/acme/tool:1.0@sha256:1111111111111111111111111111111111111111111111111111111111111111
+  - quay.io/acme/other@sha256:2222222222222222222222222222222222222222222222222222222222222222
+  platforms:
+  - linux/amd64
+verification:
+  method: digest

@@ -1,0 +1,38 @@
+---
+# Reads the ledger file of each drop in __ledger_drops (a dict from eco to drop
+# ID) from the `sent` branch of the acquire project, through the repository
+# files API (acquire_changed_checks.yml).
+# Input: __ledger_drops, and from the play __api, __project. The branch is
+# acquire_ledger_branch.
+# Sets: __ledger, a dict from eco to the parsed sent/<drop>.json. An eco whose
+# drop has no ledger file is not in it.
+- name: "Ledger | Read sent/<drop>.json for each drop"
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project.json.id }}/repository/files/sent%2F{{ item.value }}.json/raw?ref={{ acquire_ledger_branch }}"
+    return_content: true
+    status_code: [200, 404]
+  delegate_to: localhost
+  loop: "{{ __ledger_drops | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}: {{ item.value }}"
+  register: __ledger_got
+  failed_when: false
+  no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+- name: "Ledger | Read sent/<drop>.json for each drop | answered"
+  vars:
+    __live: "{{ __ledger_got.results | selectattr('skipped', 'undefined') | list }}"
+    __ok: "{{ __live | selectattr('status', 'defined') | selectattr('status', 'in', [200, 404]) | list }}"
+  ansible.builtin.assert:
+    that: __ok | length == __live | length
+    fail_msg: >-
+      Ledger | Read sent/<drop>.json for each drop: HTTP not in [200, 404] for
+      {{ __live | map(attribute='item.key') | list | difference(__ok | map(attribute='item.key') | list) }}
+      (statuses {{ __live | map(attribute='status', default='none') | list }})
+    quiet: true
+
+- name: "Ledger | The files that exist, parsed"
+  vars:
+    __found: "{{ __ledger_got.results | selectattr('status', 'equalto', 200) | list }}"
+  ansible.builtin.set_fact:
+    __ledger: "{{ dict(__found | map(attribute='item.key') | zip(__found | map(attribute='content') | map('from_json'))) }}"

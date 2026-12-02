@@ -1,0 +1,28 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+id: gitlab-runner-rpm
+description: "GitLab Runner and its helper images for EL10"
+ecosystem: rpm
+license: MIT
+support_end: 2027-02-18
+owner: supply-chain
+requires: [almalinux-10-baseos, almalinux-10-appstream]
+size_bytes: 586150235
+notes: >-
+  The repo metadata is signed by F6403F6544A38863DAA0B6E03F01618A51312F3F, not the package key.
+  GitLab's docs list this package key as expiring 2026-04-28; the key served today expires
+  2027-02-26. Dependencies come from almalinux-10-baseos and almalinux-10-appstream.
+  support_end: GitLab maintains a monthly release until the third release after it (19.9, due
+  2027-02-18 per endoflife.date).
+source:
+  repo_url: https://packages.gitlab.com/runner/gitlab-runner/el/10/x86_64/
+  major_only_reason: "packages.gitlab.com publishes per major release only (el/10; el/10.3 returns 404). Packages are pinned by exact build and GitLab's package key."
+  packages:
+    # picks: gitlab-runner, with their dependencies from this repo
+    - gitlab-runner-19.6.1-1.x86_64
+    - gitlab-runner-helper-images-19.6.1-1.noarch
+verification:
+  method: gpg
+  gpg_fingerprint: 931DA69CFA3AFEBBC97DAA8C6C57C29C6BA75A4E
+  gpg_key_url: https://packages.gitlab.com/runner/gitlab-runner/gpgkey/runner-gitlab-runner-49F16C5CC3A0F81F.pub.gpg
+  metadata_gpg_fingerprint: F6403F6544A38863DAA0B6E03F01618A51312F3F
+  metadata_gpg_key_url: https://packages.gitlab.com/runner/gitlab-runner/gpgkey

@@ -1,0 +1,8 @@
+# fixture entry
+id: syft
+ecosystem: raw
+source:
+  url: https://github.com/acme/syft/releases/download/v1/syft.tgz
+verification:
+  method: sha256
+  sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

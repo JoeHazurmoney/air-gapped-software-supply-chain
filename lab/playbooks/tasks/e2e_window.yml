@@ -1,0 +1,38 @@
+---
+# Asks files/e2e_state.py whether a phase of __phase_minutes fits the lab's clock
+# (e2e_acquire.yml). The lab has quiet hours, 01:40 to 02:20 UTC, and a phase must not
+# touch them. With __cross_rule it must also not cross 02:00 UTC, which the check
+# playbooks that read the day's runs need. A phase that doesn't fit stops the run and
+# the message names the next start that does.
+# Input: __phase_label (for the messages), __phase_minutes, __cross_rule (optional, false).
+# Sets: __win_text. Read-only, so it also runs under --check.
+- name: "Window | {{ __phase_label }}: the time now"
+  ansible.builtin.command:
+    argv: [date, -u, "+%Y-%m-%dT%H:%M:%SZ"]
+  delegate_to: localhost
+  check_mode: false
+  changed_when: false
+  register: __win_now
+
+- name: "Window | {{ __phase_label }}: does {{ __phase_minutes }} minutes fit"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['python3', '-I', playbook_dir ~ '/files/e2e_state.py', 'window',
+          '--now', __win_now.stdout | trim, '--minutes', __phase_minutes | string]
+         + (['--cross-rule'] if (__cross_rule | default(false) | bool) else []) }}
+  delegate_to: localhost
+  check_mode: false
+  changed_when: false
+  # Exit 1 is "does not fit" and still prints JSON. Exit 2 is bad input, which fails here.
+  failed_when: __win.rc not in [0, 1]
+  register: __win
+
+- name: "Window | {{ __phase_label }}: it fits"
+  ansible.builtin.assert:
+    that: __win.rc == 0
+    fail_msg: "{{ __phase_label }} needs {{ __phase_minutes }} minutes and {{ (__win.stdout | from_json).text }}"
+    quiet: true
+
+- name: "Window | {{ __phase_label }}: what it said"
+  ansible.builtin.set_fact:
+    __win_text: "{{ (__win.stdout | from_json).text }}"

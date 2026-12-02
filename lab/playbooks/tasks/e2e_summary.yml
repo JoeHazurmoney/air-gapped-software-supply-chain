@@ -1,0 +1,81 @@
+---
+# The summary of e2e_acquire.yml: summary.json in the run folder, and one table in the output.
+# It runs in the `always` part of the wrapper, so a run that stopped halfway still says how
+# far it got. Every value has a default for that reason.
+# Input: e2e_phases, e2e_checks, e2e_change_files, e2e_change_title, __stamp, __run_dir, and
+# when they exist: __t_a0 __t_a1 __t_b0 __t_b1 (phase start and end, seconds since 1970),
+# __c_rows (Phase C), __merge_commit, __dmz_mr, __a_import, __a_drops, __a_intake, __a_pipe,
+# __a_join_ok, __b_info.
+# Sets: __s_rows (name, result, minutes) and __s_failed (the number of rows not passed).
+# Rows: result is "passed", "failed" (started and did not pass) or "not run" (asked for, never
+# started). A phase or check that was not asked for has no row.
+# Phase rows A and B count as "passed" once the phase ended: the phase's own asserts are what
+# fail it. The join check is part of Phase A.
+- name: Summary | The rows
+  vars:
+    __s_txt: >-
+      {%- set out = [] -%}
+      {%- set now_ts = (lookup('ansible.builtin.pipe', 'date +%s') | int) -%}
+      {%- for p in [['A', 'Phase A: a catalog change goes through, every join holds', __t_a0 | default(''), __t_a1 | default('')],
+                    ['B', 'Phase B: an incomplete drop is rejected, a re-send loads', __t_b0 | default(''), __t_b1 | default('')]] -%}
+      {%- if p[0] in e2e_phases -%}
+      {%- set mins = (((p[3] | float) - (p[2] | float)) / 60) | round(1) if p[3] != '' else ((((now_ts - (p[2] | float)) / 60) | round(1)) if p[2] != '' else 0) -%}
+      {%- set _ = out.append({'name': p[1], 'result': ('passed' if p[3] != '' else ('failed' if p[2] != '' else 'not run')), 'minutes': mins}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {%- if 'C' in e2e_phases -%}
+      {%- set done = [] -%}
+      {%- for r in (__c_rows | default([])) -%}
+      {%- set _ = done.append(r.name) -%}
+      {%- set _ = out.append({'name': 'Check ' ~ r.name ~ ' (' ~ r.playbook ~ ')', 'result': r.result, 'minutes': r.minutes}) -%}
+      {%- endfor -%}
+      {%- for c in e2e_checks if c.name not in done -%}
+      {%- set _ = out.append({'name': 'Check ' ~ c.name ~ ' (' ~ c.playbook ~ ')', 'result': 'not run', 'minutes': 0}) -%}
+      {%- endfor -%}
+      {%- endif -%}
+      {{ out | to_json }}
+  ansible.builtin.set_fact:
+    __s_rows: "{{ __s_txt | from_json }}"
+
+- name: Summary | How many rows did not pass
+  ansible.builtin.set_fact:
+    __s_failed: "{{ __s_rows | rejectattr('result', 'equalto', 'passed') | list | length }}"
+
+- name: Summary | summary.json
+  vars:
+    __s_doc:
+      stamp: "{{ __stamp | default(none) }}"
+      run_dir: "{{ __run_dir | default(none) }}"
+      change_files: "{{ e2e_change_files | default([]) }}"
+      change_title: "{{ e2e_change_title | default(none) }}"
+      phases: "{{ e2e_phases }}"
+      merge_commit: "{{ __merge_commit | default(none) }}"
+      dmz_mr: "{{ __dmz_mr | default(none) }}"
+      acquire_pipeline_iid: "{{ __a_pipe.iid | default(none) }}"
+      drops: "{{ __a_drops | default({}) }}"
+      intake_status: "{{ __a_intake | default({}) }}"
+      import_record: "{{ __a_import | default({}) }}"
+      join_ok: "{{ __a_join_ok | default(none) }}"
+      phase_b: "{{ __b_info | default(none) }}"
+      checks: "{{ __c_rows | default([]) }}"
+      rows: "{{ __s_rows }}"
+      failed: "{{ __s_failed | int }}"
+  ansible.builtin.copy:
+    content: "{{ __s_doc | to_nice_json }}\n"
+    dest: "{{ __run_dir }}/summary.json"
+    mode: "0644"
+  delegate_to: localhost
+  check_mode: false
+
+- name: Summary | The table
+  vars:
+    __s_lines_txt: >-
+      {%- set out = ['%-66s %-8s %8s' | format('Step', 'Result', 'Minutes'), '-' * 84] -%}
+      {%- for r in __s_rows -%}
+      {%- set _ = out.append('%-66s %-8s %8s' | format(r.name[:66], r.result, r.minutes)) -%}
+      {%- endfor -%}
+      {%- set _ = out.append('-' * 84) -%}
+      {%- set _ = out.append(('run ' ~ (__stamp | default('?')) ~ ', merge commit ' ~ (__merge_commit | default('none'))) ~ ', files in ' ~ (__run_dir | default('?'))) -%}
+      {{ out | to_json }}
+  ansible.builtin.debug:
+    msg: "{{ __s_lines_txt | from_json }}"

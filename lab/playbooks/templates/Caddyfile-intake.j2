@@ -1,0 +1,59 @@
+# {{ ansible_managed }}
+# caddy-intake: the one way the DMZ reaches the vetting store. It forwards a
+# request to Nexus only when ALL of these hold, in this order (route keeps the
+# order explicit):
+#   1. the method is PUT and the raw request URI matches intake_path_regex;
+#      anything else gets 403 here, before the login is even looked at
+#   2. basic_auth passes for dmz-intake (Caddy answers 401 itself otherwise)
+#   3. the body is at most intake_max_body_size (else 413)
+# Then it proxies to Nexus on the nexus network. Nexus's own roles are the
+# second line: dmz-intake can add and edit in intake-raw and nothing else.
+# {http.request.orig_uri} is the URI as received, before any decoding or
+# cleaning, so %2e%2e, %2f, //, ../ and ? can't slip past the pattern.
+# The pattern: one to eight segments under /repository/intake-raw, each of
+# [A-Za-z0-9_-] then up to 119 of [A-Za-z0-9._+~^-], no segment starting with a
+# dot. + ~ ^ are allowed past the first character: the drop's RPM names have them.
+# bin/drop.py (lab/seed/dmz-acquire) uses the same segment pattern: change both together.
+{
+	admin off
+	# The certificate is given; nothing here may reach for ACME or port 80
+	auto_https off
+	# HTTP/1.1 and HTTP/2 only: no HTTP/3, so no Alt-Svc advertised, and less code in reach
+	servers {
+		protocols h1 h2
+	}
+}
+
+:{{ intake_port }} {
+	tls /etc/caddy/tls/caddy-intake.crt /etc/caddy/tls/caddy-intake.key
+
+	log {
+		# Rolled so the log can't fill the disk; 90 days is kept for the intake job
+		output file /var/log/caddy/access.log {
+			roll_size 100MiB
+			roll_keep 10
+			roll_keep_for 2160h
+			# The intake logger reads rolled files as plain text (access-*.log)
+			roll_uncompressed
+		}
+		format json
+	}
+
+	route {
+		@refused not {
+			method PUT
+			expression `{http.request.orig_uri}.matches("{{ intake_path_regex }}")`
+		}
+		respond @refused "Forbidden" 403
+
+		basic_auth {
+			dmz-intake {file./etc/caddy/dmz-intake.hash}
+		}
+
+		request_body {
+			max_size {{ intake_max_body_size }}
+		}
+
+		reverse_proxy nexus:8081
+	}
+}

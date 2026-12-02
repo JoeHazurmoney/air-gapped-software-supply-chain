@@ -1,0 +1,433 @@
+---
+# Proves P1-F2-S6's acceptance criteria on the live lab, after its MRs are merged
+# on dmz-git01 (catalog and acquire), acquire_pull_secret.yml has stored the Red
+# Hat pull secret, and acquire_runner.yml has set the schedules.
+#   1  (AC2) a run with DROP_PUSH=false and one small entry per other ecosystem:
+#      acquire-ocp succeeded and its log has "OK ocp-operators: "
+#   2  (AC4) every image in catalog/sizing/measured.json's ocp-operators record
+#      (the committed dry run, an independent list) is in the job's record
+#      "content", and the record has at least that many items
+#   3  (AC5) the record says oc-mirror, version "4.22.22 (...)"
+#      (AC1) the ISC the job printed has the catalog pinned by digest only,
+#      minVersion and maxVersion 1.5.0, and no platform
+#   4  (AC2) none of the pull secret's token forms (the whole file in base64, each
+#      auth value, each decoded password) is in the job log, any file of the job's
+#      artifact archive, or part-ocp.json. The assert prints counts only.
+#   5  (AC3) DROP_BUDGET_GIB=4, below the archive's 4.91 GiB: acquire-ocp fails
+#      with ERROR OVER_BUDGET
+#   6  (the manual switch) ACQUIRE_OCP=false: acquire-ocp succeeds, says
+#      "OK ocp skipped (ACQUIRE_OCP=false)", and there are no files: an empty
+#      part-ocp.json, or no artifacts at all (since S8 the skip ends the job in before_script)
+#   7  the "acquire (nightly)" schedule does not set ACQUIRE_OCP (P1-F2-S8: the ledger skips
+#      an OpenShift entry already sent, so the nightly run needs no switch)
+# Runs 1, 5 and 6 use the "acquire drop checks" schedule with DROP_PUSH=false, so
+# nothing is uploaded. Runs 1 and 5 really run oc-mirror (about 80 s each, plus
+# the artifact upload); the whole playbook takes about 6 minutes (two mirror runs and a skip run).
+# Don't run it across 02:00 UTC: the nightly schedule would add a pipeline.
+# The drop-checks schedule's variables are cleared at the end, even on failure.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_ocp_checks.yml
+- name: The acquire pipeline meets P1-F2-S6's checks
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    # Job-log noise, stripped before matching (as in acquire_drop_checks.yml)
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    # The smallest active entry of each other ecosystem (catalog/SIZING.md):
+    # almalinux-10-baseos 0.3 MiB, gitlab-runner-image 81.8 MiB, ansible-community-general 2.6 MiB
+    __small:
+      ACQUIRE_ONLY_OCI: gitlab-runner-image
+      ACQUIRE_ONLY_RPM: almalinux-10-baseos
+      ACQUIRE_ONLY_RAW: ansible-community-general
+    __base_vars: "{{ {'DROP_PUSH': 'false'} | combine(__small) }}"
+    __ocp_id: ocp-operators
+    __isc_catalog: "registry.redhat.io/redhat/redhat-operator-index@sha256:3fe5bd1af7d48416025234ad02f549b0e16e68032aa08d6a631cbbb1ee6662c3"
+    # The record and part-ocp.json out of an artifacts zip (argv 1), as JSON
+    __zip_read_py: |
+      import json, sys, zipfile
+      z = zipfile.ZipFile(sys.argv[1])
+      names = z.namelist()
+      rec = "records/ocp/ocp-operators.json"
+      print(json.dumps({"record": json.loads(z.read(rec)) if rec in names else None,
+                        "part": json.loads(z.read("part-ocp.json")) if "part-ocp.json" in names else None,
+                        "names": names}))
+    # Looks for the pull secret in the job log and in every file of the artifact zip. Arguments: the
+    # secret file, the zip, the log file. It builds three needles per registry entry: 32 characters of
+    # the whole file in base64 (what RH_PULL_SECRET_B64 holds), 32 of the auth value, and up to 32 of
+    # the decoded password. It prints counts and file names only, never a needle.
+    __token_scan_py: |
+      import base64, json, sys, zipfile
+      raw = open(sys.argv[1], "rb").read()
+      def piece(b, size, minimum):
+          if len(b) < minimum:
+              return None
+          n = min(size, len(b))
+          start = (len(b) - n) // 2
+          return b[start:start + n]
+      needles = []   # (form, bytes)
+      entries = json.loads(raw)["auths"]
+      outer = piece(base64.b64encode(raw), 32, 32)
+      for v in entries.values():
+          auth = (v.get("auth") or "").encode()
+          try:
+              pw = base64.b64decode(auth + b"=" * (-len(auth) % 4)).partition(b":")[2]
+          except ValueError:   # no password needle; the sanity check then fails, visibly
+              pw = b""
+          for form, n in (("outer", outer), ("auth", piece(auth, 32, 32)), ("password", piece(pw, 32, 16))):
+              if n:
+                  needles.append((form, n))
+      forms = {}
+      def count(data):
+          for form, n in needles:
+              forms[form] = forms.get(form, 0) + data.count(n)
+          return sum(data.count(n) for _, n in needles)
+      log = open(sys.argv[3], "rb").read()
+      log_hits = count(log)
+      z = zipfile.ZipFile(sys.argv[2])
+      per = {n: count(z.read(n)) for n in z.namelist() if not n.endswith("/")}
+      print(json.dumps({"entries": len(entries), "needles": len(needles),
+                        "min_needle": min([len(n) for _, n in needles] or [0]),
+                        "forms": sorted({f for f, _ in needles}), "log_chars": len(log),
+                        "log_hits": log_hits, "files": len(per), "file_hits": sum(per.values()),
+                        "hit_files": sorted(n for n, c in per.items() if c)}))
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: Check summary
+      ansible.builtin.set_fact:
+        __summary: []
+
+    - name: The checks
+      block:
+        - name: The acquire project
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project_path }}"
+          delegate_to: localhost
+          register: __project
+
+        # ---- 7: the nightly schedule leaves OpenShift on (cheap, so first)
+        - name: The schedules
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+          delegate_to: localhost
+          register: __schedules
+
+        - name: Check 7 | The nightly schedule, read itself (it holds no secret)
+          vars:
+            __want: "{{ __schedules.json | selectattr('description', 'equalto', acquire_schedule.description) | list }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __want[0].id }}"
+          delegate_to: localhost
+          register: __nightly
+          when: __want | length == 1
+
+        - name: Check 7 | It does not set ACQUIRE_OCP
+          ansible.builtin.assert:
+            that:
+              - __nightly is not skipped
+              - __nightly.json.variables | default([]) | map(attribute='key') | select('equalto', 'ACQUIRE_OCP') | list | length == 0
+            fail_msg: "the nightly schedule is missing or has variables {{ (__nightly.json | default({})).variables | default('n/a') }}"
+            success_msg: "'{{ acquire_schedule.description }}' does not set ACQUIRE_OCP (variables: {{ __nightly.json.variables | default([]) | map(attribute='key') | list }})"
+
+        - name: Check 7 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 7 OK: the nightly schedule does not set ACQUIRE_OCP'] }}"
+
+        # ---- 1: the main run
+        - name: Check 1 | Run the drop-checks schedule, no upload, one small entry for each other ecosystem
+          vars:
+            __run: "1 (oc-mirror, no upload)"
+            __run_vars: "{{ __base_vars }}"
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Check 1 | acquire-ocp succeeded and its log says OK ocp-operators
+          ansible.builtin.assert:
+            that:
+              - __job['acquire-ocp'] is defined
+              - __job['acquire-ocp'].status == 'success'
+              - "__log['acquire-ocp'] is search('(?m)^OK ocp-operators: ')"
+            fail_msg: "acquire-ocp {{ (__job['acquire-ocp'] | default({})).status | default('not created') }}: {{ __log['acquire-ocp'] | default('') | regex_findall('(?m)^(?:OK|ERROR) [^\\r\\n]*') | join(' | ') | truncate(1500) }}"
+            success_msg: "{{ __log['acquire-ocp'] | regex_search('(?m)^OK ocp-operators: [^\\r\\n]*') }}"
+
+        - name: Check 1 | Keep what checks 2 to 4 need
+          ansible.builtin.set_fact:
+            __main_job: "{{ __job['acquire-ocp'] }}"
+            __main_log: "{{ __log['acquire-ocp'] }}"
+          no_log: true
+
+        - name: Check 1 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 1 OK: acquire-ocp job ' ~ __main_job.id ~ ' passed: ' ~ (__main_log | regex_search('(?m)^OK ocp-operators: [^\\r\\n]*') | truncate(120))] }}"
+
+        # ---- The job's artifact archive, once for checks 2, 3 and 4
+        - name: A scratch directory on the controller
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: .ocp-checks
+          delegate_to: localhost
+          register: __scratch
+          changed_when: false
+
+        - name: The acquire-ocp job's artifacts
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __main_job.id }}/artifacts"
+            dest: "{{ __scratch.path }}/main.zip"
+          delegate_to: localhost
+          changed_when: false
+
+        - name: Its record and part-ocp.json
+          ansible.builtin.command:
+            argv: [python3, -I, -c, "{{ __zip_read_py }}", "{{ __scratch.path }}/main.zip"]
+          delegate_to: localhost
+          register: __main_zip
+          changed_when: false
+          no_log: true
+
+        - name: The record, the part list, and the committed dry-run images
+          ansible.builtin.set_fact:
+            __main_rec: "{{ (__main_zip.stdout | from_json).record }}"
+            __main_part: "{{ (__main_zip.stdout | from_json).part }}"
+            __main_names: "{{ (__main_zip.stdout | from_json).names }}"
+            __measured: >-
+              {{ (lookup('file', playbook_dir ~ '/../../catalog/sizing/measured.json') | from_json)
+                 | selectattr('id', 'equalto', __ocp_id) | first }}
+          no_log: true
+
+        # ---- 2: AC4, the record's content against the committed dry run
+        - name: Check 2 | Every image of the dry run is in the record's content, and nothing is lost
+          vars:
+            __wanted: "{{ __measured.images | map(attribute='ref') | zip(__measured.images | map(attribute='digest')) | map('join', '@') | list }}"
+            __have: "{{ __main_rec.content | selectattr('image', 'defined') | map(attribute='image') | list }}"
+            __missing: "{{ __wanted | difference(__have) }}"
+          ansible.builtin.assert:
+            that:
+              - __main_rec is mapping
+              - __wanted | length > 0
+              - __missing | length == 0
+              - __have | length >= __wanted | length
+            fail_msg: "{{ __missing | length }} of {{ __wanted | length }} dry-run images are not in the record's {{ __have | length }} items; first: {{ __missing | first | default('') }}"
+            success_msg: "all {{ __wanted | length }} dry-run images (measured.json) are among the record's {{ __have | length }} content items"
+
+        - name: Check 2 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 2 OK: the record has all ' ~ (__measured.images | length) ~ ' dry-run images, ' ~ (__main_rec.content | length) ~ ' content items in all'] }}"
+
+        # ---- 3: AC5 (the tool) and AC1 (the ISC)
+        - name: Check 3 | The record names oc-mirror 4.22.22
+          ansible.builtin.assert:
+            that:
+              - __main_rec.tool.name == 'oc-mirror'
+              - __main_rec.tool.version.startswith('4.22.22 (')
+            fail_msg: "tool: {{ __main_rec.tool }}"
+            success_msg: "{{ __main_rec.tool.name }} {{ __main_rec.tool.version }}"
+
+        # #51: the record names each tar with its hash and size, so the drop checks can tie the folder to it
+        - name: Check 3 | The record names its archive files, with their hashes and sizes
+          ansible.builtin.assert:
+            that:
+              - __main_rec.archives is defined
+              - __main_rec.archives | length > 0
+              - __main_rec.archives | map(attribute='name') | select('match', '^mirror_[0-9]+\.tar$') | list | length == __main_rec.archives | length
+              - __main_rec.archives | map(attribute='sha256') | select('match', '^[0-9a-f]{64}$') | list | length == __main_rec.archives | length
+              - __main_rec.archives | map(attribute='size_bytes') | sum == __main_rec.size_bytes
+            fail_msg: "the record's archives: {{ __main_rec.archives | default('absent') }}"
+            success_msg: "{{ __main_rec.archives | length }} archives named; their sizes add up to the record's size_bytes"
+
+        - name: Check 3 | The printed ISC has the pinned catalog, 1.5.0 to 1.5.0, and no platform
+          vars:
+            # The YAML only: after the header line (a CR may end it), cut at the first OK or ERROR line.
+            # The escapes are doubled (backslash-backslash-r) so the Jinja text holds backslash
+            # escapes for the regex engine: a real CR in Jinja text is turned into a newline.
+            __isc_all: "{{ __main_log | regex_replace('(?s)^.*?ImageSetConfiguration for ' ~ __ocp_id ~ ':[ \\t\\r]*\\n', '') }}"
+            __isc: "{{ __isc_all | regex_replace('(?ms)^(OK|ERROR) .*$', '') }}"
+            __mins: "{{ __isc | regex_findall('(?m)^[\\s-]*minVersion:\\s*[\"\\']?([^\"\\'\\s]+)') }}"
+            __maxs: "{{ __isc | regex_findall('(?m)^[\\s-]*maxVersion:\\s*[\"\\']?([^\"\\'\\s]+)') }}"
+          ansible.builtin.assert:
+            that:
+              - __isc | length > 0
+              - __isc is search('(?m)^[\s-]*catalog:\s*' ~ (__isc_catalog | regex_escape) ~ '\s*$')
+              - "'redhat-operator-index:' not in __isc"
+              - "'1.5.0' in __mins"
+              - "'1.5.0' in __maxs"
+              - __isc is not search('(?m)^[\s-]*platform:')
+            fail_msg: "ISC: {{ __isc | truncate(2000) }}"
+            success_msg: "catalog {{ __isc_catalog | truncate(70) }} by digest; minVersion {{ __mins }}, maxVersion {{ __maxs }}; no platform"
+          # The ISC is job-log text: keep it out of Ansible's output
+          no_log: true
+
+        - name: Check 3 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 3 OK: tool ' ~ __main_rec.tool.name ~ ' ' ~ __main_rec.tool.version ~ '; ISC pinned catalog, 1.5.0 to 1.5.0, no platform'] }}"
+
+        # ---- 4: the secret is nowhere in what the job kept. Every task that holds
+        # the token, the log or the artifact files has no_log; only counts are shown.
+        - name: Check 4 | The job's log from the API, saved to a file only the control node's user can read
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __main_job.id }}/trace"
+            dest: "{{ __scratch.path }}/trace.txt"
+            mode: "0600"
+          delegate_to: localhost
+          no_log: true
+
+        - name: Check 4 | Look for every form of the token in the log and in every artifact file
+          ansible.builtin.command:
+            argv: [python3, -I, -c, "{{ __token_scan_py }}", "{{ lab_secrets_dir }}/rh-registry-auth.json",
+                   "{{ __scratch.path }}/main.zip", "{{ __scratch.path }}/trace.txt"]
+          delegate_to: localhost
+          register: __scan_raw
+          changed_when: false
+          no_log: true
+
+        - name: Check 4 | Counts
+          ansible.builtin.set_fact:
+            __scan: "{{ __scan_raw.stdout | from_json }}"
+          no_log: true
+
+        - name: Check 4 | There were needles of all three forms, and a real log and real files to look in
+          ansible.builtin.assert:
+            that:
+              - __scan.entries >= 1
+              - __scan.needles == 3 * __scan.entries
+              - __scan.forms == ['auth', 'outer', 'password']
+              - __scan.min_needle >= 16
+              - __scan.log_chars > 1000
+              - __scan.files >= 2
+              - "'part-ocp.json' in __main_names"
+            quiet: true
+            fail_msg: "the check can't tell: {{ __scan.needles }} needles for {{ __scan.entries }} entries (forms {{ __scan.forms }}, shortest {{ __scan.min_needle }} characters), log {{ __scan.log_chars }} characters, {{ __scan.files }} artifact files"
+
+        - name: Check 4 | No form of the token is in the log or any artifact file
+          ansible.builtin.assert:
+            that:
+              - __scan.log_hits == 0
+              - __scan.file_hits == 0
+            quiet: true
+            fail_msg: "the pull secret's token is in the job: {{ __scan.log_hits }} matches in the log, {{ __scan.file_hits }} in the artifacts (files: {{ __scan.hit_files }})"
+            success_msg: "{{ __scan.needles }} needles: 0 matches in the log ({{ __scan.log_chars }} characters) and 0 in {{ __scan.files }} artifact files"
+
+        - name: Check 4 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 4 OK: ' ~ __scan.needles ~ ' token needles (whole file, auth, password): 0 matches in the log and in ' ~ __scan.files ~ ' artifact files'] }}"
+
+        # ---- 5: AC3, over budget fails the part
+        - name: Check 5 | Run with DROP_BUDGET_GIB=4
+          vars:
+            __run: "5 (budget 4 GiB)"
+            __run_vars: "{{ __base_vars | combine({'DROP_BUDGET_GIB': '4'}) }}"
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Check 5 | acquire-ocp failed with OVER_BUDGET
+          ansible.builtin.assert:
+            that:
+              - __job['acquire-ocp'] is defined
+              - __job['acquire-ocp'].status == 'failed'
+              - __log['acquire-ocp'] is search('(?m)^ERROR OVER_BUDGET')
+              - __pipe.status == 'failed'
+            fail_msg: "acquire-ocp {{ (__job['acquire-ocp'] | default({})).status | default('not created') }}: {{ __log['acquire-ocp'] | default('') | regex_findall('(?m)^(?:OK|ERROR) [^\\r\\n]*') | join(' | ') | truncate(1500) }}"
+            success_msg: "{{ __log['acquire-ocp'] | regex_search('(?m)^ERROR OVER_BUDGET [^\\r\\n]*') }}"
+
+        - name: Check 5 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 5 OK: with a 4 GiB budget acquire-ocp failed with OVER_BUDGET'] }}"
+
+        # ---- 6: option A, ACQUIRE_OCP=false skips OpenShift
+        - name: Check 6 | Run with ACQUIRE_OCP=false
+          vars:
+            __run: "6 (OpenShift skipped)"
+            __run_vars: "{{ __base_vars | combine({'ACQUIRE_OCP': 'false'}) }}"
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        # Since P1-F2-S8 the skip is an `exit 0` in before_script, which ends the
+        # whole job: no part-ocp.json, so no artifacts (404). An older job that
+        # ran on would keep an empty part-ocp.json. Either way, no files.
+        # no_log: the call carries the GitLab admin token in its header.
+        - name: Check 6 | The skipped job's artifacts
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __job['acquire-ocp'].id }}/artifacts"
+            dest: "{{ __scratch.path }}/skipped.zip"
+            status_code: [200, 404]
+          delegate_to: localhost
+          register: __skip_art
+          failed_when: false
+          no_log: true
+          changed_when: false
+
+        - name: Check 6 | The skipped job's artifacts | answered
+          ansible.builtin.assert:
+            that: __skip_art.status | default(0) in [200, 404]
+            fail_msg: "job {{ __job['acquire-ocp'].id }} artifacts: HTTP {{ __skip_art.status | default('none') }} {{ __skip_art.msg | default('') }}"
+            quiet: true
+
+        - name: Check 6 | Its part-ocp.json
+          when: __skip_art.status == 200
+          ansible.builtin.command:
+            argv: [python3, -I, -c, "{{ __zip_read_py }}", "{{ __scratch.path }}/skipped.zip"]
+          delegate_to: localhost
+          register: __skip_zip
+          changed_when: false
+
+        - name: Check 6 | acquire-ocp succeeded, said it skipped, and listed no files
+          vars:
+            __sk: "{{ (__skip_zip.stdout | from_json) if __skip_art.status == 200 else {'part': {'files': []}, 'record': none} }}"
+          ansible.builtin.assert:
+            that:
+              - __job['acquire-ocp'].status == 'success'
+              - __log['acquire-ocp'] is search('(?m)^OK ocp skipped \(ACQUIRE_OCP=false\)')
+              - __sk.part is mapping
+              - __sk.part.files | length == 0
+              - __sk.record is none
+            fail_msg: "acquire-ocp {{ __job['acquire-ocp'].status }}; part: {{ __sk.part }}; log: {{ __log['acquire-ocp'] | default('') | regex_findall('(?m)^(?:OK|ERROR) [^\\r\\n]*') | join(' | ') | truncate(1500) }}"
+            success_msg: >-
+              {{ __log['acquire-ocp'] | regex_search('(?m)^OK ocp skipped [^\r\n]*') }};
+              {{ 'part-ocp.json lists no files' if __skip_art.status == 200 else 'the job ended in before_script, with no artifacts' }}
+
+        - name: Check 6 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 6 OK: ACQUIRE_OCP=false gave OK ocp skipped and no files (' ~ ('an empty part' if __skip_art.status == 200 else 'no artifacts') ~ ')'] }}"
+
+      always:
+        - name: Summary, one line per check
+          ansible.builtin.debug:
+            msg: "{{ __summary }}"
+
+        - name: Remove the scratch directory
+          ansible.builtin.file:
+            path: "{{ __scratch.path }}"
+            state: absent
+          delegate_to: localhost
+          changed_when: false
+          when: __scratch is defined and __scratch.path is defined
+
+        # The drop-check schedule keeps no variables between runs
+        - name: Clear the drop-checks schedule's variables
+          when: __project is defined and __project.json is defined
+          delegate_to: localhost
+          block:
+            - name: The schedules now
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+              register: __schedules
+
+            - name: Set none
+              vars:
+                __sch: "{{ acquire_drop_check_schedule | combine({'variables': {}}) }}"
+              ansible.builtin.include_tasks: tasks/acquire_schedule.yml
+
+            - name: Read it back
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id }}"
+              register: __cleared
+
+            - name: It has no variables
+              ansible.builtin.assert:
+                that: __cleared.json.variables | default([]) | length == 0
+                success_msg: "'{{ acquire_drop_check_schedule.description }}' has no variables"

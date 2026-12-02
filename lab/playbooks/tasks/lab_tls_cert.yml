@@ -1,0 +1,90 @@
+---
+# A TLS key and a lab-CA certificate for this host, shared by the lab
+# playbooks (nexus.yml: caddy-nexus, later caddy-intake).
+# Input: __tls = {dir, name, owner, notify}
+#   dir     directory for the files (created, 0700)
+#   name    file stem: <dir>/<name>.key (0600) and <dir>/<name>.crt (0644)
+#   owner   owner (user and group) of the directory and files
+#   notify  name of the handler to notify when the certificate changes
+# The key is made on the host and never leaves it; the lab CA signs the CSR on
+# the control node (the host has no python3-cryptography). The certificate is
+# for the host's ansible_host (CN and IP SAN) and inventory name (DNS SAN), and
+# is re-issued when the key or names change or it is within 30 days of expiry.
+- name: "TLS {{ __tls.name }} | directory"
+  ansible.builtin.file:
+    path: "{{ __tls.dir }}"
+    state: directory
+    owner: "{{ __tls.owner }}"
+    group: "{{ __tls.owner }}"
+    mode: "0700"
+
+- name: "TLS {{ __tls.name }} | key (EC P-384)"
+  ansible.builtin.command:
+    argv: [openssl, genpkey, -algorithm, EC, -pkeyopt, "ec_paramgen_curve:P-384", -out, "{{ __tls.dir }}/{{ __tls.name }}.key"]
+    creates: "{{ __tls.dir }}/{{ __tls.name }}.key"
+
+- name: "TLS {{ __tls.name }} | key is private"
+  ansible.builtin.file:
+    path: "{{ __tls.dir }}/{{ __tls.name }}.key"
+    owner: "{{ __tls.owner }}"
+    group: "{{ __tls.owner }}"
+    mode: "0600"
+
+- name: "TLS {{ __tls.name }} | CSR for {{ ansible_host }}"
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -new
+      - -key
+      - "{{ __tls.dir }}/{{ __tls.name }}.key"
+      - -subj
+      - /CN={{ ansible_host }}
+      - -addext
+      - subjectAltName=IP:{{ ansible_host }},DNS:{{ inventory_hostname }}
+      - -addext
+      - extendedKeyUsage=serverAuth
+  register: __tls_csr
+  changed_when: false
+
+- name: "TLS {{ __tls.name }} | read the current certificate"
+  ansible.builtin.slurp:
+    src: "{{ __tls.dir }}/{{ __tls.name }}.crt"
+  register: __tls_now
+  failed_when: false
+
+# x509_certificate_pipe ignores validity dates by default, so expiry is
+# checked here: within 30 days, the current certificate isn't passed in
+- name: "TLS {{ __tls.name }} | is the current certificate valid for another 30 days"
+  community.crypto.x509_certificate_info:
+    content: "{{ __tls_now.content | b64decode }}"
+    valid_at:
+      renew: "+30d"
+  delegate_to: localhost
+  become: false
+  register: __tls_info
+  when: __tls_now.content is defined
+
+- name: "TLS {{ __tls.name }} | certificate signed by the lab CA"
+  community.crypto.x509_certificate_pipe:
+    content: >-
+      {{ (__tls_now.content | b64decode)
+         if (__tls_now.content is defined and __tls_info.valid_at.renew) else omit }}
+    csr_content: "{{ __tls_csr.stdout }}"
+    provider: ownca
+    ownca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+    ownca_privatekey_path: "{{ lab_secrets_dir }}/lab-ca.key"
+    ownca_not_before: "-2d"   # Hyper-V guest clocks
+    ownca_not_after: "+825d"
+  delegate_to: localhost
+  become: false
+  register: __tls_cert
+
+- name: "TLS {{ __tls.name }} | install the certificate"
+  ansible.builtin.copy:
+    content: "{{ __tls_cert.certificate }}"
+    dest: "{{ __tls.dir }}/{{ __tls.name }}.crt"
+    owner: "{{ __tls.owner }}"
+    group: "{{ __tls.owner }}"
+    mode: "0644"
+  notify: "{{ __tls.notify }}"

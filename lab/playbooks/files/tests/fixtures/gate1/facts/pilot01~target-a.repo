@@ -1,0 +1,12 @@
+[target-a-almalinux-10-baseos]
+baseurl=https://10.77.0.140/repository/raw-hosted/repos/current/almalinux-10-baseos/
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-target-a-almalinux-10-baseos
+[target-a-almalinux-10-appstream]
+baseurl=https://10.77.0.140/repository/raw-hosted/repos/current/almalinux-10-appstream/
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-target-a-almalinux-10-appstream
+[target-a-epel-10]
+baseurl=https://10.77.0.140/repository/raw-hosted/repos/current/epel-10/
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-target-a-epel-10
+[target-a-gitlab-runner-rpm]
+baseurl=https://10.77.0.140/repository/raw-hosted/repos/current/gitlab-runner-rpm/
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-target-a-gitlab-runner-rpm

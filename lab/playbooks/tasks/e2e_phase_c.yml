@@ -1,0 +1,29 @@
+---
+# Phase C of e2e_acquire.yml: each earlier story's check playbook, one after another.
+# A check that fails is recorded and the next one still runs, so one run shows every result.
+# A check that can't start (the clock, below) stops the run instead: the later ones would
+# meet the same clock. The summary in tasks/e2e_summary.yml is written either way.
+# Input: e2e_checks (a list of {name, playbook, args, minutes, cross_rule, after_upload_minutes}),
+# __run_dir, and __a_done_at and __b_done_at when those phases ran in this run.
+# Sets: __c_rows, a list of {name, playbook, result, rc, minutes, log, tail}. Result is
+# "passed" (exit 0) or "failed".
+# Without Phase A or B in this run, nobody knows when the last upload ended, so a check that
+# waits for it (after_upload_minutes) does not wait. Run it on its own, one hour after.
+- name: Phase C | Start with no rows, and a folder for the logs
+  ansible.builtin.set_fact:
+    __c_rows: []
+
+- name: Phase C | The folder for the logs
+  ansible.builtin.file:
+    path: "{{ __run_dir }}/checks"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  check_mode: false
+
+- name: Phase C | Each check
+  ansible.builtin.include_tasks: e2e_check_one.yml
+  loop: "{{ e2e_checks }}"
+  loop_control:
+    loop_var: __chk
+    label: "{{ __chk.name }}"

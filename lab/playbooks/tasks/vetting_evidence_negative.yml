@@ -1,0 +1,350 @@
+---
+# One test drop with tampered evidence, for vetting_checks.yml's `negative-evidence` tag.
+# It copies a real drop's own files, changes one piece of evidence, puts the new drop in
+# quarantine-raw, vets it, and checks the verdict. The product bytes are reused, not put again.
+# Input: __ev_kind (rpm or oci), __ev_mode (swapped-key or bad-index), __ev_source (the real drop),
+# __ev_drop (the new drop), __ev_key (swapped-key: the public key file), and from the play:
+# __api, __ledger_path, __nexus, __store, __evtmp, __evhelper, __project, __ansi_re, __stamp_re.
+# Every uri here carries a token or the Nexus password, so each has no_log: true. The assert that
+# follows says only status and msg, as the rest of the playbook does.
+- name: "Evidence {{ __ev_kind }} | Where this drop is built"
+  ansible.builtin.set_fact:
+    __ev_dir: "{{ __evtmp.path }}/{{ __ev_kind }}"
+
+- name: "Evidence {{ __ev_kind }} | The source drop's verdict, from the {{ vetting_records_branch }} branch"
+  no_log: true
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ __ev_source }}.json/raw?ref={{ vetting_records_branch }}"
+    return_content: true
+  register: __ev_sv
+  failed_when: false
+
+- name: "Evidence {{ __ev_kind }} | The source verdict was read"
+  ansible.builtin.assert:
+    that: __ev_sv.status | default(-1) == 200
+    fail_msg: "verdict file of {{ __ev_source }}: HTTP {{ __ev_sv.status | default(-1) }} {{ __ev_sv.msg | default('') }} (vet that drop first)"
+    quiet: true
+
+- name: "Evidence {{ __ev_kind }} | Folders, and the source verdict as a file"
+  block:
+    - name: "Evidence {{ __ev_kind }} | Folders"
+      ansible.builtin.file:
+        path: "{{ __ev_dir }}/src"
+        state: directory
+        mode: "0700"
+
+    - name: "Evidence {{ __ev_kind }} | The source verdict, saved for the helper"
+      ansible.builtin.copy:
+        content: "{{ __ev_sv.content | string }}"
+        dest: "{{ __ev_dir }}/source-verdict.json"
+        mode: "0600"
+
+- name: "Evidence {{ __ev_kind }} | The source drop's SHA256SUMS and index.json, as Nexus admin"
+  ansible.builtin.uri:
+    url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ __ev_source }}/{{ item }}"
+    dest: "{{ __ev_dir }}/src/{{ item }}"
+    status_code: [200]
+    url_username: admin
+    url_password: "{{ __store.nexus_admin_password }}"
+    force_basic_auth: true
+    headers: {}
+  loop: [SHA256SUMS, index.json]
+  register: __ev_top
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: "Evidence {{ __ev_kind }} | Both were read"
+  ansible.builtin.assert:
+    that: __ev_top.results | map(attribute='status', default=-1) | unique | list == [200]
+    fail_msg: "reading drops/{{ __ev_source }}/: statuses {{ __ev_top.results | map(attribute='status', default=-1) | list }}, msgs {{ __ev_top.results | map(attribute='msg', default='') | list }}"
+    quiet: true
+
+# The records and evidence files are the ones to copy. Paths come from the DMZ's drop, so check
+# their shape before they name a file here. A drop of an EPEL size is too big for this check.
+- name: "Evidence {{ __ev_kind }} | The records and evidence files SHA256SUMS lists"
+  ansible.builtin.set_fact:
+    __ev_want: >-
+      {{ lookup('ansible.builtin.file', __ev_dir ~ '/src/SHA256SUMS').splitlines()
+         | map('regex_replace', '^[0-9a-f]{64}  ', '')
+         | select('match', '^(records|evidence)/') | list }}
+
+- name: "Evidence {{ __ev_kind }} | Those paths are plain and there are not too many"
+  ansible.builtin.assert:
+    that:
+      - __ev_want | length > 0
+      - __ev_want | length <= 400
+      - __ev_want | reject('match', '^(records|evidence)/[A-Za-z0-9._+~^-]+(/[A-Za-z0-9._+~^-]+)*$') | list | length == 0
+      - __ev_want | select('search', '(^|/)[.]{1,2}(/|$)') | list | length == 0
+    fail_msg: "{{ __ev_source }} lists {{ __ev_want | length }} record and evidence files (1 to 400 wanted, plain names only). Use a smaller drop."
+    quiet: true
+
+- name: "Evidence {{ __ev_kind }} | Folders for them"
+  ansible.builtin.file:
+    path: "{{ __ev_dir }}/src/{{ item }}"
+    state: directory
+    mode: "0700"
+  loop: "{{ __ev_want | map('dirname') | unique | list }}"
+
+- name: "Evidence {{ __ev_kind }} | Copy them from quarantine-raw as Nexus admin"
+  ansible.builtin.uri:
+    url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ __ev_source }}/{{ item }}"
+    dest: "{{ __ev_dir }}/src/{{ item }}"
+    status_code: [200]
+    url_username: admin
+    url_password: "{{ __store.nexus_admin_password }}"
+    force_basic_auth: true
+    headers: {}
+  loop: "{{ __ev_want }}"
+  register: __ev_got
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: "Evidence {{ __ev_kind }} | All were read"
+  ansible.builtin.assert:
+    that: __ev_got.results | map(attribute='status', default=-1) | unique | list == [200]
+    fail_msg: "reading drops/{{ __ev_source }}/ files: statuses {{ __ev_got.results | map(attribute='status', default=-1) | unique | list }}, msgs {{ __ev_got.results | map(attribute='msg', default='') | unique | list }}"
+    quiet: true
+
+- name: "Evidence {{ __ev_kind }} | Build the drop {{ __ev_drop }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['python3', '-I', __evhelper, __ev_dir ~ '/src', __ev_dir ~ '/out', __ev_drop, __ev_mode]
+         + ([__ev_key] if __ev_mode == 'swapped-key' else []) }}
+  register: __ev_built
+  changed_when: false
+
+- name: "Evidence {{ __ev_kind }} | What the helper made, and what vetting must say"
+  ansible.builtin.set_fact:
+    __ev_info: "{{ __ev_built.stdout | from_json }}"
+
+- name: "Evidence {{ __ev_kind }} | What vetting must say, from the source verdict"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['python3', '-I', __evhelper, 'expect', __ev_dir ~ '/source-verdict.json', __ev_kind]
+         + __ev_info.tampered_items }}
+  register: __ev_expect
+  changed_when: false
+
+- name: "Evidence {{ __ev_kind }} | Remember it"
+  ansible.builtin.set_fact:
+    __ev_exp: "{{ __ev_expect.stdout | from_json }}"
+
+# Every file is new under a new drop name, so a HEAD finds none of them. It is still done, as in
+# `negative`, so that a name that somehow exists is never overwritten.
+- name: "Evidence {{ __ev_kind }} | Which files are already in quarantine-raw"
+  ansible.builtin.uri:
+    url: "{{ __nexus }}/repository/quarantine-raw/{{ item | regex_replace('^q/', '') }}"
+    method: HEAD
+    status_code: [200, 404]
+    url_username: admin
+    url_password: "{{ __store.nexus_admin_password }}"
+    force_basic_auth: true
+    headers: {}
+  loop: "{{ __ev_info.put }}"
+  register: __ev_heads
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: "Evidence {{ __ev_kind }} | They were asked about"
+  ansible.builtin.assert:
+    that: __ev_heads.results | map(attribute='status', default=-1) | reject('in', [200, 404]) | list | length == 0
+    fail_msg: "HEAD in quarantine-raw: statuses {{ __ev_heads.results | map(attribute='status', default=-1) | unique | list }}, msgs {{ __ev_heads.results | map(attribute='msg', default='') | unique | list }}"
+    quiet: true
+
+- name: "Evidence {{ __ev_kind }} | Put the missing files in quarantine-raw as Nexus admin"
+  ansible.builtin.uri:
+    url: "{{ __nexus }}/repository/quarantine-raw/{{ item.item | regex_replace('^q/', '') }}"
+    method: PUT
+    src: "{{ __ev_dir }}/out/{{ item.item }}"
+    status_code: [200, 201, 204]
+    body_format: raw
+    url_username: admin
+    url_password: "{{ __store.nexus_admin_password }}"
+    force_basic_auth: true
+    headers:
+      Content-Type: application/octet-stream
+  loop: "{{ __ev_heads.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.status == 404
+  register: __ev_puts
+  failed_when: false
+  changed_when: true
+  no_log: true
+
+- name: "Evidence {{ __ev_kind }} | They were put"
+  ansible.builtin.assert:
+    that: __ev_puts.results | rejectattr('skipped', 'defined') | map(attribute='status', default=-1) | reject('in', [200, 201, 204]) | list | length == 0
+    fail_msg: "PUT to quarantine-raw: statuses {{ __ev_puts.results | rejectattr('skipped', 'defined') | map(attribute='status', default=-1) | unique | list }}, msgs {{ __ev_puts.results | rejectattr('skipped', 'defined') | map(attribute='msg', default='') | unique | list }}"
+    quiet: true
+
+- name: "Evidence {{ __ev_kind }} | Commit the ledger record to bundles {{ intake_ledger_branch }} as root"
+  no_log: true
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __ledger_path }}/repository/commits"
+    method: POST
+    body:
+      branch: "{{ intake_ledger_branch }}"
+      commit_message: "vetting_checks.yml: test drop {{ __ev_drop }} (loaded, made by hand, {{ __ev_mode }})"
+      actions:
+        - action: create
+          file_path: "drops/{{ __ev_drop }}.json"
+          content: "{{ lookup('ansible.builtin.file', __ev_dir ~ '/out/ledger/drops/' ~ __ev_drop ~ '.json') }}"
+    status_code: [201]
+  register: __ev_commit
+  failed_when: false
+  changed_when: __ev_commit.status | default(0) == 201
+
+- name: "Evidence {{ __ev_kind }} | The ledger record was committed"
+  ansible.builtin.assert:
+    that: __ev_commit.status | default(-1) == 201
+    fail_msg: "commit to bundles {{ intake_ledger_branch }}: HTTP {{ __ev_commit.status | default(-1) }} {{ __ev_commit.msg | default('') }}"
+    quiet: true
+
+- name: "Evidence {{ __ev_kind }} | Run the schedule with VET_AGAIN={{ __ev_drop }}"
+  vars:
+    __run: "negative-evidence-{{ __ev_kind }}"
+    __run_vars: {VET_AGAIN: "{{ __ev_drop }}"}
+    acquire_drop_check_schedule: {description: vet-drops, cron: "{{ vetting_schedule_cron }}", active: false}
+  ansible.builtin.include_tasks: acquire_drop_run.yml
+
+- name: "Evidence {{ __ev_kind }} | The run checked that drop and only that one"
+  vars:
+    __lines: "{{ __log['vet-drops'] | default('') }}"
+    __ok: "^OK {{ __ev_drop }} vetted {{ __ev_exp.counts['passed'] }} passed, {{ __ev_exp.counts['rejected'] }} rejected, {{ __ev_exp.counts['not-checkable'] }} not-checkable$"
+  ansible.builtin.assert:
+    that:
+      - __pipe.status == 'success'
+      - (__lines | regex_findall('(?m)' ~ __ok)) | length == 1
+      - (__lines | regex_findall('(?m)^SUMMARY 1 drops vetted, 0 failed$')) | length == 1
+      - (__lines | regex_findall('(?m)^ERROR ')) | length == 0
+    fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }} (wanted {{ __ok }}): {{ __lines | regex_findall('(?m)^(?:OK|ERROR|SUMMARY) .*$') | to_json }}"
+    success_msg: "pipeline {{ __pipe.id }}: {{ __ev_drop }} vetted, {{ __ev_exp.counts['passed'] }} passed, {{ __ev_exp.counts['rejected'] }} rejected, {{ __ev_exp.counts['not-checkable'] }} not-checkable"
+
+- name: "Evidence {{ __ev_kind }} | The verdict file"
+  no_log: true
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ __ev_drop }}.json/raw?ref={{ vetting_records_branch }}"
+    return_content: true
+  register: __ev_nv
+  failed_when: false
+
+- name: "Evidence {{ __ev_kind }} | The verdict file was read"
+  ansible.builtin.assert:
+    that: __ev_nv.status | default(-1) == 200
+    fail_msg: "verdict file of {{ __ev_drop }}: HTTP {{ __ev_nv.status | default(-1) }} {{ __ev_nv.msg | default('') }}"
+    quiet: true
+
+# Each item as one line: path, verdict, code, then the names and codes of its failed checks.
+# The helper wrote the lines it must be (from the source verdict); this builds them from the
+# real verdict. The drop check is passed, so the map is consistent and only the evidence is not.
+- name: "Evidence {{ __ev_kind }} | The drop check passed, and every item is as expected"
+  vars:
+    __v: "{{ __ev_nv.content | from_json }}"
+    __actual: >-
+      {%- set ns = namespace(l=[]) -%}
+      {%- for i in __v['items'] -%}
+      {%- set bad = i['checks'] | selectattr('result', 'equalto', 'failed') | list -%}
+      {%- set ns.l = ns.l + [i['path'] ~ ' ' ~ i['verdict'] ~ ' ' ~ (i['code'] or '-') ~ ' '
+          ~ ((bad | map(attribute='name') | join(',')) or '-') ~ ' ' ~ ((bad | map(attribute='code') | join(',')) or '-')] -%}
+      {%- endfor -%}
+      {{ ns.l | join('\n') }}
+    __want: >-
+      {{ __ev_exp.lines | join('\n') }}
+  ansible.builtin.assert:
+    that:
+      - __v.drop == __ev_drop
+      - __v.drop_check.result == 'passed'
+      - __v.summary['passed'] == __ev_exp.counts['passed']
+      - __v.summary['rejected'] == __ev_exp.counts['rejected']
+      - __v.summary['not-checkable'] == __ev_exp.counts['not-checkable']
+      - __actual == __want
+    fail_msg: "verdict of {{ __ev_drop }}: drop_check {{ __v.drop_check }}. Items:\n{{ __actual }}\nWanted:\n{{ __want }}"
+    success_msg: "{{ __ev_drop }}: drop check passed; {{ __ev_exp.affected | length }} item(s) rejected for the {{ __ev_mode }}"
+
+- name: "Evidence {{ __ev_kind }} | The failed check says why (the key's fingerprint, or the index's hash)"
+  vars:
+    __v: "{{ __ev_nv.content | from_json }}"
+    __fail: >-
+      {%- set ns = namespace(d=[]) -%}
+      {%- for i in __v['items'] if i['path'] in __ev_exp.affected -%}
+      {%- for c in i['checks'] if c['result'] == 'failed' -%}
+      {%- set ns.d = ns.d + [c['detail']] -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ ns.d | join('\n') }}
+  ansible.builtin.assert:
+    that:
+      - __fail | length > 0
+      - __ev_mode != 'swapped-key' or (__fail.splitlines() | reject('search', __ev_info.key_fingerprint) | list | length == 0)
+      - __ev_mode != 'bad-index' or (__fail.splitlines() | reject('search', 'sha256:' ~ __ev_info.tampered[0].sha256) | list | length == 0)
+    fail_msg: "failed-check detail: {{ __fail }} (wanted {{ __ev_info.key_fingerprint | default('') }} {{ __ev_info.tampered[0].sha256 }})"
+    quiet: true
+
+# The tampered files stay in quarantine, under the new drop. The job cannot delete them.
+- name: "Evidence {{ __ev_kind }} | The tampered evidence is still in quarantine-raw (admin HEAD)"
+  ansible.builtin.uri:
+    url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ __ev_drop }}/{{ item.path }}"
+    method: HEAD
+    status_code: [200]
+    url_username: admin
+    url_password: "{{ __store.nexus_admin_password }}"
+    force_basic_auth: true
+    headers: {}
+  loop: "{{ __ev_info.tampered }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: __ev_tamper
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: "Evidence {{ __ev_kind }} | They are there"
+  ansible.builtin.assert:
+    that: __ev_tamper.results | map(attribute='status', default=-1) | unique | list == [200]
+    fail_msg: "HEAD of the tampered evidence: statuses {{ __ev_tamper.results | map(attribute='status', default=-1) | list }}, msgs {{ __ev_tamper.results | map(attribute='msg', default='') | list }}"
+    quiet: true
+
+# uri takes the lab CA from the play's module defaults (get_url has no ca_path).
+- name: "Evidence {{ __ev_kind }} | Fetch them back"
+  ansible.builtin.uri:
+    url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ __ev_drop }}/{{ item.path }}"
+    dest: "{{ __ev_dir }}/back-{{ idx }}"
+    status_code: [200]
+    url_username: admin
+    url_password: "{{ __store.nexus_admin_password }}"
+    force_basic_auth: true
+    headers: {}
+  loop: "{{ __ev_info.tampered }}"
+  loop_control:
+    label: "{{ item.path }}"
+    index_var: idx
+  register: __ev_back
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: "Evidence {{ __ev_kind }} | They came back"
+  ansible.builtin.assert:
+    that: __ev_back.results | map(attribute='status', default=-1) | unique | list == [200]
+    fail_msg: "fetching the tampered evidence: statuses {{ __ev_back.results | map(attribute='status', default=-1) | list }}, msgs {{ __ev_back.results | map(attribute='msg', default='') | list }}"
+    quiet: true
+
+- name: "Evidence {{ __ev_kind }} | Their hashes"
+  ansible.builtin.stat:
+    path: "{{ __ev_dir }}/back-{{ idx }}"
+    checksum_algorithm: sha256
+  loop: "{{ __ev_info.tampered }}"
+  loop_control:
+    label: "{{ item.path }}"
+    index_var: idx
+  register: __ev_stats
+
+- name: "Evidence {{ __ev_kind }} | They have the tampered bytes"
+  ansible.builtin.assert:
+    that: __ev_stats.results | map(attribute='stat.checksum', default='none') | list == __ev_info.tampered | map(attribute='sha256') | list
+    fail_msg: "the tampered evidence came back with {{ __ev_stats.results | map(attribute='stat.checksum', default='none') | list }}"
+    quiet: true

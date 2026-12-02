@@ -1,0 +1,10 @@
+{
+  "trace_file": "/usr/sbin/nginx",
+  "bootc": true,
+  "stamp": "20261130T180000",
+  "target_registry": "10.77.0.140:5000",
+  "gitlab_group": "supply-chain",
+  "lock_path": "lockfiles/target-a.resolved.yaml",
+  "system_manifest_path": "target-a.yaml",
+  "catalog_dir": "catalog/entries"
+}

@@ -1,0 +1,118 @@
+---
+# Fetch the reads that trace_chain.py planned and save each answer in the facts folder (P1-F8-S4, #183).
+# Input: __reads (a list of {save, source, path, missing_ok}) and __out (the facts folder).
+# Runs on localhost, in a play whose module_defaults give `uri` the lab CA and certificate checking.
+# Every call is a GET. Nothing in GitLab, the stores or the registry changes.
+# Each answer is saved at <save>. Its HTTP status is saved beside it, at <save>.status, because a 404 can
+# be a fact that a link reports (a file a commit does not have yet) and not a fault. Only a 404 on a read
+# with missing_ok passes. Any other answer stops the play and names the read.
+# Reads from `pilot-download` are not fetched here. The pilots fetch those, in gate1_trace.yml play 4.
+# GitLab reads send the admin token in a header. Vetting-store reads log in as admin. Target-store reads
+# are anonymous, as the pilots' are. No secret goes in a URL, and each task that holds one has no_log.
+
+- name: Fetch | Each save path is plain and relative
+  ansible.builtin.assert:
+    that:
+      - item.save is match('^[A-Za-z0-9._+~-]+(/[A-Za-z0-9._+~-]+)*$')
+      - "'..' not in item.save.split('/')"
+    fail_msg: "The plan holds the save path {{ item.save }}, which is not a plain relative path. Nothing was fetched."
+    quiet: true
+  loop: "{{ __reads }}"
+  loop_control:
+    label: "{{ item.save }}"
+
+- name: Fetch | Make the folders for the answers
+  ansible.builtin.file:
+    path: "{{ __out }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ __reads | rejectattr('source', 'equalto', 'pilot-download') | map(attribute='save') | map('dirname') | unique | list }}"
+
+- name: Fetch | GitLab reads
+  ansible.builtin.uri:
+    url: "{{ hostvars['vet-git01'].gitlab_external_url }}/api/v4/{{ item.path }}"
+    headers:
+      PRIVATE-TOKEN: "{{ hostvars['vet-git01'].gitlab_api_token }}"
+    dest: "{{ __out }}/{{ item.save }}"
+    status_code: [200, 404]
+    timeout: 60
+  loop: "{{ __reads | selectattr('source', 'equalto', 'gitlab') | list }}"
+  loop_control:
+    label: "{{ item.save }}"
+  register: __got_gl
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true   # the token is in the request; an error would print it
+
+- name: Fetch | Vetting store reads
+  ansible.builtin.uri:
+    url: "{{ hostvars['vet-store01'].nexus_url }}/repository/{{ item.path }}"
+    url_username: admin
+    url_password: "{{ hostvars['vet-store01'].nexus_admin_password }}"
+    force_basic_auth: true
+    dest: "{{ __out }}/{{ item.save }}"
+    status_code: [200, 404]
+    timeout: 60
+  loop: "{{ __reads | selectattr('source', 'equalto', 'vet-raw') | list }}"
+  loop_control:
+    label: "{{ item.save }}"
+  register: __got_vr
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true   # the admin password is in the request; an error would print it
+
+- name: Fetch | Target store reads
+  ansible.builtin.uri:
+    url: "{{ hostvars['tgta-import01'].nexus_url }}/repository/raw-hosted/{{ item.path }}"
+    dest: "{{ __out }}/{{ item.save }}"
+    status_code: [200, 404]
+    timeout: 60
+  loop: "{{ __reads | selectattr('source', 'equalto', 'target-raw') | list }}"
+  loop_control:
+    label: "{{ item.save }}"
+  register: __got_tr
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+# The register of a fetch keeps the whole result, and each item holds its request headers, so the token is in
+# it. no_log hides it from the output, but a later loop over it would print the item when a task fails or at -v.
+# So this no_log task keeps only what the next tasks need, and they loop over that.
+- name: Fetch | Gather the answers
+  ansible.builtin.set_fact:
+    __answers: >-
+      {%- set out = [] -%}
+      {%- for r in (__got_gl.results | default([])) + (__got_vr.results | default([])) + (__got_tr.results | default([])) -%}
+      {%- set _ = out.append({
+        'save': r.item.save,
+        'source': r.item.source,
+        'missing_ok': (r.item.missing_ok | default(false)) | bool,
+        'status': r.status | default(-1),
+        'msg': ((r.msg | default('')) | string)[:200]}) -%}
+      {%- endfor -%}
+      {{ out }}
+  no_log: true   # the results hold the token and the files' bodies
+
+- name: Fetch | Save each HTTP status beside its answer
+  ansible.builtin.copy:
+    content: "{{ item.status }}\n"
+    dest: "{{ __out }}/{{ item.save }}.status"
+    mode: "0644"
+  loop: "{{ __answers }}"
+  loop_control:
+    label: "{{ item.save }}"
+  check_mode: false
+
+# A 404 passes only where the plan said a missing file is a real answer. A failed call has status -1.
+- name: Fetch | Every read was answered
+  ansible.builtin.assert:
+    that: >-
+      item.status == 200 or (item.status == 404 and item.missing_ok)
+    fail_msg: >-
+      The read {{ item.save }} ({{ item.source }}) answered HTTP {{ item.status }}. {{ item.msg }}
+    quiet: true
+  loop: "{{ __answers }}"
+  loop_control:
+    label: "{{ item.save }}"

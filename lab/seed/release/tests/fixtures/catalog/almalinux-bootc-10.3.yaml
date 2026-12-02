@@ -1,0 +1,17 @@
+# Cut down from catalog/entries/almalinux-bootc-10.3.yaml (notes left out).
+id: almalinux-bootc-10.3
+description: "AlmaLinux 10.3 bootc base image, two builds for the bootc pilot"
+ecosystem: oci
+license: LicenseRef-per-package
+support_end: 2035-05-31
+owner: supply-chain
+size_bytes: 1236098444
+source:
+  images:
+    - quay.io/almalinuxorg/almalinux-bootc:10.3-20261117@sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8
+    - quay.io/almalinuxorg/almalinux-bootc:10.3-20261121@sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2
+  platforms: [linux/amd64]
+verification:
+  method: cosign-key
+  cosign_key_url: https://raw.githubusercontent.com/AlmaLinux/bootc-images/39674e90f871554dd8f1479a7640ec2a5f7af03f/cosign.pub
+  cosign_key_sha256: e9a7a126b7e8b37037ce81ea9125a7c00fe5435721b3b8f20eecde8dac2efaeb

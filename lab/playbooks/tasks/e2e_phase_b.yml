@@ -1,0 +1,240 @@
+---
+# Phase B of e2e_acquire.yml: a failure is caught end to end, and a re-send repairs it.
+#   1  the "acquire drop checks" schedule sends one small raw entry again (e2e_fail_entry)
+#   2  one of its content files is deleted from intake-raw, as Nexus admin, so the drop is
+#      incomplete when the intake looks at it
+#   3  the intake is played: the drop must be rejected, MISSING_FILE, naming that file
+#   4  the entry is sent once more, under a new drop ID: the intake must load it
+# Each send also seals the feed drop (a feed is never skipped; ClamAV is about 113 MB). Both
+# feed drops load. The rejected drop stays in intake-raw and in the ledger for INTAKE_REJECTED_DAYS (7 days from
+# the reject); after that the intake removes it (lab/seed/intake/README.md).
+# Input: e2e_fail_entry, e2e_phase_minutes, __a_pipe (if Phase A ran), and the play's variables.
+# Sets: __b_rejected and __b_resent (the raw drop IDs), __b_info (a dict for the summary),
+# __b_done_at (when the second send's pipeline ended).
+# Only the file this phase picks is deleted: the search is limited to this phase's own new
+# drop, and the playbook fails if a path is outside it.
+- name: Phase B | The clock
+  vars:
+    __phase_label: Phase B
+    __phase_minutes: "{{ e2e_phase_minutes.B }}"
+    __cross_rule: false
+  ansible.builtin.include_tasks: e2e_window.yml
+
+- name: Phase B | A failure is caught and a re-send repairs it
+  vars:
+    __b_vars: {RESEND: "{{ e2e_fail_entry }}", ACQUIRE_ONLY_RAW: "{{ e2e_fail_entry }}", ACQUIRE_OCP: "false"}
+  block:
+    # ---- 1
+    - name: Phase B | First send
+      vars:
+        __run: "B1 (first send)"
+        __run_vars: "{{ __b_vars }}"
+      ansible.builtin.include_tasks: acquire_drop_run.yml
+
+    - name: Phase B | Keep the first send
+      ansible.builtin.set_fact:
+        __b1_iid: "{{ __pipe.iid }}"
+        __b1_status: "{{ __pipe.status }}"
+        __b1_sealed: "{{ __sealed }}"
+        __b1_raw: "{{ __drops.raw }}"
+        __b1_feed: "{{ __drops.feed }}"
+
+    - name: Phase B | The first send sealed its raw drop, from a new pipeline
+      ansible.builtin.assert:
+        that:
+          - __b1_status == 'success'
+          - "'raw' in __b1_sealed"
+          - "'feed' in __b1_sealed"
+          - __b1_raw is match('^drop-[0-9]{8}-' ~ __b1_iid ~ '-raw$')
+          - __a_pipe is not defined or __b1_iid | int > __a_pipe.iid | int
+        fail_msg: >-
+          Phase B | the first send: pipeline {{ __b1_iid }} {{ __b1_status }}, sealed {{ __b1_sealed }}, raw drop {{ __b1_raw }}
+          (it must seal raw and feed, and be newer than Phase A's pipeline {{ __a_pipe.iid | default('(Phase A not run)') }})
+        quiet: true
+
+    # ---- 2
+    - name: Phase B | The content files of the raw drop in intake-raw
+      vars:
+        __nx_what: Phase B | intake-raw content
+        __nx_repo: intake-raw
+        __nx_q: "{{ __b1_raw }}/content/*"
+      ansible.builtin.include_tasks: e2e_nexus_list.yml
+
+    - name: Phase B | They are this drop's, and there are some
+      vars:
+        __stray: "{{ __nx_items | map(attribute='path') | reject('match', '^/' ~ (__b1_raw | regex_escape) ~ '/content/') | list }}"
+      ansible.builtin.assert:
+        that:
+          - __nx_items | length > 0
+          - __stray | length == 0
+        fail_msg: "Phase B | intake-raw holds {{ __nx_items | length }} files under {{ __b1_raw }}/content/ (paths outside it: {{ __stray[:5] }})"
+        quiet: true
+
+    - name: Phase B | The one to delete
+      ansible.builtin.set_fact:
+        __b_victim_id: "{{ (__nx_items | sort(attribute='path') | first).id }}"
+        __b_victim_path: "{{ (__nx_items | sort(attribute='path') | first).path }}"
+      no_log: true   # the asset id stays out of the output; the path is kept below
+
+    - name: Phase B | Delete it, as Nexus admin
+      ansible.builtin.uri:
+        url: "{{ __store.nexus_url }}/service/rest/v1/assets/{{ __b_victim_id }}"
+        method: DELETE
+        url_username: admin
+        url_password: "{{ __store.nexus_admin_password }}"
+        force_basic_auth: true
+        headers: {}
+        status_code: [204]
+      delegate_to: localhost
+      register: __b_del
+      changed_when: true
+      failed_when: false
+      no_log: true   # the admin password is in the request; a failure would print it
+
+    - name: "Phase B | Delete it, as Nexus admin | answered"
+      ansible.builtin.assert:
+        that: __b_del.status | default(0) in [204]
+        fail_msg: "Phase B | Delete the asset: HTTP {{ __b_del.status | default('none') }} {{ __b_del.msg | default('') }}"
+        quiet: true
+
+    - name: Phase B | The deleted file, as the drop names it
+      ansible.builtin.set_fact:
+        __b_missing: "{{ __b_victim_path | regex_replace('^/' ~ (__b1_raw | regex_escape) ~ '/', '') }}"
+
+    # ---- 3
+    - name: Phase B | Play the intake on the incomplete drop
+      vars:
+        __ir_label: Phase B (incomplete)
+        __ir_drops: "{{ [__b1_raw, __b1_feed] | sort }}"
+      ansible.builtin.include_tasks: e2e_intake_run.yml
+
+    - name: Phase B | Keep the intake's statuses
+      ansible.builtin.set_fact:
+        __b1_intake: "{{ __ir_status }}"
+
+    - name: Phase B | The raw drop's record on the ledger
+      vars:
+        __what: Phase B | The rejected drop's record
+        __url: "{{ __vapi }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ __b1_raw }}.json/raw?ref={{ __vgl.intake_ledger_branch }}"
+        __hdr: "{{ __hdr_vet }}"
+        __content: true
+      ansible.builtin.include_tasks: e2e_get.yml
+
+    - name: Phase B | Keep the record
+      ansible.builtin.set_fact:
+        __b1_rec: "{{ __got.content | from_json }}"
+      no_log: true
+
+    - name: Phase B | The intake rejected it with MISSING_FILE, naming the deleted file
+      vars:
+        __missing_reasons: "{{ __b1_rec.reasons | default([]) | selectattr('code', 'equalto', 'MISSING_FILE') | list }}"
+      ansible.builtin.assert:
+        that:
+          - __b1_intake[__b1_raw] == 'rejected'
+          - __b1_rec.status == 'rejected'
+          - __missing_reasons | length > 0
+          - __b_missing in (__missing_reasons | map(attribute='paths') | flatten)
+          - __b1_intake[__b1_feed] == 'loaded'
+        fail_msg: >-
+          Phase B | the incomplete drop {{ __b1_raw }}: statuses {{ __b1_intake }}; reasons
+          {{ __b1_rec.reasons | default([]) | map(attribute='code') | list }}; wanted rejected with MISSING_FILE naming {{ __b_missing }}
+        quiet: true
+
+    - name: Phase B | The failure was caught
+      ansible.builtin.set_fact:
+        __b_rejected: "{{ __b1_raw }}"
+
+    # ---- 4
+    - name: Phase B | Second send, the repair
+      vars:
+        __run: "B2 (re-send)"
+        __run_vars: "{{ __b_vars }}"
+      ansible.builtin.include_tasks: acquire_drop_run.yml
+
+    - name: Phase B | Keep the second send
+      ansible.builtin.set_fact:
+        __b2_iid: "{{ __pipe.iid }}"
+        __b2_status: "{{ __pipe.status }}"
+        __b2_sealed: "{{ __sealed }}"
+        __b2_raw: "{{ __drops.raw }}"
+        __b2_feed: "{{ __drops.feed }}"
+        # When this upload ended. Phase C waits an hour after the last upload (intake_drop_checks.yml)
+        __b_done_at: "{{ (__pipe.finished_at | default(none)) or lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}"
+
+    - name: Phase B | The second send sealed a new raw drop
+      ansible.builtin.assert:
+        that:
+          - __b2_status == 'success'
+          - "'raw' in __b2_sealed"
+          - "'feed' in __b2_sealed"
+          - __b2_iid | int > __b1_iid | int
+          - __b2_raw != __b1_raw
+        fail_msg: >-
+          Phase B | the re-send: pipeline {{ __b2_iid }} {{ __b2_status }}, sealed {{ __b2_sealed }}, raw drop {{ __b2_raw }}
+          (it must seal raw and feed, and be newer than pipeline {{ __b1_iid }})
+        quiet: true
+
+    - name: Phase B | Play the intake on the re-sent drop
+      vars:
+        __ir_label: Phase B (re-send)
+        __ir_drops: "{{ [__b2_raw, __b2_feed] | sort }}"
+      ansible.builtin.include_tasks: e2e_intake_run.yml
+
+    - name: Phase B | Keep the intake's statuses
+      ansible.builtin.set_fact:
+        __b2_intake: "{{ __ir_status }}"
+
+    - name: Phase B | The re-sent drop loaded
+      ansible.builtin.assert:
+        that:
+          - __b2_intake[__b2_raw] == 'loaded'
+          - __b2_intake[__b2_feed] == 'loaded'
+        fail_msg: "Phase B | the re-sent drops: statuses {{ __b2_intake }}; wanted loaded"
+        quiet: true
+
+    - name: Phase B | Keep what the summary needs
+      ansible.builtin.set_fact:
+        __b_resent: "{{ __b2_raw }}"
+        __b_info:
+          entry: "{{ e2e_fail_entry }}"
+          first: {pipeline_iid: "{{ __b1_iid }}", raw: "{{ __b1_raw }}", feed: "{{ __b1_feed }}", intake: "{{ __b1_intake }}"}
+          deleted_file: "{{ __b_missing }}"
+          second: {pipeline_iid: "{{ __b2_iid }}", raw: "{{ __b2_raw }}", feed: "{{ __b2_feed }}", intake: "{{ __b2_intake }}"}
+
+  always:
+    # The drop-checks schedule keeps no variables between runs (as acquire_drop_checks.yml does)
+    - name: Phase B | Clear the drop-checks schedule's variables
+      delegate_to: localhost
+      block:
+        - name: Phase B | The schedules now
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+          register: __schedules
+          failed_when: false
+          no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+        - name: "Phase B | The schedules now | answered"
+          ansible.builtin.assert:
+            that: __schedules.status | default(0) in [200]
+            fail_msg: "Phase B | The schedules now: HTTP {{ __schedules.status | default('none') }} {{ __schedules.msg | default('') }}"
+            quiet: true
+
+        - name: Phase B | Set none
+          vars:
+            __sch: "{{ acquire_drop_check_schedule | combine({'variables': {}}) }}"
+          ansible.builtin.include_tasks: acquire_schedule.yml
+
+        - name: Phase B | Read it back
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id }}"
+          register: __cleared
+          failed_when: false
+          no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+        - name: Phase B | It has no variables
+          ansible.builtin.assert:
+            that:
+              - __cleared.status | default(0) in [200]
+              - __cleared.json.variables | default([]) | length == 0
+            fail_msg: "Phase B | the drop-checks schedule still has variables, or HTTP {{ __cleared.status | default('none') }}"
+            quiet: true

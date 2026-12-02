@@ -1,0 +1,113 @@
+---
+# One pipeline schedule on main and its variables, through the GitLab API
+# (included by acquire_runner.yml for each item of acquire_schedules, inside
+# its API block, so the token, CA and delegation come from there).
+# Input: __sch {description, cron, active, variables (optional)}, __api,
+# __project, __schedules. A re-run reports changed=0.
+
+- name: "Schedule {{ __sch.description }}"
+  vars:
+    __want:
+      description: "{{ __sch.description }}"
+      ref: main
+      cron: "{{ __sch.cron }}"
+      cron_timezone: UTC
+      active: "{{ __sch.active }}"
+    __have: "{{ __schedules.json | selectattr('description', 'equalto', __sch.description) | list }}"
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules{{ ('/' ~ __have[0].id) if __have else '' }}"
+    method: "{{ 'PUT' if __have else 'POST' }}"
+    body: "{{ __want }}"
+    status_code: [200, 201]
+  register: __made
+  # GitLab returns the ref as refs/heads/main
+  when: >-
+    not __have or
+    (__have[0] | dict2items | selectattr('key', 'in', ['ref', 'cron', 'cron_timezone', 'active']) | items2dict
+     | combine({'ref': __have[0].ref | regex_replace('^refs/heads/', '')}))
+    != (__want | dict2items | rejectattr('key', 'equalto', 'description') | items2dict)
+  changed_when: true
+  failed_when: false
+  no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+- name: "Schedule {{ __sch.description }} | answered"
+  ansible.builtin.assert:
+    that: __made.status | default(0) in [200, 201]
+    fail_msg: "Schedule {{ __sch.description }}: HTTP {{ __made.status | default('none') }} {{ __made.msg | default('') }}"
+    quiet: true
+  when: __made is not skipped
+
+- name: "Schedule {{ __sch.description }} | Its id"
+  ansible.builtin.set_fact:
+    __sch_id: >-
+      {{ __made.json.id if (__made.json | default(none)) is not none and __made.json.id is defined
+         else (__schedules.json | selectattr('description', 'equalto', __sch.description) | first).id }}
+
+# The schedules list doesn't show variables, so read the schedule itself
+- name: "Schedule {{ __sch.description }} | Its variables now"
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id }}"
+  register: __sch_now
+  failed_when: false
+  no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+- name: "Schedule {{ __sch.description }} | Its variables now | answered"
+  ansible.builtin.assert:
+    that: __sch_now.status | default(0) in [200]
+    fail_msg: "Schedule {{ __sch.description }} | Its variables now: HTTP {{ __sch_now.status | default('none') }} {{ __sch_now.msg | default('') }}"
+    quiet: true
+
+- name: "Schedule {{ __sch.description }} | Add or change a variable"
+  vars:
+    __have_var: "{{ __sch_now.json.variables | default([]) | selectattr('key', 'equalto', item.key) | list }}"
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id }}/variables{{ ('/' ~ item.key) if __have_var else '' }}"
+    method: "{{ 'PUT' if __have_var else 'POST' }}"
+    body: "{{ {'key': item.key, 'value': item.value | string, 'variable_type': 'env_var'} if not __have_var else {'value': item.value | string, 'variable_type': 'env_var'} }}"
+    status_code: [200, 201]
+  loop: "{{ (__sch.variables | default({})) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: not __have_var or __have_var[0].value != (item.value | string) or __have_var[0].variable_type != 'env_var'
+  changed_when: true
+  failed_when: false
+  no_log: true   # the token is in module_defaults or headers; a failure would print it
+  register: __vset
+
+- name: "Schedule {{ __sch.description }} | Add or change a variable | answered"
+  vars:
+    __live: "{{ __vset.results | selectattr('skipped', 'undefined') | list }}"
+    __ok: "{{ __live | selectattr('status', 'defined') | selectattr('status', 'in', [200, 201]) | list }}"
+  ansible.builtin.assert:
+    that: __ok | length == __live | length
+    fail_msg: >-
+      Schedule {{ __sch.description }} | Add or change a variable: HTTP not in [200, 201] for
+      {{ __live | map(attribute='item.key') | list | difference(__ok | map(attribute='item.key') | list) }}
+      (statuses {{ __live | map(attribute='status', default='none') | list }})
+    quiet: true
+  when: __vset is not skipped
+
+- name: "Schedule {{ __sch.description }} | Remove a variable it doesn't declare"
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id }}/variables/{{ item.key }}"
+    method: DELETE
+    status_code: [200, 202, 204]
+  loop: "{{ __sch_now.json.variables | default([]) | rejectattr('key', 'in', (__sch.variables | default({})).keys() | list) | list }}"
+  loop_control:
+    label: "{{ item.key }}"
+  changed_when: true
+  failed_when: false
+  no_log: true   # the token is in module_defaults or headers; a failure would print it
+  register: __vdel
+
+- name: "Schedule {{ __sch.description }} | Remove a variable it doesn't declare | answered"
+  vars:
+    __live: "{{ __vdel.results | selectattr('skipped', 'undefined') | list }}"
+    __ok: "{{ __live | selectattr('status', 'defined') | selectattr('status', 'in', [200, 202, 204]) | list }}"
+  ansible.builtin.assert:
+    that: __ok | length == __live | length
+    fail_msg: >-
+      Schedule {{ __sch.description }} | Remove a variable it doesn't declare: HTTP not in [200, 202, 204] for
+      {{ __live | map(attribute='item.key') | list | difference(__ok | map(attribute='item.key') | list) }}
+      (statuses {{ __live | map(attribute='status', default='none') | list }})
+    quiet: true

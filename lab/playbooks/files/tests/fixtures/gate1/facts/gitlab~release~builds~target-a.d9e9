@@ -1,0 +1,10 @@
+{
+  "bundle": "target-a-2026.11-3",
+  "created": "2026-11-30T03:01:13Z",
+  "lock_commit": "237a40e186a646dc5951f8d95a2ef44868ba4d75",
+  "manifest_sha256": "9f4dea1a77e1ce1827111ad45c8bfbd00d06fc7ba38b028088af335dbafb0d9a",
+  "pipeline_url": "https://10.77.0.130/supply-chain/release/-/pipelines/1138",
+  "state": "sealed",
+  "target": "target-a",
+  "total_bytes": 7641512999
+}

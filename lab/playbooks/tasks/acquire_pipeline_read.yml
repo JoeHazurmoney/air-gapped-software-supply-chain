@@ -1,0 +1,94 @@
+---
+# Reads one finished acquire pipeline: the pipeline, its jobs, their logs, the
+# drop IDs and which kinds sealed (split out of acquire_drop_run.yml for P1-F2-S8,
+# so acquire_changed_checks.yml can read a pipeline it didn't start by schedule).
+# Input: __run (a label), __pipe_id (the pipeline's id), and from the play
+# __api, __project, __ansi_re, __stamp_re.
+# Sets: __pipe, __jobs, __job, __log, __drops, __sealed, __nothing (as in
+# acquire_drop_run.yml).
+- name: "Run {{ __run }} | Read the pipeline, its jobs and logs"
+  delegate_to: localhost
+  block:
+    - name: "Run {{ __run }} | The pipeline (its number and creation time)"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __pipe_id }}"
+      register: __pipe_got
+      failed_when: false
+      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+    - name: "Run {{ __run }} | The pipeline (its number and creation time) | answered"
+      ansible.builtin.assert:
+        that: __pipe_got.status | default(0) in [200]
+        fail_msg: "Run {{ __run }} | The pipeline (its number and creation time): HTTP {{ __pipe_got.status | default('none') }} {{ __pipe_got.msg | default('') }}"
+        quiet: true
+
+    - name: "Run {{ __run }} | Its jobs"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __pipe_id }}/jobs?per_page=100"
+      register: __jobs_got
+      failed_when: false
+      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+    - name: "Run {{ __run }} | Its jobs | answered"
+      ansible.builtin.assert:
+        that: __jobs_got.status | default(0) in [200]
+        fail_msg: "Run {{ __run }} | Its jobs: HTTP {{ __jobs_got.status | default('none') }} {{ __jobs_got.msg | default('') }}"
+        quiet: true
+
+    - name: "Run {{ __run }} | Their logs"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ item.id }}/trace"
+        return_content: true
+      loop: "{{ __jobs_got.json }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __traces
+      # Job logs can hold things that must not reach Ansible's output (the OpenShift
+      # job's, for one). A failure hides the body; callers print the OK and ERROR lines.
+      no_log: true
+      failed_when: false
+
+
+    - name: "Run {{ __run }} | Their logs | answered"
+      vars:
+        __live: "{{ __traces.results | selectattr('skipped', 'undefined') | list }}"
+        __ok: "{{ __live | selectattr('status', 'defined') | selectattr('status', 'in', [200]) | list }}"
+      ansible.builtin.assert:
+        that: __ok | length == __live | length
+        fail_msg: >-
+          Run {{ __run }} | Their logs: HTTP not 200 for
+          {{ __live | map(attribute='item.name') | list | difference(__ok | map(attribute='item.name') | list) }}
+          (statuses {{ __live | map(attribute='status', default='none') | list }})
+        quiet: true
+
+- name: "Run {{ __run }} | Pipeline, jobs, logs and drop IDs as facts"
+  ansible.builtin.set_fact:
+    __pipe: "{{ __pipe_got.json }}"
+    __jobs: "{{ __jobs_got.json }}"
+    __job: "{{ dict(__jobs_got.json | map(attribute='name') | zip(__jobs_got.json)) }}"
+    __log: >-
+      {{ dict(__traces.results | map(attribute='item.name')
+           | zip(__traces.results | map(attribute='content')
+                 | map('regex_replace', __ansi_re, '') | map('regex_replace', __stamp_re, ''))) }}
+    # drop-<yyyymmdd of the creation time in UTC>-<the project's pipeline number>-<eco>,
+    # one per kind of content (P1-F2-S8; the catalog kind P1-F1-S5)
+    __drops: >-
+      {{ dict(['oci', 'rpm', 'raw', 'feed', 'ocp', 'catalog']
+              | zip(['oci', 'rpm', 'raw', 'feed', 'ocp', 'catalog']
+                    | map('regex_replace', '^', 'drop-' ~ (__pipe_got.json.created_at[:10] | replace('-', '')) ~ '-' ~ __pipe_got.json.iid ~ '-'))) }}
+
+- name: "Run {{ __run }} | Which kinds sealed a drop, and which had nothing new"
+  vars:
+    __sealed_txt: >-
+      {%- set out = [] -%}
+      {%- for eco, d in __drops.items() -%}
+      {%- if (__log['acquire-' ~ eco] | default('')) is search('(?m)^OK sealed ' ~ d ~ ':') -%}{%- set _ = out.append(eco) -%}{%- endif -%}
+      {%- endfor -%}{{ out | to_json }}
+    __nothing_txt: >-
+      {%- set out = [] -%}
+      {%- for eco in __drops -%}
+      {%- if (__log['acquire-' ~ eco] | default('')) is search('(?m)^NOTHING NEW ' ~ eco ~ '$') -%}{%- set _ = out.append(eco) -%}{%- endif -%}
+      {%- endfor -%}{{ out | to_json }}
+  ansible.builtin.set_fact:
+    __sealed: "{{ __sealed_txt | from_json }}"
+    __nothing: "{{ __nothing_txt | from_json }}"

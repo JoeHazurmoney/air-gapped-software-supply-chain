@@ -1,0 +1,1 @@
+{"bundle": "target-a-2026.11-3", "manifest_sha256": "9f4dea1a77e1ce1827111ad45c8bfbd00d06fc7ba38b028088af335dbafb0d9a", "result": "imported", "counts": {"files": 279, "repos": 4, "rpms": 115, "images": 3, "raw": 1, "ocp": 1}, "finished": "2026-11-30T06:13:41Z"}

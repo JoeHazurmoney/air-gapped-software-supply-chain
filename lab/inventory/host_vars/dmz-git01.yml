@@ -1,0 +1,49 @@
+---
+# GitLab CE in the DMZ (P1-F2-S0, plan P.12). Generic settings:
+# group_vars/gitlab_servers.yml. As untrusted as the rest of the DMZ: it holds
+# no signing keys, its catalog is only a request list, and it holds no
+# credentials for the vetting enclave. No uplink: only acquire01's runner
+# (P1-F2-S1) talks to it. Until P1-F0-S4's firewall zones, the lab switch is
+# flat, so keeping it out of the enclave is by credentials, not yet by network.
+gitlab_zone: DMZ
+gitlab_group_description: Supply chain DMZ (P1-F2-S0)
+
+# Its own secrets, separate from vet-git01's (dmz-git01-gitlab-root-password, ...)
+gitlab_secret_prefix: dmz-git01-
+
+gitlab_projects:
+  - name: catalog
+    description: The catalog's working home (seeded once from GitHub, P1-F2-S0)
+    pipeline_must_pass: true
+  # Its pipeline runs only from protected main on acquire01's runner (P1-F2-S1),
+  # so MRs here have no pipeline to wait for
+  - name: acquire
+    description: The acquire pipeline (P1-F2-S1 onwards)
+    pipeline_must_pass: false
+
+# The acquire pipeline reads the catalog's main with its job token (P1-F2-S2)
+gitlab_job_token_allowlist:
+  - {project: catalog, allow: acquire}
+
+# The local runner validates catalog MRs on this host. Acquire jobs run on
+# acquire01's own project runner (P1-F2-S1, lab/playbooks/acquire_runner.yml),
+# not here: they need the tag acquire, which this runner doesn't have.
+gitlab_runner_name: dmz-git01-podman
+gitlab_runner_tags: [podman, dmz]
+
+gitlab_dev_user: dmz-dev
+# The runner smoke test replaces the seeded .gitlab-ci.yml on its own branch
+gitlab_checks_ci_project: acquire
+
+gitlab_seeds:
+  - project: catalog
+    marker: catalog/README.md
+    title: "Seed the DMZ catalog from GitHub (bootstrap, P1-F2-S0)"
+    sources:
+      - {dir: catalog, prefix: "catalog/"}
+      - {dir: lab/seed/dmz-catalog, prefix: ""}
+  - project: acquire
+    marker: .gitlab-ci.yml
+    title: "Seed the acquire pipeline (P1-F2-S1)"
+    sources:
+      - {dir: lab/seed/dmz-acquire, prefix: ""}

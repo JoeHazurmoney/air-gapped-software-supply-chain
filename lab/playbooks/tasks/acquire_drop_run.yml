@@ -1,0 +1,113 @@
+---
+# One run of the "acquire drop checks" schedule with the variables in __run_vars
+# (acquire_drop_checks.yml). It sets them on the schedule, plays it, waits for
+# the pipeline to end and reads its jobs and logs.
+# Input: __run (a label), __run_vars (a dict, may be empty), and from the play
+# __api, __project, __ansi_re, __stamp_re.
+# Sets: __pipe (the pipeline), __jobs (its jobs, newest first), __job (by name),
+# __log (job logs by name, plain lines), __drops (a dict from eco to drop ID:
+# one pipeline seals one drop per kind, drop-<date>-<iid>-<eco>, for oci, rpm, raw, feed, ocp).
+- name: "Run {{ __run }} | Set the schedule's variables"
+  delegate_to: localhost
+  block:
+    - name: "Run {{ __run }} | The schedules now"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+      register: __schedules
+      failed_when: false
+      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+    - name: "Run {{ __run }} | The schedules now | answered"
+      ansible.builtin.assert:
+        that: __schedules.status | default(0) in [200]
+        fail_msg: "Run {{ __run }} | The schedules now: HTTP {{ __schedules.status | default('none') }} {{ __schedules.msg | default('') }}"
+        quiet: true
+
+    - name: "Run {{ __run }} | Set them"
+      vars:
+        __sch: "{{ acquire_drop_check_schedule | combine({'variables': __run_vars}) }}"
+      ansible.builtin.include_tasks: acquire_schedule.yml
+
+    - name: "Run {{ __run }} | Read them back"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id }}"
+      register: __sch_back
+      failed_when: false
+      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+    - name: "Run {{ __run }} | Read them back | answered"
+      ansible.builtin.assert:
+        that: __sch_back.status | default(0) in [200]
+        fail_msg: "Run {{ __run }} | Read them back: HTTP {{ __sch_back.status | default('none') }} {{ __sch_back.msg | default('') }}"
+        quiet: true
+
+    - name: "Run {{ __run }} | The schedule has exactly those variables"
+      ansible.builtin.assert:
+        that:
+          - __sch_back.json.variables | map(attribute='key') | sort | list == (__run_vars.keys() | sort | list)
+          - >-
+            dict(__sch_back.json.variables | map(attribute='key') | zip(__sch_back.json.variables | map(attribute='value')))
+            == dict(__run_vars.keys() | zip(__run_vars.values() | map('string')))
+        quiet: true
+        fail_msg: "schedule variables: {{ __sch_back.json.variables }}; wanted {{ __run_vars }}"
+
+    - name: "Run {{ __run }} | Latest pipeline before it"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=1&order_by=id&sort=desc"
+      register: __before
+      failed_when: false
+      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+    - name: "Run {{ __run }} | Latest pipeline before it | answered"
+      ansible.builtin.assert:
+        that: __before.status | default(0) in [200]
+        fail_msg: "Run {{ __run }} | Latest pipeline before it: HTTP {{ __before.status | default('none') }} {{ __before.msg | default('') }}"
+        quiet: true
+
+    # GitLab allows one play per schedule a minute (429 until then). The token comes
+    # from module_defaults, so the uri is no_log; the rescue says what failed from
+    # status and msg only. A status outside the list ends the retries at once.
+    - name: "Run {{ __run }} | Play the schedule"
+      block:
+        - name: "Run {{ __run }} | Play the schedule, again until GitLab accepts it"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id }}/play"
+            method: POST
+            status_code: [201, 429]
+          register: __play
+          until: __play.status | default(0) == 201
+          retries: 10
+          delay: 10
+          changed_when: false
+          no_log: true   # the token is in module_defaults or headers; a failure would print it
+      rescue:
+        - name: "Run {{ __run }} | The schedule could not be played"
+          ansible.builtin.fail:
+            msg: "Run {{ __run }}, play the schedule: HTTP {{ __play.status | default('none') }} {{ __play.msg | default('') }} after {{ __play.attempts | default('?') }} tries (timed out, or an unexpected answer)"
+
+    # A drop downloads several GB in the DMZ: allow two hours
+    - name: "Run {{ __run }} | Wait for its pipeline to end"
+      block:
+        - name: "Run {{ __run }} | Poll for its pipeline's end"
+          vars:
+            __last: "{{ (__before.json | first).id if __before.json else 0 }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=1&order_by=id&sort=desc"
+          register: __latest
+          until: >-
+            __latest.status | default(200) != 200
+            or (__latest.json | length > 0 and __latest.json[0].id > __last | int
+                and __latest.json[0].status in ['success', 'failed', 'canceled', 'skipped'])
+          retries: 240
+          delay: 30
+          no_log: true   # the token is in module_defaults or headers; a failure would print it
+      rescue:
+        - name: "Run {{ __run }} | The pipeline wait failed"
+          ansible.builtin.fail:
+            msg: "Run {{ __run }}, wait for its pipeline: HTTP {{ __latest.status | default('none') }} {{ __latest.msg | default('') }} after {{ __latest.attempts | default('?') }} tries (timed out, or an unexpected answer)"
+
+# Everything after the wait is in acquire_pipeline_read.yml
+- name: "Run {{ __run }} | Read the pipeline, its jobs and logs"
+  vars:
+    __pipe_id: "{{ __latest.json[0].id }}"
+  ansible.builtin.include_tasks: acquire_pipeline_read.yml

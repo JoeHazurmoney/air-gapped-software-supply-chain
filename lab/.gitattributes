@@ -1,0 +1,2 @@
+# Lab files run on Linux (the provisioning VM): keep LF on every checkout
+* text=auto eol=lf

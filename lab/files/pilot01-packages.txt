@@ -1,0 +1,23 @@
+# What tgta-pilot01 installs (P1-F0-S3), one entry per line. Blank lines and
+# lines starting with # are skipped.
+# Two things read this file, so they can't drift apart: lab/tools/pilot-install-repo.sh
+# (it fetches exactly this closure) and the Kickstart template (it installs exactly this).
+@core
+kernel
+shim-x64
+grub2-efi-x64
+# Anaconda asks for this one itself when it sets up the boot loader. The first live
+# install stopped without it ("missing packages: grub2-tools-extra").
+grub2-tools-extra
+efibootmgr
+xfsprogs
+dosfstools
+chrony
+NetworkManager
+firewalld
+gnupg2
+hyperv-daemons
+glibc-langpack-en
+# The OLD build of the advisory pair (ALSA-2026:100744), so P1-F8-S1 has something
+# to patch. The pin makes nginx-core and nginx-filesystem resolve to the same build.
+nginx-1.26.3-16.el10_3.1.alma.3

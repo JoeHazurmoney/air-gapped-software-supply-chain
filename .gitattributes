@@ -1,0 +1,23 @@
+# Lab copies are tarred from this worktree and run on Linux. Keep LF on every
+# checkout, even on Windows with core.autocrlf=true, so CRLF never reaches a seed.
+* text=auto eol=lf
+
+# Binary files must never be converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.pptx binary
+*.docx binary
+*.xlsx binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.tar binary
+*.vhdx binary
+*.iso binary
+*.woff binary
+*.woff2 binary
+*.rpm binary

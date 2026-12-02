@@ -1,0 +1,16 @@
+# Written by pilot_dnf.yml (P1-F8-S1). Edit the manifest, not this file.
+# The base URL is the store's stable alias, so a new import needs no change here.
+# repo_gpgcheck is off because the bundle rebuilds the repo metadata. dnf still checks every
+# package's signature (gpgcheck=1) against the key pinned from the catalog.
+{% for r in __repos %}
+
+[{{ r.repo_id }}]
+name={{ r.name }} (from the bundle)
+baseurl={{ r.baseurl }}
+enabled=1
+gpgcheck=1
+repo_gpgcheck=0
+gpgkey=file://{{ r.keyfile }}
+sslverify=1
+skip_if_unavailable=0
+{% endfor %}

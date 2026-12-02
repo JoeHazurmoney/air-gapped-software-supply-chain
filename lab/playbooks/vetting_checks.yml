@@ -1,0 +1,2135 @@
+---
+# Checks for the vetting job (P1-F4-S1) on the live lab. Run from the PXE VM after
+# vetting_job.yml and the seed merge request. Each check has a tag, so you can run one:
+#   setup      the job's runner is online, locked, protected-refs only and tagged vet-job;
+#              the vet-drops schedule exists; the `vetting` branch of bundles is protected
+#   tonight    (acceptance tests 1 and 4) read the verdict file of each drop named in
+#              -e '{"vet_drops": ["drop-20261125-119-raw", ...]}' from the `vetting` branch.
+#              Reads only. Raw product files passed; supporting files not-checkable
+#              SUPPORTING_FILE; ClamAV .cvd files passed; grype-db not-checkable
+#              NO_OFFLINE_CHECK; every image and rpm item not-checkable NO_EVIDENCE (until
+#              #57 adds evidence); OpenShift items passed or a named failure; the verdict's
+#              catalog_commit is the catalog's `main` now; the tool list (clamscan and zstd
+#              too) and the pinned tools image are recorded. From P1-F4-S2 on, every item's
+#              first check is `malware-scan` and the verdict has a `scan_db` block. Each
+#              item's scan result is printed, for the notes.
+#   negative   (acceptance test 2) a raw file whose bytes do not hash to its pin, made here
+#              in the enclave (files/make_vet_test_drop.py). It is put in quarantine-raw as
+#              Nexus admin, and its ledger record is committed to bundles `drops` as root.
+#              A run with VET_AGAIN=<that drop> must say rejected HASH_MISMATCH, naming the
+#              pin and the real hash. The file must stay in quarantine, with the same bytes: the
+#              job has no way to write to Nexus. From P1-F4-S4 on, the drop's one record must say
+#              rejected HASH_MISMATCH too, and the log must say `RECORDS <drop> 1`.
+#   negative-evidence   (acceptance test 3, the rejected half) two hand-made drops that reuse
+#              a real, vetted drop's product bytes but change one piece of its evidence
+#              (files/make_vet_evidence_test_drop.py). Needs
+#              -e '{"neg_rpm_source": "<an rpm drop>", "neg_oci_source": "<an oci drop>"}'.
+#              The rpm drop has another public gpg key in place of the vendor's: every rpm item
+#              must be rejected KEY_MISMATCH. The oci drop has one image's index manifest changed
+#              by one byte: that image must be rejected NOT_PINNED, and also fails `catalog-match`
+#              (NOT_IN_CATALOG), the others as in the source.
+#              Both drops pass the drop check, so only the item verdicts change. Run vetting
+#              on the sources first. The new drops are put in quarantine-raw as Nexus admin,
+#              and their ledger records are committed to bundles `drops` as root.
+#   malware    (P1-F4-S2, acceptance test 7) the standard antivirus test file, labelled as a
+#              grype-db product file (files/make_vet_test_drop.py --eicar). The helper builds
+#              the 68 bytes at run time from two reversed halves; they exist only on the PXE VM.
+#              The record claims the file's real hash, so only the scan can reject it. It is
+#              put in quarantine-raw as Nexus admin, and its ledger record is committed to
+#              bundles `drops` as root. A run with VET_AGAIN=<that drop> must say rejected
+#              MALWARE_FOUND, with `malware-scan` as the first check, a detail that names the
+#              EICAR signature, and a `scan_db` of three files. The file must stay in quarantine,
+#              with the same bytes. Never run this on Windows: its virus scanner would delete the file.
+#   match      (P1-F4-S3, acceptance test 1) reads the verdict file of each drop named in
+#              -e '{"vet_drops": [...]}', as `tonight` does, and checks the catalog match. Every
+#              item has exactly one `catalog-match` check, and it is last. The item's
+#              `catalog_match` is set when that check passed and the item is not rejected.
+#              The drops must be real ones: every item's `catalog-match` must be `passed`, and no
+#              item may be rejected. The allowed exceptions are the variable
+#              match_allowed_not_passed (default: an image whose match is NO_EVIDENCE, as drops
+#              from before #57 carry no evidence), and RPM metadata whose match copies its own
+#              repodata check (an unsigned vendor repo). Any other non-passed match fails, one line per
+#              item, so NO_LISTING, CORRUPT_RPM or NOT_IN_CATALOG cannot slip through. It prints
+#              each drop's counts by how the item matched. Reads only, with no guard and no
+#              schedule change.
+#   extra      (P1-F4-S3, acceptance test 2) a drop of three items, made here in the enclave
+#              (files/make_vet_test_drop.py --extra). Two are real files already in quarantine-raw:
+#              a raw file the catalog pins, and an rpm package from a real rpm drop, labelled as
+#              almalinux-10-baseos's. That package's own product must pin the same key, and its
+#              NEVRA must not be one of baseos's packages. The third is a new file, extra.txt, that
+#              no entry names. The missing files are put in quarantine-raw as Nexus admin, and the
+#              ledger record is committed to bundles `drops` as root. A run with VET_AGAIN=<that
+#              drop> must say 1 passed, 2 rejected. The raw file passes with catalog_match.by
+#              "sha256". extra.txt and the package are rejected NOT_IN_CATALOG, the package's
+#              detail naming its NEVRA. All three paths must still answer HEAD 200 in quarantine-raw,
+#              with the bytes their paths name. Needs -e extra_rpm_drop=<a loaded rpm drop with
+#              evidence>, vetted already.
+#   records    (P1-F4-S4, #87) reads the verdict file of the drop named in -e records_drop=<drop>, and
+#              then every record file its items name (records/sha256/<xx>/<hash>/<drop>/<16 hex>.json), from
+#              the `vetting` branch. Each record's folders are its subject's sha256 (and its first two
+#              digits) and its drop, its `drop` is the one asked for, its verdict and code are its
+#              item's, its catalog_commit is the verdict file's, its pipeline id is a whole number (not
+#              true or false), the person who started the run is named, and there is no `approval`.
+#              The number of records must equal the number of subjects in the verdict file. GitLab's
+#              tree API (every page) lists the drop's record folders, and a file there that no item
+#              names fails the check, so no stale extras. A record of this drop under a hash the
+#              verdict no longer names is not looked for: the job removes those in the same commit. With
+#              -e records_source=schedule (or web), each record's pipeline source must be that. Prints
+#              one line per record. Reads only, with no guard and no schedule change.
+#   waiver     (P1-F1-S9, W1) a second play, at the end of this file. A lab-only check of the scan
+#              waiver path, with a made-up test signature. It runs on vet-git01 in the vet-tools
+#              image, makes no drop and no verdict, and writes nothing to Nexus, GitLab or the
+#              schedule (it reads them). Needs -e waiver_feed_drop=<a passed -feed drop>. See its header comment.
+#   rerun      a run with nothing new adds no commit to the `vetting` branch. Run it after
+#              the real drops are vetted, or the run vets them and adds commits.
+# Runs the real job through its schedule (tasks/acquire_drop_run.yml), as
+# intake_drop_checks.yml does, so `negative`, `malware`, `extra` and `rerun` need no other vetting run going.
+# The schedule is made inactive for the run and set back as it was, with no variables,
+# even on failure.
+# Leaves behind, on purpose: the test drop's ledger record, its verdict (rejected) and its
+# bytes in quarantine-raw. Nothing may be deleted from quarantine through the job's path.
+# `malware` leaves the same as `negative`, with the test file's bytes (under their real hash).
+# `extra` leaves a ledger record, a verdict, the drop's own files and extra.txt in quarantine-raw.
+# The two real files are reused, not put again.
+# `negative-evidence` leaves the same for each of its two drops: a ledger record, a verdict and
+# the evidence, records and index files in quarantine-raw. No product bytes are added.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags setup
+#   lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags tonight \
+#       -e '{"vet_drops": ["drop-20261125-119-oci", "drop-20261125-119-rpm"]}'
+#   lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags negative,rerun
+#   lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags malware
+#   lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags match \
+#       -e '{"vet_drops": ["drop-20261125-119-oci", "drop-20261125-119-rpm"]}'
+#   lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags waiver \
+#       -e waiver_feed_drop=drop-20261126-180-feed
+#   lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags records \
+#       -e records_drop=drop-20261126-180-rpm -e records_source=schedule
+#   lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags extra \
+#       -e extra_rpm_drop=drop-20261126-177-rpm
+#   lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags negative-evidence \
+#       -e '{"neg_rpm_source": "drop-20261126-180-rpm", "neg_oci_source": "drop-20261126-180-oci"}'
+# Do not run it across 02:00 UTC (the play refuses between 01:40 and 02:20). That guard reads
+# the clock once, at the start, so a long run can still cross it. The schedule is made inactive
+# only after the guard, so a run in the minutes before :47 has a small race with the hourly job
+# (the busy check narrows it). Each `negative`, `malware` or `extra` run adds a ledger record and a verdict to the
+# real bundles branches. They are not pruned; the quarantine bytes are reused, not added again.
+# Each `negative-evidence` run adds two of each, and a few small files per drop to quarantine-raw.
+- name: The vetting job meets P1-F4-S1's checks
+  hosts: vet-git01
+  connection: local          # everything is API calls and the helper, from the control node
+  gather_facts: false
+  # vet-git01's admin token and the lab CA. A Nexus call replaces `headers` (see __nx).
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  vars:
+    vet_drops: []
+    # The only `catalog-match` results that may be something other than `passed`, for tag `match`.
+    match_allowed_not_passed:
+      - {kind: image, code: NO_EVIDENCE}
+    __store: "{{ hostvars['vet-store01'] }}"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __nexus: "{{ __store.nexus_url }}"
+    __vetting_path: "{{ (gitlab_group ~ '/' ~ vetting_project) | replace('/', '%2F') }}"
+    __ledger_path: "{{ (gitlab_group ~ '/' ~ intake_ledger_project) | replace('/', '%2F') }}"
+    __catalog_path: "{{ (gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    __helper: "{{ playbook_dir }}/files/make_vet_test_drop.py"
+    __evhelper: "{{ playbook_dir }}/files/make_vet_evidence_test_drop.py"
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    __neg_product: ansible-community-general
+    __tools_wanted: [python3, git, gpg, rpm, skopeo, cosign, sigtool, clamscan, zstd]
+    # Nexus calls as admin. The play's module defaults carry the GitLab token, so a
+    # Nexus call replaces `headers` and never sends it.
+    __nx: &nx
+      url_username: admin
+      url_password: "{{ __store.nexus_admin_password }}"
+      force_basic_auth: true
+      headers: {}
+  tasks:
+    # ---- Facts every check needs (always: they only read)
+    - name: Run stamp
+      ansible.builtin.set_fact:
+        __today: "{{ lookup('pipe', 'date -u +%Y%m%d') }}"
+        __sec: "{{ lookup('pipe', 'date -u +%H%M%S') }}"
+      tags: [always]
+
+    - name: The vetting project and its schedules
+      tags: [always]
+      block:
+        - name: The vetting project
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting_path }}"
+          register: __project
+
+        - name: The schedules
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+          register: __schedules
+
+        - name: Remember the vet-drops schedule and whether it was active
+          vars:
+            __want: "{{ __schedules.json | selectattr('description', 'equalto', 'vet-drops') | list }}"
+          ansible.builtin.set_fact:
+            __sch_count: "{{ __want | length }}"
+            __sch_id0: "{{ (__want | first).id if __want else '' }}"
+            __was_active: "{{ (__want | first).active if __want else false }}"
+            __sch_touched: false
+
+    - name: The checks
+      block:
+        # ================= setup
+        - name: Setup | The job's runner
+          tags: [setup]
+          block:
+            - name: Setup | Runners, as admin
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/runners/all?type=project_type&per_page=100"
+              register: __runners
+
+            - name: Setup | Exactly one runner is named {{ vetting_runner_name }}
+              vars:
+                __mine: "{{ __runners.json | selectattr('description', 'equalto', vetting_runner_name) | list }}"
+              ansible.builtin.assert:
+                that: __mine | length == 1
+                fail_msg: "expected one runner named {{ vetting_runner_name }}, found {{ __mine | length }} (run vetting_job.yml)"
+                quiet: true
+
+            - name: Setup | That runner's settings
+              vars:
+                __mine: "{{ __runners.json | selectattr('description', 'equalto', vetting_runner_name) | list }}"
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/runners/{{ (__mine | first).id }}"
+              register: __runner
+
+            - name: Setup | Online, locked, protected refs only, tagged vet-job, no untagged jobs
+              ansible.builtin.assert:
+                that:
+                  - __runner.json.status == 'online'
+                  - __runner.json.locked | bool
+                  - __runner.json.access_level == 'ref_protected'
+                  - not (__runner.json.run_untagged | bool)
+                  - __runner.json.tag_list | sort == ['vet-job']
+                fail_msg: "runner {{ __runner.json.id }}: status {{ __runner.json.status }}, locked {{ __runner.json.locked }}, access {{ __runner.json.access_level }}, run_untagged {{ __runner.json.run_untagged }}, tags {{ __runner.json.tag_list }}"
+                success_msg: "runner {{ __runner.json.id }} is online, locked, protected-only, tagged vet-job"
+
+        - name: Setup | The schedule exists
+          tags: [setup]
+          ansible.builtin.assert:
+            that: __sch_count | int == 1
+            fail_msg: "expected one schedule 'vet-drops', found {{ __sch_count }} (run vetting_job.yml)"
+            success_msg: "schedule vet-drops exists (active {{ __was_active }})"
+
+        - name: Setup | The {{ vetting_records_branch }} branch is protected
+          tags: [setup]
+          block:
+            - name: Setup | Its protection
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/protected_branches/{{ vetting_records_branch }}"
+                status_code: [200, 404]
+              register: __prot
+
+            - name: Setup | Developers push, Maintainers merge, no force push
+              ansible.builtin.assert:
+                that:
+                  - __prot.status == 200
+                  - (__prot.json.push_access_levels | map(attribute='access_level') | list) == [30]
+                  - (__prot.json.merge_access_levels | map(attribute='access_level') | list) == [40]
+                  - not __prot.json.allow_force_push
+                fail_msg: "{{ vetting_records_branch }} protection: HTTP {{ __prot.status }} {{ __prot.msg | default('') }}"
+                quiet: true
+
+        # ================= tonight (acceptance tests 1 and 4): reads only
+        - name: Tonight | The verdict files
+          tags: [tonight]
+          block:
+            - name: Tonight | Drops were named
+              ansible.builtin.assert:
+                that:
+                  - vet_drops is sequence and vet_drops is not string
+                  - vet_drops | length > 0
+                  - vet_drops | select('match', '^drop-[0-9]{8}-[0-9]+(-(oci|rpm|raw|feed|ocp))?$') | list | length == vet_drops | length
+                fail_msg: "pass the drops with -e '{\"vet_drops\": [\"drop-20261125-119-raw\"]}'"
+                quiet: true
+
+            - name: Tonight | The catalog's main now
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __catalog_path }}/repository/branches/main"
+              register: __cat_main
+
+            - name: Tonight | Each drop's verdict file, from the {{ vetting_records_branch }} branch
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ item }}.json/raw?ref={{ vetting_records_branch }}"
+                return_content: true
+              loop: "{{ vet_drops }}"
+              register: __tv
+              failed_when: false
+
+            # The read above hides its result (the token is in its arguments). Keep only the
+            # fields the checks read, so no assert ever prints a whole uri result.
+            - name: Tonight | The rows to check (drop, status, message, content)
+              no_log: true
+              ansible.builtin.set_fact:
+                __rows: "{{ __rows | default([]) + [{'drop': item.item, 'status': item.status | default(-1), 'msg': item.msg | default(''), 'content': item.content | default('')}] }}"
+              loop: "{{ __tv.results }}"
+              loop_control:
+                label: "{{ item.item }}"
+
+            - name: Tonight | Every verdict file was read
+              ansible.builtin.assert:
+                that: __rows | map(attribute='status') | unique | list == [200]
+                fail_msg: "reading verdict files: {{ __rows | rejectattr('status', 'equalto', 200) | map(attribute='drop') | list }} (no verdict file yet? run the job first)"
+                quiet: true
+
+            # The scan's loud outcomes (S2): an item the scan could not finish is not-checkable
+            # SCAN_LIMIT (a size or scan limit was hit) or SCAN_UNREADABLE (ClamAV could not open
+            # it). The next task accepts them. This one lists every such item for every drop,
+            # even when the assert passes, so the operator records each one. __limits has one
+            # entry per item: drop, path, code and the malware-scan check's detail.
+            - name: Tonight | The items the scan could not finish
+              vars:
+                __v: "{{ item.content | from_json }}"
+                __lim_json: >-
+                  {%- set ns = namespace(l=[]) -%}
+                  {%- for i in __v['items'] -%}
+                  {%- if i['verdict'] == 'not-checkable' and i['code'] in ['SCAN_LIMIT', 'SCAN_UNREADABLE'] -%}
+                  {%- set ns.l = ns.l + [{'drop': item.drop, 'path': i['path'], 'code': i['code'],
+                      'detail': (i['checks'] | selectattr('name', 'equalto', 'malware-scan') | map(attribute='detail') | first | default('-'))}] -%}
+                  {%- endif -%}
+                  {%- endfor -%}
+                  {{ ns.l | to_json }}
+              ansible.builtin.set_fact:
+                __limits: "{{ __limits | default([]) + (__lim_json | from_json) }}"
+              loop: "{{ __rows }}"
+              loop_control:
+                label: "{{ item.drop }}"
+
+            - name: Tonight | Scan limits to record (one line per drop)
+              ansible.builtin.debug:
+                msg: "{{ item.drop }}: {{ __limits | selectattr('drop', 'equalto', item.drop) | list or 'no item hit a scan limit' }}"
+              loop: "{{ __rows }}"
+              loop_control:
+                label: "{{ item.drop }}"
+
+            # One line per item that is not what the drop's checks should give. The rules:
+            # - Image and rpm items pass (#57 sends their evidence now). They may also be
+            #   not-checkable NO_EVIDENCE (no evidence for that item) or NO_VENDOR_SIGNATURE
+            #   (rpm repodata, which the vendor does not sign).
+            # - OpenShift items pass, or fail by a named code.
+            # - grype-db has no offline check; a .cvd is signed by ClamAV; any other raw file
+            #   passes by its pin. A raw file is judged the same under content/raw/ and under
+            #   content/feed/ (S8's feed drops).
+            # - A supporting file (any item the check names SUPPORTING_FILE, such as grype-db's
+            #   listing) is not-checkable SUPPORTING_FILE first, before the product rules apply.
+            # - Any item may be not-checkable SCAN_LIMIT or SCAN_UNREADABLE. The task above lists them.
+            # - MALWARE_FOUND is never ok, whatever the product. Neither is a rejected oci, rpm,
+            #   raw or feed item.
+            - name: Tonight | Each verdict is what it should be
+              vars:
+                __v: "{{ item.content | from_json }}"
+                __bad: >-
+                  {%- set ns = namespace(bad=[]) -%}
+                  {%- for i in __v['items'] -%}
+                  {%- set p = i['path'] -%}
+                  {%- set scan_limit = i['verdict'] == 'not-checkable' and i['code'] in ['SCAN_LIMIT', 'SCAN_UNREADABLE'] -%}
+                  {%- if p.startswith('content/oci/') or p.startswith('content/rpm/') -%}
+                  {%- set ok = i['verdict'] == 'passed' or (i['verdict'] == 'not-checkable' and i['code'] in ['NO_EVIDENCE', 'NO_VENDOR_SIGNATURE']) -%}
+                  {%- elif p.startswith('content/ocp/') -%}
+                  {%- set ok = i['verdict'] == 'passed' or (i['verdict'] == 'rejected' and i['code']) -%}
+                  {%- elif p.startswith('content/raw/') or p.startswith('content/feed/') -%}
+                  {%- if i['verdict'] == 'not-checkable' and i['code'] == 'SUPPORTING_FILE' -%}
+                  {%- set ok = true -%}
+                  {%- elif i['product_id'] == 'grype-db' -%}
+                  {%- set ok = i['verdict'] == 'not-checkable' and i['code'] == 'NO_OFFLINE_CHECK' -%}
+                  {%- elif p.endswith('.cvd') -%}
+                  {%- set ok = i['verdict'] == 'passed' -%}
+                  {%- else -%}
+                  {%- set ok = i['verdict'] == 'passed' -%}
+                  {%- endif -%}
+                  {%- else -%}
+                  {%- set ok = false -%}
+                  {%- endif -%}
+                  {%- if i['code'] == 'MALWARE_FOUND' or not (ok or scan_limit) -%}
+                  {%- set ns.bad = ns.bad + [p ~ ' ' ~ i['verdict'] ~ ' ' ~ (i['code'] or '-')] -%}
+                  {%- endif -%}
+                  {%- endfor -%}
+                  {{ ns.bad | to_json }}
+                __tool_names: "{{ __v.tools | map(attribute='name') | list }}"
+                # Every item's first check is the malware scan (S2). One line per item that is not.
+                __noscan: >-
+                  {%- set ns = namespace(bad=[]) -%}
+                  {%- for i in __v['items'] -%}
+                  {%- if not (i['checks'] | length > 0 and i['checks'][0]['name'] == 'malware-scan') -%}
+                  {%- set ns.bad = ns.bad + [i['path']] -%}
+                  {%- endif -%}
+                  {%- endfor -%}
+                  {{ ns.bad | to_json }}
+              ansible.builtin.assert:
+                that:
+                  - __v.schema == 1
+                  - __v.drop == item.drop
+                  - __v.drop_check.result == 'passed'
+                  - __v['items'] | length > 0
+                  - (__v.summary.values() | sum) == (__v['items'] | length)
+                  - __bad | from_json | length == 0
+                  - __noscan | from_json | length == 0
+                  - __v.scan_db is mapping
+                  - __v.scan_db.feed_drop is match('^drop-')
+                  - __v.scan_db.files | length > 0
+                  - __v.catalog_commit == __cat_main.json.commit.id
+                  - __tools_wanted | difference(__tool_names) | length == 0
+                  - __v.tools | rejectattr('version', 'truthy') | list | length == 0
+                  - "'@sha256:' in __v.tools_image"
+                fail_msg: >-
+                  {{ item.drop }}: drop_check {{ __v.drop_check }}; items out of line: {{ __bad | from_json }};
+                  items without a first malware-scan check: {{ __noscan | from_json }}; scan_db {{ __v.scan_db | default('missing') }};
+                  catalog_commit {{ __v.catalog_commit }} (catalog main {{ __cat_main.json.commit.id }});
+                  tools {{ __tool_names }}; image {{ __v.tools_image }}
+                success_msg: >-
+                  {{ item.drop }}: {{ __v['items'] | length }} items ({{ __v.summary }}), catalog {{ __v.catalog_commit[:12] }},
+                  {{ __v.tools | length }} tools, image pinned
+              loop: "{{ __rows }}"
+              loop_control:
+                label: "{{ item.drop }}"
+
+            # For the notes: the scan database and each item's scan result.
+            - name: Tonight | Each item's scan result, and the database it was scanned with
+              vars:
+                __v: "{{ item.content | from_json }}"
+                __db: "{{ __v.scan_db }}"
+                __lines: >-
+                  {%- set ns = namespace(l=[]) -%}
+                  {%- for i in __v['items'] -%}
+                  {%- set c = i['checks'][0] -%}
+                  {%- set ns.l = ns.l + [i['path'] ~ ': ' ~ c['result'] ~ ' ' ~ (c['code'] or '-') ~ ' ' ~ c['detail']] -%}
+                  {%- endfor -%}
+                  {{ ns.l | to_json }}
+              ansible.builtin.debug:
+                msg: >-
+                  {{ item.drop }}: scan database {{ __db.feed_drop }}, {{ __db.files | length }} files, {{ __db.age_days }} days old,
+                  notes {{ __db.notes }}. Scan results: {{ __lines | from_json }}
+              loop: "{{ __rows }}"
+              loop_control:
+                label: "{{ item.drop }}"
+
+        # ================= negative (acceptance test 2), malware, negative-evidence, extra and rerun:
+        # all play the schedule
+        - name: Run guards
+          tags: [negative, malware, negative-evidence, extra, rerun]
+          block:
+            - name: Guard | Not across 02:00 UTC
+              ansible.builtin.assert:
+                that: (__sec[:4] | int) < 140 or (__sec[:4] | int) > 220
+                fail_msg: "it is {{ __sec }} UTC; do not run this across 02:00 UTC (the lab does its own work then)"
+                quiet: true
+
+            - name: Guard | The schedule exists
+              ansible.builtin.assert:
+                that: __sch_count | int == 1
+                fail_msg: "expected one schedule 'vet-drops', found {{ __sch_count }} (run vetting_job.yml)"
+                quiet: true
+
+            - name: Guard | No vetting pipeline is running, pending or created
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?status={{ item }}&per_page=20"
+              loop: [running, pending, created]
+              register: __busy
+
+            - name: Guard | The ids of those pipelines
+              ansible.builtin.set_fact:
+                __ids: "{{ __ids | default([]) + (item.json | map(attribute='id') | list) }}"
+              loop: "{{ __busy.results }}"
+              loop_control:
+                label: "{{ item.item }}"
+
+            - name: Guard | Fail now if one is
+              ansible.builtin.assert:
+                that: __ids | length == 0
+                fail_msg: "vetting pipeline(s) {{ __ids }} are running, pending or created. Wait for them, then run this again."
+                quiet: true
+
+            - name: Guard | The schedule will be changed
+              ansible.builtin.set_fact:
+                __sch_touched: true
+
+        - name: Negative | A hand-made drop whose file does not hash to its pin
+          tags: [negative]
+          vars:
+            __neg: "drop-{{ __today }}-8{{ '%06d' | format(__sec | int) }}-raw"
+            __neg_file: "{{ __neg_entry.source.url | basename }}"
+            __neg_pin: "{{ __neg_entry.verification.sha256 }}"
+          block:
+            - name: Negative | The catalog entry, from vet-git01's catalog main
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __catalog_path }}/repository/files/catalog%2Fentries%2F{{ __neg_product }}.yaml/raw?ref=main"
+                return_content: true
+              register: __entry_raw
+              failed_when: false
+
+            - name: Negative | The catalog entry was read
+              ansible.builtin.assert:
+                that: __entry_raw.status == 200
+                fail_msg: "catalog entry {{ __neg_product }}: HTTP {{ __entry_raw.status | default(-1) }} {{ __entry_raw.msg | default('') }}"
+                quiet: true
+
+            - name: Negative | Its pin and file name
+              ansible.builtin.set_fact:
+                __neg_entry: "{{ __entry_raw.content | from_yaml }}"
+
+            - name: Negative | The entry is a sha256-pinned raw file
+              ansible.builtin.assert:
+                that:
+                  - __neg_entry.ecosystem == 'raw'
+                  - __neg_entry.verification.method == 'sha256'
+                  - __neg_pin is match('^[0-9a-f]{64}$')
+                  - __neg_file is match('^[A-Za-z0-9][A-Za-z0-9._+-]*$')
+                quiet: true
+
+            - name: Negative | A temp directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: vet-checks-
+              register: __tmp
+
+            - name: Negative | Build the drop {{ __neg }}
+              ansible.builtin.command:
+                argv: ["python3", "-I", "{{ __helper }}", "{{ __tmp.path }}", "{{ __neg }}", "{{ __neg_product }}", "{{ __neg_pin }}", "{{ __neg_file }}"]
+              register: __built
+              changed_when: false
+
+            - name: Negative | What the helper made
+              ansible.builtin.set_fact:
+                __info: "{{ __built.stdout | from_json }}"
+
+            - name: Negative | The file's real hash is not the pin
+              ansible.builtin.assert:
+                that: __info.actual != __neg_pin
+                quiet: true
+
+            # Under quarantine-raw's ALLOW write policy a second PUT would overwrite. The file
+            # keeps the same name and bytes every run, so a PUT is only made when it is missing.
+            - name: Negative | Which files are already in quarantine-raw
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/{{ item | regex_replace('^q/', '') }}"
+                method: HEAD
+                status_code: [200, 404]
+                <<: *nx
+              loop: "{{ __info.put }}"
+              register: __heads
+              no_log: true
+
+            - name: Negative | Put the missing files in quarantine-raw as Nexus admin
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/{{ item.item | regex_replace('^q/', '') }}"
+                method: PUT
+                src: "{{ __tmp.path }}/{{ item.item }}"
+                status_code: [200, 201, 204]
+                body_format: raw
+                url_username: admin
+                url_password: "{{ __store.nexus_admin_password }}"
+                force_basic_auth: true
+                headers:
+                  Content-Type: application/octet-stream
+              loop: "{{ __heads.results }}"
+              loop_control:
+                label: "{{ item.item }}"
+              when: item.status == 404
+              changed_when: true
+              no_log: true
+
+            - name: Negative | Commit the ledger record to bundles {{ intake_ledger_branch }} as root
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/commits"
+                method: POST
+                body:
+                  branch: "{{ intake_ledger_branch }}"
+                  commit_message: "vetting_checks.yml: test drop {{ __neg }} (loaded, made by hand)"
+                  actions:
+                    - action: create
+                      file_path: "drops/{{ __neg }}.json"
+                      content: "{{ lookup('ansible.builtin.file', __tmp.path ~ '/ledger/drops/' ~ __neg ~ '.json') }}"
+                status_code: [201]
+              register: __commit
+              failed_when: false
+              changed_when: __commit.status | default(0) == 201
+
+            - name: Negative | The ledger record was committed
+              ansible.builtin.assert:
+                that: __commit.status == 201
+                fail_msg: "commit to bundles {{ intake_ledger_branch }}: HTTP {{ __commit.status | default(-1) }} {{ __commit.msg | default('') }}"
+                quiet: true
+
+            - name: Negative | Run the schedule with VET_AGAIN={{ __neg }}
+              vars:
+                __run: "negative"
+                __run_vars: {VET_AGAIN: "{{ __neg }}"}
+                acquire_drop_check_schedule: {description: vet-drops, cron: "{{ vetting_schedule_cron }}", active: false}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: Negative | The run checked that drop and only that one
+              vars:
+                __lines: "{{ __log['vet-drops'] | default('') }}"
+              ansible.builtin.assert:
+                that:
+                  - __pipe.status == 'success'
+                  - (__lines | regex_findall('(?m)^OK ' ~ __neg ~ ' vetted 0 passed, 1 rejected, 0 not-checkable$')) | length == 1
+                  - (__lines | regex_findall('(?m)^SUMMARY 1 drops vetted, 0 failed$')) | length == 1
+                  - (__lines | regex_findall('(?m)^ERROR ')) | length == 0
+                fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __lines | regex_findall('(?m)^(?:OK|ERROR|SUMMARY) .*$') | to_json }}"
+                success_msg: "pipeline {{ __pipe.id }}: {{ __neg }} vetted, 1 rejected"
+
+            - name: Negative | The verdict file
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ __neg }}.json/raw?ref={{ vetting_records_branch }}"
+                return_content: true
+              register: __nv
+              failed_when: false
+
+            - name: Negative | The verdict file was read
+              ansible.builtin.assert:
+                that: __nv.status == 200
+                fail_msg: "verdict file of {{ __neg }}: HTTP {{ __nv.status | default(-1) }} {{ __nv.msg | default('') }}"
+                quiet: true
+
+            - name: Negative | Rejected HASH_MISMATCH, with the pin and the real hash in the detail
+              vars:
+                __v: "{{ __nv.content | from_json }}"
+                __item: "{{ __v['items'] | first }}"
+                __hash_checks: "{{ __item.checks | selectattr('code', 'equalto', 'HASH_MISMATCH') | list }}"
+              ansible.builtin.assert:
+                that:
+                  - __v.drop == __neg
+                  - __v.drop_check.result == 'passed'
+                  - __v['items'] | length == 1
+                  - __item.path == 'content/raw/' ~ __neg_product ~ '/' ~ __neg_file
+                  - __item.verdict == 'rejected'
+                  - __item.code == 'HASH_MISMATCH'
+                  - __item.sha256 == __info.actual
+                  - __hash_checks | length == 1
+                  - __neg_pin in __hash_checks[0].detail
+                  - __info.actual in __hash_checks[0].detail
+                fail_msg: "verdict of {{ __neg }}: {{ __nv.content | truncate(1500) }}"
+                success_msg: "{{ __neg }}: rejected HASH_MISMATCH ({{ (__nv.content | from_json)['items'][0].checks | map(attribute='detail') | join('; ') }})"
+
+            # P1-F4-S4: the drop's one file has one record, and it says the same.
+            - name: Negative | The drop's one record, from the {{ vetting_records_branch }} branch
+              vars:
+                __rpath: "{{ (__nv.content | from_json)['items'][0].records[0] }}"
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/{{ __rpath | replace('/', '%2F')
+                  }}/raw?ref={{ vetting_records_branch }}"
+                return_content: true
+              register: __nrec
+              failed_when: false
+
+            - name: Negative | The record was read
+              ansible.builtin.assert:
+                that: __nrec.status | default(-1) == 200
+                fail_msg: "record of {{ __neg }}: HTTP {{ __nrec.status | default(-1) }} {{ __nrec.msg | default('') }}"
+                quiet: true
+
+            - name: Negative | The record says rejected HASH_MISMATCH
+              vars:
+                __lines: "{{ __log['vet-drops'] | default('') }}"
+                __r: "{{ __nrec.content | from_json }}"
+                __rparts: "{{ (__nv.content | from_json)['items'][0].records[0].split('/') }}"
+              ansible.builtin.assert:
+                that:
+                  - (__nv.content | from_json)['items'][0].records | length == 1
+                  # records/sha256/<xx>/<hash>/<drop>/<file>: the folders are the hash's start, the hash and the drop
+                  - __rparts | length == 6
+                  - __rparts[2] == __info.actual[:2]
+                  - __rparts[3] == __info.actual
+                  - __rparts[4] == __neg
+                  - (__lines | regex_findall('(?m)^RECORDS ' ~ __neg ~ ' 1$')) | length == 1
+                  - __r.drop == __neg
+                  - __r.subject.sha256 == __info.actual
+                  - __r.verdict == 'rejected'
+                  - __r.code == 'HASH_MISMATCH'
+                fail_msg: "record of {{ __neg }}: verdict {{ __r.verdict | default('?') }}, code {{
+                  __r.code | default('?') }}, subject {{ __r.subject | default('?') }}; {{
+                  __lines | regex_findall('(?m)^RECORDS .*$') }}"
+                success_msg: "{{ __neg }}: its record says rejected HASH_MISMATCH"
+
+            - name: Negative | The file is still in quarantine-raw (admin HEAD)
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/sha256/{{ __info.actual }}/{{ __neg_file }}"
+                method: HEAD
+                status_code: [200]
+                <<: *nx
+              no_log: true
+
+            # uri takes the lab CA from the play's module defaults (get_url has no ca_path).
+            - name: Negative | Fetch it back
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/sha256/{{ __info.actual }}/{{ __neg_file }}"
+                dest: "{{ __tmp.path }}/back"
+                status_code: [200]
+                <<: *nx
+              changed_when: false
+              no_log: true
+
+            - name: Negative | Its hash
+              ansible.builtin.stat:
+                path: "{{ __tmp.path }}/back"
+                checksum_algorithm: sha256
+              register: __back
+
+            - name: Negative | And has the same bytes
+              ansible.builtin.assert:
+                that: __back.stat.exists and __back.stat.checksum == __info.actual
+                fail_msg: "{{ __neg_file }} came back with sha256 {{ __back.stat.checksum | default('none') }}, not {{ __info.actual }}"
+                quiet: true
+
+        # ================= malware (P1-F4-S2, acceptance test 7)
+        # The standard antivirus test file, labelled as a grype-db product file. The helper builds
+        # it in memory and writes it only under this play's temp folder, on the PXE VM. The record
+        # claims its real hash, so the pin check passes and only the malware scan can reject it.
+        # Every uri that carries a token or the Nexus password has no_log: true and failed_when: false,
+        # and an assert after it says only status and msg (as `negative-evidence` does).
+        - name: Malware | A hand-made drop that holds the antivirus test file
+          tags: [malware]
+          vars:
+            __mal: "drop-{{ __today }}-5{{ '%06d' | format(__sec | int) }}-raw"
+            __mal_product: grype-db
+            __mal_file: vetting-s2-eicar.txt
+            __mal_sha: 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f
+          block:
+            - name: Malware | A temp directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: vet-malware-
+              register: __mtmp
+
+            # The pin argument is required and ignored with --eicar.
+            - name: Malware | Build the drop {{ __mal }}
+              ansible.builtin.command:
+                argv: ["python3", "-I", "{{ __helper }}", "--eicar", "{{ __mtmp.path }}", "{{ __mal }}", "{{ __mal_product }}", "{{ '0' * 64 }}", "{{ __mal_file }}"]
+              register: __mbuilt
+              changed_when: false
+
+            - name: Malware | What the helper made
+              ansible.builtin.set_fact:
+                __minfo: "{{ __mbuilt.stdout | from_json }}"
+
+            - name: Malware | It is the standard test file, under its real hash
+              ansible.builtin.assert:
+                that:
+                  - __minfo.actual == __mal_sha
+                  - __minfo.file == __mal_file
+                quiet: true
+
+            # Under quarantine-raw's ALLOW write policy a second PUT would overwrite. The file
+            # keeps the same name and bytes every run, so a PUT is only made when it is missing.
+            - name: Malware | Which files are already in quarantine-raw
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/{{ item | regex_replace('^q/', '') }}"
+                method: HEAD
+                status_code: [200, 404]
+                <<: *nx
+              loop: "{{ __minfo.put }}"
+              register: __mheads
+              failed_when: false
+              changed_when: false
+              no_log: true
+
+            - name: Malware | They were asked about
+              ansible.builtin.assert:
+                that: __mheads.results | map(attribute='status', default=-1) | reject('in', [200, 404]) | list | length == 0
+                fail_msg: "HEAD in quarantine-raw: statuses {{ __mheads.results | map(attribute='status', default=-1) | unique | list }}, msgs {{ __mheads.results | map(attribute='msg', default='') | unique | list }}"
+                quiet: true
+
+            - name: Malware | Put the missing files in quarantine-raw as Nexus admin
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/{{ item.item | regex_replace('^q/', '') }}"
+                method: PUT
+                src: "{{ __mtmp.path }}/{{ item.item }}"
+                status_code: [200, 201, 204]
+                body_format: raw
+                url_username: admin
+                url_password: "{{ __store.nexus_admin_password }}"
+                force_basic_auth: true
+                headers:
+                  Content-Type: application/octet-stream
+              loop: "{{ __mheads.results }}"
+              loop_control:
+                label: "{{ item.item }}"
+              when: item.status == 404
+              register: __mputs
+              failed_when: false
+              changed_when: true
+              no_log: true
+
+            - name: Malware | They were put
+              ansible.builtin.assert:
+                that: __mputs.results | rejectattr('skipped', 'defined') | map(attribute='status', default=-1) | reject('in', [200, 201, 204]) | list | length == 0
+                fail_msg: "PUT to quarantine-raw: statuses {{ __mputs.results | rejectattr('skipped', 'defined') | map(attribute='status', default=-1) | unique | list }}, msgs {{ __mputs.results | rejectattr('skipped', 'defined') | map(attribute='msg', default='') | unique | list }}"
+                quiet: true
+
+            - name: Malware | Commit the ledger record to bundles {{ intake_ledger_branch }} as root
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/commits"
+                method: POST
+                body:
+                  branch: "{{ intake_ledger_branch }}"
+                  commit_message: "vetting_checks.yml: test drop {{ __mal }} (loaded, made by hand, antivirus test file)"
+                  actions:
+                    - action: create
+                      file_path: "drops/{{ __mal }}.json"
+                      content: "{{ lookup('ansible.builtin.file', __mtmp.path ~ '/ledger/drops/' ~ __mal ~ '.json') }}"
+                status_code: [201]
+              register: __mcommit
+              failed_when: false
+              changed_when: __mcommit.status | default(0) == 201
+
+            - name: Malware | The ledger record was committed
+              ansible.builtin.assert:
+                that: __mcommit.status | default(-1) == 201
+                fail_msg: "commit to bundles {{ intake_ledger_branch }}: HTTP {{ __mcommit.status | default(-1) }} {{ __mcommit.msg | default('') }}"
+                quiet: true
+
+            - name: Malware | Run the schedule with VET_AGAIN={{ __mal }}
+              vars:
+                __run: "malware"
+                __run_vars: {VET_AGAIN: "{{ __mal }}"}
+                acquire_drop_check_schedule: {description: vet-drops, cron: "{{ vetting_schedule_cron }}", active: false}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: Malware | The run checked that drop and only that one, and named its scan database
+              vars:
+                __lines: "{{ __log['vet-drops'] | default('') }}"
+              ansible.builtin.assert:
+                that:
+                  - __pipe.status == 'success'
+                  - (__lines | regex_findall('(?m)^OK ' ~ __mal ~ ' vetted 0 passed, 1 rejected, 0 not-checkable$')) | length == 1
+                  - (__lines | regex_findall('(?m)^SCANDB ' ~ __mal ~ ' ')) | length == 1
+                  - (__lines | regex_findall('(?m)^SUMMARY 1 drops vetted, 0 failed$')) | length == 1
+                  - (__lines | regex_findall('(?m)^ERROR ')) | length == 0
+                fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __lines | regex_findall('(?m)^(?:OK|SCANDB|INFO|ERROR|SUMMARY) .*$') | to_json }}"
+                success_msg: "pipeline {{ __pipe.id }}: {{ __mal }} vetted, 1 rejected"
+
+            - name: Malware | The verdict file
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ __mal }}.json/raw?ref={{ vetting_records_branch }}"
+                return_content: true
+              register: __mv
+              failed_when: false
+
+            - name: Malware | The verdict file was read
+              ansible.builtin.assert:
+                that: __mv.status | default(-1) == 200
+                fail_msg: "verdict file of {{ __mal }}: HTTP {{ __mv.status | default(-1) }} {{ __mv.msg | default('') }}"
+                quiet: true
+
+            - name: Malware | Rejected MALWARE_FOUND by the first check, which names the EICAR signature
+              vars:
+                __v: "{{ __mv.content | from_json }}"
+                __item: "{{ __v['items'] | first }}"
+              ansible.builtin.assert:
+                that:
+                  - __v.drop == __mal
+                  - __v.drop_check.result == 'passed'
+                  - __v['items'] | length == 1
+                  - __item.path == 'content/raw/' ~ __mal_product ~ '/' ~ __mal_file
+                  - __item.sha256 == __mal_sha
+                  - __item.verdict == 'rejected'
+                  - __item.code == 'MALWARE_FOUND'
+                  - __item.checks[0].name == 'malware-scan'
+                  - __item.checks[0].result == 'failed'
+                  - __item.checks[0].code == 'MALWARE_FOUND'
+                  - "'eicar' in (__item.checks[0].detail | lower)"
+                  - __v.scan_db.files | length == 3
+                fail_msg: "verdict of {{ __mal }}: {{ __mv.content | truncate(1500) }}"
+                success_msg: "{{ __mal }}: rejected MALWARE_FOUND ({{ (__mv.content | from_json)['items'][0].checks[0].detail }}); scan database {{ (__mv.content | from_json).scan_db.feed_drop }}"
+
+            - name: Malware | The file is still in quarantine-raw (admin HEAD)
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/sha256/{{ __minfo.actual }}/{{ __mal_file }}"
+                method: HEAD
+                status_code: [200]
+                <<: *nx
+              register: __mstill
+              failed_when: false
+              changed_when: false
+              no_log: true
+
+            - name: Malware | It is there
+              ansible.builtin.assert:
+                that: __mstill.status | default(-1) == 200
+                fail_msg: "HEAD of {{ __mal_file }} in quarantine-raw: HTTP {{ __mstill.status | default(-1) }} {{ __mstill.msg | default('') }}"
+                quiet: true
+
+            # uri takes the lab CA from the play's module defaults (get_url has no ca_path).
+            - name: Malware | Fetch it back
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/sha256/{{ __minfo.actual }}/{{ __mal_file }}"
+                dest: "{{ __mtmp.path }}/back"
+                status_code: [200]
+                <<: *nx
+              register: __mfetch
+              failed_when: false
+              changed_when: false
+              no_log: true
+
+            - name: Malware | It came back
+              ansible.builtin.assert:
+                that: __mfetch.status | default(-1) == 200
+                fail_msg: "fetching {{ __mal_file }} from quarantine-raw: HTTP {{ __mfetch.status | default(-1) }} {{ __mfetch.msg | default('') }}"
+                quiet: true
+
+            - name: Malware | Its hash
+              ansible.builtin.stat:
+                path: "{{ __mtmp.path }}/back"
+                checksum_algorithm: sha256
+              register: __mback
+
+            - name: Malware | And has the same bytes
+              ansible.builtin.assert:
+                that: __mback.stat.exists and __mback.stat.checksum == __minfo.actual
+                fail_msg: "{{ __mal_file }} came back with sha256 {{ __mback.stat.checksum | default('none') }}, not {{ __minfo.actual }}"
+                quiet: true
+
+        # ================= negative-evidence (acceptance test 3, rejected half)
+        # Two test drops, each a copy of a real drop's own files with one tampered evidence file.
+        # The product bytes stay where they are: the new drops point at the sources' copies.
+        - name: Negative evidence | Hand-made drops whose evidence is wrong
+          tags: [negative-evidence]
+          vars:
+            __ev_rpm: "drop-{{ __today }}-7{{ '%06d' | format(__sec | int) }}-rpm"
+            __ev_oci: "drop-{{ __today }}-6{{ '%06d' | format(__sec | int) }}-oci"
+            # A public key the vendor catalog does not pin (a test fixture; public only)
+            __ev_pubkey: "{{ playbook_dir }}/../seed/vetting/tests/fixtures/gpg/repo-key.asc"
+          block:
+            - name: Negative evidence | Both source drops were named
+              ansible.builtin.assert:
+                that:
+                  - neg_rpm_source is defined and neg_rpm_source is match('^drop-[0-9]{8}-[0-9]+-rpm$')
+                  - neg_oci_source is defined and neg_oci_source is match('^drop-[0-9]{8}-[0-9]+-oci$')
+                fail_msg: "pass the sources with -e '{\"neg_rpm_source\": \"drop-20261126-180-rpm\", \"neg_oci_source\": \"drop-20261126-180-oci\"}'"
+                quiet: true
+
+            - name: Negative evidence | The test key file
+              ansible.builtin.stat:
+                path: "{{ __ev_pubkey }}"
+              register: __ev_keystat
+
+            - name: Negative evidence | It is there
+              ansible.builtin.assert:
+                that: __ev_keystat.stat.exists
+                fail_msg: "{{ __ev_pubkey }} is missing: copy the whole repo to the PXE VM, not only lab/playbooks"
+                quiet: true
+
+            # Both sources are checked before anything is put, so a bad name wastes nothing.
+            - name: Negative evidence | The sources' verdict files
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ item }}.json/raw?ref={{ vetting_records_branch }}"
+                return_content: true
+              loop: ["{{ neg_rpm_source }}", "{{ neg_oci_source }}"]
+              register: __ev_pre
+              failed_when: false
+
+            - name: Negative evidence | Both were read, and each drop check passed
+              vars:
+                __pre_rows: "{{ __ev_pre.results | map(attribute='status', default=-1) | list }}"
+              ansible.builtin.assert:
+                that:
+                  - __pre_rows == [200, 200]
+                  - (__ev_pre.results[0].content | from_json).drop_check.result == 'passed'
+                  - (__ev_pre.results[1].content | from_json).drop_check.result == 'passed'
+                fail_msg: "verdict files of the sources: statuses {{ __pre_rows }} (vet those drops first)"
+                quiet: true
+
+            - name: Negative evidence | A temp directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: vet-evidence-
+              register: __evtmp
+
+            - name: Negative evidence | The rpm drop, with another public key in place of the vendor's
+              vars:
+                __ev_kind: rpm
+                __ev_mode: swapped-key
+                __ev_source: "{{ neg_rpm_source }}"
+                __ev_drop: "{{ __ev_rpm }}"
+                __ev_key: "{{ __ev_pubkey }}"
+              ansible.builtin.include_tasks: tasks/vetting_evidence_negative.yml
+
+            - name: Negative evidence | The oci drop, with one image's index manifest changed
+              vars:
+                __ev_kind: oci
+                __ev_mode: bad-index
+                __ev_source: "{{ neg_oci_source }}"
+                __ev_drop: "{{ __ev_oci }}"
+              ansible.builtin.include_tasks: tasks/vetting_evidence_negative.yml
+
+        - name: Rerun | A run with nothing new adds no commit to {{ vetting_records_branch }}
+          tags: [rerun]
+          block:
+            - name: Rerun | The branch before
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/branches/{{ vetting_records_branch }}"
+              register: __head0
+
+            - name: Rerun | Run the schedule with no variables
+              vars:
+                __run: "rerun"
+                __run_vars: {}
+                acquire_drop_check_schedule: {description: vet-drops, cron: "{{ vetting_schedule_cron }}", active: false}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: Rerun | The branch after
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/branches/{{ vetting_records_branch }}"
+              register: __head1
+
+            - name: Rerun | Nothing was vetted and nothing was committed
+              vars:
+                __lines: "{{ __log['vet-drops'] | default('') }}"
+              ansible.builtin.assert:
+                that:
+                  - __pipe.status == 'success'
+                  - (__lines | regex_findall('(?m)^SUMMARY 0 drops vetted, 0 failed$')) | length == 1
+                  - __head1.json.commit.id == __head0.json.commit.id
+                fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}; head {{ __head0.json.commit.id }} to {{ __head1.json.commit.id }}: {{ __lines | regex_findall('(?m)^(?:OK|ERROR|SUMMARY) .*$') | to_json }}"
+                success_msg: "pipeline {{ __pipe.id }}: nothing new, no commit on {{ vetting_records_branch }} ({{ __head1.json.commit.id[:12] }})"
+
+        # ================= match (P1-F4-S3, acceptance test 1): reads only
+        # It needs no guard and does not touch the schedule. The reads are the same as `tonight`'s,
+        # kept under their own names so that `--tags tonight,match` does not read twice.
+        - name: Match | Every item ends with one catalog-match check
+          tags: [match]
+          block:
+            - name: Match | Drops were named
+              ansible.builtin.assert:
+                that:
+                  - vet_drops is sequence and vet_drops is not string
+                  - vet_drops | length > 0
+                  - >-
+                    vet_drops | select('match', '^drop-[0-9]{8}-[0-9]+(-(oci|rpm|raw|feed|ocp))?$')
+                    | list | length == vet_drops | length
+                  - match_allowed_not_passed is sequence and match_allowed_not_passed is not string
+                fail_msg: "pass the drops with -e '{\"vet_drops\": [\"drop-20261125-119-raw\"]}'"
+                quiet: true
+
+            - name: Match | Each drop's verdict file, from the {{ vetting_records_branch }} branch
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ item }}.json/raw?ref={{
+                  vetting_records_branch }}"
+                return_content: true
+              loop: "{{ vet_drops }}"
+              register: __mt
+              failed_when: false
+
+            # The read above hides its result (the token is in its arguments). Keep only the
+            # fields the checks read, so no assert ever prints a whole uri result.
+            - name: Match | The rows to check (drop, status, message, content)
+              no_log: true
+              ansible.builtin.set_fact:
+                __mrows: "{{ __mrows | default([]) + [{'drop': item.item, 'status': item.status | default(-1), 'msg':
+                  item.msg | default(''), 'content': item.content | default('')}] }}"
+              loop: "{{ __mt.results }}"
+              loop_control:
+                label: "{{ item.item }}"
+
+            - name: Match | Every verdict file was read
+              ansible.builtin.assert:
+                that: __mrows | map(attribute='status') | unique | list == [200]
+                fail_msg: "reading verdict files: {{ __mrows | rejectattr('status', 'equalto', 200) |
+                  map(attribute='drop') | list }} (no verdict file yet? run the job first)"
+                quiet: true
+
+            # One line per item that breaks a rule. The rules: exactly one `catalog-match` check,
+            # and it is last; no item is rejected, whatever the code; every `catalog-match` is
+            # `passed`, except what match_allowed_not_passed lists ({kind, code} of the item and of
+            # the check); and the item's `catalog_match` is set when that check passed and the item
+            # is not rejected (vet_drops.py leaves it null for a rejected item).
+            - name: Match | Each item is matched against the catalog, or says why not
+              vars:
+                __v: "{{ item.content | from_json }}"
+                __bad: >-
+                  {%- set ns = namespace(bad=[]) -%}
+                  {%- for i in __v['items'] -%}
+                  {%- set cm = i['checks'] | selectattr('name', 'equalto', 'catalog-match') | list -%}
+                  {%- set last = i['checks'][-1] if i['checks'] else none -%}
+                  {%- set has = i.get('catalog_match') is mapping -%}
+                  {#- RPM metadata inherits its own repodata check's result (S3 spec, the match
+                      table), so an unsigned vendor repo's primary stays NO_VENDOR_SIGNATURE. -#}
+                  {%- set rd = i['checks'] | selectattr('name', 'equalto', 'repodata') | list -%}
+                  {%- set inherited = last is not none and rd | length == 1
+                      and rd[0]['result'] == last['result'] and rd[0].get('code') == last.get('code') -%}
+                  {%- if cm | length != 1 or last is none or last['name'] != 'catalog-match' -%}
+                  {%- set ns.bad = ns.bad + [i['path'] ~ ' has ' ~ (cm | length)
+                      ~ ' catalog-match checks, or it is not last'] -%}
+                  {%- elif i['verdict'] == 'rejected' -%}
+                  {%- set ns.bad = ns.bad + [i['path'] ~ ' is rejected ' ~ i['code'] ~ ': ' ~ last['detail'][:200]] -%}
+                  {%- elif last['result'] != 'passed' and not inherited
+                      and (match_allowed_not_passed | selectattr('kind', 'equalto', i['kind'])
+                           | selectattr('code', 'equalto', last['code']) | list | length) == 0 -%}
+                  {%- set ns.bad = ns.bad + [i['path'] ~ ' catalog-match is ' ~ last['result'] ~ ' '
+                      ~ last['code'] ~ ': ' ~ last['detail'][:200]] -%}
+                  {%- elif has != (last['result'] == 'passed') -%}
+                  {%- set ns.bad = ns.bad + [i['path'] ~ ' catalog_match is ' ~ ('set' if has else 'null')
+                      ~ ', its check ' ~ last['result'] ~ ', the item ' ~ i['verdict']] -%}
+                  {%- endif -%}
+                  {%- endfor -%}
+                  {{ ns.bad | join(' ; ') }}
+                __by: >-
+                  {%- set ns = namespace(c={}) -%}
+                  {%- for i in __v['items'] -%}
+                  {%- set k = i['catalog_match']['by'] if i.get('catalog_match') is mapping else 'none' -%}
+                  {%- set _ = ns.c.update({k: ns.c.get(k, 0) + 1}) -%}
+                  {%- endfor -%}
+                  {{ ns.c | to_json }}
+              ansible.builtin.assert:
+                that:
+                  - __v.schema == 1
+                  - __v.drop == item.drop
+                  - __v.drop_check.result == 'passed'
+                  - __v['items'] | length > 0
+                  - (__bad | trim) == ''
+                fail_msg: "{{ item.drop }}: drop_check {{ __v.drop_check }}; items out of line: {{ __bad | trim }}"
+                success_msg: "{{ item.drop }}: {{ __v['items'] | length }} items, none rejected, each ends with
+                  one catalog-match check that passed (or is allowed not to); matched by {{ __by }}"
+              loop: "{{ __mrows }}"
+              loop_control:
+                label: "{{ item.drop }}"
+
+        # ================= records (P1-F4-S4, #87): reads only
+        # It needs no guard and does not touch the schedule. Every uri that carries the token has
+        # no_log: true and failed_when: false. The asserts print only paths and short reasons.
+        - name: Records | The vetting records of one drop
+          tags: [records]
+          block:
+            - name: Records | The drop was named
+              ansible.builtin.assert:
+                that:
+                  - records_drop is defined
+                  - records_drop is match('^drop-[0-9]{8}-[0-9]+(-(oci|rpm|raw|feed|ocp))?$')
+                  - records_source is not defined or records_source in ['schedule', 'web']
+                fail_msg: "pass the drop with -e records_drop=drop-20261126-180-rpm, and maybe
+                  -e records_source=schedule (or web)"
+                quiet: true
+
+            - name: Records | The drop's verdict file, from the {{ vetting_records_branch }} branch
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ records_drop
+                  }}.json/raw?ref={{ vetting_records_branch }}"
+                return_content: true
+              register: __rv
+              failed_when: false
+
+            - name: Records | The verdict file was read
+              ansible.builtin.assert:
+                that: __rv.status | default(-1) == 200
+                fail_msg: "verdict file of {{ records_drop }}: HTTP {{ __rv.status | default(-1) }} {{
+                  __rv.msg | default('') }} (no verdict file yet? run the job first)"
+                quiet: true
+
+            - name: Records | Keep the verdict
+              no_log: true
+              ansible.builtin.set_fact:
+                __rec_v: "{{ __rv.content | from_json }}"
+
+            - name: Records | The verdict file lists records, as many as subjects
+              ansible.builtin.assert:
+                that:
+                  - __rec_v.drop == records_drop
+                  - __rec_v.drop_check.result == 'passed'
+                  - __rec_v['items'] | length > 0
+                  - >-
+                    __rec_v['items'] | selectattr('records', 'defined') | selectattr('subjects', 'defined')
+                    | list | length == __rec_v['items'] | length
+                  - (__rec_v['items'] | map(attribute='records') | map('length') | list)
+                    == (__rec_v['items'] | map(attribute='subjects') | map('length') | list)
+                fail_msg: "{{ records_drop }}: drop_check {{ __rec_v.drop_check }}; every item needs `subjects` and
+                  as many `records` (a drop vetted before P1-F4-S4 has none: run it again with VET_AGAIN)"
+                quiet: true
+
+            - name: Records | Each record file, from the {{ vetting_records_branch }} branch
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/{{ item[1] | replace('/', '%2F')
+                  }}/raw?ref={{ vetting_records_branch }}"
+                return_content: true
+              loop: "{{ __rec_v['items'] | subelements('records') }}"
+              loop_control:
+                label: "{{ item[1] }}"
+              register: __recs
+              failed_when: false
+
+            - name: Records | Every record file was read, and there are as many as subjects
+              ansible.builtin.assert:
+                that:
+                  - __recs.results | rejectattr('status', 'defined') | list | length == 0
+                  - __recs.results | map(attribute='status') | unique | list == [200]
+                  - __recs.results | length == (__rec_v['items'] | map(attribute='subjects') | map('length') | sum)
+                fail_msg: "{{ records_drop }}: read {{ __recs.results | length }} records, wanted {{
+                  __rec_v['items'] | map(attribute='subjects') | map('length') | sum }}; paths not answered 200: {{
+                  __recs.results | rejectattr('status', 'equalto', 200) | map(attribute='item') | map('last') | list }}"
+                quiet: true
+
+            # One short reason per record that breaks a rule, naming its path and never its content.
+            - name: Records | Each record agrees with its verdict file
+              vars:
+                __bad: >-
+                  {%- set ns = namespace(bad=[]) -%}
+                  {%- for r in __recs.results -%}
+                  {%- set it = r['item'][0] -%}
+                  {%- set p = r['item'][1] -%}
+                  {%- set rec = r['content'] | from_json -%}
+                  {%- set pl = rec.get('pipeline', {}) -%}
+                  {%- set why = namespace(l=[]) -%}
+                  {%- set parts = p.split('/') -%}
+                  {%- set sha = rec.get('subject', {}).get('sha256') -%}
+                  {%- if parts | length != 6 or parts[3] != sha or sha is not string or parts[2] != sha[:2] -%}
+                  {%- set why.l = why.l + ['folders are not subject.sha256 and its first two digits'] -%}
+                  {%- endif -%}
+                  {%- if parts | length != 6 or parts[4] != records_drop or rec.get('drop') != records_drop -%}
+                  {%- set why.l = why.l + ['drop is not ' ~ records_drop] -%}
+                  {%- endif -%}
+                  {%- if rec.get('verdict') != it['verdict'] or rec.get('code') != it['code'] -%}
+                  {%- set why.l = why.l + ['verdict or code differs from the item'] -%}
+                  {%- endif -%}
+                  {%- if rec.get('catalog_commit') != __rec_v['catalog_commit'] -%}
+                  {%- set why.l = why.l + ['catalog_commit differs from the verdict file'] -%}
+                  {%- endif -%}
+                  {%- if pl.get('id') is not number or pl.get('id') is boolean -%}
+                  {%- set why.l = why.l + ['pipeline.id is not a number'] -%}
+                  {%- endif -%}
+                  {%- if records_source is defined and pl.get('source') != records_source -%}
+                  {%- set why.l = why.l + ['pipeline.source is not ' ~ records_source] -%}
+                  {%- endif -%}
+                  {%- set login = pl.get('started_by', {}).get('login') -%}
+                  {%- if login is not string or login | trim == '' -%}
+                  {%- set why.l = why.l + [('a manual run (source web): ' if records_source | default('') == 'web'
+                      else '') ~ 'started_by.login is empty'] -%}
+                  {%- endif -%}
+                  {%- if 'approval' in rec -%}
+                  {%- set why.l = why.l + ['has an approval key'] -%}
+                  {%- endif -%}
+                  {%- if why.l | length > 0 -%}
+                  {%- set ns.bad = ns.bad + [p ~ ': ' ~ why.l | join(', ')] -%}
+                  {%- endif -%}
+                  {%- endfor -%}
+                  {{ ns.bad | join(' ; ') }}
+              ansible.builtin.assert:
+                that: (__bad | trim) == ''
+                fail_msg: "{{ records_drop }}: records out of line: {{ __bad | trim }}"
+                quiet: true
+
+            # No stale extras: list the drop's record folders with the tree API, and every file in them
+            # must be one the verdict names. A verdict that names no folder lists nothing, so nothing is found.
+            - name: Records | Start the list of files found in the drop's record folders
+              ansible.builtin.set_fact:
+                __tree_files: []
+
+            - name: Records | The drop's record folders, listed with the tree API (every page)
+              ansible.builtin.include_tasks: tasks/vetting_records_tree.yml
+              vars:
+                __tree_page: 1
+              loop: "{{ __rec_v['items'] | map(attribute='records') | flatten | map('dirname') | unique | list }}"
+              loop_control:
+                loop_var: __tree_folder
+
+            - name: Records | The record folders hold only the records the verdict names
+              vars:
+                __named: "{{ __rec_v['items'] | map(attribute='records') | flatten | list }}"
+              ansible.builtin.assert:
+                that:
+                  - (__tree_files | difference(__named)) == []
+                  - (__named | difference(__tree_files)) == []
+                fail_msg: "{{ records_drop }}: files in the record folders that no item names: {{
+                  __tree_files | difference(__named) }}; records an item names that the folders lack: {{
+                  __named | difference(__tree_files) }}"
+                quiet: true
+
+            # For the notes: drop, kind, hash, verdict, code, who started the run, how it started.
+            - name: Records | Each record
+              vars:
+                __lines: >-
+                  {%- set ns = namespace(l=[]) -%}
+                  {%- for r in __recs.results -%}
+                  {%- set rec = r['content'] | from_json -%}
+                  {%- set ns.l = ns.l + [[records_drop, rec['subject']['kind'], rec['subject']['sha256'][:12],
+                      rec['verdict'], rec['code'] or '-', rec['pipeline']['started_by']['login'],
+                      rec['pipeline']['source']] | join(', ')] -%}
+                  {%- endfor -%}
+                  {{ ns.l | to_json }}
+              ansible.builtin.debug:
+                msg: "{{ __lines | from_json }}"
+
+        # ================= extra (P1-F4-S3, acceptance test 2): plays the schedule
+        # A drop of three items. Two are real files that are already in quarantine-raw: a raw file
+        # the catalog pins, and an rpm package that the pinned key signed but the label's entry
+        # does not list. The third is a new file no catalog entry names. The package comes from a
+        # real rpm drop (-e extra_rpm_drop=...) whose product is not almalinux-10-baseos, and it is
+        # labelled as baseos's, with its own gpg-key.asc. Only the three new drop files and
+        # extra.txt are put. Nothing is deleted from quarantine-raw.
+        - name: Extra | A hand-made drop with a file and a package the catalog does not name
+          tags: [extra]
+          vars:
+            __ex: "drop-{{ __today }}-4{{ '%06d' | format(__sec | int) }}-raw"
+            __ex_label: almalinux-10-baseos
+            __ex_raw_pid: "{{ __neg_product }}"
+            __ex_raw_file: "{{ __ex_raw_entry.source.url | basename }}"
+            __ex_raw_pin: "{{ __ex_raw_entry.verification.sha256 }}"
+            __ex_pkg_file: "{{ __ex_pkg.path | basename }}"
+            __ex_raw_q: "sha256/{{ __ex_raw_pin }}/{{ __ex_raw_file }}"
+            __ex_rpm_q: "sha256/{{ __ex_pkg.sha256 }}/{{ __ex_pkg_file }}"
+            __ex_new_path: "content/raw/not-in-catalog-test/extra.txt"
+            __ex_gpg_re: "^[0-9A-F]{40}$"
+          block:
+            - name: Extra | The rpm drop was named
+              ansible.builtin.assert:
+                that: extra_rpm_drop is defined and extra_rpm_drop is match('^drop-[0-9]{8}-[0-9]+-rpm$')
+                fail_msg: "pass a loaded rpm drop that has evidence with -e extra_rpm_drop=drop-20261126-177-rpm (its AppStream packages share the AlmaLinux key)"
+                quiet: true
+
+            - name: Extra | The catalog entries of the raw file and of the label, from vet-git01's catalog main
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __catalog_path }}/repository/files/catalog%2Fentries%2F{{ item
+                  }}.yaml/raw?ref=main"
+                return_content: true
+              loop: ["{{ __neg_product }}", "{{ __ex_label }}"]
+              register: __ex_ents
+              failed_when: false
+
+            - name: Extra | Both entries were read
+              ansible.builtin.assert:
+                that: __ex_ents.results | map(attribute='status', default=-1) | list == [200, 200]
+                fail_msg: "catalog entries: statuses {{ __ex_ents.results | map(attribute='status', default=-1) | list
+                  }}"
+                quiet: true
+
+            - name: Extra | Their contents
+              ansible.builtin.set_fact:
+                __ex_raw_entry: "{{ __ex_ents.results[0].content | from_yaml }}"
+                __ex_label_entry: "{{ __ex_ents.results[1].content | from_yaml }}"
+
+            - name: Extra | The raw entry is a sha256-pinned file, and the label's entry pins a key and lists packages
+              ansible.builtin.assert:
+                that:
+                  - __ex_raw_entry.ecosystem == 'raw'
+                  - __ex_raw_entry.verification.method == 'sha256'
+                  - __ex_raw_pin is match('^[0-9a-f]{64}$')
+                  - __ex_raw_file is match('^[A-Za-z0-9][A-Za-z0-9._+-]*$')
+                  - __ex_label_entry.ecosystem == 'rpm'
+                  - __ex_label_entry.verification.gpg_fingerprint is match(__ex_gpg_re)
+                  - __ex_label_entry.source.packages is sequence and __ex_label_entry.source.packages is not string
+                fail_msg: "the catalog's {{ __neg_product }} must be a sha256-pinned raw file and {{ __ex_label }} an
+                  rpm entry with a gpg_fingerprint and a package list"
+                quiet: true
+
+            - name: Extra | The rpm drop's verdict file
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ extra_rpm_drop
+                  }}.json/raw?ref={{ vetting_records_branch }}"
+                return_content: true
+              register: __ex_sv
+              failed_when: false
+
+            - name: Extra | It was read, and its drop check passed
+              ansible.builtin.assert:
+                that:
+                  - __ex_sv.status | default(-1) == 200
+                  - (__ex_sv.content | from_json).drop_check.result == 'passed'
+                fail_msg: "verdict file of {{ extra_rpm_drop }}: HTTP {{ __ex_sv.status | default(-1) }} {{ __ex_sv.msg
+                  | default('') }} (vet that drop first)"
+                quiet: true
+
+            # One package whose product is not the label's. Its own entry must pin the same key, so
+            # the key check passes under the label and only the package list can reject it.
+            - name: Extra | One package of another product
+              vars:
+                __cands: >-
+                  {{ (__ex_sv.content | from_json)['items']
+                     | selectattr('product_id', 'string')
+                     | rejectattr('product_id', 'equalto', __ex_label)
+                     | selectattr('path', 'match', '^content/rpm/[^/]+/packages/[^/]+[.]rpm$')
+                     | selectattr('sha256', 'string') | list }}
+              ansible.builtin.set_fact:
+                __ex_pkg: "{{ __cands | first | default({}) }}"
+
+            - name: Extra | There is one, and its names and hash are plain
+              ansible.builtin.assert:
+                that:
+                  - __ex_pkg | length > 0
+                  - __ex_pkg.product_id is match('^[a-z0-9][a-z0-9._-]*$')
+                  - __ex_pkg.sha256 is match('^[0-9a-f]{64}$')
+                  - __ex_pkg_file is match('^[A-Za-z0-9][A-Za-z0-9._+-]*$')
+                fail_msg: "{{ extra_rpm_drop }} has no package of a product other than {{ __ex_label }}"
+                quiet: true
+
+            - name: Extra | That product's catalog entry
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __catalog_path }}/repository/files/catalog%2Fentries%2F{{
+                  __ex_pkg.product_id }}.yaml/raw?ref=main"
+                return_content: true
+              register: __ex_pent
+              failed_when: false
+
+            - name: Extra | It pins the same key as the label's entry
+              ansible.builtin.assert:
+                that:
+                  - __ex_pent.status | default(-1) == 200
+                  - >-
+                    (__ex_pent.content | from_yaml).verification.gpg_fingerprint
+                    == __ex_label_entry.verification.gpg_fingerprint
+                fail_msg: "catalog entry {{ __ex_pkg.product_id }}: HTTP {{ __ex_pent.status | default(-1) }}; it must
+                  pin the same gpg_fingerprint as {{ __ex_label }}"
+                quiet: true
+
+            # The record that goes with the package names its NEVRA. Its file name is the DMZ's, so
+            # it is found in SHA256SUMS, not guessed. The key's evidence must be listed there too.
+            - name: Extra | The rpm drop's SHA256SUMS, as Nexus admin
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ extra_rpm_drop }}/SHA256SUMS"
+                return_content: true
+                status_code: [200, 404]
+                <<: *nx
+              register: __ex_sums
+              failed_when: false
+              changed_when: false
+              no_log: true
+
+            - name: Extra | The record's path and the key's path in it
+              vars:
+                __listed: "{{ (__ex_sums.content | default('')).splitlines() | map('regex_replace', '^[0-9a-f]{64}  ',
+                  '') | list }}"
+              ansible.builtin.set_fact:
+                __ex_rec_paths: >-
+                  {{ __listed | select('match', '^records/rpm/' ~ (__ex_pkg.product_id | regex_escape) ~ '--'
+                                       ~ (__ex_pkg_file | regex_escape) ~ '(?:[.]json)?$') | list }}
+                __ex_key_paths: "{{ __listed | select('equalto', 'evidence/rpm/' ~ __ex_pkg.product_id ~ '/gpg-key.asc')
+                  | list }}"
+
+            - name: Extra | One record and one key
+              ansible.builtin.assert:
+                that:
+                  - __ex_sums.status | default(-1) == 200
+                  - __ex_rec_paths | length == 1
+                  - __ex_key_paths | length == 1
+                fail_msg: "{{ extra_rpm_drop }}: SHA256SUMS HTTP {{ __ex_sums.status | default(-1) }}; records for the
+                  package {{ __ex_rec_paths | length }}, key files {{ __ex_key_paths | length }} (a drop with evidence
+                  is wanted)"
+                quiet: true
+
+            - name: Extra | The package's record, as Nexus admin
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ extra_rpm_drop }}/{{ __ex_rec_paths | first }}"
+                return_content: true
+                status_code: [200, 404]
+                <<: *nx
+              register: __ex_rec
+              failed_when: false
+              changed_when: false
+              no_log: true
+
+            - name: Extra | Its NEVRA is not one of the label's packages
+              vars:
+                __nevra: "{{ (__ex_rec.content | from_json).nevra | default('') }}"
+              ansible.builtin.assert:
+                that:
+                  - __ex_rec.status | default(-1) == 200
+                  - __nevra is match('^[A-Za-z0-9][A-Za-z0-9._+~^:-]{0,199}$')
+                  - __nevra not in __ex_label_entry.source.packages
+                fail_msg: "record of {{ __ex_pkg_file }}: HTTP {{ __ex_rec.status | default(-1) }}; its nevra must not
+                  be one of {{ __ex_label }}'s packages"
+                quiet: true
+
+            - name: Extra | The real files are in quarantine-raw (admin HEAD)
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/{{ item }}"
+                method: HEAD
+                status_code: [200, 404]
+                <<: *nx
+              loop: ["{{ __ex_raw_q }}", "{{ __ex_rpm_q }}"]
+              register: __ex_real
+              failed_when: false
+              changed_when: false
+              no_log: true
+
+            - name: Extra | Both are there
+              ansible.builtin.assert:
+                that: __ex_real.results | map(attribute='status', default=-1) | list == [200, 200]
+                fail_msg: "in quarantine-raw: {{ __ex_raw_q }} HTTP {{ __ex_real.results[0].status | default(-1) }}, {{
+                  __ex_rpm_q }} HTTP {{ __ex_real.results[1].status | default(-1) }} (vet the real drops first)"
+                quiet: true
+
+            - name: Extra | A temp directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: vet-extra-
+              register: __extmp
+
+            - name: Extra | The key, copied from the rpm drop in quarantine-raw
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ extra_rpm_drop }}/{{ __ex_key_paths | first }}"
+                dest: "{{ __extmp.path }}/gpg-key.asc"
+                status_code: [200]
+                <<: *nx
+              register: __ex_keyget
+              failed_when: false
+              changed_when: false
+              no_log: true
+
+            - name: Extra | It came back
+              ansible.builtin.assert:
+                that: __ex_keyget.status | default(-1) == 200
+                fail_msg: "key file of {{ extra_rpm_drop }}: HTTP {{ __ex_keyget.status | default(-1) }} {{
+                  __ex_keyget.msg | default('') }}"
+                quiet: true
+
+            - name: Extra | Build the drop {{ __ex }}
+              ansible.builtin.command:
+                argv:
+                  - python3
+                  - "-I"
+                  - "{{ __helper }}"
+                  - "--extra"
+                  - "{{ __extmp.path }}/out"
+                  - "{{ __ex }}"
+                  - "{{ __ex_raw_pid }}"
+                  - "{{ __ex_raw_pin }}"
+                  - "{{ __ex_raw_file }}"
+                  - "{{ __ex_label }}"
+                  - "{{ __ex_pkg.sha256 }}"
+                  - "{{ __ex_pkg_file }}"
+                  - "{{ (__ex_rec.content | from_json).nevra }}"
+                  - "{{ __extmp.path }}/gpg-key.asc"
+              register: __ex_built
+              changed_when: false
+
+            - name: Extra | What the helper made
+              ansible.builtin.set_fact:
+                __ex_info: "{{ __ex_built.stdout | from_json }}"
+
+            - name: Extra | It reuses the two real files and puts nothing under their paths
+              ansible.builtin.assert:
+                that:
+                  - __ex_info.reuse == [__ex_raw_q, __ex_rpm_q]
+                  - __ex_info.put | length > 0
+                  - __ex_raw_q not in (__ex_info.put | map('regex_replace', '^q/', '') | list)
+                  - __ex_rpm_q not in (__ex_info.put | map('regex_replace', '^q/', '') | list)
+                quiet: true
+
+            # Under quarantine-raw's ALLOW write policy a second PUT would overwrite. The files keep
+            # the same names and bytes every run, so a PUT is only made when one is missing.
+            - name: Extra | Which of the new files are already in quarantine-raw
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/{{ item | regex_replace('^q/', '') }}"
+                method: HEAD
+                status_code: [200, 404]
+                <<: *nx
+              loop: "{{ __ex_info.put }}"
+              register: __ex_heads
+              failed_when: false
+              changed_when: false
+              no_log: true
+
+            - name: Extra | They were asked about
+              ansible.builtin.assert:
+                that: >-
+                  __ex_heads.results | map(attribute='status', default=-1) | reject('in', [200, 404])
+                  | list | length == 0
+                fail_msg: "HEAD in quarantine-raw: statuses {{ __ex_heads.results | map(attribute='status', default=-1)
+                  | unique | list }}, msgs {{ __ex_heads.results | map(attribute='msg', default='') | unique | list }}"
+                quiet: true
+
+            - name: Extra | Put the missing files in quarantine-raw as Nexus admin
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/{{ item.item | regex_replace('^q/', '') }}"
+                method: PUT
+                src: "{{ __extmp.path }}/out/{{ item.item }}"
+                status_code: [200, 201, 204]
+                body_format: raw
+                url_username: admin
+                url_password: "{{ __store.nexus_admin_password }}"
+                force_basic_auth: true
+                headers:
+                  Content-Type: application/octet-stream
+              loop: "{{ __ex_heads.results }}"
+              loop_control:
+                label: "{{ item.item }}"
+              when: item.status == 404
+              register: __ex_puts
+              failed_when: false
+              changed_when: true
+              no_log: true
+
+            - name: Extra | They were put
+              ansible.builtin.assert:
+                that: >-
+                  __ex_puts.results | rejectattr('skipped', 'defined') | map(attribute='status', default=-1)
+                  | reject('in', [200, 201, 204]) | list | length == 0
+                fail_msg: "PUT to quarantine-raw: statuses {{ __ex_puts.results | rejectattr('skipped', 'defined') |
+                  map(attribute='status', default=-1) | unique | list }}, msgs {{ __ex_puts.results |
+                  rejectattr('skipped', 'defined') | map(attribute='msg', default='') | unique | list }}"
+                quiet: true
+
+            - name: Extra | Commit the ledger record to bundles {{ intake_ledger_branch }} as root
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/commits"
+                method: POST
+                body:
+                  branch: "{{ intake_ledger_branch }}"
+                  commit_message: "vetting_checks.yml: test drop {{ __ex }} (loaded, made by hand, a file and a package
+                    the catalog does not name)"
+                  actions:
+                    - action: create
+                      file_path: "drops/{{ __ex }}.json"
+                      content: "{{ lookup('ansible.builtin.file', __extmp.path ~ '/out/ledger/drops/' ~ __ex ~ '.json')
+                        }}"
+                status_code: [201]
+              register: __ex_commit
+              failed_when: false
+              changed_when: __ex_commit.status | default(0) == 201
+
+            - name: Extra | The ledger record was committed
+              ansible.builtin.assert:
+                that: __ex_commit.status | default(-1) == 201
+                fail_msg: "commit to bundles {{ intake_ledger_branch }}: HTTP {{ __ex_commit.status | default(-1) }} {{
+                  __ex_commit.msg | default('') }}"
+                quiet: true
+
+            - name: Extra | Run the schedule with VET_AGAIN={{ __ex }}
+              vars:
+                __run: "extra"
+                __run_vars: {VET_AGAIN: "{{ __ex }}"}
+                acquire_drop_check_schedule:
+                  {description: vet-drops, cron: "{{ vetting_schedule_cron }}", active: false}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: Extra | The run checked that drop and only that one
+              vars:
+                __lines: "{{ __log['vet-drops'] | default('') }}"
+              ansible.builtin.assert:
+                that:
+                  - __pipe.status == 'success'
+                  - >-
+                    (__lines | regex_findall('(?m)^OK ' ~ __ex ~ ' vetted 1 passed, 2 rejected, 0 not-checkable$'))
+                    | length == 1
+                  - (__lines | regex_findall('(?m)^SUMMARY 1 drops vetted, 0 failed$')) | length == 1
+                  - (__lines | regex_findall('(?m)^ERROR ')) | length == 0
+                fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __lines |
+                  regex_findall('(?m)^(?:OK|SCANDB|INFO|ERROR|SUMMARY) .*$') | to_json }}"
+                success_msg: "pipeline {{ __pipe.id }}: {{ __ex }} vetted, 1 passed, 2 rejected"
+
+            - name: Extra | The verdict file
+              no_log: true
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ __ex }}.json/raw?ref={{
+                  vetting_records_branch }}"
+                return_content: true
+              register: __ex_nv
+              failed_when: false
+
+            - name: Extra | The verdict file was read
+              ansible.builtin.assert:
+                that: __ex_nv.status | default(-1) == 200
+                fail_msg: "verdict file of {{ __ex }}: HTTP {{ __ex_nv.status | default(-1) }} {{ __ex_nv.msg |
+                  default('') }}"
+                quiet: true
+
+            - name: Extra | The raw file passed by its hash; the new file and the package were rejected NOT_IN_CATALOG
+              vars:
+                __v: "{{ __ex_nv.content | from_json }}"
+                __by_path: "{{ dict(__v['items'] | map(attribute='path') | zip(__v['items'])) }}"
+                __raw: "{{ __by_path['content/raw/' ~ __ex_raw_pid ~ '/' ~ __ex_raw_file] | default({}) }}"
+                __new: "{{ __by_path[__ex_new_path] | default({}) }}"
+                __rpm: "{{ __by_path['content/rpm/' ~ __ex_label ~ '/' ~ __ex_pkg_file] | default({}) }}"
+                __rpm_match: "{{ __rpm.checks | default([]) | selectattr('name', 'equalto', 'catalog-match') | list }}"
+              ansible.builtin.assert:
+                that:
+                  - __v.drop == __ex
+                  - __v.drop_check.result == 'passed'
+                  - __v['items'] | length == 3
+                  - __raw | length > 0 and __new | length > 0 and __rpm | length > 0
+                  - __raw.verdict == 'passed'
+                  - __raw.catalog_match.by == 'sha256'
+                  - __raw.catalog_match.entry == __ex_raw_pid
+                  - __raw.sha256 == __ex_raw_pin
+                  - __new.verdict == 'rejected'
+                  - __new.code == 'NOT_IN_CATALOG'
+                  - __rpm.verdict == 'rejected'
+                  - __rpm.code == 'NOT_IN_CATALOG'
+                  - __rpm_match | length == 1
+                  - __rpm_match[0].code == 'NOT_IN_CATALOG'
+                  - (__ex_rec.content | from_json).nevra in __rpm_match[0].detail
+                fail_msg: "verdict of {{ __ex }}: {{ __ex_nv.content | truncate(2500) }}"
+                success_msg: "{{ __ex }}: raw file passed by {{ (__ex_nv.content | from_json)['items'] |
+                  selectattr('verdict', 'equalto', 'passed') | map(attribute='catalog_match') | map(attribute='by') |
+                  list }}, extra.txt and the package rejected NOT_IN_CATALOG"
+
+            # The three paths must still be in quarantine-raw, with the bytes their names say.
+            - name: Extra | All three paths still answer HEAD 200 in quarantine-raw
+              vars:
+                __ex_paths: "{{ __ex_info.reuse + (__ex_info.put | select('match', '^q/sha256/') | map('regex_replace',
+                  '^q/', '') | list) }}"
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/{{ item }}"
+                method: HEAD
+                status_code: [200]
+                <<: *nx
+              loop: "{{ __ex_paths }}"
+              register: __ex_still
+              failed_when: false
+              changed_when: false
+              no_log: true
+
+            - name: Extra | They are there
+              ansible.builtin.assert:
+                that: __ex_still.results | map(attribute='status', default=-1) | list == [200, 200, 200]
+                fail_msg: "HEAD in quarantine-raw: statuses {{ __ex_still.results | map(attribute='status', default=-1)
+                  | list }}"
+                quiet: true
+
+            - name: Extra | A folder for them
+              ansible.builtin.file:
+                path: "{{ __extmp.path }}/back"
+                state: directory
+                mode: "0700"
+
+            # uri takes the lab CA from the play's module defaults (get_url has no ca_path).
+            - name: Extra | Fetch them back
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/{{ item.item }}"
+                dest: "{{ __extmp.path }}/back/{{ item.item.split('/')[1] }}"
+                status_code: [200]
+                <<: *nx
+              loop: "{{ __ex_still.results }}"
+              loop_control:
+                label: "{{ item.item }}"
+              register: __ex_fetch
+              failed_when: false
+              changed_when: false
+              no_log: true
+
+            - name: Extra | They came back
+              ansible.builtin.assert:
+                that: __ex_fetch.results | map(attribute='status', default=-1) | list == [200, 200, 200]
+                fail_msg: "fetching from quarantine-raw: statuses {{ __ex_fetch.results | map(attribute='status',
+                  default=-1) | list }}"
+                quiet: true
+
+            - name: Extra | Their hashes
+              ansible.builtin.stat:
+                path: "{{ __extmp.path }}/back/{{ item.item.item.split('/')[1] }}"
+                checksum_algorithm: sha256
+              loop: "{{ __ex_fetch.results }}"
+              loop_control:
+                label: "{{ item.item.item }}"
+              register: __ex_back
+
+            - name: Extra | Each has the bytes its path names
+              ansible.builtin.assert:
+                that: item.stat.exists and item.stat.checksum == item.item.item.item.split('/')[1]
+                fail_msg: "{{ item.item.item.item }} came back with sha256 {{ item.stat.checksum | default('none') }}"
+                quiet: true
+              loop: "{{ __ex_back.results }}"
+              loop_control:
+                label: "{{ item.item.item.item }}"
+
+      always:
+        # The schedule goes back to what it was, with no variables
+        - name: Restore the schedule's active flag
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+            method: PUT
+            body: "{{ {'active': __was_active | bool} }}"
+            status_code: [200]
+          when: __sch_touched | bool
+          changed_when: __was_active | bool
+          tags: [always]
+
+        - name: The schedule's variables now
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+          when: __sch_touched | bool
+          register: __sch_end
+          tags: [always]
+
+        - name: Clear the schedule's variables
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}/variables/{{ item.key }}"
+            method: DELETE
+            status_code: [200, 202, 204]
+          loop: "{{ (__sch_end.json | default({})).variables | default([]) }}"
+          loop_control:
+            label: "{{ item.key }}"
+          changed_when: true
+          tags: [always]
+
+        - name: Remove the temp directory
+          ansible.builtin.file:
+            path: "{{ (__tmp | default({})).path | default('/nonexistent-vet-checks') }}"
+            state: absent
+          tags: [always]
+
+        - name: Remove the malware check's temp directory
+          ansible.builtin.file:
+            path: "{{ (__mtmp | default({})).path | default('/nonexistent-vet-malware') }}"
+            state: absent
+          tags: [always]
+
+        - name: Remove the evidence checks' temp directory
+          ansible.builtin.file:
+            path: "{{ (__evtmp | default({})).path | default('/nonexistent-vet-evidence') }}"
+            state: absent
+          tags: [always]
+
+        - name: Remove the extra check's temp directory
+          ansible.builtin.file:
+            path: "{{ (__extmp | default({})).path | default('/nonexistent-vet-extra') }}"
+            state: absent
+          tags: [always]
+
+# ======================================================================== waiver (P1-F1-S9, W1)
+# A lab-only check of the scan waiver path. It runs on vet-git01 in the vet-tools image. It reads from
+# Nexus, GitLab and the catalog, and writes nothing to them or to the schedule. No vetting job runs: it
+# makes no drop and no verdict. Needs -e waiver_feed_drop=<a -feed drop whose verdict passed every ClamAV database file>.
+#   1. API (control node): that drop's verdict (`vetting` branch), its ledger record (`drops` branch)
+#      and the clamav-db catalog entry (catalog `main`). Reads only.
+#   2. Run 1, `--network host`: the job's read-only Nexus user downloads the drop's .cvd files
+#      (waiver_check.py fetch-db). The password is in a 0600 env file, never on a command line.
+#   3. Run 2, `--network none`, with the job's memory cap: waiver_check.py cases adds a made-up
+#      test signature (S9-Test-Signature) to that database and runs four cases through the job's own
+#      scan code: reject, waive, allmatch and scope. Every case line must be as expected.
+# The test signature and the test exception live only in the temp folder, which is removed at the end.
+# The play refuses to start in 01:30 to 02:20 UTC (the nightly work), and in minutes :35 to :58 and :10
+# to :30 of any hour. A run takes several minutes, and the guard reads the clock once, at the start. So
+# it can start only in minutes :59 to :09 and :31 to :34. That keeps it clear of the vet-drops job
+# (:47 to :58), the intake (:17 to :30) and the nightly acquire (02:00).
+#   lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags waiver \
+#       -e waiver_feed_drop=drop-20261126-180-feed
+- name: The scan waiver path works, in the lab only (P1-F1-S9, W1)
+  hosts: vet-git01
+  become: true
+  gather_facts: false
+  tags: [waiver]
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __vetting_path: "{{ (gitlab_group ~ '/' ~ vetting_project) | replace('/', '%2F') }}"
+    __ledger_path: "{{ (gitlab_group ~ '/' ~ intake_ledger_project) | replace('/', '%2F') }}"
+    __catalog_path: "{{ (gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    __expect_cases: [allmatch, reject, scope, waive]
+  tasks:
+    - name: Waiver | Guards and facts, from the control node
+      delegate_to: localhost
+      become: false
+      block:
+        - name: Waiver | The clock
+          ansible.builtin.set_fact:
+            __whm: "{{ lookup('pipe', 'date -u +%H%M') }}"
+
+        - name: Waiver | A feed drop was named, and the job image is pinned
+          ansible.builtin.assert:
+            that:
+              - waiver_feed_drop is defined
+              - waiver_feed_drop is match('^drop-[0-9]{8}-[0-9]+-feed$')
+              - vet_job_image is match('^.+@sha256:[0-9a-f]{64}$')
+            fail_msg: "pass the feed drop with -e waiver_feed_drop=drop-20261126-180-feed, and pin vet_job_image (vetting_job.yml)"
+            quiet: true
+
+        # The guards read the clock once, and the run lasts several minutes. So the start must leave room:
+        # the nightly work is at 02:00, the vet-drops job runs at :47, and the intake changes things from
+        # :17 to :30.
+        - name: Waiver | Guard, not near 02:00 UTC (01:30 to 02:20 is refused)
+          ansible.builtin.assert:
+            that: (__whm | int) < 130 or (__whm | int) > 220
+            fail_msg: "it is {{ __whm }} UTC; do not start this from 01:30 to 02:20 UTC (the lab does its own work then)"
+            quiet: true
+
+        - name: Waiver | Guard, start only in minutes :59 to :09 or :31 to :34
+          vars:
+            __minute: "{{ __whm[2:] | int }}"
+          ansible.builtin.assert:
+            that: (__minute | int) < 10 or ((__minute | int) > 30 and (__minute | int) < 35) or (__minute | int) > 58
+            fail_msg: >-
+              it is {{ __whm }} UTC. A run takes several minutes, and the vetting job runs at :47 and the intake
+              works from :17 to :30. Start this in minutes :59 to :09 or :31 to :34.
+            quiet: true
+
+        - name: Waiver | The vetting project
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting_path }}"
+          register: __wproject
+
+        - name: Waiver | Vetting pipelines that are running, pending or created
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __wproject.json.id }}/pipelines?status={{ item }}&per_page=20"
+          loop: [running, pending, created]
+          register: __wbusy
+
+        - name: Waiver | Guard, no vetting pipeline is running
+          vars:
+            __ids: "{{ __wbusy.results | map(attribute='json') | flatten | map(attribute='id') | list }}"
+          ansible.builtin.assert:
+            that: __ids | length == 0
+            fail_msg: "vetting pipeline(s) {{ __ids }} are running, pending or created. Wait for them, then run this again."
+            quiet: true
+
+        - name: Waiver | The feed drop's verdict, from the {{ vetting_records_branch }} branch
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/vetting%2F{{ waiver_feed_drop }}.json/raw?ref={{ vetting_records_branch }}"
+            return_content: true
+            status_code: [200, 404]
+          register: __wv
+
+        - name: Waiver | The feed drop's ledger record, from the drops branch
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ waiver_feed_drop }}.json/raw?ref=drops"
+            return_content: true
+            status_code: [200, 404]
+          register: __wl
+
+        - name: Waiver | The clamav-db catalog entry, from the catalog's main
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog_path }}/repository/files/catalog%2Fentries%2Fclamav-db.yaml/raw?ref=main"
+            return_content: true
+            status_code: [200, 404]
+          register: __we
+
+        - name: Waiver | All three were read
+          ansible.builtin.assert:
+            that:
+              - __wv.status == 200
+              - __wl.status == 200
+              - __we.status == 200
+            fail_msg: >-
+              verdict of {{ waiver_feed_drop }}: HTTP {{ __wv.status }}; ledger record: HTTP {{ __wl.status }};
+              catalog entry clamav-db: HTTP {{ __we.status }}
+            quiet: true
+
+        # The `file` lookup fails when the file is missing. The `password` lookup would make a new, wrong
+        # password instead, and run 1 would then fail at Nexus's login with no clue why.
+        - name: Waiver | The read-only user's password, from its file
+          no_log: true
+          ansible.builtin.set_fact:
+            __w_password: "{{ lookup('ansible.builtin.file', (hostvars['vet-store01'].nexus_users | selectattr('id', 'equalto', vetting_job_user) | first).password_file) | trim }}"
+
+        - name: Waiver | The password is there
+          no_log: true
+          ansible.builtin.assert:
+            that: __w_password | length >= 16
+            fail_msg: "the password file of {{ vetting_job_user }} is empty or too short"
+            quiet: true
+
+    - name: Waiver | The two runs on vet-git01
+      # The guard task above is delegated to localhost. With interpreter_python = auto_silent, that
+      # leaks the control node's /usr/local/bin/python3.14 onto vet-git01, which doesn't have it.
+      # So pin the host's own python3 here (the distro default, as for every host script).
+      vars:
+        ansible_python_interpreter: /usr/bin/python3
+      block:
+        - name: Waiver | The job image is in root's store
+          ansible.builtin.command:
+            argv: [podman, image, exists, "{{ vet_job_image }}"]
+          register: __wimage
+          changed_when: false
+          failed_when: false
+
+        - name: Waiver | Say so when it is not (--pull=never needs it)
+          ansible.builtin.assert:
+            that: __wimage.rc == 0
+            fail_msg: "{{ vet_job_image }} is not in root's podman store on vet-git01. Run vetting_job.yml, which pulls it."
+            quiet: true
+
+        # On the disk, not /tmp: the job's stager keeps 5 GiB free for ClamAV's own files
+        # (stage.SCAN_TEMP_RESERVE), and vet-git01's /tmp is a 3.3 GB tmpfs. The env file below is 0600
+        # and goes as soon as run 1 has read it.
+        - name: Waiver | A temp folder
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: vet-waiver-
+            path: /var/tmp
+          register: __wtmp
+
+        - name: Waiver | The folders
+          ansible.builtin.file:
+            path: "{{ __wtmp.path }}/{{ item }}"
+            state: directory
+            mode: "0755"
+          loop: [bin, db, work]
+
+        # The job's own code, not a copy kept for this check. Only the .py files: no __pycache__.
+        - name: Waiver | The vetting code
+          ansible.builtin.copy:
+            src: "{{ item }}"
+            dest: "{{ __wtmp.path }}/bin/{{ item | basename }}"
+            mode: "0644"
+          loop: "{{ lookup('ansible.builtin.fileglob', playbook_dir ~ '/../seed/vetting/bin/*.py', wantlist=True) }}"
+
+        - name: Waiver | The check, and the helper that builds the antivirus test file
+          ansible.builtin.copy:
+            src: "{{ playbook_dir }}/files/{{ item }}"
+            dest: "{{ __wtmp.path }}/{{ item }}"
+            mode: "0644"
+          loop: [waiver_check.py, make_vet_test_drop.py]
+
+        # Each file is built from the API's own text in the one expression that writes it, so Ansible never
+        # keeps the JSON as a value that it might turn back into a Python dict.
+        - name: Waiver | The drop's verdict
+          no_log: true
+          ansible.builtin.copy:
+            content: "{{ __wv.content | from_json | to_json }}\n"
+            dest: "{{ __wtmp.path }}/verdict.json"
+            mode: "0644"
+
+        - name: Waiver | The drop's ledger record
+          no_log: true
+          ansible.builtin.copy:
+            content: "{{ __wl.content | from_json | to_json }}\n"
+            dest: "{{ __wtmp.path }}/ledger.json"
+            mode: "0644"
+
+        - name: Waiver | The clamav-db catalog entry, as JSON
+          no_log: true
+          ansible.builtin.copy:
+            content: "{{ __we.content | from_yaml | to_json }}\n"
+            dest: "{{ __wtmp.path }}/entry.json"
+            mode: "0644"
+
+        - name: Waiver | The lab CA
+          ansible.builtin.copy:
+            src: "{{ __ca }}"
+            dest: "{{ __wtmp.path }}/lab-ca.crt"
+            mode: "0644"
+
+        - name: Waiver | The Nexus env file (mode 0600)
+          no_log: true
+          ansible.builtin.copy:
+            content: |
+              NEXUS_URL={{ intake_nexus_url }}
+              VETTING_JOB_USER={{ vetting_job_user }}
+              VETTING_JOB_PASSWORD={{ __w_password }}
+              LAB_CA=/w/lab-ca.crt
+            dest: "{{ __wtmp.path }}/nexus.env"
+            mode: "0600"
+
+        - name: Waiver | Run 1, fetch the vetted database (network on, the read-only Nexus user)
+          ansible.builtin.command:
+            argv:
+              - podman
+              - run
+              - --rm
+              - --pull=never
+              - --network=host
+              - "--env-file={{ __wtmp.path }}/nexus.env"
+              - -v
+              - "{{ __wtmp.path }}:/w:Z"
+              - -w
+              - /w
+              - "{{ vet_job_image }}"
+              - python3
+              - -I
+              - /w/waiver_check.py
+              - fetch-db
+              - --verdict=/w/verdict.json
+              - --ledger=/w/ledger.json
+              - --entry=/w/entry.json
+              - "--feed-drop={{ waiver_feed_drop }}"
+              - --out=/w/db
+          register: __wfetch
+          changed_when: false
+
+        - name: Waiver | The password is not needed again
+          ansible.builtin.file:
+            path: "{{ __wtmp.path }}/nexus.env"
+            state: absent
+
+        - name: Waiver | Run 2, the four cases (no network, the job's memory cap)
+          ansible.builtin.command:
+            argv:
+              - podman
+              - run
+              - --rm
+              - --pull=never
+              - --network=none
+              - "--memory={{ vetting_runner_memory_mb }}m"
+              - "--memory-swap={{ vetting_runner_memory_mb }}m"
+              - -v
+              - "{{ __wtmp.path }}:/w:Z"
+              - -w
+              - /w
+              - "{{ vet_job_image }}"
+              - python3
+              - -I
+              - /w/waiver_check.py
+              - cases
+              - --db=/w/db
+              - --work=/w/work
+              - "--min-mb={{ vetting_scan_min_available_mb }}"
+          register: __wcases
+          changed_when: false
+          failed_when: false
+
+        - name: Waiver | The case lines
+          ansible.builtin.debug:
+            msg: "{{ __wcases.stdout_lines }}"
+
+        - name: Waiver | Every case is as expected
+          vars:
+            __rows: "{{ __wcases.stdout_lines | map('from_json') | list }}"
+            __by: "{{ dict(__rows | map(attribute='case') | zip(__rows)) }}"
+          ansible.builtin.assert:
+            that:
+              - __wcases.rc == 0
+              - __rows | map(attribute='case') | sort == __expect_cases
+              - __by.reject.result == 'failed' and __by.reject.code == 'MALWARE_FOUND'
+              - __by.waive.result == 'passed' and __by.waive.code is none and (__by.waive.waived | length) == 2
+              - __by.allmatch.result == 'failed' and __by.allmatch.code == 'MALWARE_FOUND'
+              - __by.scope.result == 'failed' and __by.scope.code == 'MALWARE_FOUND'
+            fail_msg: "a W1 case was not as expected (exit {{ __wcases.rc }}). stderr: {{ __wcases.stderr }}"
+            success_msg: "the waiver path works: reject, waive, allmatch and scope are all as expected"
+      always:
+        - name: Waiver | Remove the temp folder and the env file
+          ansible.builtin.file:
+            path: "{{ (__wtmp | default({})).path | default('/nonexistent-vet-waiver') }}"
+            state: absent

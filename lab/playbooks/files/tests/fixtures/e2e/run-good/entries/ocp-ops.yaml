@@ -1,0 +1,8 @@
+# fixture entry
+id: ocp-ops
+ecosystem: ocp
+source:
+  operators:
+    catalog: registry.redhat.io/redhat/redhat-operator-index:v4.22@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+verification:
+  method: digest

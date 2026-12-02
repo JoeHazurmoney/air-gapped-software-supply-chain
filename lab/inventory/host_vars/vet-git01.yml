@@ -1,0 +1,102 @@
+---
+# GitLab CE in the vetting enclave (P1-F1-S3). Generic settings:
+# group_vars/gitlab_servers.yml.
+gitlab_zone: vetting enclave
+gitlab_group_description: Supply chain vetting enclave (P1-F1-S3)
+
+# pipeline_must_pass: MRs merge only after their pipeline succeeded (projects with CI)
+gitlab_projects:
+  - name: catalog
+    description: Reviewed copy of the catalog (arrives from the DMZ with each drop, P1-F1-S5)
+    pipeline_must_pass: true
+  - name: manifests
+    description: System manifests (P1-F1-S4)
+    pipeline_must_pass: true
+  - name: bundles
+    description: Bundle build pipelines (P1-F6)
+    pipeline_must_pass: false
+  - name: intake
+    description: "Intake job: verify drops and load quarantine (P1-F3-S2)"
+    pipeline_must_pass: true
+  - name: vetting
+    description: "Vetting job: check each loaded drop against the catalog (P1-F4-S1)"
+    pipeline_must_pass: true
+  - name: release
+    description: "Lock proposals and bundle builds (P1-F1-S8, P1-F6)"
+    pipeline_must_pass: true
+
+# The manifests pipeline clones the reviewed catalog with its job token (P1-F1-S4)
+gitlab_job_token_allowlist:
+  - {project: catalog, allow: manifests}
+  # The vetting job clones the reviewed catalog with its job token (P1-F4-S1)
+  - {project: catalog, allow: vetting}
+  # The release project's job and the manifests pipeline's check-lock clone these with their job tokens
+  # (P1-F1-S8). The `promotions` entries are in release_job.yml: that playbook makes the project, and
+  # this list reads only the projects of gitlab_projects.
+  - {project: catalog, allow: release}
+  - {project: bundles, allow: release}
+  - {project: bundles, allow: manifests}
+  - {project: release, allow: manifests}
+  # The build job (P1-F6-S2) clones manifests with its job token, to read the lock at the merged commit.
+  - {project: manifests, allow: release}
+
+gitlab_runner_name: vet-git01-podman
+gitlab_runner_tags: [podman, vetting]
+
+# lab/playbooks/gitlab_checks.yml: the Developer user, and the project with no
+# CI of its own where the runner smoke test pushes a branch
+gitlab_dev_user: vet-dev
+gitlab_checks_ci_project: bundles
+
+# lab/playbooks/gitlab_seed.yml, once, by MR (P1-F1-S4). dir is relative to the repo root.
+# Catalog first: the manifests pipeline validates against catalog's main.
+gitlab_seeds:
+  - project: catalog
+    marker: catalog/README.md
+    title: "Seed the reviewed catalog from GitHub (bootstrap, P1-F1-S4; P1-F1-S5 replaces this)"
+    sources:
+      - {dir: catalog, prefix: "catalog/"}
+      - {dir: lab/seed/catalog, prefix: ""}
+  - project: manifests
+    marker: target-a.yaml
+    title: "Seed target A's system manifest (P1-F1-S4)"
+    sources:
+      - {dir: lab/seed/manifests, prefix: ""}
+  - project: intake
+    marker: .gitlab-ci.yml
+    title: "Seed the intake job (P1-F3-S2)"
+    sources:
+      - {dir: lab/seed/intake, prefix: ""}
+  - project: vetting
+    marker: .gitlab-ci.yml
+    title: "Seed the vetting job (P1-F4-S1)"
+    sources:
+      - {dir: lab/seed/vetting, prefix: ""}
+    # promotion.json is rendered here, not copied: the promote job trusts these two values. `api` is the
+    # address it asks who started a job (it is not taken from CI_API_V4_URL, which a job variable can
+    # change), and `approvers` are the GitLab logins that may approve or refuse. It lands on main by
+    # merge request, so a change to either shows in git history (P1-F5-S1).
+    rendered:
+      - path: promotion.json
+        content: "{{ {'schema_version': 1, 'api': gitlab_external_url ~ '/api/v4', 'approvers': promotion_approvers} | to_nice_json }}"
+  - project: release
+    marker: .gitlab-ci.yml
+    title: "Seed the release project: lock proposals (P1-F1-S8)"
+    sources:
+      - {dir: lab/seed/release, prefix: ""}
+    # bot.json is rendered here, not copied, and the bot reads where it goes from it alone (Ruling AK). A pipeline
+    # variable outranks a project variable in GitLab, so anyone who can start a release pipeline could otherwise
+    # point the bot's token and Nexus password at a host of their own. The file lands on main by merge request,
+    # so a change shows in git history. `ca_file` names the lab CA, which is public, rendered beside it.
+    rendered:
+      - path: bot.json
+        content: >-
+          {{ {'schema_version': 1, 'gitlab_url': gitlab_external_url, 'api_url': gitlab_external_url ~ '/api/v4',
+              'nexus_url': intake_nexus_url, 'nexus_user': release_nexus_user, 'registry_host': release_registry_host,
+              'ca_file': 'lab-ca.crt',
+              'projects': {'manifests': gitlab_group ~ '/manifests', 'catalog': gitlab_group ~ '/catalog',
+                           'promotions': gitlab_group ~ '/' ~ promotion_project, 'bundles': gitlab_group ~ '/bundles'},
+              'bundle': {'root': bundle_mount_dir, 'min_free_mb': bundle_min_free_mb}}
+             | to_nice_json }}
+      - path: lab-ca.crt
+        content: "{{ lookup('ansible.builtin.file', lab_secrets_dir ~ '/lab-ca.crt') }}"

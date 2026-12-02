@@ -1,0 +1,118 @@
+---
+# Fills <run folder>/drops/<drop>/ with what the join check reads (e2e_acquire.yml, Phase A):
+#   intake.json   the intake's record of the drop, from drops/<drop>.json on the ledger of
+#                 vet-git01's bundles project (not written if there is none; the join says so)
+#   SHA256SUMS    from quarantine-raw
+#   records/...   every record file of the drop in quarantine-raw, at the same paths
+# Content files are never downloaded: the intake already checked them against SHA256SUMS.
+# Input: __drop, __run_dir, and from the play __vapi, __vgl, __ledger_path, __hdr_vet, __store.
+# The Nexus calls replace the play's GitLab headers with the admin login (no GitLab token goes
+# to Nexus), and every call that carries a credential is no_log.
+- name: "Fetch {{ __drop }} | The folder"
+  ansible.builtin.file:
+    path: "{{ __run_dir }}/drops/{{ __drop }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  check_mode: false
+
+- name: "Fetch {{ __drop }} | The intake's record of it"
+  vars:
+    __what: "Fetch {{ __drop }} | The intake's record"
+    __url: "{{ __vapi }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ __drop }}.json/raw?ref={{ __vgl.intake_ledger_branch }}"
+    __hdr: "{{ __hdr_vet }}"
+    __ok: [200, 404]
+    __content: true
+  ansible.builtin.include_tasks: e2e_get.yml
+
+- name: "Fetch {{ __drop }} | Write intake.json"
+  ansible.builtin.copy:
+    content: "{{ __got.content }}"
+    dest: "{{ __run_dir }}/drops/{{ __drop }}/intake.json"
+    mode: "0644"
+  when: __got.status == 200
+  delegate_to: localhost
+  check_mode: false
+  no_log: true
+
+- name: "Fetch {{ __drop }} | SHA256SUMS"
+  ansible.builtin.uri:
+    url: "{{ __store.nexus_url }}/repository/quarantine-raw/drops/{{ __drop }}/SHA256SUMS"
+    url_username: admin
+    url_password: "{{ __store.nexus_admin_password }}"
+    force_basic_auth: true
+    headers: {}
+    dest: "{{ __run_dir }}/drops/{{ __drop }}/SHA256SUMS"
+    mode: "0644"
+    status_code: [200, 404]
+  delegate_to: localhost
+  check_mode: false
+  register: __sums_got
+  failed_when: false
+  no_log: true   # the admin password is in the request; a failure would print it
+
+- name: "Fetch {{ __drop }} | SHA256SUMS | answered"
+  ansible.builtin.assert:
+    that: __sums_got.status | default(0) in [200, 404]
+    fail_msg: "Fetch {{ __drop }} | SHA256SUMS: HTTP {{ __sums_got.status | default('none') }} {{ __sums_got.msg | default('') }}"
+    quiet: true
+
+# uri may write a 404's page to dest, so a missing SHA256SUMS is removed again; the join reports it
+- name: "Fetch {{ __drop }} | SHA256SUMS | no file for a 404"
+  ansible.builtin.file:
+    path: "{{ __run_dir }}/drops/{{ __drop }}/SHA256SUMS"
+    state: absent
+  when: __sums_got.status | default(0) == 404
+  delegate_to: localhost
+  check_mode: false
+
+- name: "Fetch {{ __drop }} | The record files in quarantine-raw"
+  vars:
+    __nx_what: "Fetch {{ __drop }} | The record files"
+    __nx_repo: quarantine-raw
+    __nx_q: "drops/{{ __drop }}/records/*"
+  ansible.builtin.include_tasks: e2e_nexus_list.yml
+
+- name: "Fetch {{ __drop }} | The records are this drop's"
+  vars:
+    __want_prefix: "/drops/{{ __drop }}/records/"
+    __stray: "{{ __nx_items | map(attribute='path') | reject('match', '^' ~ (__want_prefix | regex_escape)) | list }}"
+  ansible.builtin.assert:
+    that: __stray | length == 0
+    fail_msg: "Fetch {{ __drop }} | The search returned paths outside {{ __want_prefix }}: {{ __stray[:5] }}"
+    quiet: true
+
+- name: "Fetch {{ __drop }} | The record folders"
+  ansible.builtin.file:
+    path: "{{ __run_dir }}{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ __nx_items | map(attribute='path') | map('dirname') | unique | sort | list }}"
+  delegate_to: localhost
+  check_mode: false
+
+- name: "Fetch {{ __drop }} | Each record file"
+  ansible.builtin.uri:
+    url: "{{ __store.nexus_url }}/repository/quarantine-raw{{ item.path }}"
+    url_username: admin
+    url_password: "{{ __store.nexus_admin_password }}"
+    force_basic_auth: true
+    headers: {}
+    dest: "{{ __run_dir }}{{ item.path }}"
+    mode: "0644"
+  loop: "{{ __nx_items }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  delegate_to: localhost
+  check_mode: false
+  register: __rec_got
+  failed_when: false
+  no_log: true   # the admin password is in the request; a failure would print it
+
+- name: "Fetch {{ __drop }} | Each record file | answered"
+  vars:
+    __bad: "{{ __rec_got.results | selectattr('status', 'defined') | rejectattr('status', 'equalto', 200) | list + __rec_got.results | rejectattr('status', 'defined') | list }}"
+  ansible.builtin.assert:
+    that: __bad | length == 0
+    fail_msg: "Fetch {{ __drop }} | Each record file: not HTTP 200 for {{ __bad | map(attribute='item.path') | list }}"
+    quiet: true

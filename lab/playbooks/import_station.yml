@@ -1,0 +1,145 @@
+---
+# The import station on target A (P1-F7-S2, #159): the `import-bundle` and `ocp-load` commands on tgta-import01.
+# import-bundle imports the sealed bundle from the transfer media m2 into the host's own Nexus (nexus.yml).
+# ocp-load then loads that bundle's OpenShift archive into the host's registry (P1-F8-S5, #176).
+#   lab/run-tools.sh ansible-playbook lab/playbooks/import_station.yml
+#   lab/run-tools.sh ansible-playbook lab/playbooks/import_station_checks.yml   # proves it
+# Run it after nexus.yml and transfer_media_hosts.yml (the Nexus, its alias file and the media's mount unit).
+# What it puts on the host:
+#   the two images, by digest   import-tools (the code) and the AlmaLinux base (the closure check)
+#   the state and scratch dirs  root-only (0700)
+#   the lab CA                  so the station checks caddy-nexus's certificate
+#   the podman secret           the `import` account's password, made from its file on the PXE VM
+#   the wrappers                /var/usrlocal/sbin/import-bundle and /var/usrlocal/sbin/ocp-load (bootc's /usr is read-only)
+# Idempotent: a second run reports changed=0. It runs no import and no load.
+- name: The import station on target A
+  hosts: target_stores
+  become: true
+  gather_facts: false
+  vars:
+    __import_user: "{{ nexus_users | selectattr('id', 'eq', 'import') | first }}"
+    __ca_source: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __secret_marker: /etc/sc-import/password.sha256
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    # ===== The images =====
+    # Pulled once from the lab registry by digest, with the registry credentials the Kickstart left for bootc.
+    - name: Check which import images are present
+      ansible.builtin.command:
+        argv: [podman, image, exists, "{{ item }}"]
+      loop: "{{ [import_tools_image, import_base_image, import_closure_image] | unique }}"
+      register: __images
+      check_mode: false
+      changed_when: false
+      failed_when: __images.rc not in [0, 1]
+
+    - name: Pull the missing import images
+      ansible.builtin.command:
+        argv: [podman, pull, --authfile, /etc/ostree/auth.json, "{{ item.item }}"]
+      loop: "{{ __images.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.rc != 0
+      changed_when: true
+
+    # ===== Folders =====
+    # The state folder holds the journals, the old alias and the closure reply. The scratch folder holds
+    # the store client's temp files and dnf's cache. Neither is for anyone but root.
+    - name: The state and scratch folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - "{{ import_state_dir }}"
+        - "{{ import_scratch_dir }}"
+
+    # ===== The lab CA =====
+    - name: The station's config folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - "{{ import_ca_dir | dirname }}"
+        - "{{ import_ca_dir }}"
+
+    - name: The lab CA, copied from the PXE VM
+      ansible.builtin.copy:
+        src: "{{ __ca_source }}"
+        dest: "{{ import_ca_dir }}/lab-ca.crt"
+        owner: root
+        group: root
+        mode: "0644"
+
+    # ===== The podman secret =====
+    # The import container reads the password at /run/secrets/{{ import_password_secret }}. Podman can't
+    # say what a secret holds, so a root-only marker keeps the password's sha256. A changed password
+    # replaces the secret. A missing secret is made again.
+    - name: Does the podman secret exist
+      ansible.builtin.command:
+        argv: [podman, secret, exists, "{{ import_password_secret }}"]
+      register: __secret
+      check_mode: false
+      changed_when: false
+      failed_when: __secret.rc not in [0, 1]
+
+    - name: The password marker
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.file', __import_user.password_file) | trim | hash('sha256') }}\n"
+        dest: "{{ __secret_marker }}"
+        owner: root
+        group: root
+        mode: "0600"
+      register: __marker
+      no_log: true
+
+    - name: Remove the old podman secret
+      ansible.builtin.command:
+        argv: [podman, secret, rm, "{{ import_password_secret }}"]
+      when: __secret.rc == 0 and __marker is changed
+      changed_when: true
+
+    - name: Make the podman secret from the `import` password
+      ansible.builtin.command:
+        argv: [podman, secret, create, "{{ import_password_secret }}", "-"]
+        stdin: "{{ lookup('ansible.builtin.file', __import_user.password_file) | trim }}"
+        stdin_add_newline: false
+      when: __secret.rc != 0 or __marker is changed
+      changed_when: true
+      no_log: true
+
+    # ===== The command =====
+    - name: The folder for the import-bundle command
+      ansible.builtin.file:
+        path: "{{ import_wrapper_path | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: The import-bundle command
+      ansible.builtin.template:
+        src: import-bundle.sh.j2
+        dest: "{{ import_wrapper_path }}"
+        owner: root
+        group: root
+        mode: "0755"
+        validate: bash -n %s
+
+    # The second command shares the first one's lock, state folder, secret and images. It needs nothing else.
+    - name: The ocp-load command
+      ansible.builtin.template:
+        src: ocp-load.sh.j2
+        dest: "{{ ocp_load_wrapper_path }}"
+        owner: root
+        group: root
+        mode: "0755"
+        validate: bash -n %s

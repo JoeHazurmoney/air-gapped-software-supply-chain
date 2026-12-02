@@ -1,0 +1,249 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# import-bundle: import the sealed bundle on the transfer media into this host's Nexus (P1-F7-S2, #159).
+#   import-bundle                 mount the media (read-only), import its one bundle, unmount
+#   import-bundle --source <dir>  import the bundle in <dir> instead. Nothing is mounted. For tests.
+# All the checking and loading is in the import container. This script starts the containers, mounts
+# the media, restarts caddy after a new alias and puts the result in the journal. It reads no JSON.
+# Every name comes from a variable, so a rename in the inventory changes this file and nothing else.
+set -euo pipefail
+
+MEDIA_UNIT="{{ transfer_media_unit }}"
+MEDIA_WHERE="{{ transfer_media_where }}"
+MEDIA_MOUNT="{{ transfer_media_mount }}"
+TOOLS_IMAGE="{{ import_tools_image }}"
+CLOSURE_IMAGE="{{ import_closure_image }}"
+STORE_URL="{{ import_store_url }}"
+REGISTRY="{{ import_registry }}"
+STATE_DIR="{{ import_state_dir }}"
+SCRATCH_DIR="{{ import_scratch_dir }}"
+CA_DIR="{{ import_ca_dir }}"
+LOG_TAG="{{ import_log_tag }}"
+PASSWORD_SECRET="{{ import_password_secret }}"
+ALIAS_FILE="{{ import_alias_file }}"
+CADDY_UNIT="{{ import_caddy_unit }}"
+DATA_DIR="{{ nexus_data_dir }}"
+# How long to wait for caddy-nexus to serve again: this many tries, this many seconds apart.
+# The environment can shorten them, for the tests.
+TRIES="${SC_IMPORT_TRIES:-30}"
+PAUSE="${SC_IMPORT_PAUSE:-2}"
+# The only bundle name the closure step accepts.
+NAME_RE='^target-a-[0-9]{4}\.[0-9]{2}-[0-9]+$'
+CLOSURE_RE='^CLOSURE (.*)$'
+
+usage() {
+  echo "usage: import-bundle [--source <dir>]" >&2
+}
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "import-bundle: run it as root." >&2
+  exit 2
+fi
+
+source_dir=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --source)
+      if [ $# -lt 2 ] || [ -z "$2" ]; then usage; exit 2; fi
+      source_dir="$2"
+      shift 2 ;;
+    -h|--help)
+      usage
+      exit 0 ;;
+    *)
+      usage
+      exit 2 ;;
+  esac
+done
+
+# One import at a time: two would share the state folder, the alias file and the media.
+exec 9> "$STATE_DIR/.import.lock"
+if ! flock -n 9; then
+  echo "import-bundle: another import is running." >&2
+  exit 1
+fi
+
+mounted=0
+cleanup() {
+  # Always, also after a failure: the media is attached to this host only while an import uses it.
+  if [ "$mounted" -eq 1 ]; then
+    systemctl stop "$MEDIA_UNIT" || echo "import-bundle: could not stop $MEDIA_UNIT" >&2
+  fi
+}
+trap cleanup EXIT
+
+if [ -n "$source_dir" ]; then
+  if [ ! -d "$source_dir" ]; then
+    echo "import-bundle: $source_dir is not a folder." >&2
+    exit 2
+  fi
+  # The folder is bound with a shared label (z). A real drive gets its label from the mount itself.
+  media_bind="$(realpath "$source_dir"):/media:ro,z"
+else
+  mounted=1
+  systemctl start "$MEDIA_UNIT"
+  options="$(findmnt --noheadings --output OPTIONS "$MEDIA_WHERE")"
+  case ",$options," in
+    *,ro,*) ;;
+    *)
+      echo "import-bundle: $MEDIA_WHERE is not mounted read-only ($options). Nothing was imported." >&2
+      exit 1 ;;
+  esac
+  # No :z or :Z. The mount's own context= already labels the drive, and a read-only drive can't be relabelled.
+  media_bind="$MEDIA_MOUNT:/media:ro"
+fi
+
+free_bytes="$(df -B1 --output=avail "$DATA_DIR" | tail -n 1 | tr -d ' ')"
+
+# Leftovers of a killed run must not stand in for this run's exit code or result line.
+rm -f "$STATE_DIR"/.last-line "$STATE_DIR"/.rc.*
+rc_file="$(mktemp "$STATE_DIR/.rc.XXXXXX")"
+last=""
+
+# The closure check runs here, as its own container, because the import container has no podman.
+# The import container prints "CLOSURE <bundle>" and waits for $STATE_DIR/closure.reply.
+run_closure() {
+  local bundle="$1" reply="$STATE_DIR/closure.reply"
+  rm -f "$reply" "$reply.tmp"
+  if ! [[ "$bundle" =~ $NAME_RE ]]; then
+    printf '%s\n' '{"ok": false, "problems": ["the closure request did not name a bundle"]}' > "$reply.tmp"
+    mv -f "$reply.tmp" "$reply"
+    return 0
+  fi
+  # This container runs while the import container is still running, and both use /ca and /scratch. So
+  # this one binds them with the shared label (:ro,z and :z). A second private relabel (:Z) would take
+  # the folders away from the import container, which needs them after the closure answer.
+  # The code comes from the pinned import-tools image, mounted read-only (rw=false: this podman has no `ro`
+  # for an image mount). The image's whole filesystem appears at /opt/import, so the script is at
+  # /opt/import/opt/import/bin. The container itself is the plain base, so a package the bundle needs is
+  # never hidden by something the tools image installed.
+  if podman run --rm --pull never --network host --memory 700m \
+      -v "$media_bind" \
+      -v "$CA_DIR:/ca:ro,z" \
+      -v "$SCRATCH_DIR:/scratch:z" \
+      --mount "type=image,source=$TOOLS_IMAGE,destination=/opt/import,rw=false" \
+      "$CLOSURE_IMAGE" \
+      python3 /opt/import/opt/import/bin/closure_check.py "/media/$bundle" "$bundle" "$STORE_URL" /ca/lab-ca.crt /scratch/dnf-cache \
+      < /dev/null > "$reply.tmp"; then
+    :
+  else
+    printf '%s\n' '{"ok": false, "problems": ["the closure container did not run"]}' > "$reply.tmp"
+  fi
+  # A rename, so the import container never reads half a reply.
+  mv -f "$reply.tmp" "$reply"
+}
+
+# The import. Its output is read line by line: the last line is the result record.
+{
+  rc=0
+  podman run --rm --pull never --network host --memory 700m \
+    -v "$media_bind" \
+    -v "$STATE_DIR:/state:Z" \
+    -v "$SCRATCH_DIR:/scratch:Z" \
+    -v "$CA_DIR:/ca:ro,Z" \
+    -v "$ALIAS_FILE:/alias/alias.caddy:z" \
+    --secret "$PASSWORD_SECRET" \
+    --env "SC_BLOBSTORE_FREE=$free_bytes" \
+    --env "SC_STORE_URL=$STORE_URL" \
+    --env "SC_REGISTRY=$REGISTRY" \
+    --env "SC_HOST=$(uname -n)" \
+    "$TOOLS_IMAGE" \
+    python3 /opt/import/bin/import_bundle.py || rc=$?
+  echo "$rc" > "$rc_file"
+} | while IFS= read -r line; do
+  printf '%s\n' "$line"
+  if [[ "$line" =~ $CLOSURE_RE ]]; then
+    run_closure "${BASH_REMATCH[1]}"
+  fi
+  printf '%s\n' "$line" > "$STATE_DIR/.last-line"
+done
+import_rc="$(cat "$rc_file")"
+rm -f "$rc_file"
+if [ -f "$STATE_DIR/.last-line" ]; then
+  last="$(cat "$STATE_DIR/.last-line")"
+  rm -f "$STATE_DIR/.last-line"
+fi
+
+if [ -n "$last" ]; then
+  logger -t "$LOG_TAG" -- "$last"
+else
+  logger -t "$LOG_TAG" -- "import-bundle: the import container gave no result (exit $import_rc)"
+fi
+
+# A new alias is live only after caddy restarts. Prove it serves the new repos. If not, put the old alias back.
+wait_for_caddy() {
+  local i
+  for i in $(seq 1 "$TRIES"); do
+    if systemctl is-active --quiet "$CADDY_UNIT"; then
+      return 0
+    fi
+    sleep "$PAUSE"
+  done
+  return 1
+}
+
+alias_serves() {
+  local catalog sum tmp got i ok entries=0
+  tmp="$(mktemp "$SCRATCH_DIR/.repomd.XXXXXX")"
+  while read -r catalog sum; do
+    [ -n "$catalog" ] || continue
+    entries=$((entries + 1))
+    ok=0
+    for i in $(seq 1 "$TRIES"); do
+      if curl --fail --silent --show-error --cacert "$CA_DIR/lab-ca.crt" --output "$tmp" \
+          "$STORE_URL/repository/raw-hosted/repos/current/$catalog/repodata/repomd.xml"; then
+        got="$(sha256sum "$tmp" | cut -d' ' -f1)"
+        [ "$got" = "$sum" ] && ok=1
+        break
+      fi
+      sleep "$PAUSE"
+    done
+    if [ "$ok" -ne 1 ]; then
+      rm -f "$tmp"
+      echo "import-bundle: $catalog is not served at the stable path with the bundle's repomd.xml" >&2
+      return 1
+    fi
+  done < "$STATE_DIR/alias-check.txt" || { rm -f "$tmp"; echo "import-bundle: cannot read $STATE_DIR/alias-check.txt" >&2; return 1; }
+  rm -f "$tmp"
+  if [ "$entries" -eq 0 ]; then
+    echo "import-bundle: $STATE_DIR/alias-check.txt has no entries, so nothing was checked" >&2
+    return 1
+  fi
+  return 0
+}
+
+# Put the old alias back, in place (cat >), so the file keeps its inode and the bind mounts keep seeing it.
+# Returns non-zero, with the reason in $restore_why, if any step fails.
+restore_alias() {
+  restore_why=""
+  if [ ! -f "$STATE_DIR/alias.caddy.prev" ]; then
+    restore_why="there is no $STATE_DIR/alias.caddy.prev"
+  elif ! cat "$STATE_DIR/alias.caddy.prev" > "$ALIAS_FILE"; then
+    restore_why="cannot write the old alias back to $ALIAS_FILE"
+  elif ! restorecon -v "$ALIAS_FILE"; then
+    restore_why="restorecon failed on $ALIAS_FILE"
+  elif ! systemctl restart "$CADDY_UNIT"; then
+    restore_why="$CADDY_UNIT would not restart with the old alias"
+  elif ! wait_for_caddy; then
+    restore_why="$CADDY_UNIT did not come back with the old alias"
+  fi
+  [ -z "$restore_why" ]
+}
+
+case "$last" in
+  *'"alias_changed": true'*)
+    # The restart is inside the check: a bad alias most often stops caddy from starting.
+    if restorecon -v "$ALIAS_FILE" && systemctl restart "$CADDY_UNIT" && wait_for_caddy && alias_serves; then
+      echo "import-bundle: caddy serves the new alias."
+    elif restore_alias; then
+      logger -t "$LOG_TAG" -- "COMMIT_FAILED the stable alias did not serve the new repos, so the old alias was put back"
+      echo "import-bundle: COMMIT_FAILED. The old alias is back." >&2
+      exit 1
+    else
+      logger -t "$LOG_TAG" -- "COMMIT_FAILED ALIAS NOT RESTORED: $restore_why. The alias file may still be bad. Fix $ALIAS_FILE by hand."
+      echo "import-bundle: COMMIT_FAILED. ALIAS NOT RESTORED: $restore_why." >&2
+      exit 1
+    fi ;;
+esac
+
+exit "$import_rc"

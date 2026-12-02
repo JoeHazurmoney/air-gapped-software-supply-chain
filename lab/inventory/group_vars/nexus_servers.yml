@@ -1,0 +1,148 @@
+---
+# Nexus Community Edition on vet-store01 (lab/playbooks/nexus.yml), P1-F3-S1.
+# The settings both stores share (URL, images, data directory, secrets key
+# mechanics) are in nexus_hosts.yml. Only the vetting store's are here.
+# caddy-nexus (vetting side, TLS) and caddy-intake (the upload-only gateway,
+# 8443) reach Nexus by name on the private podman network.
+
+# Switches nexus.yml reads (P1-F7-S1). They are true here and false or unset
+# on target A (group_vars/target_stores.yml), which has no DMZ to take drops from.
+nexus_intake_gateway: true
+# Anonymous access stays off in the vetting store: every client logs in.
+nexus_anonymous: {enabled: false, roles: []}
+
+intake_port: 8443
+
+# DMZ hosts (from the inventory: every host in acquire and dmz_internal).
+# caddy-nexus answers these with 403 on all its ports: the DMZ's only way in
+# is caddy-intake (the zone firewall, P1-F0-S4, is the proper fix).
+nexus_refused_sources: "{{ (groups['acquire'] + groups['dmz_internal']) | map('extract', hostvars, 'ansible_host') | list }}"
+
+# Docker connector ports: where Nexus listens (on the nexus network only) and
+# where caddy-nexus publishes them with TLS. The connectors exist once the
+# docker repositories do (P1-F3-S1 Task 4).
+nexus_docker_ports:
+  quarantine-docker: {nexus: 8082, caddy: 5002}
+  approved-docker: {nexus: 8083, caddy: 5003}
+
+# The nightly cleanup of orphaned docker layers (P1-F5-S1, #142). The promote job deletes a
+# quarantine image's component and leaves its layers; this Nexus task frees them. It runs at 02:25
+# UTC: after the 01:40 to 02:20 quiet window and before the 02:30 blob store compact.
+# nexus.yml makes it through the tasks API when no task of this type names the repository.
+nexus_docker_cleanup_type: repository.docker.gc
+nexus_docker_cleanup_repository: quarantine-docker
+nexus_docker_cleanup_name: Docker GC quarantine-docker
+nexus_docker_cleanup_cron: "0 25 2 * * ?"
+# Hours a layer must be unreferenced before it is deleted. 0: free it on the next run.
+nexus_docker_cleanup_deploy_offset: 0
+
+# Generated on first use beside the other lab secrets on the provisioning VM
+# (nexus_hosts.yml reads the files)
+nexus_admin_password_file: "{{ lab_secrets_dir }}/nexus-admin-password"
+nexus_secrets_key_file: "{{ lab_secrets_dir }}/nexus-secrets-key"
+
+# Repositories (P1-F3-S1 Task 4). Blob store `default` is on the data disk
+# (nexus_data_dir). Docker repositories get an HTTP connector on the nexus
+# network (docker_port, = nexus_docker_ports); caddy-nexus adds the TLS.
+# Nexus's default repositories (maven-*, nuget*) are deleted: the store holds
+# only what this list names.
+nexus_repositories:
+  - {name: intake-raw,        format: raw,    write_policy: ALLOW_ONCE, strict: false}
+  # strict is off here (P1-F3-S2): the intake job loads whatever the drop holds,
+  # and Nexus would refuse a file whose type doesn't match its extension.
+  # intake-log allows a re-upload because the logger's summary grows.
+  - {name: intake-log,        format: raw,    write_policy: ALLOW,      strict: false}
+  - {name: quarantine-raw,    format: raw,    write_policy: ALLOW,      strict: false}
+  - {name: quarantine-docker, format: docker, write_policy: ALLOW,      strict: true, docker_port: "{{ nexus_docker_ports['quarantine-docker'].nexus }}"}
+  # approved-raw takes the same bytes as quarantine-raw, so strict is off here too (P1-F5-S1, found live
+  # 2026-11-29): with it on, Nexus answered 400 to a PUT of main.cvd and gpg-key.asc, because the
+  # content it detects does not match the type the promote job sends. ALLOW_ONCE still refuses a re-upload.
+  - {name: approved-raw,      format: raw,    write_policy: ALLOW_ONCE, strict: false}
+  - {name: approved-docker,   format: docker, write_policy: ALLOW_ONCE, strict: true, docker_port: "{{ nexus_docker_ports['approved-docker'].nexus }}"}
+
+# Least privilege, per Task 3's measurements: a raw PUT needs `add` and `edit`
+# (edit gives no overwrite under ALLOW_ONCE, and no read, list or delete).
+# Privileges are written <format>-<repo>-<action>; nx-repository-view- is added.
+nexus_roles:
+  - id: sc-dmz-intake
+    privileges: [raw-intake-raw-add, raw-intake-raw-edit]
+  - id: sc-intake-job
+    privileges:
+      - raw-intake-raw-read
+      - raw-intake-raw-browse
+      - raw-intake-raw-delete
+      - raw-intake-log-read
+      - raw-intake-log-browse
+      - raw-quarantine-raw-add
+      - raw-quarantine-raw-edit
+      - raw-quarantine-raw-read
+      - raw-quarantine-raw-browse
+      - docker-quarantine-docker-add
+      - docker-quarantine-docker-edit
+      - docker-quarantine-docker-read
+      - docker-quarantine-docker-browse
+  # Writes the per-drop summaries of caddy-intake's log. Nothing else.
+  - id: sc-intake-logger
+    privileges: [raw-intake-log-add, raw-intake-log-edit]
+  - id: sc-vetting
+    privileges:
+      - raw-quarantine-raw-read
+      - raw-quarantine-raw-browse
+      - docker-quarantine-docker-read
+      - docker-quarantine-docker-browse
+      # Read only, no browse: the scan takes the promoted ClamAV database from approved-raw
+      # once promotion has moved it out of quarantine. Writing there stays with sc-promotion.
+      - raw-approved-raw-read
+  - id: sc-promotion
+    privileges:
+      - raw-quarantine-raw-read
+      - raw-quarantine-raw-browse
+      - raw-quarantine-raw-delete
+      - docker-quarantine-docker-read
+      - docker-quarantine-docker-browse
+      - docker-quarantine-docker-delete
+      - raw-approved-raw-add
+      - raw-approved-raw-edit
+      - raw-approved-raw-read
+      - raw-approved-raw-browse
+      - docker-approved-docker-add
+      - docker-approved-docker-edit
+      - docker-approved-docker-read
+      - docker-approved-docker-browse
+  - id: sc-bundle
+    privileges:
+      - raw-approved-raw-read
+      - raw-approved-raw-browse
+      - docker-approved-docker-read
+      - docker-approved-docker-browse
+
+# One account per role; the password is generated on first use beside the
+# other lab secrets on the provisioning VM
+nexus_users:
+  - {id: dmz-intake, role: sc-dmz-intake, password_file: "{{ lab_secrets_dir }}/nexus-dmz-intake-password"}
+  - {id: intake-job, role: sc-intake-job, password_file: "{{ lab_secrets_dir }}/nexus-intake-job-password"}
+  - {id: intake-logger, role: sc-intake-logger, password_file: "{{ lab_secrets_dir }}/nexus-intake-logger-password"}
+  - {id: vetting,    role: sc-vetting,    password_file: "{{ lab_secrets_dir }}/nexus-vetting-password"}
+  - {id: promotion,  role: sc-promotion,  password_file: "{{ lab_secrets_dir }}/nexus-promotion-password"}
+  - {id: bundle,     role: sc-bundle,     password_file: "{{ lab_secrets_dir }}/nexus-bundle-password"}
+
+# The dmz-intake password: used by caddy-intake / the DMZ later (Task 5+)
+intake_password: "{{ lookup('ansible.builtin.password', lab_secrets_dir ~ '/nexus-dmz-intake-password', length=24, chars=['ascii_letters', 'digits']) }}"
+
+# The intake-logger password: used by the log timer on vet-store01
+intake_logger_password: "{{ lookup('ansible.builtin.password', lab_secrets_dir ~ '/nexus-intake-logger-password', length=24, chars=['ascii_letters', 'digits']) }}"
+
+# caddy-intake (Task 5): the DMZ's one way into the vetting enclave. It forwards
+# only PUT to intake-raw with the dmz-intake login (see Caddyfile-intake.j2).
+intake_url: https://{{ ansible_host }}:{{ intake_port }}/repository/intake-raw
+intake_max_body_size: 20GB
+# The raw request URI, before any decoding or cleaning, must match this: no %,
+# no ?, no backslash, no empty segment, no segment starting with a dot, one to
+# eight segments, each 1 to 120 characters (RE2, which Caddy uses, caps a
+# repeat inside a repeat at 1000 in all: 8 x 119 = 952, 8 x 254 is refused).
+# Past the first character a segment may also hold + ~ ^, because the drop's
+# RPM names need them (libstdc++-..., avahi-0.9~rc2..., crontabs-1.11^2019...).
+# None of the three can climb a directory or reach another repository, and the
+# first character still can't be one. bin/drop.py checks names with the same
+# segment pattern (lab/seed/dmz-acquire/bin/drop.py): change both together.
+intake_path_regex: '^/repository/intake-raw(/[A-Za-z0-9_-][A-Za-z0-9._+~^-]{0,119}){1,8}$'

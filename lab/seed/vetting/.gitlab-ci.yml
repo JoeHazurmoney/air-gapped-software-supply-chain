@@ -1,0 +1,159 @@
+# The vetting job, in the vetting GitLab (vet-git01; P1-F4-S1).
+# Seed copy: lab/playbooks/gitlab_seed.yml puts it at the project's root once.
+#
+# vet-drops runs only from the protected default branch. Three things start it: the hourly
+# schedule, a person ("Run pipeline"), and a merge to the vet catalog's main, which arrives
+# with source "pipeline" (P1-F4-S6: drops held for that import are vetted at once). These
+# rules say so, and the job's own runner (vet-git01-vetting) enforces it: it takes jobs from
+# protected branches only, and only jobs tagged vet-job. Merge request pipelines run
+# unit-tests and nothing else. There are no other branch pipelines.
+#
+# The runner tag is vet-job, not vetting. The shared vet-git01-podman runner also has
+# the tag vetting, and it is not locked, so a job tagged vetting could land there.
+#
+# Why unit-tests runs in merge requests only: GitLab gives every protected variable
+# (BUNDLES_TOKEN, VETTING_JOB_PASSWORD, LAB_CA) to any job on a protected ref. The
+# shared runner must never run a job on main. On main, vet-drops runs the tests
+# itself, on its own locked runner.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+            || $CI_PIPELINE_SOURCE == "pipeline")
+
+stages: [test, vet, promote, follow-up]
+
+# These are plain text, so a schedule or a manual run can override them. An empty
+# value is never a project variable, so the defaults live here.
+#
+# VET_DRY_RUN: "true" checks the drops and prints what it found (PLAN lines). It
+#   writes no verdict file and pushes nothing.
+# VET_AGAIN: a drop name, such as drop-20261125-91-raw. The job checks only that
+#   drop, even if it has a verdict. Use it after a catalog fix, because a verdict
+#   file means "vetted" and the job never retries one by itself. Empty means no.
+# VET_FROM: eight digits, like 20261125. Drops dated before it are skipped, so the
+#   old test drops are not vetted. Empty means every drop. Set the real value in
+#   this file when the first real drop day is known.
+# VET_MEM_WAIT_S: digits. When the host is short of memory (VET_SCAN_MIN_MB), the scan waits
+#   this many seconds in all for it to come back, then fails with NO_MEMORY as before. A catalog
+#   merge can start vetting while a bundle build is running, so a short wait saves a trip to the
+#   next hourly run. The default is 600.
+# VET_CATALOG_WAIT_HOURS: digits. While a catalog import is in review, a newer drop
+#   that has a product the catalog lacks, or one the import changes, is not vetted
+#   (the log shows WAIT). After this many hours since the drop was loaded, it is
+#   vetted anyway and the log shows WARN CATALOG_WAIT_OVER. The default is 168, a week.
+variables:
+  VET_DRY_RUN: "false"
+  VET_AGAIN: ""
+  VET_FROM: ""
+  VET_CATALOG_WAIT_HOURS: "168"
+  VET_MEM_WAIT_S: "600"
+
+# The job's tests for merge requests, on the vet-git01 podman runner. The image is
+# a CI variable that is not protected, so merge request pipelines can use it.
+# Merge request pipelines only: see the note at the top.
+unit-tests:
+  stage: test
+  tags: [podman, vetting]
+  image: $VET_TOOLS_IMAGE
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - python3 -m unittest discover -s tests -v
+
+# Check each loaded drop that has no verdict yet against the catalog, and write its
+# verdict file to the vetting branch of supply-chain/bundles. One run at a time: a
+# second pipeline waits, so two runs never check the same drop. The job's variables
+# are protected, and the job runs in a fresh container from the vet-tools image. It
+# runs the unit tests first, on this locked runner, and stops if they fail.
+#
+# artifacts: the job writes each drop's gzipped SBOMs and vulnerability scans to
+# artifacts/reports/<drop>/ (P1-F4-S5). They are kept 30 days, even when the job fails: a
+# run that stops on one drop has still finished the drops before it. The page and the
+# secret scans go to the vetting branch instead. vet-git01's limit on a job's artifacts is
+# set by vetting_job.yml (vetting_max_artifacts_mb).
+vet-drops:
+  stage: vet
+  tags: [vet-job]
+  resource_group: vetting
+  timeout: 3h
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+            || $CI_PIPELINE_SOURCE == "pipeline")
+  script:
+    - python3 -m unittest discover -s tests
+    - python3 bin/vet_drops.py
+  artifacts:
+    paths:
+      - artifacts/reports/
+    expire_in: 30 days
+    when: always
+
+# Move what vet-drops just vetted from quarantine into approved (P1-F5-S1). It reads the records
+# the vetting run wrote, promotes every item the policy calls "auto", and lists the items that need
+# a person in waiting.json. It also writes follow-up.yml, the child pipeline the next job starts.
+#
+# The job is its own identity. It runs on its own locked runner (tag promote-job), and its
+# environment, promote/auto, is what gets it the PROMOTION_* variables: GitLab gives those only to
+# jobs of an environment named promote/*, and vet-drops has none. The values are project variables,
+# set by the playbook. None is written in this file. It shares the resource group with vet-drops,
+# so the two never run together. VET_DRY_RUN=true makes it plan only.
+#
+# The report is kept even when the job fails, so a fault can be read. promote.env holds
+# PROMOTED_COMMIT, the head of the approved index, for the child's trigger jobs. dependencies is
+# empty because the vet job's reports are large and this job does not read them.
+promote-auto:
+  stage: promote
+  tags: [promote-job]
+  resource_group: vetting
+  image: $VET_TOOLS_IMAGE
+  # Two hours, as on the approve and refuse jobs: an OpenShift set can take longer than the
+  # project's default hour to move.
+  timeout: 2h
+  when: always
+  environment:
+    name: promote/auto
+    action: prepare
+  dependencies: []
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+            || $CI_PIPELINE_SOURCE == "pipeline")
+  script:
+    - python3 bin/promote.py auto
+  artifacts:
+    paths:
+      - waiting.json
+      - follow-up.yml
+      - promote-report.json
+    reports:
+      dotenv: promote.env
+    expire_in: 30 days
+    when: always
+
+# Start the child pipeline that promote-auto wrote. It holds the approve and refuse buttons, when
+# items wait, and the trigger for the manifests project, when something was promoted.
+#
+# There is no strategy: depend, on purpose. The catalog's pipeline waits on this pipeline
+# (P1-F4-S6), and it must not wait for a person to click. The child's manual jobs are
+# allow_failure, so they never hold it either. PARENT_PIPELINE_ID lets the child fetch
+# waiting.json from this pipeline's promote-auto.
+follow-up:
+  stage: follow-up
+  when: always
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+            || $CI_PIPELINE_SOURCE == "pipeline")
+  variables:
+    PARENT_PIPELINE_ID: $CI_PIPELINE_ID
+  trigger:
+    include:
+      - artifact: follow-up.yml
+        job: promote-auto

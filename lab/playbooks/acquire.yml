@@ -1,0 +1,95 @@
+---
+# Day-1 for acquire hosts after their PXE install, then checks: hostname,
+# booted image, podman, and (once the uplink NIC is connected) internet access.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire.yml
+#   ... --skip-tags uplink    before the uplink NIC is connected
+- name: Acquire hosts are installed and ready
+  hosts: acquire
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH (a PXE install takes 10-20 minutes)
+      ansible.builtin.wait_for_connection:
+        timeout: 1800
+        sleep: 15
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    # The uplink NIC is disconnected during the install (New-SupplyChainVm.ps1),
+    # so Anaconda writes it a profile named after the device with
+    # autoconnect=no, and plugging it in later does nothing. Replace that
+    # with an "uplink" profile: DHCP, autoconnect, public firewall zone.
+    - name: Uplink NIC (Day-1)
+      tags: [uplink]
+      become: true
+      vars:
+        __uplink_dev: >-
+          {{ ansible_facts['interfaces']
+             | map('regex_replace', '-', '_')
+             | map('extract', ansible_facts)
+             | selectattr('macaddress', 'defined')
+             | selectattr('macaddress', 'equalto', acquire_uplink_mac | lower)
+             | map(attribute='device') | first | default('') }}
+      block:
+        - name: Find the uplink NIC by MAC
+          ansible.builtin.assert:
+            that: __uplink_dev | length > 0
+            fail_msg: No NIC with MAC {{ acquire_uplink_mac }}. Check New-SupplyChainVm.ps1 -UplinkMac.
+            quiet: true
+
+        - name: Remove the installer's dormant profile for the uplink NIC
+          community.general.nmcli:
+            conn_name: "{{ __uplink_dev }}"
+            state: absent
+
+        - name: Uplink profile (DHCP, autoconnect)
+          community.general.nmcli:
+            conn_name: uplink
+            type: ethernet
+            ifname: "{{ __uplink_dev }}"
+            method4: auto
+            method6: auto
+            autoconnect: true
+            zone: public
+            state: present
+
+        - name: Bring the uplink up
+          community.general.nmcli:
+            conn_name: uplink
+            state: up
+
+        - name: Wait for the uplink's default route
+          ansible.builtin.command:
+            argv: [ip, -4, route, show, default, dev, "{{ __uplink_dev }}"]
+          register: __route
+          until: __route.stdout | length > 0
+          retries: 15
+          delay: 2
+          changed_when: false
+
+        - name: Refresh network facts
+          ansible.builtin.setup:
+            gather_subset: [network]
+
+    - name: Hostname, booted image, podman
+      ansible.builtin.include_tasks: tasks/host_checks.yml
+
+    - name: Uplink has a default route
+      tags: [uplink]
+      ansible.builtin.assert:
+        that: ansible_facts['default_ipv4']['address'] is defined
+        fail_msg: No default route. Connect the uplink NIC (New-SupplyChainVm.ps1 -ConnectUplink).
+        quiet: true
+
+    - name: Uplink reaches a vendor registry
+      tags: [uplink]
+      ansible.builtin.uri:
+        url: https://quay.io/v2/
+        status_code: [200, 401]
+        timeout: 20
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "{{ inventory_hostname }}: {{ __podman.stdout }}"
+          - "lab NIC {{ ansible_host }}, uplink {{ ansible_facts['default_ipv4']['address'] | default('not connected') }}"

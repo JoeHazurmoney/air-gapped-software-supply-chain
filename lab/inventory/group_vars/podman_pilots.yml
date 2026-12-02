@@ -1,0 +1,19 @@
+---
+# Image-mode pilots that pull approved images with podman (P1-F8-S2). Their image ships
+# podman and skopeo and trusts the lab CA.
+
+# The target store's address, read through hostvars, the same way package_mode does.
+target_store_url: "{{ hostvars[groups['target_stores'][0]].nexus_url }}"
+
+# The raw repo that holds each bundle's resolved.yaml. import_bundle.py owns the name.
+pilot_raw_repo: raw-hosted
+
+# The catalog entry whose image the pilot pulls by digest.
+podman_pilot_catalog: gitlab-runner-image
+
+# The platform to pick, because a catalog entry can list several images.
+podman_pilot_platform: linux/amd64
+
+# A common image the catalog doesn't carry. The pilot must be refused it. The registry names repos
+# by catalog id, so this must be a valid catalog id: the import could have created it.
+podman_pilot_absent_name: busybox

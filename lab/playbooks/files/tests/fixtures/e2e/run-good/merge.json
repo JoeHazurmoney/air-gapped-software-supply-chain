@@ -1,0 +1,9 @@
+{
+  "dmz_mr": {
+    "iid": 12,
+    "url": "https://dmz-git01.lab.example/catalog/-/merge_requests/12"
+  },
+  "merge_commit": "9b2f6c1d4e8a7035b1c2d3e4f5a60718293a4b5c",
+  "merged_at": "2026-11-28T10:00:00Z",
+  "pipeline_iid": 57
+}

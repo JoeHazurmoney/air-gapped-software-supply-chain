@@ -1,0 +1,760 @@
+---
+# Proves P1-F2-S8's checks 1 to 6, "acquire only what changed", on the live lab.
+# Order of the lab: run acquire_runner.yml first (schedules, the `sent` branch,
+# the job-token setting), and have the S8 intake, acquire and catalog MRs merged
+# (intake first, as the spec says).
+#   1  the ledger is set up: ci_push_repository_for_job_token_allowed is on, `sent`
+#      is protected (push and merge 40, no force push), acquire_job_secrets is
+#      exactly the two names and no other secret variable exists
+#   2  run 1 (RESEND=all) seals six drops, one per kind (the DMZ catalog is the
+#      sixth), and writes six ledger files with "resend": true. Run 2 (no
+#      RESEND) prints SKIP lines and NOTHING NEW for oci, rpm, raw, ocp and
+#      catalog; it seals only a feed drop, whose ledger file has no pins
+#   3  a catalog change by MR moves one entry. The merge starts the acquire
+#      pipeline (source `pipeline`); only that entry's kind seals a drop, with
+#      only that entry's pins, plus the feeds and the catalog (the move changes
+#      the catalog's tree). Every other kind: NOTHING NEW
+#   4  RESEND=<an entry id> sends that entry again; its ledger file has "resend": true
+#   5  ACQUIRE_ONLY_RPM=no-such-product with RESEND=all: acquire-rpm fails, and no
+#      rpm ledger file or SHA256SUMS appears; the other kinds (the catalog too) seal
+#   6  after the hourly intake run (minute 23), every drop sealed in checks 2 to 5
+#      is `loaded` in the `drops` ledger of supply-chain/bundles on vet-git01
+# The checks use the "acquire drop checks" schedule for runs 1, 2, 4 and 5
+# (acquire_drop_check_schedule), and clear its variables at the end, even on failure.
+#
+# Variables (-e name=value):
+#   s8_checks             the checks to run, a list (default [1,2,3,4,5,6]), such as
+#                         -e '{"s8_checks":[3,4,6]}'
+#   s8_change_entry       the catalog entry file to change in check 3, such as syft.yaml
+#                         (the file under catalog/entries/). Without it, check 3 is skipped.
+#   s8_change_src         the container path of the full new content of that file,
+#                         such as /work/catalog/entries/<file>.yaml. run-tools.sh mounts
+#                         the repo at /work, so put the file under the repo and give the
+#                         path from /work. A relative path is looked up beside the
+#                         playbook and fails. Its id must equal the old file's id, and
+#                         the pin must really move: a real upstream file, picked by hand.
+#   s8_merge_ok           true merges the catalog MR (it needs Joe's approval).
+#                         Without it, check 3 stops after opening the MR and prints
+#                         its URL. Run again with -e s8_merge_ok=true -e s8_mr_iid=<n>
+#                         to merge that MR instead of opening another.
+#   s8_mr_iid             the open MR to use for check 3 (see above)
+#   s8_resend_id          the entry ID that check 4 resends. Default: the ID in
+#                         s8_change_src. Without either, check 4 is skipped.
+#   s8_skip_intake_wait   true: check 6 reports what the intake has recorded now
+#                         and doesn't wait for it (default: poll every 60 s, up to
+#                         75 minutes, for the :23 run)
+#   s8_ocp_in_check5      false: check 5 sets ACQUIRE_OCP=false, so OpenShift
+#                         isn't mirrored again (default true: all four other kinds seal)
+#
+# Two passes, because the catalog merge needs Joe's approval:
+#   pass 1, everything, the MR opened but not merged (check 3 stops, check 4
+#   is skipped unless s8_resend_id names an entry, and the summary says the MR is pending):
+#     lab/run-tools.sh ansible-playbook lab/playbooks/acquire_changed_checks.yml \
+#       -e s8_change_entry=<file>.yaml -e s8_change_src=/work/catalog/entries/<file>.yaml
+#   pass 2, after Joe approves, only the merge, the resend and the intake (it
+#   checks that MR !<n> changes exactly catalog/entries/<file>.yaml and nothing else):
+#     lab/run-tools.sh ansible-playbook lab/playbooks/acquire_changed_checks.yml \
+#       -e '{"s8_checks":[3,4,6]}' -e s8_change_entry=<file>.yaml -e s8_change_src=/work/catalog/entries/<file>.yaml \
+#       -e s8_mr_iid=<n> -e s8_merge_ok=true
+#   Check 6 of pass 1 then covers the drops of checks 2 and 5, and pass 2's covers 3 and 4.
+# This uploads real drops through the DMZ to vet-store01. Run 1 is about 12 GiB
+# (OpenShift included, about 5 GiB of it) and check 5 sends about as much again.
+# Don't run it across 02:00 UTC: the nightly acquire would add a pipeline of its
+# own and its drops. Each run takes an hour or more.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_changed_checks.yml
+- name: The acquire pipeline meets P1-F2-S8's checks
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __vgl: "{{ hostvars['vet-git01'] }}"
+    __store: "{{ hostvars['vet-store01'] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __vapi: "{{ __vgl.gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    __catalog_path: "{{ (__gl.gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    __ledger_path: "{{ (__vgl.gitlab_group ~ '/' ~ __vgl.intake_ledger_project) | replace('/', '%2F') }}"
+    # The checks to run (s8_checks, default all six)
+    __chk: "{{ s8_checks | default([1, 2, 3, 4, 5, 6]) | map('int') | list }}"
+    __ecos: [oci, rpm, raw, feed, ocp, catalog]
+    # kinds that seal only when their pins are new: the four entry kinds, and the
+    # catalog, which has one pin (dmz-catalog) that changes with the catalog's tree
+    __non_feed: [oci, rpm, raw, ocp]
+    __skipping: [oci, rpm, raw, ocp, catalog]
+    # Job-log noise, stripped before matching (as in acquire_drop_checks.yml)
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    # SKIP <id> <key> sent in <drop>; old drops have no -<eco> part
+    __skip_re: '(?m)^SKIP \S+ \S+ sent in drop-[0-9]{8}-[0-9]+(-(oci|rpm|raw|feed|ocp|catalog))?$'
+    __verify_argv: "{{ ['python3', '-I', playbook_dir ~ '/files/drop_verify.py', __store.nexus_url, __ca] }}"
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: S8 | Check summary, and what the checks used
+      ansible.builtin.set_fact:
+        __summary: []
+        __used: []
+        __s8_sealed_all: []
+        __s3_pending: false
+
+    - name: S8 | A catalog change needs both its entry file and its new content
+      ansible.builtin.assert:
+        that:
+          - s8_change_entry is not defined or s8_change_src is defined
+          - s8_change_entry is not defined or s8_change_entry is match('^[A-Za-z0-9][A-Za-z0-9._-]*[.]ya?ml$')
+        fail_msg: "s8_change_entry (a file name such as syft.yaml) goes with s8_change_src (the container path of its new content, such as /work/catalog/entries/<file>.yaml)"
+        quiet: true
+
+    - name: The checks
+      block:
+        - name: S8 | The acquire project
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project_path }}"
+          delegate_to: localhost
+          register: __project
+          failed_when: false
+          no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+        - name: "S8 | The acquire project | answered"
+          ansible.builtin.assert:
+            that: __project.status | default(0) in [200]
+            fail_msg: "S8 | The acquire project: HTTP {{ __project.status | default('none') }} {{ __project.msg | default('') }}"
+            quiet: true
+
+        # ---- 1: the ledger is set up (tasks/acquire_ledger_setup_checks.yml, shared with acquire_runner_checks.yml)
+        - name: "S8 check 1 | The ledger setup"
+          when: 1 in __chk
+          block:
+            - name: S8 check 1 | The variables, the job-token setting, the secrets and `sent`, as acquire_runner_checks.yml asserts them
+              ansible.builtin.include_tasks: tasks/acquire_ledger_setup_checks.yml
+
+            - name: S8 check 1 | Summary
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 1 OK: job-token push on, ' ~ acquire_ledger_branch ~ ' protected (40/40, no force push), exactly two job secrets, no other variable'] }}"
+
+        # ---- 2: run 1 seals everything, run 2 skips it
+        - name: "S8 check 2 | run 1 seals everything, run 2 skips it"
+          when: 2 in __chk
+          block:
+            # The ledger isn't empty (nightly runs fill it), so run 1 sets RESEND=all
+            # to make all six kinds send and write a ledger file.
+            - name: S8 check 2 | Run 1 (RESEND=all)
+              vars:
+                __run: "S8 2/1 (RESEND=all)"
+                __run_vars: {RESEND: all}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: S8 check 2 | Run 1's ledger files
+              vars:
+                __ledger_drops: "{{ __drops }}"
+              ansible.builtin.include_tasks: tasks/acquire_ledger_read.yml
+
+            - name: S8 check 2 | Run 1 sealed six drops and wrote six ledger files with resend true
+              ansible.builtin.assert:
+                that:
+                  - __pipe.source == 'schedule'
+                  - __pipe.status == 'success'
+                  - __jobs | rejectattr('status', 'equalto', 'success') | list | length == 0
+                  - __sealed | sort == __ecos | sort
+                  - __nothing | length == 0
+                  - __ledger.keys() | sort | list == __ecos | sort
+                  - __ecos | map('extract', __ledger) | rejectattr('resend') | list | length == 0
+                fail_msg: >-
+                  pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __jobs | map(attribute='name') | zip(__jobs | map(attribute='status')) | list }};
+                  sealed {{ __sealed }}, nothing new {{ __nothing }}; ledger files for {{ __ledger.keys() | list }}
+                success_msg: "pipeline {{ __pipe.iid }} sealed {{ __sealed | map('extract', __drops) | join(', ') }} and wrote their ledger files"
+
+            - name: S8 check 2 | Each of run 1's ledger files names its own drop, kind and pipeline
+              ansible.builtin.assert:
+                that:
+                  - __ledger[item].drop == __drops[item]
+                  - __ledger[item].eco == item
+                  - __ledger[item].pipeline_iid == __pipe.iid | int
+                  - __ledger[item].resend is sameas true
+                quiet: true
+              loop: "{{ __ecos }}"
+
+            - name: S8 check 2 | Keep run 1
+              ansible.builtin.set_fact:
+                __s8_sealed_all: "{{ __s8_sealed_all + (__sealed | map('extract', __drops) | list) }}"
+                __used: "{{ __used + ['run 1 (check 2, RESEND=all): pipeline ' ~ __pipe.iid ~ ', drops ' ~ (__sealed | map('extract', __drops) | join(', '))] }}"
+
+            - name: S8 check 2 | Run 2 (no RESEND)
+              vars:
+                __run: "S8 2/2 (no RESEND)"
+                __run_vars: {}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: S8 check 2 | Run 2's ledger files
+              vars:
+                __ledger_drops: "{{ __drops }}"
+              ansible.builtin.include_tasks: tasks/acquire_ledger_read.yml
+
+            - name: S8 check 2 | Run 2 skipped what was sent, sealed only a feed drop with no pins
+              ansible.builtin.assert:
+                that:
+                  - __pipe.source == 'schedule'
+                  - __pipe.status == 'success'
+                  - __jobs | rejectattr('status', 'equalto', 'success') | list | length == 0
+                  - __sealed == ['feed']
+                  - __nothing | sort == __skipping | sort
+                  - "__skipping | map('regex_replace', '^', 'acquire-') | map('extract', __log) | select('search', __skip_re) | list | length == 5"
+                  - __log['acquire-feed'] is not search('(?m)^SKIP ')
+                  # nothing new makes no drop, so no ledger file
+                  - __ledger.keys() | list == ['feed']
+                  - __ledger.feed.pins == []
+                  - __ledger.feed.feeds | length > 0
+                  - __ledger.feed.resend is sameas false
+                fail_msg: >-
+                  pipeline {{ __pipe.id }} {{ __pipe.status }}: sealed {{ __sealed }}, nothing new {{ __nothing }};
+                  ledger files for {{ __ledger.keys() | list }};
+                  SKIP lines in {{ __skipping | map('regex_replace', '^', 'acquire-') | select('in', __log) | map('extract', __log) | select('search', __skip_re) | list | length }} of {{ __skipping | length }} job logs
+                success_msg: >-
+                  pipeline {{ __pipe.iid }}: SKIP lines in oci, rpm, raw, ocp and catalog, NOTHING NEW for each, only {{ __drops.feed }} sealed
+                  ({{ __ledger.feed.feeds | length }} feeds, no pins)
+
+            - name: S8 check 2 | Keep run 2
+              ansible.builtin.set_fact:
+                __s8_sealed_all: "{{ __s8_sealed_all + (__sealed | map('extract', __drops) | list) }}"
+                __used: "{{ __used + ['run 2 (check 2, no RESEND): pipeline ' ~ __pipe.iid ~ ', drop ' ~ __drops.feed] }}"
+                __summary: "{{ __summary + ['check 2 OK: run 1 sealed six drops with six ledger files (resend true); run 2 skipped, NOTHING NEW for oci, rpm, raw, ocp, catalog, one feed drop'] }}"
+
+
+        # ---- 3: a catalog change by MR; the merge starts the acquire pipeline
+        - name: "S8 check 3 | a catalog change by MR"
+          when: 3 in __chk
+          block:
+            - name: S8 check 3 | Skipped without s8_change_entry
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 3 SKIPPED: no -e s8_change_entry=<file>.yaml -e s8_change_src=/work/catalog/entries/<file>.yaml'] }}"
+              when: s8_change_entry is not defined
+
+            - name: S8 check 3 | Catalog MR and its downstream pipeline
+              when: s8_change_entry is defined
+              block:
+                - name: S8 check 3 | The new entry, its ID and kind
+                  vars:
+                    __new: "{{ lookup('ansible.builtin.file', s8_change_src) | from_yaml }}"
+                  ansible.builtin.set_fact:
+                    __s3_new_text: "{{ lookup('ansible.builtin.file', s8_change_src, rstrip=false) }}"
+                    __s3_id: "{{ __new.id }}"
+                    # a raw entry with source.feed travels as the feed kind
+                    __s3_kind: "{{ 'feed' if (__new.ecosystem == 'raw' and (__new.source | default({})).feed is defined) else __new.ecosystem }}"
+
+                - name: S8 check 3 | The old file on the catalog's main
+                  ansible.builtin.uri:
+                    url: "{{ __api }}/projects/{{ __catalog_path }}/repository/files/catalog%2Fentries%2F{{ s8_change_entry | urlencode }}?ref=main"
+                  delegate_to: localhost
+                  register: __s3_old
+                  failed_when: false
+                  no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+                - name: "S8 check 3 | The old file on the catalog's main | answered"
+                  ansible.builtin.assert:
+                    that: __s3_old.status | default(0) in [200]
+                    fail_msg: "S8 check 3 | The old file on the catalog's main: HTTP {{ __s3_old.status | default('none') }} {{ __s3_old.msg | default('') }}"
+                    quiet: true
+
+                - name: S8 check 3 | Same entry ID, a different file, and a kind with pins to move
+                  vars:
+                    __old: "{{ (__s3_old.json.content | b64decode) | from_yaml }}"
+                  ansible.builtin.assert:
+                    that:
+                      - __old.id == __s3_id
+                      - (__s3_old.json.content | b64decode) != __s3_new_text
+                      - __s3_kind in __non_feed
+                    fail_msg: >-
+                      the new file's id is {{ __s3_id }} (old: {{ __old.id }}); it must differ from main's file; kind {{ __s3_kind }}
+                      (a feed is never skipped, so moving one proves nothing here)
+                    quiet: true
+
+                - name: S8 check 3 | Names of this check's branch
+                  ansible.builtin.set_fact:
+                    __s3_branch: "s8-check-{{ now(utc=true).strftime('%Y%m%d%H%M%S') }}"
+
+                - name: S8 check 3 | The MR to use
+                  when: s8_mr_iid is defined
+                  ansible.builtin.uri:
+                    url: "{{ __api }}/projects/{{ __catalog_path }}/merge_requests/{{ s8_mr_iid }}"
+                  delegate_to: localhost
+                  register: __s3_mr_given
+                  failed_when: false
+                  no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+                - name: "S8 check 3 | The MR to use | answered"
+                  ansible.builtin.assert:
+                    that: __s3_mr_given.status | default(0) in [200]
+                    fail_msg: "S8 check 3 | The MR to use: HTTP {{ __s3_mr_given.status | default('none') }} {{ __s3_mr_given.msg | default('') }}"
+                    quiet: true
+                  when: __s3_mr_given is not skipped
+
+                # An MR from an earlier pass must change that one file and nothing else
+                - name: S8 check 3 | The given MR's changes
+                  when: s8_mr_iid is defined
+                  ansible.builtin.uri:
+                    url: "{{ __api }}/projects/{{ __catalog_path }}/merge_requests/{{ s8_mr_iid }}/diffs?per_page=100"
+                  delegate_to: localhost
+                  register: __s3_mr_diffs
+                  failed_when: false
+                  no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+                - name: "S8 check 3 | The given MR's changes | answered"
+                  ansible.builtin.assert:
+                    that: __s3_mr_diffs.status | default(0) in [200]
+                    fail_msg: "S8 check 3 | The given MR's changes: HTTP {{ __s3_mr_diffs.status | default('none') }} {{ __s3_mr_diffs.msg | default('') }}"
+                    quiet: true
+                  when: __s3_mr_diffs is not skipped
+
+                - name: S8 check 3 | The given MR is open, targets main and changes exactly catalog/entries/{{ s8_change_entry }}
+                  when: s8_mr_iid is defined
+                  ansible.builtin.assert:
+                    that:
+                      - __s3_mr_given.json.state == 'opened'
+                      - __s3_mr_given.json.target_branch == 'main'
+                      - __s3_mr_diffs.json | map(attribute='new_path') | list == ['catalog/entries/' ~ s8_change_entry]
+                    fail_msg: >-
+                      MR !{{ s8_mr_iid }} is {{ __s3_mr_given.json.state }}, targets {{ __s3_mr_given.json.target_branch }}
+                      and changes {{ __s3_mr_diffs.json | map(attribute='new_path') | list }};
+                      wanted exactly ['catalog/entries/{{ s8_change_entry }}']
+                    quiet: true
+
+                - name: S8 check 3 | Commit the new file on a branch and open the MR
+                  when: s8_mr_iid is not defined
+                  delegate_to: localhost
+                  block:
+                    - name: S8 check 3 | Commit to the branch (from main)
+                      ansible.builtin.uri:
+                        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/commits"
+                        method: POST
+                        body:
+                          branch: "{{ __s3_branch }}"
+                          start_branch: main
+                          commit_message: "test: move {{ __s3_id }} for P1-F2-S8 check 3"
+                          actions:
+                            - action: update
+                              file_path: "catalog/entries/{{ s8_change_entry }}"
+                              content: "{{ __s3_new_text }}"
+                        status_code: 201
+                      changed_when: true
+                      failed_when: false
+                      no_log: true   # the token is in module_defaults or headers; a failure would print it
+                      register: __s3_commit
+
+                    - name: "S8 check 3 | Commit to the branch (from main) | answered"
+                      ansible.builtin.assert:
+                        that: __s3_commit.status | default(0) in [201]
+                        fail_msg: "S8 check 3 | Commit to the branch (from main): HTTP {{ __s3_commit.status | default('none') }} {{ __s3_commit.msg | default('') }}"
+                        quiet: true
+
+                    - name: S8 check 3 | Open the MR
+                      ansible.builtin.uri:
+                        url: "{{ __api }}/projects/{{ __catalog_path }}/merge_requests"
+                        method: POST
+                        body:
+                          source_branch: "{{ __s3_branch }}"
+                          target_branch: main
+                          title: "test: move {{ __s3_id }} for P1-F2-S8 check 3"
+                          description: "Opened by lab/playbooks/acquire_changed_checks.yml. A merge starts the acquire pipeline, which should send only {{ __s3_id }} and the feeds."
+                          remove_source_branch: true
+                        status_code: 201
+                      register: __s3_mr_new
+                      changed_when: true
+                      failed_when: false
+                      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+                    - name: "S8 check 3 | Open the MR | answered"
+                      ansible.builtin.assert:
+                        that: __s3_mr_new.status | default(0) in [201]
+                        fail_msg: "S8 check 3 | Open the MR: HTTP {{ __s3_mr_new.status | default('none') }} {{ __s3_mr_new.msg | default('') }}"
+                        quiet: true
+
+                - name: S8 check 3 | The MR
+                  ansible.builtin.set_fact:
+                    __s3_mr: "{{ __s3_mr_given.json if s8_mr_iid is defined else __s3_mr_new.json }}"
+
+                - name: "S8 check 3 | Stop here, the merge needs approval"
+                  when: not (s8_merge_ok | default(false) | bool)
+                  ansible.builtin.debug:
+                    msg: >-
+                      MR !{{ __s3_mr.iid }} is open: {{ __s3_mr.web_url }}
+                      Review it. To merge it and finish check 3, run again with
+                      -e '{"s8_checks":[3,4,6]}' -e s8_change_entry={{ s8_change_entry }} -e s8_change_src={{ s8_change_src }}
+                      -e s8_mr_iid={{ __s3_mr.iid }} -e s8_merge_ok=true
+
+                - name: S8 check 3 | Summary, MR not merged
+                  when: not (s8_merge_ok | default(false) | bool)
+                  ansible.builtin.set_fact:
+                    __s3_pending: true
+                    __summary: "{{ __summary + ['check 3 PENDING: MR !' ~ __s3_mr.iid ~ ' ' ~ __s3_mr.web_url ~ ' is open, not merged (needs -e s8_merge_ok=true)'] }}"
+
+                - name: S8 check 3 | Merge the MR and follow the acquire pipeline it starts
+                  when: s8_merge_ok | default(false) | bool
+                  delegate_to: localhost
+                  block:
+                    # The four waits below keep the original status_code (no failed_when) and
+                    # are no_log. The rescue prints only status and msg. A status outside the
+                    # wanted ones ends the retries at once, and is tested first so `.json` is
+                    # never read when it is absent.
+                    - name: S8 check 3 | Wait for the MR's pipeline
+                      block:
+                        - name: S8 check 3 | Poll the MR for its pipeline's end
+                          ansible.builtin.uri:
+                            url: "{{ __api }}/projects/{{ __catalog_path }}/merge_requests/{{ __s3_mr.iid }}"
+                          register: __s3_mr_now
+                          until: >-
+                            __s3_mr_now.status | default(200) != 200
+                            or (__s3_mr_now.json.head_pipeline is not none
+                                and __s3_mr_now.json.head_pipeline.status in ['success', 'failed', 'canceled'])
+                          retries: 60
+                          delay: 5
+                          no_log: true   # the token is in module_defaults or headers; a failure would print it
+                      rescue:
+                        - name: S8 check 3 | The MR's pipeline wait failed
+                          ansible.builtin.fail:
+                            msg: "Wait for the MR's pipeline: HTTP {{ __s3_mr_now.status | default('none') }} {{ __s3_mr_now.msg | default('') }} after {{ __s3_mr_now.attempts | default('?') }} tries (timed out, or an unexpected answer)"
+
+                    - name: S8 check 3 | The MR's pipeline passed
+                      ansible.builtin.assert:
+                        that: __s3_mr_now.json.head_pipeline.status == 'success'
+                        fail_msg: "pipeline {{ __s3_mr_now.json.head_pipeline.web_url }}: {{ __s3_mr_now.json.head_pipeline.status }}"
+                        quiet: true
+
+                    - name: S8 check 3 | The newest acquire pipeline before the merge
+                      ansible.builtin.uri:
+                        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=1&order_by=id&sort=desc"
+                      register: __s3_before
+                      failed_when: false
+                      no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+                    - name: "S8 check 3 | The newest acquire pipeline before the merge | answered"
+                      ansible.builtin.assert:
+                        that: __s3_before.status | default(0) in [200]
+                        fail_msg: "S8 check 3 | The newest acquire pipeline before the merge: HTTP {{ __s3_before.status | default('none') }} {{ __s3_before.msg | default('') }}"
+                        quiet: true
+
+                    # Mergeability is computed in the background; 405/406/422 until it's ready
+                    - name: S8 check 3 | Merge
+                      block:
+                        - name: S8 check 3 | Merge, again until GitLab accepts it
+                          ansible.builtin.uri:
+                            url: "{{ __api }}/projects/{{ __catalog_path }}/merge_requests/{{ __s3_mr.iid }}/merge"
+                            method: PUT
+                            body: {should_remove_source_branch: true}
+                            status_code: [200, 405, 406, 422]
+                          register: __s3_merge
+                          until: __s3_merge.status | default(0) == 200
+                          retries: 12
+                          delay: 5
+                          changed_when: true
+                          no_log: true   # the token is in module_defaults or headers; a failure would print it
+                      rescue:
+                        - name: S8 check 3 | The merge failed
+                          ansible.builtin.fail:
+                            msg: "Merge the MR: HTTP {{ __s3_merge.status | default('none') }} {{ __s3_merge.msg | default('') }} after {{ __s3_merge.attempts | default('?') }} tries (timed out, or an unexpected answer)"
+
+                    # The catalog's main pipeline validates, then trigger-acquire starts the downstream one
+                    - name: S8 check 3 | Wait for the acquire pipeline the merge started (source pipeline)
+                      block:
+                        - name: S8 check 3 | Poll for the new acquire pipeline
+                          vars:
+                            __last: "{{ (__s3_before.json | first).id if __s3_before.json else 0 }}"
+                          ansible.builtin.uri:
+                            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?source=pipeline&per_page=1&order_by=id&sort=desc"
+                          register: __s3_down
+                          until: >-
+                            __s3_down.status | default(200) != 200
+                            or (__s3_down.json | length > 0 and __s3_down.json[0].id > __last | int)
+                          retries: 60
+                          delay: 15
+                          no_log: true   # the token is in module_defaults or headers; a failure would print it
+                      rescue:
+                        - name: S8 check 3 | The wait for the acquire pipeline failed
+                          ansible.builtin.fail:
+                            msg: "Wait for the acquire pipeline the merge started: HTTP {{ __s3_down.status | default('none') }} {{ __s3_down.msg | default('') }} after {{ __s3_down.attempts | default('?') }} tries (timed out, or an unexpected answer)"
+
+                    - name: S8 check 3 | Wait for it to end
+                      block:
+                        - name: S8 check 3 | Poll the pipeline for its end
+                          ansible.builtin.uri:
+                            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __s3_down.json[0].id }}"
+                          register: __s3_wait
+                          until: >-
+                            __s3_wait.status | default(200) != 200
+                            or __s3_wait.json.status in ['success', 'failed', 'canceled', 'skipped']
+                          retries: 240
+                          delay: 30
+                          no_log: true   # the token is in module_defaults or headers; a failure would print it
+                      rescue:
+                        - name: S8 check 3 | The wait for the pipeline's end failed
+                          ansible.builtin.fail:
+                            msg: "Wait for the acquire pipeline to end: HTTP {{ __s3_wait.status | default('none') }} {{ __s3_wait.msg | default('') }} after {{ __s3_wait.attempts | default('?') }} tries (timed out, or an unexpected answer)"
+
+                - name: S8 check 3 | Read the pipeline, its jobs and logs
+                  when: s8_merge_ok | default(false) | bool
+                  vars:
+                    __run: "S8 3 (catalog MR)"
+                    __pipe_id: "{{ __s3_down.json[0].id }}"
+                  ansible.builtin.include_tasks: tasks/acquire_pipeline_read.yml
+
+                - name: S8 check 3 | Its ledger files
+                  when: s8_merge_ok | default(false) | bool
+                  vars:
+                    __ledger_drops: "{{ __drops }}"
+                  ansible.builtin.include_tasks: tasks/acquire_ledger_read.yml
+
+                - name: S8 check 3 | Only the changed entry's kind sealed, with only its pins, plus the feeds and the catalog
+                  when: s8_merge_ok | default(false) | bool
+                  vars:
+                    __want_sealed: "{{ [__s3_kind, 'feed', 'catalog'] }}"
+                  ansible.builtin.assert:
+                    that:
+                      - __pipe.source == 'pipeline'
+                      - __pipe.status == 'success'
+                      - __jobs | rejectattr('status', 'equalto', 'success') | list | length == 0
+                      - __sealed | sort == __want_sealed | sort
+                      - __nothing | sort == (__non_feed | difference([__s3_kind])) | sort
+                      - __log.values() | select('search', __skip_re) | list | length > 0
+                      - __ledger.keys() | sort | list == __want_sealed | sort
+                      - "__ledger[__s3_kind].pins | map(attribute='id') | unique | list == [__s3_id]"
+                      - __ledger[__s3_kind].resend is sameas false
+                      - __ledger.feed.pins == []
+                      # the move changed the catalog's tree, so the catalog drop is new too
+                      - "__ledger.catalog.pins | map(attribute='id') | unique | list == ['dmz-catalog']"
+                      - __ledger.catalog.resend is sameas false
+                    fail_msg: >-
+                      pipeline {{ __pipe.id }} ({{ __pipe.source }}) {{ __pipe.status }}: sealed {{ __sealed }}, nothing new {{ __nothing }};
+                      wanted sealed {{ __want_sealed }}; pin IDs sent by {{ __s3_kind }}:
+                      {{ (__ledger[__s3_kind] | default({'pins': []})).pins | map(attribute='id') | unique | list }}, wanted [{{ __s3_id }}]
+                    success_msg: >-
+                      pipeline {{ __pipe.iid }} (source pipeline): {{ __drops[__s3_kind] }} holds only {{ __s3_id }};
+                      {{ __drops.feed }} is the feeds and {{ __drops.catalog }} the catalog; the other kinds had nothing new; SKIP lines printed
+
+                - name: S8 check 3 | Keep it
+                  when: s8_merge_ok | default(false) | bool
+                  ansible.builtin.set_fact:
+                    __s8_sealed_all: "{{ __s8_sealed_all + (__sealed | map('extract', __drops) | list) }}"
+                    __used: "{{ __used + ['check 3 (catalog MR !' ~ __s3_mr.iid ~ ', ' ~ s8_change_entry ~ '): pipeline ' ~ __pipe.iid ~ ', drops ' ~ (__sealed | map('extract', __drops) | join(', '))] }}"
+                    __summary: "{{ __summary + ['check 3 OK: merging MR !' ~ __s3_mr.iid ~ ' started pipeline ' ~ __pipe.iid ~ '; only ' ~ __s3_id ~ ' (' ~ __s3_kind ~ '), the feeds and the catalog were sent'] }}"
+
+
+        # ---- 4: a resend
+        - name: "S8 check 4 | a resend"
+          when: 4 in __chk
+          block:
+            - name: S8 check 4 | The entry to resend
+              ansible.builtin.set_fact:
+                __s4_id: "{{ s8_resend_id | default(__s3_id | default(''), true) }}"
+                # check 3 opened its MR and didn't merge it, and no entry was named
+                __s4_blocked: "{{ (__s3_pending | default(false) | bool) and s8_resend_id is not defined }}"
+
+            - name: "S8 check 4 | Skipped, its entry comes from check 3 and that MR isn't merged"
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 4 SKIPPED: its entry comes from check 3, whose MR is open and not merged (give -e s8_resend_id, or merge and rerun with s8_checks [3,4,6])'] }}"
+              when: __s4_blocked
+
+            - name: S8 check 4 | Skipped without an entry ID
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 4 SKIPPED: no -e s8_resend_id and no check 3 entry to take the ID from'] }}"
+              when: __s4_id == '' and not __s4_blocked
+
+            - name: S8 check 4 | Resend one entry
+              when: __s4_id != '' and not __s4_blocked
+              block:
+                - name: S8 check 4 | Run with RESEND=<the entry>
+                  vars:
+                    __run: "S8 4 (RESEND={{ __s4_id }})"
+                    __run_vars: {RESEND: "{{ __s4_id }}"}
+                  ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+                - name: S8 check 4 | Its ledger files
+                  vars:
+                    __ledger_drops: "{{ __drops }}"
+                  ansible.builtin.include_tasks: tasks/acquire_ledger_read.yml
+
+                - name: S8 check 4 | The entry's kind sealed a drop of its pins, and its ledger file says resend true
+                  vars:
+                    __k: "{{ (__sealed | difference(['feed'])) | first }}"
+                  ansible.builtin.assert:
+                    that:
+                      - __pipe.status == 'success'
+                      - __jobs | rejectattr('status', 'equalto', 'success') | list | length == 0
+                      - __sealed | difference(['feed']) | length == 1
+                      - "'feed' in __sealed"
+                      - __s3_kind is not defined or __k == __s3_kind
+                      - __nothing | sort == (__skipping | difference([__k])) | sort
+                      - __ledger.keys() | sort | list == __sealed | sort
+                      - __ledger[__k].resend is sameas true
+                      - "__ledger[__k].pins | map(attribute='id') | unique | list == [__s4_id]"
+                      - __ledger[__k].pins | length > 0
+                    fail_msg: >-
+                      pipeline {{ __pipe.id }} {{ __pipe.status }}: sealed {{ __sealed }}, nothing new {{ __nothing }};
+                      ledger files for {{ __ledger.keys() | list }}; RESEND={{ __s4_id }}
+                    success_msg: "pipeline {{ __pipe.iid }}: {{ __drops[__k] }} sent {{ __s4_id }} again; its ledger file has resend true"
+
+                - name: S8 check 4 | Keep it
+                  ansible.builtin.set_fact:
+                    __s8_sealed_all: "{{ __s8_sealed_all + (__sealed | map('extract', __drops) | list) }}"
+                    __used: "{{ __used + ['run (check 4, RESEND=' ~ __s4_id ~ '): pipeline ' ~ __pipe.iid ~ ', drops ' ~ (__sealed | map('extract', __drops) | join(', '))] }}"
+                    __summary: "{{ __summary + ['check 4 OK: RESEND=' ~ __s4_id ~ ' resent it in ' ~ __drops[(__sealed | difference(['feed'])) | first] ~ ', resend true'] }}"
+
+
+        # ---- 5: a failed kind leaves no seal and no ledger file; the others cross
+        - name: "S8 check 5 | a failed kind leaves no seal and no ledger file"
+          when: 5 in __chk
+          block:
+            - name: S8 check 5 | Run with ACQUIRE_ONLY_RPM=no-such-product
+              vars:
+                __run: "S8 5 (no such rpm product)"
+                __run_vars: "{{ {'ACQUIRE_ONLY_RPM': 'no-such-product', 'RESEND': 'all'} | combine({} if (s8_ocp_in_check5 | default(true) | bool) else {'ACQUIRE_OCP': 'false'}) }}"
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: S8 check 5 | Its ledger files
+              vars:
+                __ledger_drops: "{{ __drops }}"
+              ansible.builtin.include_tasks: tasks/acquire_ledger_read.yml
+
+            - name: S8 check 5 | The rpm drop as Nexus admin
+              ansible.builtin.command:
+                argv: "{{ __verify_argv + [__drops.rpm] }}"
+              environment:
+                NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+              delegate_to: localhost
+              register: __v5_raw
+              changed_when: false
+              no_log: true
+
+            - name: S8 check 5 | acquire-rpm failed, so no rpm ledger file and no SHA256SUMS; the other kinds sealed
+              vars:
+                __v5: "{{ __v5_raw.stdout | from_json }}"
+                __want: "{{ ['oci', 'raw', 'feed', 'catalog'] + (['ocp'] if (s8_ocp_in_check5 | default(true) | bool) else []) }}"
+              ansible.builtin.assert:
+                that:
+                  - __job['acquire-rpm'].status == 'failed'
+                  - __log['acquire-rpm'] is search('(?m)^ERROR ')
+                  - __pipe.status == 'failed'
+                  - __sealed | sort == __want | sort
+                  - "'rpm' not in __ledger"
+                  - __ledger.keys() | sort | list == __want | sort
+                  - __v5.error is not defined
+                  - not __v5.has_sums
+                fail_msg: >-
+                  statuses {{ __jobs | map(attribute='name') | zip(__jobs | map(attribute='status')) | list }};
+                  sealed {{ __sealed }}, wanted {{ __want }}; ledger files for {{ __ledger.keys() | list }};
+                  rpm SHA256SUMS {{ __v5.has_sums | default('?') }};
+                  acquire-rpm: {{ __log['acquire-rpm'] | default('') | truncate(1500) }}
+                success_msg: >-
+                  acquire-rpm failed ({{ __log['acquire-rpm'] | regex_search('(?m)^ERROR [^\r\n]*') }}); no ledger file and no SHA256SUMS for
+                  {{ __drops.rpm }}; sealed {{ __sealed | map('extract', __drops) | join(', ') }}
+
+            - name: S8 check 5 | Keep it
+              ansible.builtin.set_fact:
+                __s8_sealed_all: "{{ __s8_sealed_all + (__sealed | map('extract', __drops) | list) }}"
+                __used: "{{ __used + ['run (check 5, ACQUIRE_ONLY_RPM=no-such-product): pipeline ' ~ __pipe.iid ~ ', drops ' ~ (__sealed | map('extract', __drops) | join(', ')) ~ '; failed: ' ~ __drops.rpm] }}"
+                __summary: "{{ __summary + ['check 5 OK: acquire-rpm failed with no ledger file and no SHA256SUMS; ' ~ (__sealed | join(', ')) ~ ' sealed'] }}"
+
+
+        # ---- 6: the intake loads every drop from checks 2 to 5
+        # The intake job on vet-git01 runs hourly at :23 and records each drop it
+        # handles in drops/<drop>.json on the `drops` branch of bundles, with a
+        # status. One wait for all drops: up to 75 passes of 60 s, until every drop
+        # has a record in a final status (tasks/acquire_intake_poll.yml). The
+        # results are collected first, then asserted, so the summary always prints.
+        - name: "S8 check 6 | The intake loads every drop"
+          when: 6 in __chk
+          block:
+            - name: S8 check 6 | Nothing to look for
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 6 SKIPPED: no drops from checks 2 to 5 in this run'] }}"
+              when: __s8_sealed_all | length == 0
+
+            - name: S8 check 6 | Wait for the intake and read each drop's status
+              when: __s8_sealed_all | length > 0
+              block:
+                # Final statuses the intake writes (intake_drop.py): loaded, rejected,
+                # expired-unsealed, and stray (a drop name that isn't ours)
+                - name: S8 check 6 | Start with no statuses
+                  ansible.builtin.set_fact:
+                    __s6_status: {}
+                    __s6_done: false
+                    __s6_final: [loaded, rejected, expired-unsealed, stray]
+                    __s6_drops: "{{ __s8_sealed_all | unique | sort }}"
+
+                - name: S8 check 6 | Read them until all are final, up to 75 minutes
+                  ansible.builtin.include_tasks: tasks/acquire_intake_poll.yml
+                  loop: "{{ range(0, 75) | list }}"
+                  loop_control:
+                    loop_var: __poll
+                  when: not __s6_done
+
+                - name: S8 check 6 | Every drop from checks 2 to 5 is loaded
+                  when: not (s8_skip_intake_wait | default(false) | bool)
+                  ansible.builtin.assert:
+                    that: __s6_status.values() | unique | list == ['loaded']
+                    fail_msg: "drop statuses: {{ __s6_status }}"
+                    success_msg: "{{ __s6_status | length }} drops, all loaded: {{ __s6_status.keys() | join(', ') }}"
+
+                - name: S8 check 6 | Report only (s8_skip_intake_wait)
+                  when: s8_skip_intake_wait | default(false) | bool
+                  ansible.builtin.debug:
+                    msg: "{{ __s6_status }}"
+
+                - name: S8 check 6 | Summary
+                  ansible.builtin.set_fact:
+                    __summary: >-
+                      {{ __summary + [('check 6 REPORT ONLY (not waited for): ' ~ (__s6_status | dict2items | selectattr('value', 'equalto', 'loaded') | list | length)
+                                       ~ ' of ' ~ (__s6_status | length) ~ ' drops loaded')
+                                      if (s8_skip_intake_wait | default(false) | bool)
+                                      else ('check 6 OK: all ' ~ (__s6_status | length) ~ ' drops from checks 2 to 5 are loaded on vet-git01')] }}
+
+      always:
+        - name: S8 | Summary, one line per check
+          ansible.builtin.debug:
+            msg: "{{ __summary + (['not selected (s8_checks): ' ~ ([1, 2, 3, 4, 5, 6] | difference(__chk) | join(', '))] if [1, 2, 3, 4, 5, 6] | difference(__chk) else []) + ['--- used ---'] + __used }}"
+
+        # The drop-check schedule keeps no variables between runs
+        - name: Clear the drop-checks schedule's variables
+          when: __project is defined and __project.json is defined
+          delegate_to: localhost
+          block:
+            - name: The schedules now
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+              register: __schedules
+              failed_when: false
+              no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+            - name: "The schedules now | answered"
+              ansible.builtin.assert:
+                that: __schedules.status | default(0) in [200]
+                fail_msg: "The schedules now: HTTP {{ __schedules.status | default('none') }} {{ __schedules.msg | default('') }}"
+                quiet: true
+
+            - name: Set none
+              vars:
+                __sch: "{{ acquire_drop_check_schedule | combine({'variables': {}}) }}"
+              ansible.builtin.include_tasks: tasks/acquire_schedule.yml
+
+            - name: Read it back
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id }}"
+              register: __cleared
+              failed_when: false
+              no_log: true   # the token is in module_defaults or headers; a failure would print it
+
+            - name: "Read it back | answered"
+              ansible.builtin.assert:
+                that: __cleared.status | default(0) in [200]
+                fail_msg: "Read it back: HTTP {{ __cleared.status | default('none') }} {{ __cleared.msg | default('') }}"
+                quiet: true
+
+            - name: It has no variables
+              ansible.builtin.assert:
+                that: __cleared.json.variables | default([]) | length == 0
+                success_msg: "'{{ acquire_drop_check_schedule.description }}' has no variables"

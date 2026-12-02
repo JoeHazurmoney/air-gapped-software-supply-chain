@@ -1,0 +1,112 @@
+---
+# The intake logger on vet-store01 (P1-F3-S2): every minute it turns caddy-intake's
+# access log into one JSON summary per drop and PUTs it to the Nexus raw
+# repository intake-log, through caddy-nexus. The intake job reads those
+# summaries to learn each drop's source IP.
+#   host:  /var/lib/intake-logger-code  the script (root, read-only to the service)
+#          /var/lib/intake-logger  state.json: the read position and every summary (root, 0700)
+#          /etc/intake-logger      the intake-logger password and the lab CA (root)
+#          a oneshot service and a timer, hardened (ProtectSystem=strict)
+# Run after nexus.yml (it creates the intake-logger user and intake-log).
+#   lab/run-tools.sh ansible-playbook lab/playbooks/intake_logger.yml
+# Idempotent: a second run reports changed=0.
+- name: Intake logger
+  hosts: nexus_servers
+  become: true
+  gather_facts: false
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    - name: Gather facts
+      ansible.builtin.setup:
+        gather_subset: [min]
+
+    # The logger writes only its state file here. The script lives elsewhere and is not
+    # writable by the service, so a bug in the logger cannot rewrite its own code.
+    # The script sits in a folder of its own under /var/lib, outside the service's only
+    # writable path (ReadWritePaths=/var/lib/intake-logger), so ProtectSystem=strict keeps
+    # it read-only to the service; /usr and /opt are read-only on bootc hosts.
+    - name: Logger directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - /var/lib/intake-logger
+        - /etc/intake-logger
+
+    - name: The logger script directory
+      ansible.builtin.file:
+        path: /var/lib/intake-logger-code
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: The logger script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../intake-logger/intake_logger.py"
+        dest: /var/lib/intake-logger-code/intake_logger.py
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: The old logger script is gone
+      ansible.builtin.file:
+        path: /var/lib/intake-logger/intake_logger.py
+        state: absent
+
+    # Kept out of diffs and logs: it is the intake-logger password
+    - name: The intake-logger password
+      ansible.builtin.copy:
+        content: "{{ intake_logger_password }}\n"
+        dest: /etc/intake-logger/password
+        owner: root
+        group: root
+        mode: "0600"
+      diff: false
+      no_log: true
+
+    - name: The lab CA
+      ansible.builtin.copy:
+        src: "{{ lab_secrets_dir }}/lab-ca.crt"
+        dest: /etc/intake-logger/lab-ca.crt
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Logger service
+      ansible.builtin.template:
+        src: intake-logger.service.j2
+        dest: /etc/systemd/system/intake-logger.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Logger timer
+      ansible.builtin.template:
+        src: intake-logger.timer.j2
+        dest: /etc/systemd/system/intake-logger.timer
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd
+
+    - name: Apply the unit changes now
+      ansible.builtin.meta: flush_handlers
+
+    - name: The logger timer is enabled and running
+      ansible.builtin.systemd_service:
+        name: intake-logger.timer
+        enabled: true
+        state: started

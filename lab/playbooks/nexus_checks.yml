@@ -1,0 +1,824 @@
+---
+# Proves P1-F3-S1's acceptance criteria on vet-store01, after nexus.yml.
+# One play per group of criteria (later tasks add their plays below):
+#   Play 1  AC1, AC5  Nexus and caddy-nexus are Quadlet services on the pinned
+#                     digests, Nexus publishes no host port, the certificate
+#                     validates, anonymous access is off, data is on the disk;
+#                     and (#52) Nexus uses the lab secrets key, kept outside
+#                     the data directory, readable only by Nexus
+#   Play 2  AC2, AC3  Repositories (the table, no defaults), roles, service
+#                     accounts, and the access matrix: each user against each
+#                     raw repository (PUT, GET), dmz-intake write-only at
+#                     Nexus itself, ALLOW_ONCE re-PUT 409, docker connectors
+#   Play 3  AC2, AC4  caddy-intake (8443) forwards only PUT to intake-raw with the
+#                     dmz-intake login: PUT 201, re-PUT 409, every other method,
+#                     path, query, traversal form and repository 403, no or wrong
+#                     login 401 without reaching Nexus, the size limit is in the
+#                     Caddyfile, the access log names the client
+#   lab/run-tools.sh ansible-playbook lab/playbooks/nexus_checks.yml
+# Changes nothing on the host. Play 2 writes, then deletes, test files under
+# checks/<timestamp>/ in the raw repositories (cleanup runs even on failure).
+
+- name: "AC1, AC5: Nexus and caddy-nexus"
+  hosts: nexus_servers
+  gather_facts: false
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      timeout: 60
+  tasks:
+    - name: Read the services and their containers
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          for s in nexus caddy-nexus caddy-intake; do
+          echo "$s $(systemctl is-active $s) $(podman inspect --format '{{ '{{' }}.ImageDigest{{ '}}' }}' $s)";
+          done
+        executable: /bin/bash
+      register: __svc
+      changed_when: false
+      failed_when: false
+
+    - name: AC1 | All three are active, on the pinned digests
+      vars:
+        __want:
+          - "nexus active {{ bootstrap_images.nexus.digest }}"
+          - "caddy-nexus active {{ bootstrap_images.caddy.digest }}"
+          - "caddy-intake active {{ bootstrap_images.caddy.digest }}"
+      ansible.builtin.assert:
+        that: __svc.stdout_lines | map('regex_replace', '\s+', ' ') | map('trim') | list == __want
+        fail_msg: "expected {{ __want }}, got {{ __svc.stdout_lines | to_json }} {{ __svc.stderr }}"
+        success_msg: "{{ __want }}"
+
+    - name: Read the TCP listeners
+      become: true
+      ansible.builtin.command:
+        argv: [ss, -tlnH]
+      register: __ss
+      changed_when: false
+
+    - name: AC1, AC5 | caddy-nexus listens on 443, 5002, 5003, caddy-intake on the intake port; nothing on 8081-8083 (Nexus publishes no port)
+      vars:
+        __ports: "{{ __ss.stdout_lines | map('split') | map(attribute=3) | map('regex_replace', '^.*:', '') | list }}"
+      ansible.builtin.assert:
+        that:
+          - "['443', '5002', '5003', intake_port | string] | difference(__ports) | length == 0"
+          - "['8081', '8082', '8083'] | intersect(__ports) | length == 0"
+        fail_msg: "listening ports: {{ __ports | unique | sort | join(' ') }}"
+        success_msg: "listening ports: {{ __ports | unique | sort | join(' ') }}"
+
+    - name: AC1 | The certificate validates and Nexus is writable (via caddy-nexus)
+      ansible.builtin.uri:
+        url: "{{ nexus_api }}/status/writable"
+        status_code: 200
+      delegate_to: localhost
+
+    - name: AC5 | Anonymous read of the repository list is refused
+      ansible.builtin.uri:
+        url: "{{ nexus_api }}/repositories"
+        status_code: [401, 403]
+      delegate_to: localhost
+
+    - name: AC5 | Anonymous access is disabled
+      ansible.builtin.uri:
+        url: "{{ nexus_api }}/security/anonymous"
+        url_username: admin
+        url_password: "{{ nexus_admin_password }}"
+        force_basic_auth: true
+        return_content: true
+      delegate_to: localhost
+      register: __anon
+      no_log: true
+      failed_when: __anon.json.enabled | default(true)
+
+    - name: Nexus CE EULA status
+      ansible.builtin.uri:
+        url: "{{ nexus_api }}/system/eula"
+        url_username: admin
+        url_password: "{{ nexus_admin_password }}"
+        force_basic_auth: true
+      delegate_to: localhost
+      register: __eula
+      no_log: true
+      failed_when: not __eula.json.accepted
+
+    - name: "#52 | Read the encryption status checks"
+      ansible.builtin.uri:
+        url: "{{ nexus_api }}/status/check"
+        url_username: admin
+        url_password: "{{ nexus_admin_password }}"
+        force_basic_auth: true
+      delegate_to: localhost
+      register: __enc
+      no_log: true
+
+    - name: "#52 | Nexus uses the lab key, and nothing waits to be re-encrypted"
+      vars:
+        __names: ["Default Secret Encryption Key", "Re-encryption required"]
+        __got: "{{ __names | map('extract', __enc.json) | map(attribute='healthy') | list }}"
+      ansible.builtin.assert:
+        that: __got == [true, true]
+        fail_msg: "{{ __names | zip(__names | map('extract', __enc.json) | map(attribute='message')) | list | to_json }}"
+        success_msg: "{{ __names | join(' and ') }}: healthy"
+
+    - name: "#52 | Read the key file's owner and mode"
+      become: true
+      ansible.builtin.stat:
+        path: "{{ nexus_secrets_dir }}/secrets.json"
+        get_checksum: false
+      register: __key
+
+    - name: "#52 | The key file is outside the data directory, uid 200, mode 0400"
+      ansible.builtin.assert:
+        that:
+          - __key.stat.exists
+          - __key.stat.uid == 200
+          - __key.stat.mode == '0400'
+          - not (nexus_secrets_dir ~ '/') is match(nexus_data_dir ~ '/')
+        fail_msg: "{{ __key.stat | default({}) | dict2items | selectattr('key', 'in', ['exists', 'uid', 'mode']) | items2dict | to_json }}"
+        success_msg: "{{ nexus_secrets_dir }}/secrets.json: uid 200, 0400"
+
+    - name: AC1 | Nexus data is on the data disk
+      ansible.builtin.command:
+        argv: [findmnt, -n, -o, LABEL, -T, "{{ nexus_data_dir }}"]
+      register: __mnt
+      changed_when: false
+      failed_when: __mnt.stdout | trim != data_disk.label
+
+    # For the record, not asserted: what the Community Edition limits, if it says
+    - name: Nexus CE usage limits (if exposed)
+      ansible.builtin.uri:
+        url: "{{ nexus_api }}/system/license"
+        url_username: admin
+        url_password: "{{ nexus_admin_password }}"
+        force_basic_auth: true
+        return_content: true
+        status_code: [200, 204, 400, 402, 403, 404]
+      delegate_to: localhost
+      register: __limits
+      no_log: true
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "{{ nexus_url }} (Nexus CE {{ bootstrap_images.nexus.tag }}), docker connectors {{ nexus_docker_ports | dict2items | map(attribute='value.caddy') | join(', ') }}"
+          - "usage limits (/system/license): HTTP {{ __limits.status }} {{ __limits.content | default('') | truncate(300) }}"
+
+- name: "AC2, AC3: repositories and the access matrix"
+  hosts: nexus_servers
+  gather_facts: false
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __raw_repos: "{{ nexus_repositories | selectattr('format', 'eq', 'raw') | map(attribute='name') | list }}"
+    __privs: "{{ nexus_roles | items2dict(key_name='id', value_name='privileges') }}"
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      timeout: 60
+  tasks:
+    # Everything here runs on the control node, through caddy-nexus
+    - name: Repositories, roles and accounts
+      delegate_to: localhost
+      block:
+        - name: AC2 | The repository list
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/repositories"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            return_content: true
+          register: __repos
+          no_log: true
+
+        - name: AC2 | The repositories of the table exist, and none of Nexus's defaults (maven-*, nuget*)
+          vars:
+            __have: "{{ __repos.json | map(attribute='name') | sort }}"
+            __want: "{{ nexus_repositories | map(attribute='name') | sort }}"
+          ansible.builtin.assert:
+            that:
+              - __want | difference(__have) | length == 0
+              - __have | select('match', '^(maven-|nuget)') | list | length == 0
+            fail_msg: "repositories: {{ __have }}, expected {{ __want }}"
+            success_msg: "repositories: {{ __have | join(', ') }}"
+
+        - name: AC2 | Read each repository's settings
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/repositories/{{ item.format }}/hosted/{{ item.name }}"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            return_content: true
+            status_code: [200, 404]
+          loop: "{{ nexus_repositories }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: __cfg
+          no_log: true
+
+        - name: AC2 | Write policy, strict content type, blob store, docker connector
+          vars:
+            __r: "{{ item.0 }}"
+            __j: "{{ item.2 }}"
+          ansible.builtin.assert:
+            that:
+              - item.1 == 200
+              - __j.storage.writePolicy == __r.write_policy
+              - __j.storage.strictContentTypeValidation == __r.strict
+              - __j.storage.blobStoreName == 'default'
+              - __r.format == 'raw' or (__j.docker.httpPort | int) == (__r.docker_port | int)
+              - __r.format == 'raw' or __j.docker.forceBasicAuth
+              - __r.format == 'raw' or not __j.docker.v1Enabled
+            fail_msg: "{{ __r.name }}: HTTP {{ item.1 }} {{ __j | to_json }}"
+            success_msg: "{{ __r.name }} ({{ __r.format }}): {{ __r.write_policy }}, strict={{ __r.strict }}{{ ', connector ' ~ __r.docker_port if __r.docker_port is defined else '' }}"
+          loop: "{{ nexus_repositories | zip(__cfg.results | map(attribute='status'), __cfg.results | map(attribute='json', default={})) | list }}"
+          loop_control:
+            label: "{{ item.0.name }}"
+
+        - name: S2 | quarantine-raw has strict content type validation off
+          vars:
+            __q: "{{ __cfg.results | selectattr('item.name', 'eq', 'quarantine-raw') | first }}"
+          ansible.builtin.assert:
+            that: __q.json.storage.strictContentTypeValidation == false
+            fail_msg: "quarantine-raw strict validation is on"
+            success_msg: "quarantine-raw: strict validation off"
+
+        - name: S2 | Read the scheduled tasks
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/tasks"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            return_content: true
+          register: __tasks
+          no_log: true
+
+        - name: S2 | The blob store compact task exists, enabled, on the default blob store
+          vars:
+            __t: "{{ __tasks.json['items'] | selectattr('name', 'eq', 'Compact blob store default') | list }}"
+          ansible.builtin.assert:
+            that:
+              - __t | length == 1
+              - __t[0].type == 'blobstore.compact'
+              - __t[0].enabled
+            fail_msg: "compact task: {{ __t | to_json }}"
+            success_msg: "Compact blob store default: {{ __t[0].type }}, enabled"
+
+        - name: AC3 | Read each role
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/roles/{{ item.id }}"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            return_content: true
+            status_code: [200, 404]
+          loop: "{{ nexus_roles }}"
+          loop_control:
+            label: "{{ item.id }}"
+          register: __roles
+          no_log: true
+
+        - name: AC3 | Each role holds exactly its privileges (nothing more)
+          vars:
+            __want: "{{ item.0.privileges | map('regex_replace', '^', 'nx-repository-view-') | sort }}"
+            __have: "{{ item.2.privileges | default([]) | sort }}"
+          ansible.builtin.assert:
+            that:
+              - item.1 == 200
+              - __have == __want
+            fail_msg: "{{ item.0.id }}: HTTP {{ item.1 }}, has {{ __have }}, expected {{ __want }}"
+            success_msg: "{{ item.0.id }}: {{ __have | length }} privileges"
+          loop: "{{ nexus_roles | zip(__roles.results | map(attribute='status'), __roles.results | map(attribute='json', default={})) | list }}"
+          loop_control:
+            label: "{{ item.0.id }}"
+
+        - name: AC3 | Read each service account
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/users?userId={{ item.id }}"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            return_content: true
+          loop: "{{ nexus_users }}"
+          loop_control:
+            label: "{{ item.id }}"
+          register: __users
+          no_log: true
+
+        - name: AC3 | Each account is active with its one role
+          vars:
+            __u: "{{ item.1 | selectattr('userId', 'eq', item.0.id) | list }}"
+          ansible.builtin.assert:
+            that:
+              - __u | length == 1
+              - __u[0].status == 'active'
+              - __u[0].roles == [item.0.role]
+            fail_msg: "{{ item.0.id }}: {{ __u | to_json }}"
+            success_msg: "{{ item.0.id }}: {{ item.0.role }}"
+          loop: "{{ nexus_users | zip(__users.results | map(attribute='json')) | list }}"
+          loop_control:
+            label: "{{ item.0.id }}"
+
+    # The access matrix: each service user against each raw repository, with
+    # a fresh path per run. The admin seeds one file per repository first and
+    # deletes everything under the run's checks/<ts>/ at the end, even when
+    # an assertion fails.
+    # A fact, not a var: the timestamp must be read once, not at each use
+    - name: Matrix | This run's test directory
+      ansible.builtin.set_fact:
+        __dir: "checks/{{ lookup('pipe', 'date +%Y%m%d%H%M%S') }}"
+
+    - name: The access matrix
+      delegate_to: localhost
+      vars:
+        __cells: "{{ nexus_users | product(__raw_repos) | list }}"
+      block:
+        - name: Matrix | The admin seeds one file per raw repository
+          ansible.builtin.uri:
+            url: "{{ nexus_url }}/repository/{{ item }}/{{ __dir }}/seed.txt"
+            method: PUT
+            body_format: raw
+            body: "seed\n"
+            headers:
+              Content-Type: text/plain
+            status_code: 201
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          loop: "{{ __raw_repos }}"
+          no_log: true
+
+        - name: Matrix | PUT a new file (201 only with add and edit, else 403)
+          ansible.builtin.uri:
+            url: "{{ nexus_url }}/repository/{{ item.1 }}/{{ __dir }}/{{ item.0.id }}.txt"
+            method: PUT
+            body_format: raw
+            body: "{{ item.0.id }}\n"
+            headers:
+              Content-Type: text/plain
+            status_code: [200, 201, 400, 401, 403, 404, 409]
+            url_username: "{{ item.0.id }}"
+            url_password: "{{ lookup('ansible.builtin.password', item.0.password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+            force_basic_auth: true
+          loop: "{{ __cells }}"
+          loop_control:
+            label: "{{ item.0.id }} PUT {{ item.1 }}"
+          register: __put
+          no_log: true
+
+        - name: Matrix | GET the seeded file (200 only with read, else 403)
+          ansible.builtin.uri:
+            url: "{{ nexus_url }}/repository/{{ item.1 }}/{{ __dir }}/seed.txt"
+            status_code: [200, 401, 403, 404]
+            url_username: "{{ item.0.id }}"
+            url_password: "{{ lookup('ansible.builtin.password', item.0.password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+            force_basic_auth: true
+          loop: "{{ __cells }}"
+          loop_control:
+            label: "{{ item.0.id }} GET {{ item.1 }}"
+          register: __get
+          no_log: true
+
+        - name: Matrix | A second PUT of the same path
+          ansible.builtin.uri:
+            url: "{{ nexus_url }}/repository/{{ item.1 }}/{{ __dir }}/{{ item.0.id }}.txt"
+            method: PUT
+            body_format: raw
+            body: "again\n"
+            headers:
+              Content-Type: text/plain
+            status_code: [200, 201, 400, 401, 403, 404, 409]
+            url_username: "{{ item.0.id }}"
+            url_password: "{{ lookup('ansible.builtin.password', item.0.password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+            force_basic_auth: true
+          loop: "{{ __cells }}"
+          loop_control:
+            label: "{{ item.0.id }} re-PUT {{ item.1 }}"
+          register: __reput
+          no_log: true
+
+        - name: Matrix | dmz-intake at Nexus itself (AC4, directly)
+          ansible.builtin.uri:
+            url: "{{ item.url }}"
+            method: "{{ item.method }}"
+            status_code: [200, 204, 401, 403, 404]
+            url_username: dmz-intake
+            url_password: "{{ intake_password }}"
+            force_basic_auth: true
+          loop:
+            - {method: GET, url: "{{ nexus_url }}/repository/intake-raw/{{ __dir }}/seed.txt"}
+            - {method: HEAD, url: "{{ nexus_url }}/repository/intake-raw/{{ __dir }}/seed.txt"}
+            - {method: GET, url: "{{ nexus_api }}/components?repository=intake-raw"}
+            - {method: DELETE, url: "{{ nexus_url }}/repository/intake-raw/{{ __dir }}/seed.txt"}
+            # intake-log shows the DMZ's traffic, so dmz-intake gets nothing from it
+            - {method: GET, url: "{{ nexus_url }}/repository/intake-log/{{ __dir }}/seed.txt"}
+            - {method: PUT, url: "{{ nexus_url }}/repository/intake-log/{{ __dir }}/dmz.txt"}
+            - {method: GET, url: "{{ nexus_api }}/components?repository=intake-log"}
+          loop_control:
+            label: "dmz-intake {{ item.method }} {{ item.url | regex_replace('^https://[^/]+', '') }}"
+          register: __intake
+          no_log: true
+
+        # The intake job deletes a drop once it is loaded. This runs after the
+        # dmz-intake cells above, which expect the seed file to still be there.
+        # approved-raw must stay out of its reach.
+        - name: Matrix | intake-job DELETE in intake-raw, and in approved-raw
+          ansible.builtin.uri:
+            url: "{{ nexus_url }}/repository/{{ item }}/{{ __dir }}/seed.txt"
+            method: DELETE
+            status_code: [204, 401, 403, 404]
+            url_username: intake-job
+            url_password: "{{ lookup('ansible.builtin.password', lab_secrets_dir ~ '/nexus-intake-job-password', length=24, chars=['ascii_letters', 'digits']) }}"
+            force_basic_auth: true
+          loop: [intake-raw, approved-raw]
+          register: __jobdel
+          no_log: true
+
+        - name: Matrix | Docker connectors without credentials
+          ansible.builtin.uri:
+            url: "https://{{ ansible_host }}:{{ item.value.caddy }}/v2/"
+            status_code: [200, 401, 403, 404, 502]
+          loop: "{{ nexus_docker_ports | dict2items }}"
+          loop_control:
+            label: "{{ item.key }} :{{ item.value.caddy }}"
+          register: __dock_anon
+
+        # /v2/ itself is a version check that answers 200 to any signed-in
+        # user (measured), so the per-user check uses /v2/_catalog, which
+        # needs the browse privilege on the repository
+        - name: Matrix | Docker connectors, each user (/v2/_catalog)
+          ansible.builtin.uri:
+            url: "https://{{ ansible_host }}:{{ item.1.value.caddy }}/v2/_catalog"
+            status_code: [200, 401, 403, 404, 502]
+            url_username: "{{ item.0.id }}"
+            url_password: "{{ lookup('ansible.builtin.password', item.0.password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+            force_basic_auth: true
+          loop: "{{ nexus_users | product(nexus_docker_ports | dict2items) | list }}"
+          loop_control:
+            label: "{{ item.0.id }} GET {{ item.1.key }} /v2/_catalog"
+          register: __dock
+          no_log: true
+
+        # The loops below are slimmed to [what was asked, status] pairs, so
+        # the log shows one line per cell and no response dumps.
+        - name: AC3 | PUT results match the table
+          vars:
+            __u: "{{ item.0.0 }}"
+            __r: "{{ item.0.1 }}"
+            __can: "{{ (['raw-' ~ __r ~ '-add', 'raw-' ~ __r ~ '-edit'] | difference(__privs[__u.role]) | length) == 0 }}"
+          ansible.builtin.assert:
+            that: item.1 == (201 if __can else 403)
+            fail_msg: "{{ __u.id }} PUT {{ __r }}: HTTP {{ item.1 }}, expected {{ 201 if __can else 403 }}"
+            success_msg: "{{ __u.id }} PUT {{ __r }}: {{ item.1 }}"
+          loop: "{{ __put.results | map(attribute='item') | zip(__put.results | map(attribute='status')) | list }}"
+          loop_control:
+            label: "{{ item.0.0.id }} PUT {{ item.0.1 }}"
+
+        - name: AC3 | GET results match the table
+          vars:
+            __u: "{{ item.0.0 }}"
+            __r: "{{ item.0.1 }}"
+            __can: "{{ ('raw-' ~ __r ~ '-read') in __privs[__u.role] }}"
+          ansible.builtin.assert:
+            that: item.1 == (200 if __can else 403)
+            fail_msg: "{{ __u.id }} GET {{ __r }}: HTTP {{ item.1 }}, expected {{ 200 if __can else 403 }}"
+            success_msg: "{{ __u.id }} GET {{ __r }}: {{ item.1 }}"
+          loop: "{{ __get.results | map(attribute='item') | zip(__get.results | map(attribute='status')) | list }}"
+          loop_control:
+            label: "{{ item.0.0.id }} GET {{ item.0.1 }}"
+
+        # 403 without add and edit; 409 in an ALLOW_ONCE repository (Task 3);
+        # an overwrite (200 or 201) in an ALLOW one
+        - name: AC3 | A second PUT is 409 in ALLOW_ONCE repositories
+          vars:
+            __u: "{{ item.0.0 }}"
+            __r: "{{ item.0.1 }}"
+            __policy: "{{ nexus_repositories | selectattr('name', 'eq', __r) | map(attribute='write_policy') | first }}"
+            __can: "{{ (['raw-' ~ __r ~ '-add', 'raw-' ~ __r ~ '-edit'] | difference(__privs[__u.role]) | length) == 0 }}"
+            __ok: "{{ [403] if not __can else ([409] if __policy == 'ALLOW_ONCE' else [200, 201]) }}"
+          ansible.builtin.assert:
+            that: item.1 in __ok
+            fail_msg: "{{ __u.id }} re-PUT {{ __r }} ({{ __policy }}): HTTP {{ item.1 }}, expected {{ __ok }}"
+            success_msg: "{{ __u.id }} re-PUT {{ __r }} ({{ __policy }}): {{ item.1 }}"
+          loop: "{{ __reput.results | map(attribute='item') | zip(__reput.results | map(attribute='status')) | list }}"
+          loop_control:
+            label: "{{ item.0.0.id }} re-PUT {{ item.0.1 }}"
+
+        - name: AC4 | dmz-intake cannot read, list or delete at Nexus (403)
+          ansible.builtin.assert:
+            that: item.1 == 403
+            fail_msg: "{{ item.0.method }} {{ item.0.url }}: HTTP {{ item.1 }}, expected 403"
+            success_msg: "{{ item.0.method }} {{ item.0.url | regex_replace('^https://[^/]+', '') }}: 403"
+          loop: "{{ __intake.results | map(attribute='item') | zip(__intake.results | map(attribute='status')) | list }}"
+          loop_control:
+            label: "{{ item.0.method }}"
+
+        - name: S2 | intake-job deletes in intake-raw (204) but not in approved-raw (403)
+          ansible.builtin.assert:
+            that: item.status == (204 if item.item == 'intake-raw' else 403)
+            fail_msg: "intake-job DELETE {{ item.item }}: HTTP {{ item.status }}"
+            success_msg: "intake-job DELETE {{ item.item }}: {{ item.status }}"
+          loop: "{{ __jobdel.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+        - name: AC3 | Docker connectors answer 401 without credentials
+          ansible.builtin.assert:
+            that: item.1 == 401
+            fail_msg: "{{ item.0.key }} /v2/ without credentials: HTTP {{ item.1 }}, expected 401"
+            success_msg: "{{ item.0.key }} /v2/ without credentials: 401"
+          loop: "{{ __dock_anon.results | map(attribute='item') | zip(__dock_anon.results | map(attribute='status')) | list }}"
+          loop_control:
+            label: "{{ item.0.key }}"
+
+        - name: AC3 | Docker connectors, each user (200 only with browse on that repository)
+          vars:
+            __u: "{{ item.0.0 }}"
+            __r: "{{ item.0.1.key }}"
+            __can: "{{ ('docker-' ~ __r ~ '-browse') in __privs[__u.role] }}"
+          ansible.builtin.assert:
+            that: (item.1 == 200) if __can else (item.1 in [401, 403])
+            fail_msg: "{{ __u.id }} {{ __r }} /v2/_catalog: HTTP {{ item.1 }}, expected {{ '200' if __can else '401/403' }}"
+            success_msg: "{{ __u.id }} {{ __r }} /v2/_catalog: {{ item.1 }}"
+          loop: "{{ __dock.results | map(attribute='item') | zip(__dock.results | map(attribute='status')) | list }}"
+          loop_control:
+            label: "{{ item.0.0.id }} {{ item.0.1.key }}"
+
+      always:
+        - name: Matrix | The admin deletes this run's checks/ paths
+          ansible.builtin.uri:
+            url: "{{ nexus_url }}/repository/{{ item.0 }}/{{ __dir }}/{{ item.1 }}"
+            method: DELETE
+            status_code: [204, 404]
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          loop: "{{ __raw_repos | product(['seed.txt'] + (nexus_users | map(attribute='id') | map('regex_replace', '$', '.txt') | list)) | list }}"
+          loop_control:
+            label: "{{ item.0 }}/{{ __dir }}/{{ item.1 }}"
+          no_log: true
+
+# All requests come from the control node (the tools container on the PXE VM,
+# so the gateway sees 10.77.0.10) with curl --path-as-is: the uri module
+# normalises paths, and these tests are about paths sent exactly as written.
+# The login goes to curl on stdin (--config -), not on its command line.
+- name: "AC2, AC4: the intake gateway"
+  hosts: nexus_servers
+  gather_facts: false
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __control_ip: 10.77.0.10
+    __gw: "https://{{ ansible_host }}:{{ intake_port }}"
+    __new: "/repository/intake-raw/checks/{{ __ts }}/new.bin"
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      timeout: 60
+  tasks:
+    # A fact, not a var: the timestamp must be read once, not at each use
+    - name: This run's test directory
+      ansible.builtin.set_fact:
+        __ts: "{{ lookup('pipe', 'date +%Y%m%d%H%M%S') }}"
+
+    - name: The intake gateway checks
+      delegate_to: localhost
+      block:
+        # One request per item. user: omitted = dmz-intake. HEAD is curl -I
+        # (curl -X HEAD would wait for a body).
+        - name: AC2 | Allowed PUT, repeat, and what the allow-list must refuse
+          ansible.builtin.command:
+            argv: >-
+              {{ ['curl', '-sS', '--path-as-is', '--cacert', __ca, '-o', '/dev/null', '-w', '%{http_code}']
+                 + (['-I'] if item.m == 'HEAD' else ['-X', item.m])
+                 + (['--data-binary', 'check', '-H', 'Content-Type: application/octet-stream'] if item.m == 'PUT' else [])
+                 + ['--config', '-', __gw ~ item.p] }}
+            stdin: 'user = "dmz-intake:{{ intake_password }}"'
+          loop:
+            - {m: PUT, p: "{{ __new }}", want: [201]}
+            - {m: PUT, p: "{{ __new }}", want: [409]}
+            - {m: GET, p: "{{ __new }}", want: [403]}
+            - {m: HEAD, p: "{{ __new }}", want: [403]}
+            - {m: DELETE, p: "{{ __new }}", want: [403]}
+            - {m: GET, p: "/", want: [403]}
+            - {m: GET, p: "/service/rest/v1/status", want: [403]}
+            - {m: PUT, p: "/repository/quarantine-raw/x", want: [403]}
+            - {m: PUT, p: "/repository/approved-raw/x", want: [403]}
+            - {m: PUT, p: "/repository/intake-raw/checks/{{ __ts }}/q.bin?x=1", want: [403]}
+            # Traversal. Go's server may refuse a malformed request line with 400
+            # before Caddy's matchers run, so 400 is accepted beside 403; what
+            # must hold is no 2xx and nothing written (checked below).
+            - {m: PUT, p: "/repository/intake-raw/../quarantine-raw/t1", want: [400, 403]}
+            - {m: PUT, p: "/repository/intake-raw/%2e%2e/quarantine-raw/t2", want: [400, 403]}
+            - {m: PUT, p: "/repository/intake-raw/a%2f..%2f..%2fquarantine-raw/t3", want: [400, 403]}
+            - {m: PUT, p: "/repository/intake-raw/a%5ct4", want: [400, 403]}
+            - {m: PUT, p: "/repository/intake-raw//t5", want: [400, 403]}
+            - {m: PUT, p: "/repository/intake-raw/.hidden", want: [400, 403]}
+            # a literal backslash, and nine segments (checks, ts, then seven more) where eight are the limit
+            - {m: PUT, p: '/repository/intake-raw/a\b', want: [400, 403]}
+            - {m: PUT, p: "/repository/intake-raw/checks/{{ __ts }}/s1/s2/s3/s4/s5/s6/s7", want: [403]}
+          loop_control:
+            label: "{{ item.m }} {{ item.p }}"
+          register: __gwr
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: AC2, AC4 | Each request got the status expected (traversal 400 or 403)
+          ansible.builtin.assert:
+            that: item.stdout | int in item.item.want
+            quiet: true
+            fail_msg: "{{ item.item.m }} {{ item.item.p }}: HTTP {{ item.stdout }} {{ item.stderr }}, expected {{ item.item.want }}"
+            success_msg: "{{ item.item.m }} {{ item.item.p | regex_replace('^.*/intake-raw', '..') }}: {{ item.stdout }} (expected {{ item.item.want | join('/') }})"
+          loop: "{{ __gwr.results }}"
+          loop_control:
+            label: "{{ item.item.m }} {{ item.item.p }}"
+
+        - name: The status of each request, for the record
+          ansible.builtin.debug:
+            msg: "{{ item.stdout }} {{ item.item.m }} {{ item.item.p }}"
+          loop: "{{ __gwr.results }}"
+          loop_control:
+            label: "{{ item.item.m }}"
+
+        # The admin reads through caddy-nexus: refused or malformed puts left nothing behind
+        - name: AC2 | None of the refused targets exists afterwards (admin GET is 404)
+          ansible.builtin.command:
+            argv: [curl, -sS, --path-as-is, --cacert, "{{ __ca }}", -o, /dev/null, -w, "%{http_code}", --config, "-", "{{ nexus_url }}{{ item }}"]
+            stdin: 'user = "admin:{{ nexus_admin_password }}"'
+          loop:
+            - /repository/quarantine-raw/t1
+            - /repository/quarantine-raw/t2
+            - /repository/quarantine-raw/t3
+            - /repository/quarantine-raw/t4
+            - /repository/quarantine-raw/t5
+            - /repository/intake-raw/a%5ct4
+            - /repository/intake-raw/t5
+            - /repository/intake-raw/.hidden
+            - /repository/intake-raw/checks/{{ __ts }}/q.bin
+          register: __gone
+          changed_when: false
+          failed_when: __gone.stdout != '404'
+          no_log: true
+
+        # Nexus's request.log is matched on content, not on a line count: a count
+        # is vacuous if the log isn't written or is buffered, and flaky against
+        # Nexus's own background lines. A request that does reach Nexus (an admin
+        # GET of a unique path, 404) must show up in the log, which proves the log
+        # is written at this path and how long it takes; the 401s' unique path
+        # must never show up. Nexus logs requests in order, so control-2, seen
+        # after the 401s, covers them.
+        - name: Positive control | an admin request that reaches Nexus (404)
+          ansible.builtin.command:
+            argv: [curl, -sS, --cacert, "{{ __ca }}", -o, /dev/null, -w, "%{http_code}", --config, "-", "{{ nexus_url }}/repository/intake-raw/checks/{{ __ts }}/control-1.bin"]
+            stdin: 'user = "admin:{{ nexus_admin_password }}"'
+          register: __ctl1
+          changed_when: false
+          failed_when: __ctl1.stdout != '404'
+          no_log: true
+
+        - name: Positive control | control-1.bin shows up in request.log (polled for up to 30 s)
+          become: true
+          ansible.builtin.command:
+            argv: [grep, -cF, "checks/{{ __ts }}/control-1.bin", "{{ nexus_data_dir }}/log/request.log"]
+          delegate_to: "{{ inventory_hostname }}"
+          register: __seen1
+          changed_when: false
+          failed_when: false
+          until: __seen1.stdout | default('0') | trim | int > 0
+          retries: 30
+          delay: 1
+
+        - name: Positive control | the log is written at this path
+          ansible.builtin.assert:
+            that: __seen1.stdout | trim | int > 0
+            fail_msg: "a request that reached Nexus is not in {{ nexus_data_dir }}/log/request.log after 30 s, so the next check would prove nothing"
+            success_msg: "control-1.bin is in request.log after {{ __seen1.attempts | default(1) }} poll(s)"
+
+        - name: AC4 | The gateway's response headers (a 403, no login needed)
+          ansible.builtin.command:
+            argv: [curl, -sS, --cacert, "{{ __ca }}", -o, /dev/null, -D, "-", "{{ __gw }}/"]
+          register: __hdrs
+          changed_when: false
+
+        - name: AC4 | The gateway answers over HTTP/1.1 or 2 and does not advertise HTTP/3 (no Alt-Svc)
+          ansible.builtin.assert:
+            that:
+              - __hdrs.stdout_lines | first is match('^HTTP/[12](\.[01])? 403')
+              - __hdrs.stdout | lower is not search('(^|\n)alt-svc:')
+            fail_msg: "headers: {{ __hdrs.stdout }}"
+            success_msg: "{{ __hdrs.stdout_lines | first }}, no Alt-Svc"
+
+        - name: AC4 | No login and a wrong password are 401
+          ansible.builtin.command:
+            argv: >-
+              {{ ['curl', '-sS', '--path-as-is', '--cacert', __ca, '-o', '/dev/null', '-w', '%{http_code}',
+                  '-X', 'PUT', '--data-binary', 'check']
+                 + (['--config', '-'] if item.user != '' else [])
+                 + [__gw ~ '/repository/intake-raw/checks/' ~ __ts ~ '/denied.bin'] }}
+            stdin: "{{ ('user = \"' ~ item.user ~ ':' ~ item.pw ~ '\"') if item.user != '' else '' }}"
+          loop:
+            - {user: "", pw: "", what: no login}
+            - {user: dmz-intake, pw: not-the-password, what: wrong password}
+          loop_control:
+            label: "{{ item.what }}"
+          register: __auth
+          changed_when: false
+          failed_when: __auth.stdout != '401'
+          no_log: true
+
+        - name: Second control | after the 401s, one more request that reaches Nexus
+          ansible.builtin.command:
+            argv: [curl, -sS, --cacert, "{{ __ca }}", -o, /dev/null, -w, "%{http_code}", --config, "-", "{{ nexus_url }}/repository/intake-raw/checks/{{ __ts }}/control-2.bin"]
+            stdin: 'user = "admin:{{ nexus_admin_password }}"'
+          register: __ctl2
+          changed_when: false
+          failed_when: __ctl2.stdout != '404'
+          no_log: true
+
+        - name: Second control | control-2.bin shows up in request.log (polled for up to 30 s)
+          become: true
+          ansible.builtin.command:
+            argv: [grep, -cF, "checks/{{ __ts }}/control-2.bin", "{{ nexus_data_dir }}/log/request.log"]
+          delegate_to: "{{ inventory_hostname }}"
+          register: __seen2
+          changed_when: false
+          failed_when: false
+          until: __seen2.stdout | default('0') | trim | int > 0
+          retries: 30
+          delay: 1
+
+        - name: Lines of request.log that name the 401 requests' path
+          become: true
+          ansible.builtin.command:
+            argv: [grep, -cF, "checks/{{ __ts }}/denied.bin", "{{ nexus_data_dir }}/log/request.log"]
+          delegate_to: "{{ inventory_hostname }}"
+          register: __denied
+          changed_when: false
+          failed_when: false
+
+        - name: AC4 | The gateway answered both 401s itself (neither reached Nexus's request.log)
+          ansible.builtin.assert:
+            that:
+              - __seen2.stdout | trim | int > 0
+              - __denied.stdout | trim == '0'
+            fail_msg: "request.log has {{ __denied.stdout | trim }} line(s) for denied.bin (control-2 seen: {{ __seen2.stdout | trim }})"
+            success_msg: "no request.log line for denied.bin, with control-1 and control-2 present"
+
+        - name: Read the deployed Caddyfile and the access log
+          become: true
+          ansible.builtin.slurp:
+            src: "{{ item }}"
+          delegate_to: "{{ inventory_hostname }}"
+          loop: [/etc/caddy-intake/Caddyfile, /var/log/caddy-intake/access.log]
+          register: __files
+
+        - name: AC2 | The size limit is in the deployed Caddyfile (its behaviour was proven by hand, see the task report)
+          ansible.builtin.assert:
+            that: "('max_size ' ~ intake_max_body_size) in (__files.results[0].content | b64decode)"
+            fail_msg: "max_size {{ intake_max_body_size }} not in /etc/caddy-intake/Caddyfile"
+            success_msg: "max_size {{ intake_max_body_size }}"
+
+        - name: AC4 | The access log has the first PUT with the control node as remote_ip
+          vars:
+            __lines: "{{ (__files.results[1].content | b64decode).splitlines() | select('match', '^[{]') | map('from_json') | list }}"
+            __hit: "{{ __lines | selectattr('request.method', 'eq', 'PUT') | selectattr('request.uri', 'eq', __new) | selectattr('status', 'eq', 201) | list }}"
+          ansible.builtin.assert:
+            that:
+              - __hit | length == 1
+              - __hit[0].request.remote_ip == __control_ip
+            fail_msg: "no access-log line for PUT {{ __new }} from {{ __control_ip }}: {{ __hit | to_json }}"
+            success_msg: "PUT {{ __new }} -> 201 from {{ __hit[0].request.remote_ip }}"
+
+        - name: AC4 | dmz-intake's repository list, directly at Nexus
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/repositories"
+            url_username: dmz-intake
+            url_password: "{{ intake_password }}"
+            force_basic_auth: true
+            return_content: true
+            status_code: [200, 403]
+          register: __dmz_repos
+          no_log: true
+
+        - name: AC4 | That list holds no repository but intake-raw
+          ansible.builtin.assert:
+            that: (__dmz_repos.json | default([]) | map(attribute='name') | difference(['intake-raw'])) | length == 0
+            fail_msg: "dmz-intake sees {{ __dmz_repos.json | map(attribute='name') | list }}"
+            success_msg: "HTTP {{ __dmz_repos.status }}, repositories: {{ __dmz_repos.json | default([]) | map(attribute='name') | list }}"
+
+      always:
+        - name: Clean up checks/<timestamp>/ through caddy-nexus as admin
+          ansible.builtin.uri:
+            url: "{{ nexus_url }}/repository/intake-raw/checks/{{ __ts }}/{{ item }}"
+            method: DELETE
+            status_code: [204, 404]
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          loop: [new.bin, q.bin, denied.bin]
+          no_log: true

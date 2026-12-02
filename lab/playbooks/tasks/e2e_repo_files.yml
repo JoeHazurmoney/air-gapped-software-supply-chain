@@ -1,0 +1,59 @@
+---
+# Copies the files of one folder of a GitLab repository into a local folder (e2e_acquire.yml
+# uses it for the DMZ ledger's sent/ and for the catalog's entries/ at the merge commit).
+# The folder is listed page by page, then each file whose name matches is fetched as raw bytes.
+# Input: __rf_what (a label), __rf_api, __rf_project (the URL-encoded path), __rf_ref (a branch
+# or a commit), __rf_dir (the folder in the repository, no trailing slash), __rf_match (a
+# regex for the file names), __rf_dest (the local folder), __rf_hdr (the headers, default the
+# DMZ's token).
+# Sets: __rf_names (the file names it wrote). Leaves __pages_all as the listing.
+- name: "{{ __rf_what }} | List the folder"
+  vars:
+    __what: "{{ __rf_what }} | List the folder"
+    __base: "{{ __rf_api }}/projects/{{ __rf_project }}/repository/tree?path={{ __rf_dir | urlencode }}&ref={{ __rf_ref }}"
+    __hdr: "{{ __rf_hdr | default(__hdr_dmz) }}"
+  ansible.builtin.include_tasks: e2e_get_pages.yml
+
+- name: "{{ __rf_what }} | The files to copy"
+  ansible.builtin.set_fact:
+    __rf_names: "{{ __pages_all | selectattr('type', 'equalto', 'blob') | map(attribute='name') | select('match', __rf_match) | sort | list }}"
+
+- name: "{{ __rf_what }} | The local folder"
+  ansible.builtin.file:
+    path: "{{ __rf_dest }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  check_mode: false
+
+- name: "{{ __rf_what }} | Fetch each file"
+  ansible.builtin.uri:
+    url: "{{ __rf_api }}/projects/{{ __rf_project }}/repository/files/{{ ((__rf_dir ~ '/' ~ item) | urlencode | replace('/', '%2F')) }}/raw?ref={{ __rf_ref }}"
+    headers: "{{ __rf_hdr | default(__hdr_dmz) }}"
+    return_content: true
+  loop: "{{ __rf_names }}"
+  delegate_to: localhost
+  check_mode: false
+  register: __rf_got
+  failed_when: false
+  no_log: true   # the token is in the headers; a failure would print it
+
+- name: "{{ __rf_what }} | Fetch each file | answered"
+  vars:
+    __bad: "{{ __rf_got.results | rejectattr('status', 'defined') | list + __rf_got.results | selectattr('status', 'defined') | rejectattr('status', 'equalto', 200) | list }}"
+  ansible.builtin.assert:
+    that: __bad | length == 0
+    fail_msg: "{{ __rf_what }} | Fetch each file: not HTTP 200 for {{ __bad | map(attribute='item') | list }}"
+    quiet: true
+
+- name: "{{ __rf_what }} | Write each file"
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "{{ __rf_dest }}/{{ item.item }}"
+    mode: "0644"
+  loop: "{{ __rf_got.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  delegate_to: localhost
+  check_mode: false
+  no_log: true   # a file's text is not logged

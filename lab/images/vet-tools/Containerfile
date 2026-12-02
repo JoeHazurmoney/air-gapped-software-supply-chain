@@ -1,0 +1,104 @@
+# Vet tools: the tools the vetting job uses to re-check a drop in quarantine.
+# The job reads the vet-git01 catalog and Nexus, and re-checks what the DMZ already
+# checked. It only reads; it can't write to Nexus. What each tool checks:
+#   gpg, rpmkeys  an RPM repository's signed metadata and its packages' signatures
+#   skopeo        an image's manifest and digest in the quarantine registry
+#   cosign        an image's vendor signature, against the catalog's pinned key
+#   sigtool       a ClamAV database's .cvd signature (from clamav, as acquire-tools does)
+#   clamscan      scans a drop's files for malware (P1-F4-S2)
+#   zstd          unpacks what ClamAV can't (P1-F4-S2)
+#   git-core      the clone of the catalog and the push of the vetting records
+#   python3       runs the job's scripts (PyYAML reads the catalog entries)
+#   jsonschema    the job validates its vetting records against the catalog's schema (P1-F4-S4)
+#   syft, grype   write each image's and RPM's SBOM, and scan it for known vulnerabilities (P1-F4-S5)
+#   trivy         scans each image for secrets (P1-F4-S5)
+#   unshare       runs those three with no network (util-linux)
+# P1-F4-S5 adds to this image. lab/playbooks/built_images.yml builds it on the
+# provisioning VM, and its digest is pinned in group_vars/all.yml
+# (bootstrap_built_images.vet_tools).
+#
+# Base: AlmaLinux 10.3 (stand-in for UBI 10), pinned by digest, the same base as
+# acquire-tools and intake-tools. The distro's own Python 3.12 is used on purpose.
+# Moving the pin is its own commit.
+FROM quay.io/almalinuxorg/almalinux:10.3-20261116@sha256:498b0b31dab82c3be22ac50efb8bf865adce85576495da20de8cedc48b29eec6
+
+# gnupg2 and rpm give gpg and rpmkeys. rpm is already in the base; it is named so it stays.
+# zstd unpacks what ClamAV can't. util-linux gives unshare, which gives each scanner run a
+# fresh network namespace with no route out. The build fails if it is missing.
+RUN dnf -y install --setopt=install_weak_deps=False \
+        skopeo python3 python3-pyyaml python3-jsonschema git-core gnupg2 rpm zstd util-linux \
+    && dnf clean all \
+    && unshare --help > /dev/null
+
+# sigtool and clamscan come with ClamAV, which is in EPEL.
+RUN dnf -y install --setopt=install_weak_deps=False epel-release \
+    && dnf -y install --setopt=install_weak_deps=False clamav \
+    && dnf clean all \
+    && sigtool --version \
+    && clamscan --version \
+    && zstd --version
+
+# cosign isn't packaged for EL10 (AlmaLinux or EPEL), so this is Sigstore's release
+# binary, pinned by version and by the sha256 in that release's cosign_checksums.txt.
+# Same pin as acquire-tools. Moving it is its own commit.
+ARG COSIGN_VERSION=v3.1.4
+ARG COSIGN_SHA256=424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa
+RUN curl -fsSLo /usr/local/bin/cosign \
+        "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64" \
+    && echo "${COSIGN_SHA256}  /usr/local/bin/cosign" | sha256sum -c - \
+    && chmod 0755 /usr/local/bin/cosign
+
+# The scanners of P1-F4-S5 are Anchore's and Aqua's release binaries (not packaged for EL10),
+# pinned by version and by the sha256 of each linux amd64 archive. The pins are the catalog's
+# (catalog/entries/syft.yaml, grype.yaml, trivy.yaml); test_tool_pins.py keeps them equal.
+# Moving one is its own commit, with its catalog entry.
+ARG SYFT_VERSION=1.57.2
+ARG SYFT_SHA256=ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+RUN curl -fsSLo /tmp/syft.tar.gz \
+        "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz" \
+    && echo "${SYFT_SHA256}  /tmp/syft.tar.gz" | sha256sum -c - \
+    && tar --no-same-owner -xzf /tmp/syft.tar.gz -C /usr/local/bin syft \
+    && rm -f /tmp/syft.tar.gz \
+    && chmod 0755 /usr/local/bin/syft \
+    && syft version
+
+ARG GRYPE_VERSION=0.122.1
+ARG GRYPE_SHA256=f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
+RUN curl -fsSLo /tmp/grype.tar.gz \
+        "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/grype_${GRYPE_VERSION}_linux_amd64.tar.gz" \
+    && echo "${GRYPE_SHA256}  /tmp/grype.tar.gz" | sha256sum -c - \
+    && tar --no-same-owner -xzf /tmp/grype.tar.gz -C /usr/local/bin grype \
+    && rm -f /tmp/grype.tar.gz \
+    && chmod 0755 /usr/local/bin/grype \
+    && grype version
+
+ARG TRIVY_VERSION=0.76.2
+ARG TRIVY_SHA256=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+RUN curl -fsSLo /tmp/trivy.tar.gz \
+        "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+    && echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum -c - \
+    && tar --no-same-owner -xzf /tmp/trivy.tar.gz -C /usr/local/bin trivy \
+    && rm -f /tmp/trivy.tar.gz \
+    && chmod 0755 /usr/local/bin/trivy \
+    && trivy --version
+
+# oc-mirror writes an OpenShift operator set from disk to the approved registry (P1-F5-S2).
+# It isn't packaged for EL10, so this is Red Hat's release tarball, pinned to the catalog's
+# oc-mirror-client entry by version and sha256, the same pin as acquire-tools. The rhel9 build
+# runs here (newer glibc). The binary reports its build (4.22.0-<date>), never the release,
+# so the release file below is what the job checks against the catalog's oc_mirror_version.
+# Moving it is its own commit.
+ARG OC_MIRROR_VERSION=4.22.22
+ARG OC_MIRROR_SHA256=2f09eaea43efd7eec55d91e265efe19a8a17bcde3fe89eb30e35a15a899135a7
+RUN curl -fsSLo /tmp/oc-mirror.tar.gz \
+        "https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/${OC_MIRROR_VERSION}/oc-mirror.rhel9.tar.gz" \
+    && echo "${OC_MIRROR_SHA256}  /tmp/oc-mirror.tar.gz" | sha256sum -c - \
+    && tar --no-same-owner -xzf /tmp/oc-mirror.tar.gz -C /usr/local/bin oc-mirror \
+    && chmod 0755 /usr/local/bin/oc-mirror \
+    && rm -f /tmp/oc-mirror.tar.gz \
+    && mkdir -p /usr/local/share/oc-mirror \
+    && printf 'release=%s\ntarball_sha256=%s\n' "${OC_MIRROR_VERSION}" "${OC_MIRROR_SHA256}" \
+        > /usr/local/share/oc-mirror/release \
+    && oc-mirror --v2 version 2>&1 | grep -F "GitVersion:\"${OC_MIRROR_VERSION%.*}."
+
+WORKDIR /work

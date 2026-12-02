@@ -1,0 +1,21 @@
+# {{ ansible_managed }} (lab/playbooks/enclave_firewall.yml, P1-F0-S4)
+# Published container ports. firewalld accepts every DNAT'd packet before its forward
+# policies, so this table runs first (priority filter - 10) and refuses what the zones
+# would refuse. A reject in any base chain is final. Traffic from the host's own
+# containers does not come in on the lab NIC and is not touched.
+# The first two lines make the next load replace the table whole.
+table inet sc_enclave {}
+delete table inet sc_enclave
+table inet sc_enclave {
+	chain published_ports {
+		type filter hook forward priority filter - 10; policy accept;
+		iifname "{{ __lab_nic }}" ct status dnat ip saddr { {{ __mgmt_sources | join(', ') }} } accept
+{% if __own_cidrs | length > 0 %}
+		iifname "{{ __lab_nic }}" ct status dnat ip saddr { {{ __own_cidrs | join(', ') }} } accept
+{% endif %}
+{% for __e in __exceptions %}
+		iifname "{{ __lab_nic }}" ct status dnat ip saddr {{ __e.from }} meta l4proto tcp ct original proto-dst {{ __e.port }} accept
+{% endfor %}
+		iifname "{{ __lab_nic }}" ct status dnat log prefix "sc-enclave-dnat-reject: " reject with icmpx admin-prohibited
+	}
+}

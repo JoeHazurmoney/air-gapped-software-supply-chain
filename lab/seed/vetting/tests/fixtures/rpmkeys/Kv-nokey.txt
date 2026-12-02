@@ -1,0 +1,7 @@
+jq-1.7.1-13.el10_3.x86_64.rpm:
+    Header V4 RSA/SHA256 Signature, key ID c2a1e572: NOKEY
+    Header SHA256 digest: OK
+    Header SHA1 digest: OK
+    Payload SHA256 digest: OK
+    V4 RSA/SHA256 Signature, key ID c2a1e572: NOKEY
+    MD5 digest: OK

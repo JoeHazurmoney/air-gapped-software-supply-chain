@@ -1,0 +1,9 @@
+bad.rpm:
+    Header V4 RSA/SHA256 Signature, key ID c2a1e572: OK
+    Header SHA256 digest: OK
+    Header SHA1 digest: OK
+    Payload SHA256 ALT digest: BAD (Expected 7a0a63309ac252068562b4f15804f57947ead8c960eddf503c20fdf972851fa2 != 335fc219e8887876cb3acf4f22f315c25b5ef12038cb516992c6548696b22c29)
+    Payload SHA256 digest: BAD (Expected 1902b510565200b86a223b70c3ffa5bd2dd4cbd689a4fb4aa0b282a80c12fec1 != 335fc219e8887876cb3acf4f22f315c25b5ef12038cb516992c6548696b22c29)
+    DSA signature: NOTFOUND
+    V4 RSA/SHA256 Signature, key ID c2a1e572: BAD
+    MD5 digest: BAD (Expected 71b24879acbfbe0f51562cfc3e8aa8f6 != 408b78d6446cc9a788f878289a933c07)

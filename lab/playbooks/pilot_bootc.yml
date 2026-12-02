@@ -1,0 +1,435 @@
+---
+# Switch the bootc pilot to the vendor AlmaLinux image from target A's registry, upgrade it,
+# and roll it back (P1-F8-S3, #175). The older and newer image come from the newest imported
+# bundle, so no digest is typed here.
+# The tags choose the step. Run them in this order, each as its own command. Each step reboots
+# at most once, and each first checks that the pilot is where the step expects, so a step run
+# out of order stops with a clear message.
+#   bash lab/run-tools.sh ansible-playbook lab/playbooks/pilot_bootc.yml --limit tgta-pilot02 --tags prep
+#     prep      no reboot. The registry CA, the sshd hardening, chrony and a masked vendor
+#               update timer go into /etc, so the vendor image keeps what it needs.
+#               Under --check it reads the bundle and prints both digests. Idempotent.
+#   ... --tags switch    bootc switch to the older image, check what is staged, reboot.
+#   ... --tags post      rebuild the system trust, then prove the lab CA is trusted.
+#   ... --tags retarget  follow the moving tag, with no reboot.
+#   ... --tags upgrade   bootc upgrade to the newer image, check what is staged, reboot.
+#   ... --tags rollback  bootc rollback to the older image, reboot, prove nothing was pulled.
+# Step 7 of the spec is the upgrade step run again.
+# If switch fails after bootc switch, the vendor image stays staged and spec.image already names
+# it, so the switch step stops at its precondition. No un-stage command was found or confirmed
+# on the pilot. Once the image has booted, bootc rollback is the way back.
+# Don't run --check on the whole play. Its later steps assert state the pilot does not have yet.
+# Reads carry check_mode: false so --check sees the real host. Writes and bootc commands are
+# skipped under --check, and each assert that needs their output has when: not ansible_check_mode.
+- name: Switch, upgrade and roll back the bootc pilot
+  hosts: bootc_pilots
+  become: true
+  gather_facts: false
+  tasks:
+    # Every step needs the bundle and the pair, so this runs whatever the tags are.
+    - name: Read the bundle and pick the older and newer image
+      ansible.builtin.import_tasks: tasks/bootc_pair.yml
+      check_mode: false
+      tags: [always]
+
+    - name: Prepare the host, no reboot
+      tags: [prep]
+      block:
+        - name: The pilot still runs the lab image
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_spec: "{{ lab_registry }}/bootc/server:stable"
+
+        - name: Make the registry's certificate folder
+          ansible.builtin.file:
+            path: "/etc/containers/certs.d/{{ bootc_pilot_registry }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+
+        # Under --check the folder above is not made, and copy can't write into a missing folder.
+        # So read whether it exists, and skip the copy only in that one case.
+        - name: Does the certificate folder exist yet
+          ansible.builtin.stat:
+            path: "/etc/containers/certs.d/{{ bootc_pilot_registry }}"
+          register: __certs_dir
+          check_mode: false
+
+        # The vendor image doesn't carry the lab CA. Container tools read it from certs.d.
+        - name: Put the registry CA where container tools read it
+          ansible.builtin.copy:
+            src: "{{ bootc_pilot_ca_source }}"
+            remote_src: true
+            dest: "/etc/containers/certs.d/{{ bootc_pilot_registry }}/ca.crt"
+            owner: root
+            group: root
+            mode: "0644"
+          when: __certs_dir.stat.exists or not ansible_check_mode
+
+        # The post step rebuilds system trust from here. Prep doesn't, so the lab image's own
+        # trust stays as it is until the vendor image is running.
+        - name: Put the registry CA in the anchors for system trust
+          ansible.builtin.copy:
+            src: "{{ bootc_pilot_ca_source }}"
+            remote_src: true
+            dest: /etc/pki/ca-trust/source/anchors/lab-ca.crt
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Keep the lab's sshd hardening
+          ansible.builtin.copy:
+            src: "{{ bootc_pilot_hardening_source }}"
+            remote_src: true
+            dest: /etc/ssh/sshd_config.d/41-pilot-local.conf
+            owner: root
+            group: root
+            mode: "0600"
+
+        # A bad sshd file would lock the lab out at the next boot, so test it now.
+        - name: Check the sshd configuration
+          ansible.builtin.command:
+            argv: [sshd, -t]
+          changed_when: false
+          check_mode: false
+
+        - name: Point chrony at the lab's time source
+          ansible.builtin.copy:
+            dest: /etc/chrony.conf
+            owner: root
+            group: root
+            mode: "0644"
+            content: |
+              # Local file. The vendor image's own pool is not reachable from this enclave.
+              server {{ bootc_pilot_ntp }} iburst
+          register: __chrony
+
+        - name: Restart chrony when its file changed
+          ansible.builtin.systemd:
+            name: chronyd
+            state: restarted
+          when: __chrony is changed
+
+        # Masked, never enabled: the vendor timer must not pull from the vendor registry.
+        - name: Mask the vendor update timer
+          ansible.builtin.systemd:
+            name: bootc-fetch-apply-updates.timer
+            masked: true
+
+        # A file outside the ostree config diff would be lost at the next deployment.
+        - name: List what differs from the image's default /etc
+          ansible.builtin.command:
+            argv: [ostree, admin, config-diff]
+          register: __config_diff
+          changed_when: false
+          check_mode: false
+
+        # The command prints paths without the leading /etc/, after a status letter.
+        - name: Every local file is in the config diff
+          vars:
+            __diff_paths: "{{ __config_diff.stdout_lines | map('regex_replace', '^\\S+\\s+', '') | list }}"
+          ansible.builtin.assert:
+            that: (item | regex_replace('^/etc/', '')) in __diff_paths
+            fail_msg: "{{ item }} is not in ostree admin config-diff, so a deployment would not keep it"
+            quiet: true
+          loop: "{{ bootc_pilot_local_files }}"
+          when: not ansible_check_mode
+
+    - name: Switch to the older vendor image
+      tags: [switch]
+      block:
+        # Nothing staged, so a leftover from an earlier failed switch is named here.
+        - name: The pilot still runs the lab image and has nothing staged
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_spec: "{{ lab_registry }}/bootc/server:stable"
+            __x_staged: none
+
+        # Before bootc switch, which rewrites spec.image at once. If prep did not run, stop
+        # here, while the pilot can still be fixed and the step run again.
+        - name: Prep ran
+          ansible.builtin.import_tasks: tasks/bootc_prep_done.yml
+
+        - name: Stage the older vendor image
+          ansible.builtin.command:
+            argv: [bootc, switch, "{{ bootc_pilot_registry }}/{{ bootc_pilot_catalog }}@{{ __older.digest }}"]
+
+        - name: The older image is staged
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_staged: "{{ __older.digest }}"
+          when: not ansible_check_mode
+
+        # The lab image has firewalld and the vendor image has none. On this exempt host the
+        # loss is allowed here and nowhere else (B1).
+        - name: Check the staged image
+          ansible.builtin.import_tasks: tasks/bootc_staged_checks.yml
+          vars:
+            __fw_loss_allowed: "{{ enclave_firewall_exempt | bool }}"
+          when: not ansible_check_mode
+
+        - name: Reboot into the older vendor image
+          ansible.builtin.reboot:
+            reboot_timeout: 900
+
+        - name: The older image is booted
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_booted: "{{ __older.digest }}"
+          when: not ansible_check_mode
+
+    - name: Trust the lab CA on the vendor image
+      tags: [post]
+      block:
+        - name: Read bootc status
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+
+        # A prefix test, because the helper's flags are exact matches (N11).
+        - name: The booted image comes from target A's registry
+          ansible.builtin.assert:
+            that: (__summary.booted_image | string).startswith(bootc_pilot_registry ~ '/' ~ bootc_pilot_catalog)
+            fail_msg: "The booted image is {{ __summary.booted_image }}, not {{ bootc_pilot_registry }}/{{ bootc_pilot_catalog }}. Run the switch step first."
+            quiet: true
+          when: not ansible_check_mode
+
+        # update-ca-trust rewrites the bundle every time, so it reports a change on purpose.
+        - name: Rebuild the system trust
+          ansible.builtin.command:
+            argv: [update-ca-trust]
+          changed_when: true
+          when: not ansible_check_mode
+
+        # No ca_path, so only the system trust that was just rebuilt can pass this.
+        - name: Fetch the bundle's resolved list with system trust only
+          ansible.builtin.uri:
+            url: "{{ target_store_url }}/repository/{{ pilot_raw_repo }}/bundles/{{ __bundle }}/resolved.yaml"
+            validate_certs: true
+            status_code: 200
+          changed_when: false
+          check_mode: false
+
+    - name: Follow the moving tag
+      tags: [retarget]
+      block:
+        - name: The older image is booted
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_booted: "{{ __older.digest }}"
+
+        # The flag alone fails on a booted host, because /sysroot is read-only. The private
+        # mount namespace keeps the host's own mount read-only.
+        - name: Follow the moving tag
+          ansible.builtin.command:
+            argv:
+              - unshare
+              - -m
+              - sh
+              - -c
+              - "mount -o remount,rw /sysroot && bootc switch --mutate-in-place {{ bootc_pilot_follow_ref }}"
+
+        - name: The pilot follows the tag and has nothing staged
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_spec: "{{ bootc_pilot_follow_ref }}"
+            __x_booted: "{{ __older.digest }}"
+            __x_staged: none
+          when: not ansible_check_mode
+
+        - name: Ask bootc whether an upgrade is waiting
+          ansible.builtin.command:
+            argv: [bootc, upgrade, --check]
+          register: __upgrade_check
+          changed_when: false
+          check_mode: false
+          when: not ansible_check_mode
+
+        # The text was recorded live on 2026-11-30 (bootc on AlmaLinux bootc 10.3).
+        - name: The newer image is on offer
+          ansible.builtin.assert:
+            that:
+              - "('Update available for: docker://' ~ bootc_pilot_follow_ref) in __upgrade_check.stdout"
+              - "('Digest: ' ~ __newer.digest) in __upgrade_check.stdout"
+            fail_msg: "bootc upgrade --check did not name the newer image: {{ __upgrade_check.stdout }}{{ __upgrade_check.stderr }}"
+            quiet: true
+          when: not ansible_check_mode
+
+    - name: Upgrade to the newer image
+      tags: [upgrade]
+      block:
+        - name: The older image is booted and the pilot follows the tag
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_booted: "{{ __older.digest }}"
+            __x_spec: "{{ bootc_pilot_follow_ref }}"
+
+        # Read here, before the later expect imports overwrite __summary. After a rollback the
+        # newer image already sits in the rollback slot. bootc then stages it from the local
+        # store and logs no pull (seen live on 2026-11-30), so the control below can't pass.
+        - name: Keep whether this upgrade should pull
+          ansible.builtin.set_fact:
+            __pull_expected: "{{ __summary.rollback_digest != __newer.digest }}"
+
+        - name: Say why the pull control is skipped
+          ansible.builtin.debug:
+            msg: "The newer image already sits in the rollback slot, so bootc stages it from the local store and logs no pull. The pull control is skipped."
+          when: not (__pull_expected | bool)
+
+        # Epoch seconds, because journalctl --since reads local time unless told otherwise.
+        - name: Record the time before the upgrade
+          ansible.builtin.command:
+            argv: [date, +%s]
+          register: __upgrade_date
+          changed_when: false
+          check_mode: false
+
+        - name: Keep the upgrade start time
+          ansible.builtin.set_fact:
+            __upgrade_t0: "{{ __upgrade_date.stdout | trim }}"
+
+        - name: Show the upgrade start time
+          ansible.builtin.debug:
+            msg: "upgrade started at epoch {{ __upgrade_t0 }}"
+
+        - name: Pull and stage the newer image
+          block:
+            - name: Run bootc upgrade
+              ansible.builtin.command:
+                argv: [bootc, upgrade]
+          rescue:
+            - name: Say where to look
+              ansible.builtin.fail:
+                msg: "bootc upgrade failed. Check the journal for an out-of-memory kill, for example with journalctl -k -g 'Out of memory'. {{ ansible_failed_result.msg | default('') }}"
+
+        # Positive control (F6b). The pattern the rollback step uses must match a real pull, or
+        # a pattern that matches nothing would pass that step by accident.
+        - name: Find the pull in the journal
+          ansible.builtin.command:
+            argv:
+              - journalctl
+              - --since
+              - "@{{ __upgrade_t0 }}"
+              - --no-pager
+              # Only bootc's own lines. The journal also holds Ansible's command line, pattern included.
+              - -t
+              - bootc
+              - -g
+              - "{{ bootc_pilot_no_pull_pattern }}"
+          register: __pull_control
+          changed_when: false
+          failed_when: false
+          check_mode: false
+          when: (bootc_pilot_pull_control | bool) and (__pull_expected | bool) and not ansible_check_mode
+
+        - name: The pull pattern matched the real pull
+          ansible.builtin.assert:
+            that: __pull_control.rc == 0
+            fail_msg: "the pull pattern did not match a real pull"
+            quiet: true
+          when: (bootc_pilot_pull_control | bool) and (__pull_expected | bool) and not ansible_check_mode
+
+        - name: The newer image is staged
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_staged: "{{ __newer.digest }}"
+          when: not ansible_check_mode
+
+        - name: Check the staged image
+          ansible.builtin.import_tasks: tasks/bootc_staged_checks.yml
+          vars:
+            __fw_loss_allowed: false
+          when: not ansible_check_mode
+
+        - name: Reboot into the newer image
+          ansible.builtin.reboot:
+            reboot_timeout: 900
+
+        # The tag is the spec now (N5), the newer image is booted, and the older one is the rollback.
+        - name: The newer image is booted
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_spec: "{{ bootc_pilot_follow_ref }}"
+            __x_booted: "{{ __newer.digest }}"
+            __x_rollback: "{{ __older.digest }}"
+          when: not ansible_check_mode
+
+    - name: Roll back to the older image
+      tags: [rollback]
+      block:
+        # The rollback slot is checked too: bootc rollback boots whatever sits there, and the
+        # check after the reboot would catch a wrong image only after the host had rebooted.
+        - name: The newer image is booted, the older one is the rollback and nothing is staged
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_booted: "{{ __newer.digest }}"
+            __x_rollback: "{{ __older.digest }}"
+            __x_staged: none
+
+        # Without a persistent journal the lines from before the reboot would be gone, and the
+        # no-pull check below would prove nothing (F6b).
+        - name: List the boots in the journal
+          ansible.builtin.command:
+            argv: [journalctl, --list-boots, --no-pager]
+          register: __boots
+          changed_when: false
+          check_mode: false
+
+        - name: The journal keeps more than one boot
+          ansible.builtin.assert:
+            that: __boots.stdout_lines | length > 1
+            fail_msg: "The journal lists one boot, so it is not persistent and the no-pull check would prove nothing."
+            quiet: true
+
+        - name: Record the time before the rollback
+          ansible.builtin.command:
+            argv: [date, +%s]
+          register: __rollback_date
+          changed_when: false
+          check_mode: false
+
+        - name: Keep the rollback start time
+          ansible.builtin.set_fact:
+            __rollback_t0: "{{ __rollback_date.stdout | trim }}"
+
+        - name: Roll back
+          ansible.builtin.command:
+            argv: [bootc, rollback]
+
+        - name: Reboot into the older image
+          ansible.builtin.reboot:
+            reboot_timeout: 900
+
+        - name: The older image is booted and the newer one is the rollback
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_booted: "{{ __older.digest }}"
+            __x_rollback: "{{ __newer.digest }}"
+          when: not ansible_check_mode
+
+        # Exit 1 means no line matched, which is the pass. Exit 0 means bootc pulled something.
+        - name: No pull happened after the rollback
+          ansible.builtin.command:
+            argv:
+              - journalctl
+              - --since
+              - "@{{ __rollback_t0 }}"
+              - --no-pager
+              # Only bootc's own lines, so this task's own logged command line can't match.
+              - -t
+              - bootc
+              - -g
+              - "{{ bootc_pilot_no_pull_pattern }}"
+          register: __no_pull
+          changed_when: false
+          failed_when: __no_pull.rc != 1
+          check_mode: false
+          when: not ansible_check_mode
+
+    - name: Record what this run used
+      tags: [always]
+      ansible.builtin.debug:
+        msg:
+          bundle: "{{ __bundle }}"
+          older_digest: "{{ __older.digest }}"
+          newer_digest: "{{ __newer.digest }}"
+          summary: "{{ __summary | default('no step read bootc status in this run') }}"

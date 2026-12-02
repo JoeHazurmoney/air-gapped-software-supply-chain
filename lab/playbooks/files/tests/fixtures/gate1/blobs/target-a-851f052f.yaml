@@ -1,0 +1,35 @@
+# Target A's system manifest (story P1-F1-S4): the catalog entries target A
+# runs, and nothing else (principle 5). Schema: catalog/schema/manifest.schema.json;
+# validator: catalog/tools/validate_manifest.py.
+#
+# This is the SEED copy. The manifest's home is the GitLab `manifests` project in
+# the vetting enclave; lab/playbooks/gitlab_seed.yml proposes this file there once,
+# as a merge request. After that, change it in GitLab, not here.
+#
+#   channel: take whatever the reviewed catalog entry carries now. As the catalog
+#            entry is updated (new builds, a new image digest), target A follows.
+#            The keys record the intent the bundle builder applies (P1-F6).
+#   pinned:  this exact version. It must be carried by the catalog entry (an RPM
+#            version, an image tag or digest, a version in a raw URL); if a catalog
+#            update drops it, validation fails until the manifest is changed.
+#
+# Left out on purpose: GitLab EE (vetting-enclave software), CRB, the ClamAV
+# database, syft, oc-mirror and the OpenShift entries.
+system: target-a
+description: Pilot system A. AlmaLinux 10 hosts patched from errata, a bootc pilot, and GitLab Runner.
+owner: target-a
+entries:
+  - catalog: almalinux-10-baseos
+    channel: {arch: x86_64, errata: [security, bugfix]}
+  - catalog: almalinux-10-appstream
+    channel: {arch: x86_64, errata: [security, bugfix]}
+  - catalog: epel-10
+    channel: {arch: x86_64}
+  - catalog: almalinux-bootc-10.3
+    channel: {stream: "10.3", platform: linux/amd64}
+  - catalog: gitlab-runner-rpm
+    pinned: 19.6.0
+  - catalog: gitlab-runner-image
+    pinned: v19.6.0
+  - catalog: ansible-community-general
+    pinned: 14.0.1

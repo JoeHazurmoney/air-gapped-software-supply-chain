@@ -1,0 +1,2001 @@
+---
+# Proves P1-F3-S2 (the vetting-side intake job) on the live lab, checks 1 to 13
+# of the spec. Run after nexus.yml, intake_logger.yml, intake_job.yml and the
+# gitlab_seed.yml step for the intake project. Each run of the job is a real
+# pipeline on vet-git01: the intake project only admits `schedule` and `web`
+# pipelines on protected main, so the playbook sets the `intake-drop` schedule's
+# variables and plays the schedule (tasks/acquire_drop_run.yml does that).
+#   1    report-only run (INTAKE_DRY_RUN=true) of the real test drops 78 to 88:
+#        78, 79, 86 would load; 80, 81, 87, 88 would expire; nothing changes
+#   2    the real run: 78, 79, 86 loaded (record, gone from intake-raw, index and
+#        files in quarantine-raw, images pulled by digest from quarantine-docker
+#        as `vetting`). The load downloads about 16 GiB: allow 90 minutes.
+#   3    80, 81, 87, 88 get `expired-unsealed` records and are deleted (run 2 sets INTAKE_UNSEALED_HOURS=1: they may be under 24 hours old)
+#   4-8  synthetic drops (tools: files/make_test_drop.py), uploaded through
+#        caddy-intake as dmz-intake from a rootless container on acquire01:
+#        good loads (a raw file, a tiny OCI image and its evidence file); a changed byte, an extra
+#        file, a missing file and a file after the seal are rejected, and not
+#        one hash of the changed-byte drop reaches quarantine
+#   9    no SHA256SUMS: not picked up by a normal run; INTAKE_UNSEALED_HOURS=0
+#        expires and deletes it
+#   10   a drop uploaded from the PXE VM (10.77.0.10) is rejected WRONG_SOURCE
+#   11   INTAKE_REJECTED_DAYS=0 deletes the rejected drops and their records
+#        gain intake_removed_at
+#   12   a run with nothing new changes nothing (no commit on `drops`, the same
+#        assets in Nexus)
+#   12a  bytes under a handled name (a file added to the loaded good drop) are
+#        never loaded, deleted after the window and noted in late_arrivals
+#   12b  Nexus unreachable (caddy-nexus stopped) before a run: the job fails
+#        with no record; the next run, with Nexus back, loads the drop
+#   12c  deleted space is given back: Nexus's "Cleanup unused raw blobs"
+#        task (every 30 minutes) runs before our compact task; the chain is run now, and the
+#        default blob store is at most its assets' bytes plus 256 MiB
+#   13   from acquire01, intake-log and the other Nexus paths answer 403 on 8443;
+#        with the enclave zones on, every other port gives no answer (000)
+#   15   (#57) the good drops carry an evidence file (the image's pinned
+#        manifest) and its record: the file is in quarantine-raw at
+#        drops/<drop>/evidence/oci/<image folder>/index-manifest.json, listed in
+#        index.json's "evidence" map, and it has the bytes its record's digest names
+#   16   (#57) two more synthetic drops are rejected and load nothing: a sealed
+#        drop with an evidence/ file no record covers (UNCOVERED_FILE) and one
+#        whose evidence record has a wrong digest (EVIDENCE_MISMATCH). Their
+#        evidence files and index are not in quarantine-raw. Check 11 removes
+#        them with the other rejects.
+# The intake-drop schedule is set inactive at the start and put back as it was
+# at the end, with its variables cleared, even on failure. caddy-nexus is started
+# again even on failure. Leaves behind: the ledger records, and the good drops'
+# quarantine content (both expected). Local temp files, the env file and the
+# staged drops on acquire01 are deleted.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/intake_drop_checks.yml
+# Check 14 (screenshots) is by hand.
+- name: The intake job meets P1-F3-S2's checks
+  hosts: acquire
+  gather_facts: false
+  # vet-git01's admin token and the lab CA, as acquire_drop_checks.yml does for
+  # the DMZ GitLab. Nexus calls replace `headers` (see __nx) and keep the CA.
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  vars:
+    __gl: "{{ hostvars['vet-git01'] }}"
+    __store: "{{ hostvars['vet-store01'] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __nexus: "{{ __store.nexus_url }}"
+    __docker: "{{ __store.ansible_host }}:5002"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ __gl.intake_project) | replace('/', '%2F') }}"
+    __ledger_path: "{{ (__gl.gitlab_group ~ '/' ~ __gl.intake_ledger_project) | replace('/', '%2F') }}"
+    # With the enclave zones on, vet-store01 refuses acquire01 on every port but 8443: no HTTP answer.
+    __refused_code: "{{ '000' if (lab_enclave_firewall | bool and not (hostvars['vet-store01'].enclave_firewall_exempt | default(false) | bool)) else '403' }}"
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    # "OK <name> <status>" and "PLAN <kind> <name> ..." lines of the job's log
+    __ok_re: '(?m)^OK (\S+) (.+?)\s*$'
+    __plan_re: '(?m)^PLAN (\S+) (\S+)'
+    __verify_argv: "{{ ['python3', '-I', playbook_dir ~ '/files/drop_verify.py', __nexus, __ca] }}"
+    __helper: "{{ playbook_dir }}/files/make_test_drop.py"
+    # Nexus calls as admin. The play's module defaults carry the GitLab token, so
+    # a Nexus call replaces `headers` and never sends it.
+    __nx: &nx
+      url_username: admin
+      url_password: "{{ __store.nexus_admin_password }}"
+      force_basic_auth: true
+      headers: {}
+    __vetting_password: "{{ lookup('ansible.builtin.password', lab_secrets_dir ~ '/nexus-vetting-password', length=24, chars=['ascii_letters', 'digits']) }}"
+    __manifest_accept: "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
+    __env_file: /home/{{ acquire_runner_user }}/intake-drop-checks.env
+    __ca_file: /home/{{ acquire_runner_user }}/intake-drop-checks-ca.crt
+    __stage: /home/{{ acquire_runner_user }}/s2-drops-{{ __ts }}
+    __podman_run: >-
+      {{ ['runuser', '-u', acquire_runner_user, '--', 'env', 'XDG_RUNTIME_DIR=/run/user/' ~ __uid,
+          'podman', 'run', '--rm', '--pull=never'] }}
+    __job_mounts: "{{ ['--env-file', __env_file, '-v', __ca_file ~ ':/ca/lab-ca.crt:ro,Z', '-v', __stage ~ ':/drops:ro,Z', acquire_job_image] }}"
+    # Uploads from a job container: __lines is a list of "<drop>/<path>"
+    __upload_script: >-
+      for f in {{ __lines | map('quote') | join(' ') }}; do
+      printf 'user = "dmz-intake:%s"\n' "$INTAKE_TOKEN" > /tmp/curl.conf;
+      echo "$(curl -sS --cacert /ca/lab-ca.crt --config /tmp/curl.conf -o /dev/null -w '%{http_code}'
+      -T /drops/$f {{ __store.intake_url }}/$f) $f";
+      done
+    # The synthetic drops, all names distinct: drop-<UTC today>-9<6 digits of the time, plus 0 to 9>
+    __d:
+      good: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 0) % 1000000) }}"
+      flipped: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 1) % 1000000) }}"
+      extra: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 2) % 1000000) }}"
+      missing: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 3) % 1000000) }}"
+      late: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 4) % 1000000) }}"
+      unsealed: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 5) % 1000000) }}"
+      wrong: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 6) % 1000000) }}"
+      transient: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 7) % 1000000) }}"
+      stray: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 8) % 1000000) }}"
+      evmismatch: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 9) % 1000000) }}"
+    __case:
+      good: good
+      flipped: byte-flipped
+      extra: extra
+      missing: missing
+      late: late
+      unsealed: unsealed
+      wrong: good
+      transient: good
+      stray: stray-evidence
+      evmismatch: evidence-mismatch
+    __raw_file: content/raw/s2-test/hello.txt
+    __late_file: content/raw/s2-test/late.txt
+    __extra_file: content/raw/s2-test/unlisted.txt
+    __stray_file: evidence/oci/s2-test-stray--0123456789abcdef/cosign.pub
+    __late_arrival_text: "bytes added to {{ __d.good }} after it was loaded\n"
+  tasks:
+    - name: Run stamp, the runner user's uid
+      ansible.builtin.set_fact:
+        __ts: "{{ lookup('pipe', 'date -u +%Y%m%d%H%M%S') }}"
+        __today: "{{ lookup('pipe', 'date -u +%Y%m%d') }}"
+        __sec: "{{ lookup('pipe', 'date -u +%H%M%S') }}"
+
+    - name: The runner user's uid
+      ansible.builtin.command:
+        argv: [id, -u, "{{ acquire_runner_user }}"]
+      register: __id
+      changed_when: false
+
+    - name: Uid
+      ansible.builtin.set_fact:
+        __uid: "{{ __id.stdout | trim }}"
+
+    - name: The intake project and its schedule
+      delegate_to: localhost
+      block:
+        - name: The intake project
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project_path }}"
+          register: __project
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "The intake project | answered"
+          ansible.builtin.assert:
+            that: __project.status | default(0) in [200]
+            fail_msg: "The intake project: HTTP {{ __project.status | default('none') }} {{ __project.msg | default('') }}"
+            quiet: true
+
+        - name: The schedules
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+          register: __schedules
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "The schedules | answered"
+          ansible.builtin.assert:
+            that: __schedules.status | default(0) in [200]
+            fail_msg: "The schedules: HTTP {{ __schedules.status | default('none') }} {{ __schedules.msg | default('') }}"
+            quiet: true
+
+        - name: The intake-drop schedule
+          vars:
+            __want: "{{ __schedules.json | selectattr('description', 'equalto', 'intake-drop') | list }}"
+          ansible.builtin.assert:
+            that: __want | length == 1
+            fail_msg: "expected one schedule 'intake-drop', found {{ __want | length }} (run intake_job.yml)"
+            quiet: true
+
+        - name: Remember the schedule and whether it was active
+          ansible.builtin.set_fact:
+            __sch_id0: "{{ (__schedules.json | selectattr('description', 'equalto', 'intake-drop') | first).id }}"
+            __was_active: "{{ (__schedules.json | selectattr('description', 'equalto', 'intake-drop') | first).active }}"
+
+    - name: The checks
+      block:
+        # ---- Make the schedule inactive, so an hourly run can't interleave
+        - name: Set the schedule inactive
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+            method: PUT
+            body: {active: false}
+            status_code: [200]
+          delegate_to: localhost
+          changed_when: __was_active | bool
+          register: __sch_off
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Set the schedule inactive | answered"
+          ansible.builtin.assert:
+            that: __sch_off.status | default(0) in [200]
+            fail_msg: "Set the schedule inactive: HTTP {{ __sch_off.status | default('none') }} {{ __sch_off.msg | default('') }}"
+            quiet: true
+
+        # ---- The synthetic drops, built on the control node
+        - name: A temp directory for the drops
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: s2-drops-
+          delegate_to: localhost
+          register: __tmp
+
+        - name: Build each synthetic drop
+          ansible.builtin.command:
+            argv: ["python3", "-I", "{{ __helper }}", "{{ __tmp.path }}", "{{ __d[item] }}", "{{ __case[item] }}"]
+          loop: "{{ __d.keys() | list }}"
+          delegate_to: localhost
+          register: __built
+          changed_when: false
+
+        # The upload order of each drop, as the helper printed it
+        - name: Upload orders
+          ansible.builtin.set_fact:
+            __order: "{{ dict(__built.results | map(attribute='item') | zip(__built.results | map(attribute='stdout_lines'))) }}"
+
+        - name: The orders end as designed (SHA256SUMS last, except late; none for unsealed)
+          ansible.builtin.assert:
+            that:
+              - __order.good[-1] == 'SHA256SUMS'
+              - __order.late[-2:] == ['SHA256SUMS', __late_file]
+              - "'SHA256SUMS' not in __order.unsealed"
+              - __raw_file not in __order.missing
+              - __extra_file in __order.extra
+              - __stray_file in __order.stray
+              - "__order.good | select('match', '^evidence/oci/s2-test-image--[0-9a-f]{16}/index-manifest[.]json$') | list | length == 1"
+              - "__order.evmismatch | select('match', '^evidence/') | list | length == 1"
+            quiet: true
+
+        # The mismatch drop's evidence file and record: the paths the checks below look for
+        - name: The evidence file and record in the mismatch drop
+          ansible.builtin.set_fact:
+            __ev_rec_path: "{{ __order.evmismatch | select('match', '^records/oci/.*--index-manifest[.]json$') | first }}"
+            __ev_file_mismatch: "{{ __order.evmismatch | select('match', '^evidence/') | first }}"
+
+        # The file for 12a, added to the staging area beside the drops (not in any order)
+        - name: A file to add to the loaded good drop later (12a)
+          ansible.builtin.copy:
+            content: "{{ __late_arrival_text }}"
+            dest: "{{ __tmp.path }}/{{ __d.good }}/late-arrival.txt"
+            mode: "0644"
+          delegate_to: localhost
+
+        - name: Pack the drops
+          ansible.builtin.command:
+            argv: [tar, -C, "{{ __tmp.path }}", -czf, "{{ __tmp.path }}.tgz", "."]
+          delegate_to: localhost
+          changed_when: true
+
+        - name: The staging directory on acquire01 (the runner user's)
+          become: true
+          ansible.builtin.file:
+            path: "{{ __stage }}"
+            state: directory
+            owner: "{{ acquire_runner_user }}"
+            mode: "0755"
+
+        - name: Unpack the drops there
+          become: true
+          ansible.builtin.unarchive:
+            src: "{{ __tmp.path }}.tgz"
+            dest: "{{ __stage }}"
+            owner: "{{ acquire_runner_user }}"
+
+        - name: The password in a 0600 env file for the runner user, and the lab CA
+          become: true
+          ansible.builtin.copy:
+            content: "{{ item.content }}"
+            dest: "{{ item.dest }}"
+            owner: "{{ acquire_runner_user }}"
+            mode: "{{ item.mode }}"
+          loop:
+            - {dest: "{{ __env_file }}", mode: "0600", content: "INTAKE_TOKEN={{ __store.intake_password }}\n"}
+            - {dest: "{{ __ca_file }}", mode: "0644", content: "{{ lookup('ansible.builtin.file', __ca) }}"}
+          loop_control:
+            label: "{{ item.dest }}"
+          no_log: true
+
+        # A pipeline already running could use up the real test drops before check 1
+        - name: No intake pipeline is running, pending or created
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?status={{ item }}&per_page=20"
+          loop: [running, pending, created]
+          delegate_to: localhost
+          register: __busy
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "No intake pipeline is running, pending or created | answered"
+          ansible.builtin.assert:
+            that: __busy.results | selectattr('status', 'in', [200]) | list | length == __busy.results | length
+            fail_msg: >-
+              No intake pipeline is running, pending or created: HTTP not in [200] for
+              {{ __busy.results | rejectattr('status', 'in', [200]) | map(attribute='item') | list }}
+              (statuses {{ __busy.results | rejectattr('status', 'in', [200]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        - name: Fail now if one is (the test drops 78 to 88 would be used up)
+          vars:
+            __ids: "{{ __busy.results | map(attribute='json') | flatten | map(attribute='id') | list }}"
+          ansible.builtin.assert:
+            that: __ids | length == 0
+            fail_msg: "intake pipeline(s) {{ __ids }} are running, pending or created. Wait for them or cancel them, then run this playbook again. It was stopped before check 1 so the real test drops are not used up."
+            quiet: true
+
+        # ---- Already handled? A second run, after the real drops were loaded and expired
+        - name: The ledger's records (names only), up to five pages of 100
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/tree?ref=drops&path=drops&per_page=100&page={{ item }}"
+          loop: [1, 2, 3, 4, 5]
+          delegate_to: localhost
+          register: __tree
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "The ledger's records (names only), up to five pages of 100 | answered"
+          ansible.builtin.assert:
+            that: __tree.results | selectattr('status', 'in', [200]) | list | length == __tree.results | length
+            fail_msg: >-
+              The ledger's records (names only), up to five pages of 100: HTTP not in [200] for
+              {{ __tree.results | rejectattr('status', 'in', [200]) | map(attribute='item') | list }}
+              (statuses {{ __tree.results | rejectattr('status', 'in', [200]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        - name: Which of the seven real test drops have a record
+          ansible.builtin.set_fact:
+            __handled_names: "{{ __tree.results | map(attribute='json') | flatten | map(attribute='name') | select('match', '^drop-[0-9]{8}-(78|79|80|81|86|87|88)(-(oci|rpm|raw|feed|ocp))?[.]json$') | map('regex_replace', '[.]json$', '') | sort | list }}"
+
+        - name: All seven or none (a partial set needs a person to look)
+          ansible.builtin.assert:
+            that: __handled_names | length in [0, 7]
+            fail_msg: "{{ __handled_names | length }} of the seven real test drops have a record ({{ __handled_names }}). Expected none (first run) or all seven (already handled)."
+            quiet: true
+
+        - name: Which path runs
+          ansible.builtin.set_fact:
+            __handled: "{{ __handled_names | length == 7 }}"
+            __real_loaded: "{{ __handled_names | select('match', '^drop-[0-9]{8}-(78|79|86)(-(oci|rpm|raw|feed|ocp))?$') | list }}"
+            __real_expired: "{{ __handled_names | select('match', '^drop-[0-9]{8}-(80|81|87|88)(-(oci|rpm|raw|feed|ocp))?$') | list }}"
+
+        - name: Checks 1 to 3 | Which path ran
+          ansible.builtin.debug:
+            msg: "path: {{ 'already handled: the seven records exist, so checks 1 to 3 verify the final state (records, intake-raw, quarantine)' if __handled else 'first run: report-only run, then the real load' }}"
+
+        - name: Checks 1 to 3 (first run only)
+          when: not __handled
+          block:
+            # ================= Check 1: report-only run of the real test drops
+            - name: Check 1 | Ledger head and Nexus before the report-only run
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/branches/drops"
+              delegate_to: localhost
+              register: __head0
+              failed_when: false
+              no_log: true   # the request carries a token or a password; a failure would print it
+
+            - name: "Check 1 | Ledger head and Nexus before the report-only run | answered"
+              ansible.builtin.assert:
+                that: __head0.status | default(0) in [200]
+                fail_msg: "Check 1 | Ledger head and Nexus before the report-only run: HTTP {{ __head0.status | default('none') }} {{ __head0.msg | default('') }}"
+                quiet: true
+
+            - name: Check 1 | Nexus assets before (intake-raw, quarantine-raw, quarantine-docker)
+              ansible.builtin.command:
+                argv: ["python3", "-I", "{{ __helper }}", snapshot, "{{ __nexus }}", "{{ __ca }}", intake-raw, quarantine-raw, quarantine-docker]
+              environment:
+                NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+              delegate_to: localhost
+              register: __snap0
+              changed_when: false
+              no_log: true
+
+            - name: Check 1 | Run the schedule with INTAKE_DRY_RUN=true
+              vars:
+                __run: "1 (report only)"
+                __run_vars: {INTAKE_DRY_RUN: "true"}
+                acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __gl.intake_schedule_cron }}", active: false}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            # The real unsealed drops are 80, 81, 87 and 88. Whether they are past 24 hours
+            # depends on when this runs, so their age comes from Nexus (newest blobCreated).
+            - name: Check 1 | Age of each top-level name in intake-raw (newest file, seconds)
+              ansible.builtin.command:
+                argv: ["python3", "-I", "{{ __helper }}", ages, "{{ __nexus }}", "{{ __ca }}", intake-raw]
+              environment:
+                NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+              delegate_to: localhost
+              register: __ages_raw
+              changed_when: false
+              no_log: true
+
+            - name: Check 1 | What the report says, and what it should say
+              vars:
+                __plan: "{{ __log['intake-drop'] | regex_findall(__plan_re) }}"
+                __ages_d: "{{ dict(__ages_raw.stdout_lines | map('split', ' ') | map('first') | zip(__ages_raw.stdout_lines | map('split', ' ') | map('last') | map('int'))) }}"
+              ansible.builtin.set_fact:
+                __plan_kind: "{{ dict(__plan | map('last') | zip(__plan | map('first'))) }}"
+                __plan_check: "{{ __plan | selectattr('0', 'equalto', 'check') | map('last') | list }}"
+                __plan_expire: "{{ __plan | selectattr('0', 'equalto', 'expire') | map('last') | sort | list }}"
+                __real_loaded: "{{ __plan | selectattr('0', 'equalto', 'check') | map('last') | select('match', '^drop-[0-9]{8}-(78|79|86)(-(oci|rpm|raw|feed|ocp))?$') | list }}"
+                __real_expired: "{{ __ages_d.keys() | select('match', '^drop-[0-9]{8}-(80|81|87|88)(-(oci|rpm|raw|feed|ocp))?$') | sort | list }}"
+                __real_ages: "{{ __ages_d }}"
+                __expect_expire: "{{ __ages_d | dict2items | selectattr('key', 'match', '^drop-[0-9]{8}-(80|81|87|88)(-(oci|rpm|raw|feed|ocp))?$') | selectattr('value', 'gt', 86400) | map(attribute='key') | sort | list }}"
+
+            - name: Check 1 | 78, 79 and 86 would load; 80, 81, 87 and 88 would not load, and expire only if past 24 hours
+              ansible.builtin.assert:
+                that:
+                  - __pipe.status == 'success'
+                  - __job['intake-drop'].status == 'success'
+                  - "'SUMMARY dry run' in __log['intake-drop']"
+                  - __plan_check | map('regex_replace', '^drop-[0-9]{8}-([0-9]+)(-(oci|rpm|raw|feed|ocp))?$', '\\1') | sort | list == ['78', '79', '86']
+                  - __real_loaded | length == 3
+                  - __real_expired | length == 4
+                  - __real_expired | map('extract', __plan_kind) | difference(['keep', 'expire']) == []
+                  - __plan_expire == __expect_expire
+                fail_msg: >-
+                  pipeline {{ __pipe.id }} {{ __pipe.status }}; would check {{ __plan_check }}, would expire {{ __plan_expire }},
+                  expected expire {{ __expect_expire }} (ages in seconds {{ __real_ages }}):
+                  {{ __log['intake-drop'] | default('') | truncate(3000) }}
+                success_msg: >-
+                  report-only run {{ __pipe.id }}: would load {{ __real_loaded | join(', ') }}; would expire
+                  {{ __plan_expire | join(', ') or 'none' }}
+                  ({{ 'the four unsealed drops are all past 24 hours' if __expect_expire | length == 4
+                      else 'case: the unsealed drops are younger than 24 hours, so the default times keep them' }})
+
+            - name: Check 1 | Ledger head and Nexus after
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger_path }}/repository/branches/drops"
+              delegate_to: localhost
+              register: __head1
+              failed_when: false
+              no_log: true   # the request carries a token or a password; a failure would print it
+
+            - name: "Check 1 | Ledger head and Nexus after | answered"
+              ansible.builtin.assert:
+                that: __head1.status | default(0) in [200]
+                fail_msg: "Check 1 | Ledger head and Nexus after: HTTP {{ __head1.status | default('none') }} {{ __head1.msg | default('') }}"
+                quiet: true
+
+            - name: Check 1 | Nexus assets after
+              ansible.builtin.command:
+                argv: ["python3", "-I", "{{ __helper }}", snapshot, "{{ __nexus }}", "{{ __ca }}", intake-raw, quarantine-raw, quarantine-docker]
+              environment:
+                NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+              delegate_to: localhost
+              register: __snap1
+              changed_when: false
+              no_log: true
+
+            - name: Check 1 | Nothing changed
+              ansible.builtin.assert:
+                that:
+                  - __head1.json.commit.id == __head0.json.commit.id
+                  - __snap1.stdout == __snap0.stdout
+                fail_msg: "the report-only run changed the ledger head ({{ __head0.json.commit.id }} to {{ __head1.json.commit.id }}) or Nexus"
+                success_msg: "no commit on drops, the same {{ __snap0.stdout_lines | length }} assets in Nexus"
+
+            # ================= Checks 2 and 3: the real run on the real test drops
+            # INTAKE_UNSEALED_HOURS=1: the real unsealed drops (80, 81, 87, 88) may be
+            # younger than the 24-hour default, so this run uses 1 hour so they expire now.
+            # No synthetic drop exists yet (they are uploaded below), so nothing else is cut off.
+            # First make sure each of the four is really over 1 hour old, so the check
+            # cannot pass for the wrong reason.
+            - name: Check 2, 3 | Each real unsealed drop is more than 1 hour old
+              ansible.builtin.assert:
+                that: __real_expired | map('extract', __real_ages) | map('int') | select('lt', 3601) | list | length == 0
+                fail_msg: "a real unsealed drop is not yet 1 hour old (ages in seconds {{ __real_ages }}); wait and run again"
+                quiet: true
+
+            - name: "Check 2, 3 | Run the schedule with INTAKE_UNSEALED_HOURS=1 (about 16 GiB to load: up to 90 minutes)"
+              vars:
+                __run: "2 (real drops)"
+                __run_vars: {INTAKE_UNSEALED_HOURS: "1"}
+                acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __gl.intake_schedule_cron }}", active: false}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: Check 2, 3 | The job's own statuses
+              vars:
+                __ok: "{{ dict(__log['intake-drop'] | regex_findall(__ok_re) | map('first') | zip(__log['intake-drop'] | regex_findall(__ok_re) | map('last'))) }}"
+              ansible.builtin.assert:
+                that:
+                  - __pipe.status == 'success'
+                  - __job['intake-drop'].status == 'success'
+                  - __real_loaded | map('extract', __ok) | unique | list == ['loaded']
+                  - __real_expired | map('extract', __ok) | unique | list == ['expired-unsealed']
+                fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __log['intake-drop'] | default('') | truncate(3000) }}"
+                success_msg: "{{ __real_loaded | join(', ') }} loaded; {{ __real_expired | join(', ') }} expired-unsealed (pipeline {{ __pipe.id }})"
+
+        # ================= Checks 4 to 10: the synthetic drops
+        - name: "Checks 4-8, 10 | Upload from the job container on acquire01 (late: all but its late file)"
+          vars:
+            __lines: >-
+              {{ (__order.good | map('regex_replace', '^', __d.good ~ '/') | list)
+               + (__order.flipped | map('regex_replace', '^', __d.flipped ~ '/') | list)
+               + (__order.extra | map('regex_replace', '^', __d.extra ~ '/') | list)
+               + (__order.missing | map('regex_replace', '^', __d.missing ~ '/') | list)
+               + (__order.late[:-1] | map('regex_replace', '^', __d.late ~ '/') | list)
+               + (__order.unsealed | map('regex_replace', '^', __d.unsealed ~ '/') | list)
+               + (__order.stray | map('regex_replace', '^', __d.stray ~ '/') | list)
+               + (__order.evmismatch | map('regex_replace', '^', __d.evmismatch ~ '/') | list) }}
+          become: true
+          ansible.builtin.command:
+            argv: "{{ __podman_run + __job_mounts + ['sh', '-c', __upload_script] }}"
+            chdir: /
+          register: __up_a
+          changed_when: true
+          failed_when: false
+          no_log: true
+
+        - name: Checks 4-8, 10 | Every upload answered 201
+          vars:
+            __n: "{{ __order.good | length + __order.flipped | length + __order.extra | length + __order.missing | length + (__order.late | length - 1) + __order.unsealed | length + __order.stray | length + __order.evmismatch | length }}"
+          ansible.builtin.assert:
+            that:
+              - __up_a.stdout_lines | length == __n | int
+              - __up_a.stdout_lines | map('split', ' ') | map('first') | unique | list == ['201']
+            fail_msg: "expected {{ __n }} uploads with 201, got {{ __up_a.stdout_lines | to_json }} {{ __up_a.stderr | default('') }}"
+            success_msg: "{{ __n }} files of 8 drops uploaded from {{ inventory_hostname }}: 201 each"
+
+        # Check 10: the same login from the PXE VM (the control node), so the source is its address
+        - name: Check 10 | Upload the wrong-source drop from the control node
+          ansible.builtin.command:
+            argv: [curl, -sS, --cacert, "{{ __ca }}", --config, "-", -o, /dev/null, -w, "%{http_code}", -T, "{{ __tmp.path }}/{{ __d.wrong }}/{{ item }}", "{{ __store.intake_url }}/{{ __d.wrong }}/{{ item }}"]
+            stdin: 'user = "dmz-intake:{{ __store.intake_password }}"'
+          loop: "{{ __order.wrong }}"
+          delegate_to: localhost
+          register: __up_w
+          changed_when: true
+          failed_when: false
+          no_log: true
+
+        - name: Check 10 | 201 for each file
+          ansible.builtin.assert:
+            that: __up_w.results | map(attribute='stdout') | unique | list == ['201']
+            fail_msg: "uploads from the control node: {{ __up_w.results | map(attribute='stdout') | list }}"
+            success_msg: "{{ __order.wrong | length }} files of {{ __d.wrong }} uploaded from the control node: 201 each"
+
+        # The log reader lags up to a minute: wait for the summary to show the seal
+        - name: "Wait for each sealed drop's SHA256SUMS in its log summary (up to 3 minutes)"
+          block:
+            - name: "Wait for each sealed drop's SHA256SUMS in its log summary (up to 3 minutes): poll"
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/intake-log/{{ item }}.json"
+                status_code: [200, 404]
+                return_content: true
+                <<: *nx
+              loop: "{{ [__d.good, __d.flipped, __d.extra, __d.missing, __d.late, __d.wrong, __d.stray, __d.evmismatch] }}"
+              delegate_to: localhost
+              register: __sealed_log
+              until: >-
+                __sealed_log.status | default(200) not in [200, 404]
+                or (__sealed_log.status == 200 and
+                ((__sealed_log.content | from_json).requests | selectattr('method', 'equalto', 'PUT')
+                 | selectattr('path', 'equalto', 'SHA256SUMS') | selectattr('status', 'ge', 200) | selectattr('status', 'lt', 300) | list | length > 0))
+              retries: 18
+              delay: 10
+              no_log: true
+          rescue:
+            - name: "Wait for each sealed drop's SHA256SUMS in its log summary (up to 3 minutes): gave up"
+              ansible.builtin.fail:
+                msg: "Wait for each sealed drop's SHA256SUMS in its log summary (up to 3 minutes): no sealed summary yet for {{ __sealed_log.results | default([]) | map(attribute='item') | zip(__sealed_log.results | default([]) | map(attribute='status', default='none')) | list }}"
+
+        # Check 8: the late file goes up after the seal is logged, so its blobCreated is later
+        - name: Check 8 | Upload the late file after the seal
+          vars:
+            __lines: ["{{ __d.late }}/{{ __late_file }}"]
+          become: true
+          ansible.builtin.command:
+            argv: "{{ __podman_run + __job_mounts + ['sh', '-c', __upload_script] }}"
+            chdir: /
+          register: __up_l
+          changed_when: true
+          failed_when: false
+          no_log: true
+
+        - name: Check 8 | 201
+          ansible.builtin.assert:
+            that: __up_l.stdout_lines | map('split', ' ') | map('first') | list == ['201']
+            fail_msg: "late file: {{ __up_l.stdout | default('') }} {{ __up_l.stderr | default('') }}"
+
+        - name: "Check 8 | Wait for the summary to show the late file too"
+          block:
+            - name: "Check 8 | Wait for the summary to show the late file too: poll"
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/intake-log/{{ __d.late }}.json"
+                status_code: [200, 404]
+                return_content: true
+                <<: *nx
+              delegate_to: localhost
+              register: __late_log
+              until: >-
+                __late_log.status | default(200) not in [200, 404]
+                or (__late_log.status == 200 and
+                ((__late_log.content | from_json).requests | selectattr('method', 'equalto', 'PUT')
+                 | selectattr('path', 'equalto', __late_file) | selectattr('status', 'ge', 200) | selectattr('status', 'lt', 300) | list | length > 0))
+              retries: 18
+              delay: 10
+              no_log: true
+          rescue:
+            - name: "Check 8 | Wait for the summary to show the late file too: gave up"
+              ansible.builtin.fail:
+                msg: "Check 8 | Wait for the summary to show the late file too: the summary does not show the late file (HTTP {{ __late_log.status | default('none') }} {{ __late_log.msg | default('') }})"
+
+        - name: Checks 4-10 | Run the schedule with no variables
+          vars:
+            __run: "4-10 (synthetic drops)"
+            __run_vars: {}
+            acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __gl.intake_schedule_cron }}", active: false}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Checks 4-10 | The job's own statuses
+          vars:
+            __ok: "{{ dict(__log['intake-drop'] | regex_findall(__ok_re) | map('first') | zip(__log['intake-drop'] | regex_findall(__ok_re) | map('last'))) }}"
+          ansible.builtin.assert:
+            that:
+              - __pipe.status == 'success'
+              - __job['intake-drop'].status == 'success'
+              - __ok[__d.good] == 'loaded'
+              - __ok[__d.flipped] == 'rejected HASH_MISMATCH'
+              - __ok[__d.extra] == 'rejected UNLISTED_FILE'
+              - __ok[__d.missing] == 'rejected MISSING_FILE'
+              - __ok[__d.late] == 'rejected ARRIVED_AFTER_SEAL'
+              - __ok[__d.wrong] == 'rejected WRONG_SOURCE'
+              - __ok[__d.unsealed] == 'keep'
+              - __ok[__d.stray] == 'rejected UNCOVERED_FILE'
+              - __ok[__d.evmismatch] == 'rejected EVIDENCE_MISMATCH'
+            fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __log['intake-drop'] | default('') | truncate(3000) }}"
+            success_msg: >-
+              good loaded; changed byte, extra, missing, late, wrong-source, stray-evidence and evidence-mismatch rejected with their own codes;
+              the unsealed drop kept (pipeline {{ __pipe.id }})
+
+        # ---- The records of the synthetic drops now (checks 4 to 8 and 10)
+        - name: Checks 4-10 | The ledger records
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ item.name }}.json/raw?ref=drops"
+            status_code: [200, 404]
+            return_content: true
+          loop:
+            - {k: good, name: "{{ __d.good }}", status: loaded, code: "", path: ""}
+            - {k: flipped, name: "{{ __d.flipped }}", status: rejected, code: HASH_MISMATCH, path: "{{ __raw_file }}"}
+            - {k: extra, name: "{{ __d.extra }}", status: rejected, code: UNLISTED_FILE, path: "{{ __extra_file }}"}
+            - {k: missing, name: "{{ __d.missing }}", status: rejected, code: MISSING_FILE, path: "{{ __raw_file }}"}
+            - {k: late, name: "{{ __d.late }}", status: rejected, code: ARRIVED_AFTER_SEAL, path: "{{ __late_file }}"}
+            - {k: wrong, name: "{{ __d.wrong }}", status: rejected, code: WRONG_SOURCE, path: ""}
+            - {k: unsealed, name: "{{ __d.unsealed }}", status: none, code: "", path: ""}
+            - {k: stray, name: "{{ __d.stray }}", status: rejected, code: UNCOVERED_FILE, path: "{{ __stray_file }}"}
+            - {k: evmismatch, name: "{{ __d.evmismatch }}", status: rejected, code: EVIDENCE_MISMATCH, path: "{{ __ev_rec_path }}"}
+          loop_control:
+            label: "{{ item.k }}"
+          delegate_to: localhost
+          register: __recs
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Checks 4-10 | The ledger records | answered"
+          ansible.builtin.assert:
+            that: __recs.results | selectattr('status', 'in', [200, 404]) | list | length == __recs.results | length
+            fail_msg: >-
+              Checks 4-10 | The ledger records: HTTP not in [200, 404] for
+              {{ __recs.results | rejectattr('status', 'in', [200, 404]) | map(attribute='item.k') | list }}
+              (statuses {{ __recs.results | rejectattr('status', 'in', [200, 404]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        # The assert below loops over these rows: names, statuses and the record's text, never a whole uri result
+        - name: Checks 4-10 | The records as plain rows
+          ansible.builtin.set_fact:
+            __rec_rows: >-
+              {%- set out = [] -%}
+              {%- for x in __recs.results -%}
+              {%-   set _ = out.append({'i': x.item, 'http': x.status, 'content': x.content | default('')}) -%}
+              {%- endfor -%}
+              {{ out }}
+
+        - name: Checks 4-10 | Each record says what happened, and why
+          vars:
+            __r: "{{ (item.content | from_json) if item.http == 200 else {} }}"
+          ansible.builtin.assert:
+            that:
+              - (item.i.status == 'none') == (item.http == 404)
+              - item.i.status == 'none' or __r.name == item.i.name
+              - item.i.status == 'none' or __r.status == item.i.status
+              - item.i.status == 'none' or __r.file_count == (__order[item.i.k] | length)
+              - item.i.status == 'none' or (__r.sums_sha256 | length) == 64
+              - item.i.status == 'none' or __r.refused == 0
+              - "item.i.status != 'loaded' or (__r.reasons == [] and __r.index is string and __r.sources == {ansible_host: (__order[item.i.k] | length)})"
+              - item.i.status != 'rejected' or __r.reasons[0].code == item.i.code
+              - item.i.path == '' or item.i.path in __r.reasons[0].paths
+              - item.i.k != 'wrong' or (__r.sources | length == 1 and ansible_host not in __r.sources)
+              - item.i.k != 'flipped' or (__r.reasons[0].detail[__raw_file].listed != __r.reasons[0].detail[__raw_file].actual)
+            fail_msg: "{{ item.i.k }}: HTTP {{ item.http }} {{ item.content | default('') | truncate(800) }}"
+            success_msg: "{{ item.i.k }}: {{ __r.status | default('no record') }} {{ (__r.reasons[0].code if __r.reasons | default([]) else '') }}"
+            quiet: false
+          loop: "{{ __rec_rows }}"
+          loop_control:
+            label: "{{ item.i.k }}"
+
+        # ---- Check 4: the good drop is in quarantine and gone from intake-raw (the pull as `vetting` is below)
+        # ---- Check 5: nothing of the changed-byte drop is in quarantine
+        - name: Check 5 | The changed-byte drop as Nexus admin (still in intake-raw, kept for review)
+          ansible.builtin.command:
+            argv: "{{ __verify_argv + [__d.flipped] }}"
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          register: __v5_raw
+          changed_when: false
+
+        - name: Check 5 | Its image record, to find the manifest digest
+          vars:
+            __oci: "{{ (__v5_raw.stdout | from_json).assets | dict2items | selectattr('key', 'match', '^records/oci/') | map(attribute='key') | reject('search', '--index-manifest[.]json$') | first }}"
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/intake-raw/{{ __d.flipped }}/{{ __oci }}"
+            return_content: true
+            <<: *nx
+          delegate_to: localhost
+          register: __v5_oci
+          no_log: true
+          failed_when: false
+
+        - name: "Check 5 | Its image record, to find the manifest digest | answered"
+          ansible.builtin.assert:
+            that: __v5_oci.status | default(0) in [200]
+            fail_msg: "Check 5 | Its image record, to find the manifest digest: HTTP {{ __v5_oci.status | default('none') }} {{ __v5_oci.msg | default('') }}"
+            quiet: true
+
+        - name: Check 5 | Is each of its hashes or digests in quarantine
+          ansible.builtin.uri:
+            url: "{{ item }}"
+            status_code: [404]
+            <<: *nx
+          loop:
+            - "{{ __nexus }}/repository/quarantine-raw/sha256/{{ (__v5_raw.stdout | from_json).assets[__raw_file] }}/hello.txt"
+            - "{{ __nexus }}/repository/quarantine-raw/sha256/{{ ('hello from ' ~ __d.flipped ~ '\n') | hash('sha256') }}/hello.txt"
+            - "{{ __nexus }}/repository/quarantine-raw/drops/{{ __d.flipped }}/SHA256SUMS"
+          delegate_to: localhost
+          no_log: true
+          register: __q5_hash
+          failed_when: false
+
+        - name: "Check 5 | Is each of its hashes or digests in quarantine | answered"
+          ansible.builtin.assert:
+            that: __q5_hash.results | selectattr('status', 'in', [404]) | list | length == __q5_hash.results | length
+            fail_msg: >-
+              Check 5 | Is each of its hashes or digests in quarantine: HTTP not in [404] for
+              {{ __q5_hash.results | rejectattr('status', 'in', [404]) | map(attribute='item') | list }}
+              (statuses {{ __q5_hash.results | rejectattr('status', 'in', [404]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        - name: Check 5 | Its image digest is not in quarantine-docker
+          vars:
+            __manifest: "{{ (__v5_oci.content | from_json).digest }}"
+          ansible.builtin.uri:
+            url: "https://{{ __docker }}/v2/s2-test-image/manifests/{{ __manifest }}"
+            status_code: [404]
+            url_username: vetting
+            url_password: "{{ __vetting_password }}"
+            force_basic_auth: true
+            headers: {Accept: "{{ __manifest_accept }}"}
+          delegate_to: localhost
+          no_log: true
+          register: __q5_img
+          failed_when: false
+
+        - name: "Check 5 | Its image digest is not in quarantine-docker | answered"
+          ansible.builtin.assert:
+            that: __q5_img.status | default(0) in [404]
+            fail_msg: "Check 5 | Its image digest is not in quarantine-docker: HTTP {{ __q5_img.status | default('none') }} {{ __q5_img.msg | default('') }}"
+            quiet: true
+
+        - name: Check 5 | The drop is still in intake-raw, intact
+          ansible.builtin.assert:
+            that:
+              - (__v5_raw.stdout | from_json).file_count == (__order.flipped | length)
+              - (__v5_raw.stdout | from_json).has_sums
+              - (__v5_raw.stdout | from_json).bad_sha == [__raw_file]
+            fail_msg: "{{ __v5_raw.stdout | truncate(1500) }}"
+            success_msg: "{{ __d.flipped }}: no raw hash, no image digest and no SHA256SUMS in quarantine; the bytes stay in intake-raw for review"
+
+        # ---- Checks 6, 7, 8, 10: a reject loads nothing
+        - name: Checks 6-8, 10 | The other rejected drops have nothing in quarantine
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ item }}/SHA256SUMS"
+            status_code: [404]
+            <<: *nx
+          loop: "{{ [__d.extra, __d.missing, __d.late, __d.wrong, __d.unsealed, __d.stray, __d.evmismatch] }}"
+          delegate_to: localhost
+          no_log: true
+          register: __q6
+          failed_when: false
+
+        - name: "Checks 6-8, 10 | The other rejected drops have nothing in quarantine | answered"
+          ansible.builtin.assert:
+            that: __q6.results | selectattr('status', 'in', [404]) | list | length == __q6.results | length
+            fail_msg: >-
+              Checks 6-8, 10 | The other rejected drops have nothing in quarantine: HTTP not in [404] for
+              {{ __q6.results | rejectattr('status', 'in', [404]) | map(attribute='item') | list }}
+              (statuses {{ __q6.results | rejectattr('status', 'in', [404]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        # ---- Check 16 (#57): the two evidence rejects put nothing in quarantine, not even their evidence file
+        - name: Check 16 | The rejected evidence drops' evidence files, records and index are not in quarantine-raw
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ item }}"
+            status_code: [404]
+            <<: *nx
+          loop:
+            - "{{ __d.stray }}/{{ __stray_file }}"
+            - "{{ __d.stray }}/index.json"
+            - "{{ __d.evmismatch }}/{{ __ev_file_mismatch }}"
+            - "{{ __d.evmismatch }}/{{ __ev_rec_path }}"
+            - "{{ __d.evmismatch }}/index.json"
+          delegate_to: localhost
+          no_log: true
+          register: __q16
+          failed_when: false
+
+        - name: "Check 16 | The rejected evidence drops' evidence files, records and index are not in quarantine-raw | answered"
+          ansible.builtin.assert:
+            that: __q16.results | selectattr('status', 'in', [404]) | list | length == __q16.results | length
+            fail_msg: >-
+              Check 16 | The rejected evidence drops' evidence files, records and index are not in quarantine-raw: HTTP not in [404] for
+              {{ __q16.results | rejectattr('status', 'in', [404]) | map(attribute='item') | list }}
+              (statuses {{ __q16.results | rejectattr('status', 'in', [404]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        # ---- Check 9, first half: the unsealed drop is not picked up
+        - name: Check 9 | The unsealed drop as Nexus admin
+          ansible.builtin.command:
+            argv: "{{ __verify_argv + [__d.unsealed] }}"
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          register: __v9_raw
+          changed_when: false
+
+        - name: Check 9 | Still in intake-raw with no SHA256SUMS, and it has no record
+          ansible.builtin.assert:
+            that:
+              - (__v9_raw.stdout | from_json).file_count == (__order.unsealed | length)
+              - not (__v9_raw.stdout | from_json).has_sums
+              - (__recs.results | selectattr('item.k', 'equalto', 'unsealed') | first).status == 404
+            fail_msg: "{{ __v9_raw.stdout | truncate(1500) }}"
+            success_msg: "{{ __d.unsealed }}: {{ __order.unsealed | length }} files, no SHA256SUMS, no record after a normal run"
+
+        # ---- Check 9, second half: INTAKE_UNSEALED_HOURS=0
+        - name: Check 9 | Run the schedule with INTAKE_UNSEALED_HOURS=0
+          vars:
+            __run: "9 (unsealed expires)"
+            __run_vars: {INTAKE_UNSEALED_HOURS: "0"}
+            acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __gl.intake_schedule_cron }}", active: false}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Check 9 | The unsealed drop expired, and its bytes are deleted
+          vars:
+            __ok: "{{ dict(__log['intake-drop'] | regex_findall(__ok_re) | map('first') | zip(__log['intake-drop'] | regex_findall(__ok_re) | map('last'))) }}"
+          ansible.builtin.assert:
+            that:
+              - __pipe.status == 'success'
+              - __ok[__d.unsealed] == 'expired-unsealed'
+            fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __log['intake-drop'] | default('') | truncate(3000) }}"
+            success_msg: "{{ __d.unsealed }} expired-unsealed (pipeline {{ __pipe.id }})"
+
+        # ================= Check 11: INTAKE_REJECTED_DAYS=0
+        - name: Check 11 | The rejected drops are still in intake-raw before the 7-day cleanup
+          ansible.builtin.command:
+            argv: "{{ __verify_argv + [item] }}"
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          loop: "{{ [__d.flipped, __d.extra, __d.missing, __d.late, __d.wrong, __d.stray, __d.evmismatch] }}"
+          delegate_to: localhost
+          register: __v11_before
+          changed_when: false
+
+        - name: Check 11 | Each still has its files
+          ansible.builtin.assert:
+            that: (item.stdout | from_json).file_count > 0
+            quiet: true
+          loop: "{{ __v11_before.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+        - name: Check 11 | Run the schedule with INTAKE_REJECTED_DAYS=0
+          vars:
+            __run: "11 (rejected cleanup)"
+            __run_vars: {INTAKE_REJECTED_DAYS: "0"}
+            acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __gl.intake_schedule_cron }}", active: false}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Check 11 | The seven rejected drops are removed
+          vars:
+            __ok: "{{ dict(__log['intake-drop'] | regex_findall(__ok_re) | map('first') | zip(__log['intake-drop'] | regex_findall(__ok_re) | map('last'))) }}"
+          ansible.builtin.assert:
+            that:
+              - __pipe.status == 'success'
+              - "[__d.flipped, __d.extra, __d.missing, __d.late, __d.wrong, __d.stray, __d.evmismatch] | map('extract', __ok) | unique | list == ['removed']"
+            fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __log['intake-drop'] | default('') | truncate(3000) }}"
+            success_msg: "the seven rejected drops removed (pipeline {{ __pipe.id }})"
+
+        # ================= Check 12: a rerun changes nothing
+        - name: Check 12 | Ledger head and Nexus before the rerun
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/branches/drops"
+          delegate_to: localhost
+          register: __head2
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Check 12 | Ledger head and Nexus before the rerun | answered"
+          ansible.builtin.assert:
+            that: __head2.status | default(0) in [200]
+            fail_msg: "Check 12 | Ledger head and Nexus before the rerun: HTTP {{ __head2.status | default('none') }} {{ __head2.msg | default('') }}"
+            quiet: true
+
+        - name: Check 12 | Nexus assets before the rerun
+          ansible.builtin.command:
+            argv: ["python3", "-I", "{{ __helper }}", snapshot, "{{ __nexus }}", "{{ __ca }}", intake-raw, quarantine-raw, quarantine-docker]
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          register: __snap2
+          changed_when: false
+          no_log: true
+
+        - name: Check 12 | Run the schedule with no variables
+          vars:
+            __run: "12 (rerun)"
+            __run_vars: {}
+            acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __gl.intake_schedule_cron }}", active: false}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Check 12 | Ledger head and Nexus after the rerun
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/branches/drops"
+          delegate_to: localhost
+          register: __head3
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Check 12 | Ledger head and Nexus after the rerun | answered"
+          ansible.builtin.assert:
+            that: __head3.status | default(0) in [200]
+            fail_msg: "Check 12 | Ledger head and Nexus after the rerun: HTTP {{ __head3.status | default('none') }} {{ __head3.msg | default('') }}"
+            quiet: true
+
+        - name: Check 12 | Nexus assets after the rerun
+          ansible.builtin.command:
+            argv: ["python3", "-I", "{{ __helper }}", snapshot, "{{ __nexus }}", "{{ __ca }}", intake-raw, quarantine-raw, quarantine-docker]
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          register: __snap3
+          changed_when: false
+          no_log: true
+
+        - name: Check 12 | No new record, nothing changed in Nexus, no drop handled
+          vars:
+            __done: "{{ __log['intake-drop'] | regex_findall(__ok_re) | map('last') | reject('in', ['keep', 'wait-log']) | list }}"
+          ansible.builtin.assert:
+            that:
+              - __pipe.status == 'success'
+              - __done == []
+              - __head3.json.commit.id == __head2.json.commit.id
+              - __snap3.stdout == __snap2.stdout
+            fail_msg: "rerun {{ __pipe.id }} {{ __pipe.status }}, handled {{ __done }}, head {{ __head2.json.commit.id }} to {{ __head3.json.commit.id }}: {{ __log['intake-drop'] | default('') | truncate(2000) }}"
+            success_msg: "rerun {{ __pipe.id }}: nothing handled, no commit on drops, the same {{ __snap2.stdout_lines | length }} assets in Nexus"
+
+        # ================= Check 12a: bytes under a handled name
+        - name: Check 12a | Add a file under the loaded good drop's name (from acquire01)
+          vars:
+            __lines: ["{{ __d.good }}/late-arrival.txt"]
+          become: true
+          ansible.builtin.command:
+            argv: "{{ __podman_run + __job_mounts + ['sh', '-c', __upload_script] }}"
+            chdir: /
+          register: __up_12a
+          changed_when: true
+          failed_when: false
+          no_log: true
+
+        - name: Check 12a | 201
+          ansible.builtin.assert:
+            that: __up_12a.stdout_lines | map('split', ' ') | map('first') | list == ['201']
+            fail_msg: "{{ __up_12a.stdout | default('') }} {{ __up_12a.stderr | default('') }}"
+
+        - name: "Check 12a | Wait for the summary to show it"
+          block:
+            - name: "Check 12a | Wait for the summary to show it: poll"
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/intake-log/{{ __d.good }}.json"
+                status_code: [200, 404]
+                return_content: true
+                <<: *nx
+              delegate_to: localhost
+              register: __log_12a
+              until: >-
+                __log_12a.status | default(200) not in [200, 404]
+                or (__log_12a.status == 200 and
+                ((__log_12a.content | from_json).requests | selectattr('method', 'equalto', 'PUT')
+                 | selectattr('path', 'equalto', 'late-arrival.txt') | selectattr('status', 'ge', 200) | selectattr('status', 'lt', 300) | list | length > 0))
+              retries: 18
+              delay: 10
+              no_log: true
+          rescue:
+            - name: "Check 12a | Wait for the summary to show it: gave up"
+              ansible.builtin.fail:
+                msg: "Check 12a | Wait for the summary to show it: the summary does not show the late bytes (HTTP {{ __log_12a.status | default('none') }} {{ __log_12a.msg | default('') }})"
+
+        - name: Check 12a | Run the schedule with INTAKE_UNSEALED_HOURS=0
+          vars:
+            __run: "12a (late bytes)"
+            __run_vars: {INTAKE_UNSEALED_HOURS: "0"}
+            acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __gl.intake_schedule_cron }}", active: false}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Check 12a | The job deleted it
+          vars:
+            __ok: "{{ dict(__log['intake-drop'] | regex_findall(__ok_re) | map('first') | zip(__log['intake-drop'] | regex_findall(__ok_re) | map('last'))) }}"
+          ansible.builtin.assert:
+            that:
+              - __pipe.status == 'success'
+              - __ok[__d.good] == 'late'
+            fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __log['intake-drop'] | default('') | truncate(3000) }}"
+            success_msg: "{{ __d.good }} late (pipeline {{ __pipe.id }})"
+
+        - name: Check 12a | The good drop's record
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ __d.good }}.json/raw?ref=drops"
+            status_code: [200, 404]
+            return_content: true
+          delegate_to: localhost
+          register: __r12a_rec
+          no_log: true
+          failed_when: false
+
+        - name: "Check 12a | The good drop's record | answered"
+          ansible.builtin.assert:
+            that: __r12a_rec.status | default(0) in [200, 404]
+            fail_msg: "Check 12a | The good drop's record: HTTP {{ __r12a_rec.status | default('none') }} {{ __r12a_rec.msg | default('') }}"
+            quiet: true
+
+        - name: Check 12a | The late file in quarantine-raw
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/quarantine-raw/sha256/{{ __late_arrival_text | hash('sha256') }}/late-arrival.txt"
+            status_code: [200, 404]
+            <<: *nx
+          delegate_to: localhost
+          register: __r12a_q
+          no_log: true
+          failed_when: false
+
+        - name: "Check 12a | The late file in quarantine-raw | answered"
+          ansible.builtin.assert:
+            that: __r12a_q.status | default(0) in [200, 404]
+            fail_msg: "Check 12a | The late file in quarantine-raw: HTTP {{ __r12a_q.status | default('none') }} {{ __r12a_q.msg | default('') }}"
+            quiet: true
+
+        - name: Check 12a | Noted on the record, still loaded, never loaded into quarantine
+          vars:
+            __rec: "{{ __r12a_rec.content | from_json }}"
+          ansible.builtin.assert:
+            that:
+              - __r12a_rec.status == 200
+              - __rec.status == 'loaded'
+              - __rec.late_arrivals | map(attribute='path') | list == [__d.good ~ '/late-arrival.txt']
+              - __r12a_q.status == 404
+            fail_msg: "record {{ __r12a_rec.content | default('') | truncate(1200) }}; quarantine HTTP {{ __r12a_q.status }}"
+            success_msg: "late_arrivals {{ __rec.late_arrivals | to_json }}; the file is not in quarantine-raw"
+
+        # ================= Check 12b: a transient fault is not a verdict
+        - name: Check 12b | Upload a good drop (from acquire01)
+          vars:
+            __lines: "{{ __order.transient | map('regex_replace', '^', __d.transient ~ '/') | list }}"
+          become: true
+          ansible.builtin.command:
+            argv: "{{ __podman_run + __job_mounts + ['sh', '-c', __upload_script] }}"
+            chdir: /
+          register: __up_t
+          changed_when: true
+          failed_when: false
+          no_log: true
+
+        - name: Check 12b | 201 for each file
+          ansible.builtin.assert:
+            that:
+              - __up_t.stdout_lines | length == __order.transient | length
+              - __up_t.stdout_lines | map('split', ' ') | map('first') | unique | list == ['201']
+            fail_msg: "{{ __up_t.stdout_lines | to_json }} {{ __up_t.stderr | default('') }}"
+
+        - name: "Check 12b | Wait for the summary to show the seal"
+          block:
+            - name: "Check 12b | Wait for the summary to show the seal: poll"
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/intake-log/{{ __d.transient }}.json"
+                status_code: [200, 404]
+                return_content: true
+                <<: *nx
+              delegate_to: localhost
+              register: __log_12b
+              until: >-
+                __log_12b.status | default(200) not in [200, 404]
+                or (__log_12b.status == 200 and
+                ((__log_12b.content | from_json).requests | selectattr('method', 'equalto', 'PUT')
+                 | selectattr('path', 'equalto', 'SHA256SUMS') | selectattr('status', 'ge', 200) | selectattr('status', 'lt', 300) | list | length > 0))
+              retries: 18
+              delay: 10
+              no_log: true
+          rescue:
+            - name: "Check 12b | Wait for the summary to show the seal: gave up"
+              ansible.builtin.fail:
+                msg: "Check 12b | Wait for the summary to show the seal: the summary does not show the seal (HTTP {{ __log_12b.status | default('none') }} {{ __log_12b.msg | default('') }})"
+
+        - name: Check 12b | Nexus unreachable for one run
+          block:
+            - name: Check 12b | Stop caddy-nexus on vet-store01
+              become: true
+              delegate_to: vet-store01
+              ansible.builtin.systemd_service:
+                name: caddy-nexus
+                state: stopped
+
+            - name: Check 12b | Run the schedule with Nexus down
+              vars:
+                __run: "12b (Nexus down)"
+                __run_vars: {}
+                acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __gl.intake_schedule_cron }}", active: false}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+          always:
+            - name: Check 12b | Start caddy-nexus again
+              become: true
+              delegate_to: vet-store01
+              ansible.builtin.systemd_service:
+                name: caddy-nexus
+                state: started
+
+            - name: "Check 12b | Nexus answers again"
+              block:
+                - name: "Check 12b | Nexus answers again: poll"
+                  ansible.builtin.uri:
+                    url: "{{ __nexus }}/service/rest/v1/status"
+                    <<: *nx
+                  delegate_to: localhost
+                  register: __nx_up
+                  until: __nx_up.status | default(0) == 200
+                  retries: 30
+                  delay: 5
+                  no_log: true
+              rescue:
+                - name: "Check 12b | Nexus answers again: gave up"
+                  ansible.builtin.fail:
+                    msg: "Check 12b | Nexus answers again: Nexus does not answer (HTTP {{ __nx_up.status | default('none') }} {{ __nx_up.msg | default('') }})"
+
+        - name: Check 12b | The job failed, said ERROR, and wrote no record
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ __d.transient }}.json/raw?ref=drops"
+            status_code: [200, 404]
+          delegate_to: localhost
+          register: __rec_12b
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Check 12b | The job failed, said ERROR, and wrote no record | answered"
+          ansible.builtin.assert:
+            that: __rec_12b.status | default(0) in [200, 404]
+            fail_msg: "Check 12b | The job failed, said ERROR, and wrote no record: HTTP {{ __rec_12b.status | default('none') }} {{ __rec_12b.msg | default('') }}"
+            quiet: true
+
+        - name: Check 12b | Failed, ERROR in the log, no record
+          ansible.builtin.assert:
+            that:
+              - __pipe.status == 'failed'
+              - __job['intake-drop'].status == 'failed'
+              - "'ERROR' in __log['intake-drop']"
+              - __rec_12b.status == 404
+            fail_msg: "pipeline {{ __pipe.status }}, job {{ __job['intake-drop'].status }}, record HTTP {{ __rec_12b.status }}: {{ __log['intake-drop'] | default('') | truncate(2000) }}"
+            success_msg: "pipeline {{ __pipe.id }} failed with ERROR, and there is no record for {{ __d.transient }}"
+
+        - name: Check 12b | Run the schedule again, Nexus up
+          vars:
+            __run: "12b (Nexus back)"
+            __run_vars: {}
+            acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __gl.intake_schedule_cron }}", active: false}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Check 12b | The next run loads it
+          vars:
+            __ok: "{{ dict(__log['intake-drop'] | regex_findall(__ok_re) | map('first') | zip(__log['intake-drop'] | regex_findall(__ok_re) | map('last'))) }}"
+          ansible.builtin.assert:
+            that:
+              - __pipe.status == 'success'
+              - __ok[__d.transient] == 'loaded'
+            fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __log['intake-drop'] | default('') | truncate(3000) }}"
+            success_msg: "{{ __d.transient }} loaded by the next run (pipeline {{ __pipe.id }})"
+
+        # ================= The state of every drop, from the ledger and Nexus
+        - name: State | Records of the real and synthetic drops
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ item }}.json/raw?ref=drops"
+            status_code: [200, 404]
+            return_content: true
+          loop: "{{ __real_loaded + __real_expired + [__d.good, __d.flipped, __d.extra, __d.missing, __d.late, __d.wrong, __d.unsealed, __d.transient, __d.stray, __d.evmismatch] }}"
+          delegate_to: localhost
+          register: __state
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "State | Records of the real and synthetic drops | answered"
+          ansible.builtin.assert:
+            that: __state.results | selectattr('status', 'in', [200, 404]) | list | length == __state.results | length
+            fail_msg: >-
+              State | Records of the real and synthetic drops: HTTP not in [200, 404] for
+              {{ __state.results | rejectattr('status', 'in', [200, 404]) | map(attribute='item') | list }}
+              (statuses {{ __state.results | rejectattr('status', 'in', [200, 404]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        # The assert below loops over these rows, never over the uri results
+        - name: State | The records as plain rows
+          ansible.builtin.set_fact:
+            __state_rows: >-
+              {%- set out = [] -%}
+              {%- for x in __state.results -%}
+              {%-   set _ = out.append({'name': x.item, 'http': x.status, 'content': x.content | default('')}) -%}
+              {%- endfor -%}
+              {{ out }}
+
+        - name: State | The statuses and what they hold
+          vars:
+            __r: "{{ (item.content | from_json) if item.http == 200 else {} }}"
+            __rejected: "{{ [__d.flipped, __d.extra, __d.missing, __d.late, __d.wrong, __d.stray, __d.evmismatch] }}"
+          ansible.builtin.assert:
+            that:
+              - item.http == 200
+              - __r.name == item.name
+              - (item.name in __real_loaded or item.name in [__d.good, __d.transient]) == (__r.status == 'loaded')
+              - (item.name in __real_expired or item.name == __d.unsealed) == (__r.status == 'expired-unsealed')
+              - (item.name in __rejected) == (__r.status == 'rejected')
+              # Check 11: only the rejected drops gained intake_removed_at
+              - (item.name in __rejected) == (__r.intake_removed_at is string)
+              - __r.status != 'loaded' or (__r.index is string and __r.index.endswith('/drops/' ~ item.name ~ '/index.json'))
+              - __r.status != 'loaded' or (__r.sources | length >= 1 and __r.sources.keys() | list == [ansible_host])
+            fail_msg: "{{ item.name }}: HTTP {{ item.http }} {{ item.content | default('') | truncate(800) }}"
+            success_msg: "{{ item.name }}: {{ __r.status }}{{ ', removed ' ~ __r.intake_removed_at if __r.intake_removed_at is string else '' }}"
+          loop: "{{ __state_rows }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        - name: State | No handled drop is left in intake-raw
+          ansible.builtin.command:
+            argv: "{{ __verify_argv + [item] }}"
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          loop: "{{ __real_loaded + __real_expired + [__d.good, __d.flipped, __d.extra, __d.missing, __d.late, __d.wrong, __d.unsealed, __d.transient, __d.stray, __d.evmismatch] }}"
+          delegate_to: localhost
+          register: __gone
+          changed_when: false
+
+        - name: State | Each has no file in intake-raw
+          ansible.builtin.assert:
+            that: (item.stdout | from_json).file_count == 0
+            quiet: true
+            fail_msg: "{{ item.item }} still has {{ (item.stdout | from_json).file_count }} files in intake-raw"
+          loop: "{{ __gone.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+        # ---- Checks 2 and 4: what quarantine holds for each loaded drop, read as admin and as `vetting`
+        - name: Quarantine | Each loaded drop's index.json
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ item }}/index.json"
+            return_content: true
+            <<: *nx
+          loop: "{{ __real_loaded + [__d.good, __d.transient] }}"
+          delegate_to: localhost
+          register: __idx
+          no_log: true
+          failed_when: false
+
+        - name: "Quarantine | Each loaded drop's index.json | answered"
+          ansible.builtin.assert:
+            that: __idx.results | selectattr('status', 'in', [200]) | list | length == __idx.results | length
+            fail_msg: >-
+              Quarantine | Each loaded drop's index.json: HTTP not in [200] for
+              {{ __idx.results | rejectattr('status', 'in', [200]) | map(attribute='item') | list }}
+              (statuses {{ __idx.results | rejectattr('status', 'in', [200]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        # The asserts and uri loops below use these rows (drop name and index text), never a whole uri result
+        - name: Quarantine | The indexes as plain rows
+          ansible.builtin.set_fact:
+            __idx_rows: >-
+              {%- set out = [] -%}
+              {%- for x in __idx.results -%}
+              {%-   set _ = out.append({'drop': x.item, 'content': x.content | default('')}) -%}
+              {%- endfor -%}
+              {{ out }}
+
+        - name: Quarantine | The indexes name content, and the good drop's raw file is there with its own bytes
+          vars:
+            __doc: "{{ item.content | from_json }}"
+          ansible.builtin.assert:
+            that:
+              - __doc.drop == item.drop
+              - (__doc.files | length) + (__doc.images | length) > 0
+              - item.drop not in [__d.good, __d.transient] or (__doc.files[__raw_file] is match('^sha256/[0-9a-f]{64}/hello.txt$') and __doc.images | length == 1)
+            fail_msg: "{{ item.drop }}: {{ item.content | default('') | truncate(800) }}"
+            success_msg: "{{ item.drop }}: {{ __doc.files | length }} files and {{ __doc.images | length }} images indexed"
+          loop: "{{ __idx_rows }}"
+          loop_control:
+            label: "{{ item.drop }}"
+
+        - name: Quarantine | The synthetic drops' raw file, by its indexed path
+          vars:
+            __doc: "{{ item.content | from_json }}"
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/quarantine-raw/{{ __doc.files[__raw_file] }}"
+            return_content: true
+            <<: *nx
+          loop: "{{ __idx_rows | selectattr('drop', 'in', [__d.good, __d.transient]) | list }}"
+          loop_control:
+            label: "{{ item.drop }}"
+          delegate_to: localhost
+          register: __qfile
+          no_log: true
+          failed_when: false
+
+        - name: "Quarantine | The synthetic drops' raw file, by its indexed path | answered"
+          ansible.builtin.assert:
+            that: __qfile.results | selectattr('status', 'in', [200]) | list | length == __qfile.results | length
+            fail_msg: >-
+              Quarantine | The synthetic drops' raw file, by its indexed path: HTTP not in [200] for
+              {{ __qfile.results | rejectattr('status', 'in', [200]) | map(attribute='item.drop') | list }}
+              (statuses {{ __qfile.results | rejectattr('status', 'in', [200]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        - name: Quarantine | The synthetic raw files as plain rows
+          ansible.builtin.set_fact:
+            __qfile_rows: >-
+              {%- set out = [] -%}
+              {%- for x in __qfile.results -%}
+              {%-   set _ = out.append({'drop': x.item.drop, 'content': x.content | default('')}) -%}
+              {%- endfor -%}
+              {{ out }}
+
+        # Already-handled run: the raw files of the real drops exist by hash (HEAD, no download; first 100)
+        - name: Quarantine | Each real loaded drop's raw files exist (first 100)
+          vars:
+            __docs: "{{ __idx_rows | map(attribute='content') | map('from_json') | list }}"
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/quarantine-raw/{{ item }}"
+            method: HEAD
+            status_code: [200]
+            <<: *nx
+          loop: "{{ (__docs | map(attribute='files') | map('dict2items') | flatten | map(attribute='value') | list)[:100] }}"
+          loop_control:
+            label: "{{ item }}"
+          delegate_to: localhost
+          when: __handled
+          no_log: true
+          register: __q_head
+          failed_when: false
+
+        - name: "Quarantine | Each real loaded drop's raw files exist (first 100) | answered"
+          ansible.builtin.assert:
+            that: __q_head.results | selectattr('status', 'in', [200]) | list | length == __q_head.results | length
+            fail_msg: >-
+              Quarantine | Each real loaded drop's raw files exist (first 100): HTTP not in [200] for
+              {{ __q_head.results | rejectattr('status', 'in', [200]) | map(attribute='item') | list }}
+              (statuses {{ __q_head.results | rejectattr('status', 'in', [200]) | map(attribute='status', default='none') | list }})
+            quiet: true
+          when: __handled
+
+        # ---- Check 15 (#57): the good drops' evidence, beside the records, found by path
+        - name: Check 15 | Each good drop's index lists one evidence file, under drops/<drop>/evidence/
+          vars:
+            __doc: "{{ item.content | from_json }}"
+            __ev: "{{ __doc.evidence | default({}) }}"
+          ansible.builtin.assert:
+            that:
+              - __ev | length == 1
+              - (__ev.keys() | first) is match('^evidence/oci/s2-test-image--[0-9a-f]{16}/index-manifest[.]json$')
+              - (__ev.values() | first) == 'drops/' ~ item.drop ~ '/' ~ (__ev.keys() | first)
+              - __doc.files.keys() | select('match', '^evidence/') | list | length == 0
+            fail_msg: "{{ item.drop }}: {{ item.content | default('') | truncate(800) }}"
+            success_msg: "{{ item.drop }}: {{ __ev.keys() | first }} is in the index's evidence map"
+          loop: "{{ __idx_rows | selectattr('drop', 'in', [__d.good, __d.transient]) | list }}"
+          loop_control:
+            label: "{{ item.drop }}"
+
+        - name: Check 15 | The evidence file in quarantine-raw, at the path the index gives
+          vars:
+            __doc: "{{ item.content | from_json }}"
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/quarantine-raw/{{ __doc.evidence.values() | first }}"
+            return_content: true
+            <<: *nx
+          loop: "{{ __idx_rows | selectattr('drop', 'in', [__d.good, __d.transient]) | list }}"
+          loop_control:
+            label: "{{ item.drop }}"
+          delegate_to: localhost
+          register: __qev
+          no_log: true
+          failed_when: false
+
+        - name: "Check 15 | The evidence file in quarantine-raw, at the path the index gives | answered"
+          ansible.builtin.assert:
+            that: __qev.results | selectattr('status', 'in', [200]) | list | length == __qev.results | length
+            fail_msg: >-
+              Check 15 | The evidence file in quarantine-raw, at the path the index gives: HTTP not in [200] for
+              {{ __qev.results | rejectattr('status', 'in', [200]) | map(attribute='item.drop') | list }}
+              (statuses {{ __qev.results | rejectattr('status', 'in', [200]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        - name: Check 15 | The evidence files as plain rows
+          ansible.builtin.set_fact:
+            __qev_rows: >-
+              {%- set out = [] -%}
+              {%- for x in __qev.results -%}
+              {%-   set _ = out.append({'drop': x.item.drop, 'idx': x.item.content, 'content': x.content | default('')}) -%}
+              {%- endfor -%}
+              {{ out }}
+
+        - name: Check 15 | Its record, beside the other records of the drop
+          vars:
+            __doc: "{{ item.idx | from_json }}"
+            __folder: "{{ (__doc.evidence.keys() | first).split('/')[2] }}"
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ item.drop }}/records/oci/{{ __folder }}--index-manifest.json"
+            return_content: true
+            <<: *nx
+          loop: "{{ __qev_rows }}"
+          loop_control:
+            label: "{{ item.drop }}"
+          delegate_to: localhost
+          register: __qevrec
+          no_log: true
+          failed_when: false
+
+        - name: "Check 15 | Its record, beside the other records of the drop | answered"
+          ansible.builtin.assert:
+            that: __qevrec.results | selectattr('status', 'in', [200]) | list | length == __qevrec.results | length
+            fail_msg: >-
+              Check 15 | Its record, beside the other records of the drop: HTTP not in [200] for
+              {{ __qevrec.results | rejectattr('status', 'in', [200]) | map(attribute='item.drop') | list }}
+              (statuses {{ __qevrec.results | rejectattr('status', 'in', [200]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        - name: Check 15 | The evidence records as plain rows
+          ansible.builtin.set_fact:
+            __qevrec_rows: >-
+              {%- set out = [] -%}
+              {%- for x in __qevrec.results -%}
+              {%-   set _ = out.append({'drop': x.item.drop, 'idx': x.item.idx, 'ev': x.item.content, 'content': x.content | default('')}) -%}
+              {%- endfor -%}
+              {{ out }}
+
+        - name: Check 15 | The record's digest is the file's sha256, and the file is the image's manifest (its sha256 starts the folder's digest)
+          vars:
+            __qdoc: "{{ item.idx | from_json }}"
+            __folder: "{{ (__qdoc.evidence.keys() | first).split('/')[2] }}"
+            __sha: "{{ item.ev | hash('sha256') }}"
+            __r: "{{ item.content | from_json }}"
+          ansible.builtin.assert:
+            that:
+              - __r.evidence_role == 'index-manifest'
+              - __r.digest == 'sha256:' ~ __sha
+              - __folder.endswith('--' ~ __sha[:16])
+            fail_msg: "{{ item.drop }}: record {{ item.content | default('') | truncate(500) }}"
+            success_msg: "{{ item.drop }}: evidence sha256:{{ __sha[:16] }} matches its record and its image folder"
+          loop: "{{ __qevrec_rows }}"
+          loop_control:
+            label: "{{ item.drop }}"
+
+        - name: Quarantine | The synthetic raw files have the bytes the helper wrote
+          ansible.builtin.assert:
+            that: (item.content | trim) == 'hello from ' ~ item.drop
+            quiet: true
+            fail_msg: "{{ item.drop }}: got {{ item.content | default('') | truncate(200) }}"
+          loop: "{{ __qfile_rows }}"
+          loop_control:
+            label: "{{ item.drop }}"
+
+        - name: Quarantine | Pull each image by digest from quarantine-docker as vetting
+          vars:
+            __docs: "{{ __idx_rows | map(attribute='content') | map('from_json') | list }}"
+          ansible.builtin.uri:
+            url: "https://{{ __docker }}/v2/{{ item.0.key.split('/')[-1] | regex_replace('--[0-9a-f]{16}$', '') }}/manifests/{{ item.1.digest }}"
+            url_username: vetting
+            url_password: "{{ __vetting_password }}"
+            force_basic_auth: true
+            headers: {Accept: "{{ __manifest_accept }}"}
+            status_code: [200]
+          loop: "{{ __docs | map(attribute='images') | map('dict2items') | flatten | subelements('value') }}"
+          loop_control:
+            label: "{{ item.0.key.split('/')[-1] }} {{ item.1.digest }}"
+          delegate_to: localhost
+          register: __pulled
+          no_log: true
+          failed_when: false
+
+        - name: "Quarantine | Pull each image by digest from quarantine-docker as vetting | answered"
+          ansible.builtin.assert:
+            that: __pulled.results | selectattr('status', 'in', [200]) | list | length == __pulled.results | length
+            fail_msg: >-
+              Quarantine | Pull each image by digest from quarantine-docker as vetting: HTTP not in [200] for
+              {{ __pulled.results | rejectattr('status', 'in', [200]) | map(attribute='item.1.digest') | list }}
+              (statuses {{ __pulled.results | rejectattr('status', 'in', [200]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        - name: Quarantine | The pulls as plain rows
+          ansible.builtin.set_fact:
+            __pulled_rows: >-
+              {%- set out = [] -%}
+              {%- for x in __pulled.results -%}
+              {%-   set _ = out.append({'name': x.item.0.key.split('/')[-1], 'digest': x.item.1.digest, 'header': x.docker_content_digest | default('no digest header')}) -%}
+              {%- endfor -%}
+              {{ out }}
+
+        - name: Quarantine | The registry's digest is the recorded one
+          ansible.builtin.assert:
+            that: item.header in [item.digest, 'no digest header']
+            quiet: true
+            fail_msg: "{{ item.digest }}: the registry answered {{ item.header }}"
+          loop: "{{ __pulled_rows }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        # ================= Check 12c: deleted space is given back
+        # Nexus's own "Cleanup unused raw blobs from nexus" task marks the blobs
+        # of deleted raw assets, but only blobs about an hour old or more. The
+        # compact task then removes what it marked. So a fresh test file cannot
+        # prove the space comes back in one run. This check proves the
+        # chain is set up, runs it now, and shows no large deleted space is left.
+        - name: Check 12c | The scheduled tasks
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/service/rest/v1/tasks"
+            <<: *nx
+          delegate_to: localhost
+          register: __tasks
+          no_log: true
+          failed_when: false
+
+        - name: "Check 12c | The scheduled tasks | answered"
+          ansible.builtin.assert:
+            that: __tasks.status | default(0) in [200]
+            fail_msg: "Check 12c | The scheduled tasks: HTTP {{ __tasks.status | default('none') }} {{ __tasks.msg | default('') }}"
+            quiet: true
+
+        - name: Check 12c | The raw blob cleanup and the compact task
+          ansible.builtin.set_fact:
+            __cleanup_task: "{{ __tasks.json['items'] | selectattr('name', 'equalto', 'Cleanup unused raw blobs from nexus') | first | default({}) }}"
+            __compact_task: "{{ __tasks.json['items'] | selectattr('name', 'equalto', 'Compact blob store default') | first | default({}) }}"
+
+        # A disabled task has no next run. Nexus runs its raw blob cleanup every
+        # 30 minutes and our compaction daily, so a cleanup always comes first.
+        - name: Check 12c | Both exist and are scheduled, and the cleanup runs at least every 30 minutes
+          ansible.builtin.assert:
+            that:
+              - __cleanup_task.id is defined
+              - __cleanup_task.type == 'assetBlob.cleanup'
+              - __cleanup_task.enabled | default(true) | bool
+              - __cleanup_task.nextRun | default(none) is not none
+              - __compact_task.id is defined
+              - __compact_task.type == 'blobstore.compact'
+              - __compact_task.enabled | default(true) | bool
+              - __compact_task.nextRun | default(none) is not none
+              - (__cleanup_task.cronExpression | default('')) is match('^0 \*/([1-9]|[12][0-9]|30) ')
+            fail_msg: "cleanup task {{ __cleanup_task | default({}) }}; compact task {{ __compact_task | default({}) }}"
+            success_msg: >-
+              "{{ __cleanup_task.name }}" ({{ __cleanup_task.type }}) runs on cron "{{ __cleanup_task.cronExpression }}", next {{ __cleanup_task.nextRun }};
+              "{{ __compact_task.name }}" next runs {{ __compact_task.nextRun }}
+
+        - name: Check 12c | The blob store before the chain
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/service/rest/v1/blobstores"
+            <<: *nx
+          delegate_to: localhost
+          register: __bs_pre
+          no_log: true
+          failed_when: false
+
+        - name: "Check 12c | The blob store before the chain | answered"
+          ansible.builtin.assert:
+            that: __bs_pre.status | default(0) in [200]
+            fail_msg: "Check 12c | The blob store before the chain: HTTP {{ __bs_pre.status | default('none') }} {{ __bs_pre.msg | default('') }}"
+            quiet: true
+
+        - name: Check 12c | Run the raw blob cleanup, then wait for it to finish
+          block:
+            - name: Check 12c | The cleanup's last run now
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/service/rest/v1/tasks/{{ __cleanup_task.id }}"
+                <<: *nx
+              delegate_to: localhost
+              register: __tc0
+              no_log: true
+              failed_when: false
+
+            - name: "Check 12c | The cleanup's last run now | answered"
+              ansible.builtin.assert:
+                that: __tc0.status | default(0) in [200]
+                fail_msg: "Check 12c | The cleanup's last run now: HTTP {{ __tc0.status | default('none') }} {{ __tc0.msg | default('') }}"
+                quiet: true
+
+            - name: Check 12c | Run the cleanup
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/service/rest/v1/tasks/{{ __cleanup_task.id }}/run"
+                method: POST
+                status_code: [204]
+                <<: *nx
+              delegate_to: localhost
+              changed_when: true
+              no_log: true
+              register: __tcrun
+              failed_when: false
+
+            - name: "Check 12c | Run the cleanup | answered"
+              ansible.builtin.assert:
+                that: __tcrun.status | default(0) in [204]
+                fail_msg: "Check 12c | Run the cleanup: HTTP {{ __tcrun.status | default('none') }} {{ __tcrun.msg | default('') }}"
+                quiet: true
+
+            - name: "Check 12c | Wait until the cleanup has run"
+              block:
+                - name: "Check 12c | Wait until the cleanup has run: poll"
+                  ansible.builtin.uri:
+                    url: "{{ __nexus }}/service/rest/v1/tasks/{{ __cleanup_task.id }}"
+                    <<: *nx
+                  delegate_to: localhost
+                  register: __tc1
+                  until: __tc1.status | default(200) != 200 or (__tc1.json.currentState == 'WAITING' and (__tc1.json.lastRun | default('')) != (__tc0.json.lastRun | default('')))
+                  retries: 120
+                  delay: 5
+                  no_log: true
+              rescue:
+                - name: "Check 12c | Wait until the cleanup has run: gave up"
+                  ansible.builtin.fail:
+                    msg: "Check 12c | Wait until the cleanup has run: the cleanup did not finish (HTTP {{ __tc1.status | default('none') }} {{ __tc1.msg | default('') }})"
+
+        - name: Check 12c | Then run the compact task, and wait for it to finish
+          block:
+            - name: Check 12c | Its last run now
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/service/rest/v1/tasks/{{ __compact_task.id }}"
+                <<: *nx
+              delegate_to: localhost
+              register: __t0
+              no_log: true
+              failed_when: false
+
+            - name: "Check 12c | Its last run now | answered"
+              ansible.builtin.assert:
+                that: __t0.status | default(0) in [200]
+                fail_msg: "Check 12c | Its last run now: HTTP {{ __t0.status | default('none') }} {{ __t0.msg | default('') }}"
+                quiet: true
+
+            - name: Check 12c | Run it
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/service/rest/v1/tasks/{{ __compact_task.id }}/run"
+                method: POST
+                status_code: [204]
+                <<: *nx
+              delegate_to: localhost
+              changed_when: true
+              no_log: true
+              register: __trun
+              failed_when: false
+
+            - name: "Check 12c | Run it | answered"
+              ansible.builtin.assert:
+                that: __trun.status | default(0) in [204]
+                fail_msg: "Check 12c | Run it: HTTP {{ __trun.status | default('none') }} {{ __trun.msg | default('') }}"
+                quiet: true
+
+            - name: "Check 12c | Wait until it has run"
+              block:
+                - name: "Check 12c | Wait until it has run: poll"
+                  ansible.builtin.uri:
+                    url: "{{ __nexus }}/service/rest/v1/tasks/{{ __compact_task.id }}"
+                    <<: *nx
+                  delegate_to: localhost
+                  register: __t1
+                  until: __t1.status | default(200) != 200 or (__t1.json.currentState == 'WAITING' and (__t1.json.lastRun | default('')) != (__t0.json.lastRun | default('')))
+                  retries: 120
+                  delay: 5
+                  no_log: true
+              rescue:
+                - name: "Check 12c | Wait until it has run: gave up"
+                  ansible.builtin.fail:
+                    msg: "Check 12c | Wait until it has run: the compact task did not finish (HTTP {{ __t1.status | default('none') }} {{ __t1.msg | default('') }})"
+
+        - name: Check 12c | The blob store after the chain
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/service/rest/v1/blobstores"
+            <<: *nx
+          delegate_to: localhost
+          register: __bs0
+          no_log: true
+          failed_when: false
+
+        - name: "Check 12c | The blob store after the chain | answered"
+          ansible.builtin.assert:
+            that: __bs0.status | default(0) in [200]
+            fail_msg: "Check 12c | The blob store after the chain: HTTP {{ __bs0.status | default('none') }} {{ __bs0.msg | default('') }}"
+            quiet: true
+
+        - name: "Check 12c | What the chain freed (printed: the 30-minute cleanup and the 02:30 UTC compaction may have freed it already)"
+          vars:
+            __pre: "{{ (__bs_pre.json | selectattr('name', 'equalto', 'default') | first).totalSizeInBytes }}"
+            __now: "{{ (__bs0.json | selectattr('name', 'equalto', 'default') | first).totalSizeInBytes }}"
+          ansible.builtin.debug:
+            msg: "default blob store: {{ __pre }} bytes before the cleanup and compaction, {{ __now }} after; freed {{ (__pre | int - __now | int) }} bytes ({{ ((__pre | int - __now | int) / 1048576) | round(1) }} MiB)"
+
+        # A group repository lists its members' assets, so it is left out.
+        - name: Check 12c | The repositories' settings
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/service/rest/v1/repositorySettings"
+            <<: *nx
+          delegate_to: localhost
+          register: __repo_settings
+          no_log: true
+          failed_when: false
+
+        - name: "Check 12c | The repositories' settings | answered"
+          ansible.builtin.assert:
+            that: __repo_settings.status | default(0) in [200]
+            fail_msg: "Check 12c | The repositories' settings: HTTP {{ __repo_settings.status | default('none') }} {{ __repo_settings.msg | default('') }}"
+            quiet: true
+
+        - name: Check 12c | The ones in the default blob store
+          ansible.builtin.set_fact:
+            __default_repos: "{{ __repo_settings.json | rejectattr('type', 'equalto', 'group') | selectattr('storage', 'defined') | selectattr('storage.blobStoreName', 'equalto', 'default') | map(attribute='name') | sort | list }}"
+
+        - name: Check 12c | Bytes of every asset in them (sum of fileSize)
+          ansible.builtin.command:
+            argv: "{{ ['python3', '-I', __helper, 'bytes', __nexus, __ca] + __default_repos }}"
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          register: __asset_bytes
+          changed_when: false
+          no_log: true
+
+        # 256 MiB covers blobs deleted in this run (under an hour old, so not yet
+        # marked). A multi-GiB intake delete never reclaimed would not fit.
+        - name: Check 12c | No large deleted space is left
+          vars:
+            __store_bytes: "{{ (__bs0.json | selectattr('name', 'equalto', 'default') | first).totalSizeInBytes | int }}"
+            __live_bytes: "{{ (__asset_bytes.stdout_lines | last).split(' ') | last | int }}"
+          ansible.builtin.assert:
+            that:
+              - __default_repos | length > 0
+              - (__asset_bytes.stdout_lines | last).startswith('total ')
+              - __store_bytes | int <= __live_bytes | int + 268435456
+            fail_msg: "default blob store {{ __store_bytes }} bytes; its assets {{ __live_bytes }} bytes (+ 256 MiB allowed). Per repository (name, assets, bytes): {{ __asset_bytes.stdout_lines | join('; ') }}"
+            success_msg: "default blob store {{ __store_bytes }} bytes; its assets {{ __live_bytes }} bytes in {{ __default_repos | join(', ') }}: within 256 MiB"
+
+        # ================= Check 13: nothing reaches the DMZ
+        - name: Check 13 | From acquire01, intake-log and the other Nexus paths on every port
+          become: true
+          vars:
+            __h: "{{ __store.ansible_host }}"
+            __script: >-
+              printf 'user = "dmz-intake:%s"\n' "$INTAKE_TOKEN" > /tmp/curl.conf;
+              printf x > /tmp/x;
+              for u in
+              https://{{ __h }}/repository/intake-log/{{ __d.good }}.json
+              https://{{ __h }}:8443/repository/intake-log/{{ __d.good }}.json
+              https://{{ __h }}/service/rest/v1/status
+              https://{{ __h }}:5002/v2/
+              https://{{ __h }}:5003/v2/; do
+              echo "$(curl -sS --cacert /ca/lab-ca.crt --config /tmp/curl.conf -o /dev/null -w '%{http_code}' --max-time 10 $u) GET $u";
+              done;
+              for u in
+              https://{{ __h }}/repository/intake-log/{{ __d.good }}.json
+              https://{{ __h }}/service/rest/v1/status
+              https://{{ __h }}:5002/v2/
+              https://{{ __h }}:5003/v2/; do
+              echo "$(curl -sS --cacert /ca/lab-ca.crt -o /dev/null -w '%{http_code}' --max-time 10 $u) GET-nologin $u";
+              done;
+              echo "$(curl -sS --cacert /ca/lab-ca.crt --config /tmp/curl.conf -o /dev/null -w '%{http_code}' --max-time 10 -T /tmp/x https://{{ __h }}:8443/repository/intake-log/s2-probe-{{ __ts }}.json) PUT intake-log";
+              echo "$(curl -sS --cacert /ca/lab-ca.crt --config /tmp/curl.conf -o /dev/null -w '%{http_code}' --max-time 10 -X DELETE https://{{ __h }}:8443/repository/intake-raw/{{ __d.good }}/SHA256SUMS) DELETE intake-raw"
+          ansible.builtin.command:
+            argv: "{{ __podman_run + __job_mounts + ['sh', '-c', __script] }}"
+            chdir: /
+          register: __c13
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        # With the enclave zones on (P1-F0-S4) acquire01 reaches vet-store01 on 8443 only (Caddy
+        # answers 403 there). On every other port the firewall refuses it before Nexus or Caddy
+        # sees the request, so curl gets no HTTP answer (000). With the zones off, all are 403.
+        - name: Check 13 | 403 on the one open port, and the firewall's answer on the rest
+          vars:
+            __open: "{{ __c13.stdout_lines | select('search', ':8443/') | map('split', ' ') | map('first') | list }}"
+            __rest: "{{ __c13.stdout_lines | reject('search', ':8443/') | map('split', ' ') | map('first') | list }}"
+          ansible.builtin.assert:
+            that:
+              - __c13.stdout_lines | length == 11
+              - __open | length == 3
+              - __open | unique | list == ['403']
+              - __rest | length == 8
+              - __rest | unique | list == [__refused_code]
+            fail_msg: "expected 403 on the 3 requests to 8443 and {{ __refused_code }} on the other 8, got {{ __c13.stdout_lines | to_json }} {{ __c13.stderr | default('') }}"
+            success_msg: "{{ __c13.stdout_lines | length }} requests from a job container on {{ inventory_hostname }}: 3 to 8443 (a GET, a PUT, a DELETE) got 403; the other 8 (intake-log, the REST API and docker ports) got {{ __refused_code }}{{ ' (the zones refuse them)' if __refused_code == '000' else '' }}"
+
+        - name: Checks passed
+          ansible.builtin.debug:
+            msg:
+              - "checks 1 to 13 (with 12a, 12b, 12c) passed on the live lab"
+              - "synthetic drops: {{ __d | dict2items | map(attribute='value') | join(', ') }}"
+              - "check 14 (screenshots) is by hand"
+
+      always:
+        # The schedule goes back to what it was, with no variables
+        - name: Restore the schedule's active flag
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+            method: PUT
+            body: "{{ {'active': __was_active | bool} }}"
+            status_code: [200]
+          delegate_to: localhost
+          changed_when: __was_active | bool
+          register: __sch_restore
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Restore the schedule's active flag | answered"
+          ansible.builtin.assert:
+            that: __sch_restore.status | default(0) in [200]
+            fail_msg: "Restore the schedule's active flag: HTTP {{ __sch_restore.status | default('none') }} {{ __sch_restore.msg | default('') }}"
+            quiet: true
+
+        - name: The schedule's variables now
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+          delegate_to: localhost
+          register: __sch_end
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "The schedule's variables now | answered"
+          ansible.builtin.assert:
+            that: __sch_end.status | default(0) in [200]
+            fail_msg: "The schedule's variables now: HTTP {{ __sch_end.status | default('none') }} {{ __sch_end.msg | default('') }}"
+            quiet: true
+
+        - name: Clear the schedule's variables
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}/variables/{{ item.key }}"
+            method: DELETE
+            status_code: [200, 202, 204]
+          loop: "{{ __sch_end.json.variables | default([]) }}"
+          loop_control:
+            label: "{{ item.key }}"
+          delegate_to: localhost
+          changed_when: true
+          register: __sch_clear
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Clear the schedule's variables | answered"
+          ansible.builtin.assert:
+            that: __sch_clear.results | selectattr('status', 'in', [200, 202, 204]) | list | length == __sch_clear.results | length
+            fail_msg: >-
+              Clear the schedule's variables: HTTP not in [200, 202, 204] for
+              {{ __sch_clear.results | rejectattr('status', 'in', [200, 202, 204]) | map(attribute='item.key') | list }}
+              (statuses {{ __sch_clear.results | rejectattr('status', 'in', [200, 202, 204]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        # In case the play stopped while Nexus was down
+        - name: caddy-nexus is running
+          become: true
+          delegate_to: vet-store01
+          ansible.builtin.systemd_service:
+            name: caddy-nexus
+            state: started
+
+        - name: Remove the env file, the CA copy and the staged drops on acquire01
+          become: true
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop: ["{{ __env_file }}", "{{ __ca_file }}", "{{ __stage }}"]
+
+        - name: Remove the local temp files
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop: ["{{ (__tmp | default({})).path | default('/nonexistent-s2-drops') }}", "{{ (__tmp | default({})).path | default('/nonexistent-s2-drops') }}.tgz"]
+          delegate_to: localhost
+
+        # This run's synthetic drops that never got a record (a failed run leaves them in
+        # intake-raw): delete them and their log summaries, as admin. Only names in __d.
+        - name: Cleanup | Which synthetic drops have a record
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ item }}.json/raw?ref=drops"
+            status_code: [200, 404]
+          loop: "{{ __d.values() | list }}"
+          delegate_to: localhost
+          register: __cl_recs
+          ignore_errors: true
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Cleanup | Which synthetic drops have a record | answered"
+          ansible.builtin.assert:
+            that: __cl_recs.results | selectattr('status', 'in', [200, 404]) | list | length == __cl_recs.results | length
+            fail_msg: >-
+              Cleanup | Which synthetic drops have a record: HTTP not in [200, 404] for
+              {{ __cl_recs.results | rejectattr('status', 'in', [200, 404]) | map(attribute='item') | list }}
+              (statuses {{ __cl_recs.results | rejectattr('status', 'in', [200, 404]) | map(attribute='status', default='none') | list }})
+            quiet: true
+          ignore_errors: true
+
+        - name: Cleanup | What is in intake-raw
+          ansible.builtin.command:
+            argv: ["python3", "-I", "{{ __helper }}", snapshot, "{{ __nexus }}", "{{ __ca }}", intake-raw]
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          register: __cl_snap
+          changed_when: false
+          ignore_errors: true
+          no_log: true
+
+        - name: Cleanup | Paths of this run's drops that have no record
+          vars:
+            __cl_names: "{{ __cl_recs.results | default([]) | selectattr('status', 'defined') | selectattr('status', 'equalto', 404) | map(attribute='item') | list }}"
+          ansible.builtin.set_fact:
+            __cl_names_now: "{{ __cl_names }}"
+            __cl_paths: "{{ ((__cl_snap.stdout_lines | default([])) | map('split', ' ') | map(attribute='1') | select('match', '^(' ~ (__cl_names | join('|')) ~ ')/') | list) if __cl_names else [] }}"
+          ignore_errors: true
+
+        - name: Cleanup | Delete those files and the drops' log summaries
+          ansible.builtin.uri:
+            url: "{{ item }}"
+            method: DELETE
+            status_code: [204, 404]
+            <<: *nx
+          loop: "{{ (__cl_paths | default([]) | map('regex_replace', '^', __nexus ~ '/repository/intake-raw/') | list) + (__cl_names_now | default([]) | map('regex_replace', '^', __nexus ~ '/repository/intake-log/') | map('regex_replace', '$', '.json') | list) }}"
+          loop_control:
+            label: "{{ item | regex_replace('^https://[^/]+/repository/', '') }}"
+          delegate_to: localhost
+          ignore_errors: true
+          no_log: true
+          register: __cl_del
+          failed_when: false
+
+        - name: "Cleanup | Delete those files and the drops' log summaries | answered"
+          ansible.builtin.assert:
+            that: __cl_del.results | selectattr('status', 'in', [204, 404]) | list | length == __cl_del.results | length
+            fail_msg: >-
+              Cleanup | Delete those files and the drops' log summaries: HTTP not in [204, 404] for
+              {{ __cl_del.results | rejectattr('status', 'in', [204, 404]) | map(attribute='item') | list }}
+              (statuses {{ __cl_del.results | rejectattr('status', 'in', [204, 404]) | map(attribute='status', default='none') | list }})
+            quiet: true
+          ignore_errors: true
+
+        - name: Cleanup | What was removed
+          ansible.builtin.debug:
+            msg: "no record, so removed from intake-raw: {{ __cl_paths | default([]) | length }} files of {{ __cl_names_now | default([]) | join(', ') or 'no drops' }}, and their log summaries"
+
+        # The probe PUTs, if a check stopped before its own cleanup
+        - name: Remove the probe test files as admin
+          ansible.builtin.uri:
+            url: "{{ item }}"
+            method: DELETE
+            status_code: [204, 404]
+            <<: *nx
+          loop:
+            - "{{ __nexus }}/repository/intake-log/s2-probe-{{ __ts }}.json"
+          delegate_to: localhost
+          no_log: true
+          register: __probe_del
+          failed_when: false
+
+        - name: "Remove the probe test files as admin | answered"
+          ansible.builtin.assert:
+            that: __probe_del.results | selectattr('status', 'in', [204, 404]) | list | length == __probe_del.results | length
+            fail_msg: >-
+              Remove the probe test files as admin: HTTP not in [204, 404] for
+              {{ __probe_del.results | rejectattr('status', 'in', [204, 404]) | map(attribute='item') | list }}
+              (statuses {{ __probe_del.results | rejectattr('status', 'in', [204, 404]) | map(attribute='status', default='none') | list }})
+            quiet: true

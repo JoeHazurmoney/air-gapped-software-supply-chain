@@ -1,0 +1,209 @@
+---
+# Proves the import station on tgta-import01 (P1-F7-S2, #159), after import_station.yml. Every check
+# prints PASS or FAIL with a reason. The play fails once at the end, listing every failure.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/import_station_checks.yml
+#   --tags setup     the images, the lab CA, the podman secret, the wrapper and the folders are in place
+#   --tags negative  a test media with one changed byte is refused (HASH_MISMATCH) and the store, and
+#                    the alias file, are exactly as they were
+#   --tags rollback  a test media with an open repo and no bootc image loads, then fails the closure check
+#                    (NOT_CLOSED, "no bootc baseline"), and is rolled back: no raw file and no staging tag
+#                    is left. It proves the rollback, not the open repo (issue #171 adds a baseline).
+#   --tags record    the newest `sc-import` line in the journal parses and has every field
+# With no --tags, everything runs. `negative` and `rollback` write to the store and delete what they
+# wrote, and each makes its own test media under /var/tmp. They never leave a good import behind.
+# Never run them between 01:40 and 02:20 UTC (the quiet window).
+- name: "Import station checks: tgta-import01"
+  hosts: target_stores
+  become: true
+  gather_facts: false
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __all_tags: "{{ 'all' in ansible_run_tags }}"
+    __do_negative: "{{ __all_tags or 'negative' in ansible_run_tags }}"
+    __do_rollback: "{{ __all_tags or 'rollback' in ansible_run_tags }}"
+    __fixtures_src: "{{ playbook_dir }}/../import-station/tests/fixtures"
+    __fixtures_dir: /var/tmp/sc-import-fixtures
+    __media_dir: /var/tmp/sc-import-test
+    # The test bundle's name and the one raw file of it that the negative test changes
+    __bundle: target-a-2000.01-1
+    __record_fields: [event, bundle, manifest_sha256, result, code, path, message, counts, closure, alias_changed, started, finished, host]
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      timeout: 60
+  tasks:
+    - name: Start with no results
+      ansible.builtin.set_fact:
+        __results: []
+        __store:
+          nexus_url: "{{ nexus_url }}"
+          nexus_admin_password: "{{ lookup('ansible.builtin.file', nexus_admin_password_file) | trim }}"
+      no_log: true
+      tags: [always]
+
+    # ===== setup =====
+    - name: Setup
+      tags: [setup]
+      block:
+        - name: Are the two images on the host
+          ansible.builtin.command:
+            argv: [podman, image, exists, "{{ item }}"]
+          loop: "{{ [import_tools_image, import_base_image] | unique }}"
+          register: __img
+          changed_when: false
+          failed_when: false
+
+        - name: The state and scratch folders
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop: ["{{ import_state_dir }}", "{{ import_scratch_dir }}"]
+          register: __dirs
+
+        - name: The lab CA on the host and on the PXE VM
+          ansible.builtin.stat:
+            path: "{{ import_ca_dir }}/lab-ca.crt"
+          register: __ca_host
+
+        - name: The lab CA, the original
+          ansible.builtin.stat:
+            path: "{{ __ca }}"
+          delegate_to: localhost
+          become: false
+          register: __ca_orig
+
+        - name: Is the podman secret there
+          ansible.builtin.command:
+            argv: [podman, secret, exists, "{{ import_password_secret }}"]
+          register: __sec
+          changed_when: false
+          failed_when: false
+
+        - name: The wrapper
+          ansible.builtin.stat:
+            path: "{{ import_wrapper_path }}"
+          register: __wrap
+
+        - name: Does the wrapper parse
+          ansible.builtin.command:
+            argv: [bash, -n, "{{ import_wrapper_path }}"]
+          register: __wrap_syntax
+          changed_when: false
+          failed_when: false
+
+        - name: The media's mount unit, which the wrapper starts
+          ansible.builtin.command:
+            argv: [systemctl, cat, "{{ transfer_media_unit }}"]
+          register: __unit
+          changed_when: false
+          failed_when: false
+
+        - name: Check | The station is in place
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'both images are on the host, by digest', 'ok': __img.results | map(attribute='rc') | select('ne', 0) | list | length == 0, 'info': 'checked ' ~ (__img.results | map(attribute='item') | join(', '))},
+                {'name': 'the state and scratch folders are root-only (0700)', 'ok': __dirs.results | selectattr('stat.exists') | selectattr('stat.mode', 'eq', '0700') | selectattr('stat.pw_name', 'eq', 'root') | list | length == 2, 'info': 'modes ' ~ (__dirs.results | map(attribute='stat.mode', default='missing') | join(', '))},
+                {'name': 'the lab CA is on the host (0644) and is the PXE VM copy', 'ok': __ca_host.stat.exists and __ca_host.stat.mode == '0644' and __ca_host.stat.checksum == (__ca_orig.stat.checksum | default('none')), 'info': 'host ' ~ (__ca_host.stat.checksum | default('missing')) ~ ', original ' ~ (__ca_orig.stat.checksum | default('missing'))},
+                {'name': 'the podman secret ' ~ import_password_secret ~ ' exists', 'ok': __sec.rc == 0, 'info': 'rc ' ~ (__sec.rc | string)},
+                {'name': 'the wrapper is root:root 0755 and parses', 'ok': __wrap.stat.exists and __wrap.stat.mode == '0755' and __wrap.stat.pw_name == 'root' and __wrap_syntax.rc == 0, 'info': (__wrap.stat.mode | default('missing')) ~ ', bash -n rc ' ~ (__wrap_syntax.rc | string)},
+                {'name': 'the media mount unit ' ~ transfer_media_unit ~ ' is known to systemd', 'ok': __unit.rc == 0, 'info': 'rc ' ~ (__unit.rc | string)}
+              ] }}
+
+    # ===== negative =====
+    # One byte of the test bundle's raw file is changed after the sums are written, as a bad copy would.
+    - name: Negative, a changed byte is refused and nothing is written
+      tags: [negative]
+      when: __do_negative | bool
+      block:
+        - name: Import a test media with one changed byte
+          vars:
+            __run_key: negative
+            __run_alter: raw/test-raw/x.txt
+            __run_open_repo: false
+          ansible.builtin.include_tasks: tasks/import_station_run.yml
+
+        - name: Check | The changed byte was refused and nothing changed
+          vars:
+            __snap_same: "{{ __snaps['negative-before'] == __snaps['negative-after'] }}"
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'a changed byte is refused with HASH_MISMATCH', 'ok': __run_record.result | default('') == 'refused' and __run_record.code | default('') == 'HASH_MISMATCH', 'info': 'result ' ~ (__run_record.result | default('none') | string) ~ ', code ' ~ (__run_record.code | default('none') | string) ~ ', path ' ~ (__run_record.path | default('') | string)},
+                {'name': 'the wrapper exited with an error', 'ok': __run_rc | int != 0, 'info': 'rc ' ~ (__run_rc | string)},
+                {'name': 'the store is exactly as it was (' ~ (__snaps['negative-before'] | length | string) ~ ' assets before, ' ~ (__snaps['negative-after'] | length | string) ~ ' after)', 'ok': __snap_same | bool, 'info': 'added ' ~ (__snaps['negative-after'] | difference(__snaps['negative-before']) | join('; ')) ~ ' removed ' ~ (__snaps['negative-before'] | difference(__snaps['negative-after']) | join('; '))},
+                {'name': 'the alias file is exactly as it was', 'ok': __run_alias_before == __run_alias_after, 'info': __run_alias_before ~ ' then ' ~ __run_alias_after}
+              ] }}
+
+    # ===== rollback =====
+    # The test bundle has no bootc image, so the closure check fails after the load with "no bootc
+    # baseline". (The repo also has a package whose dependency is missing, but closure never gets that far.
+    # Issue #171 adds a small bootc baseline, so the open repo fails it again.) The rollback must take
+    # back everything the load wrote.
+    - name: Rollback, a bundle that fails closure is rolled back
+      tags: [rollback]
+      when: __do_rollback | bool
+      block:
+        - name: Import a test media that fails closure (open repo, no bootc baseline)
+          vars:
+            __run_key: rollback
+            __run_alter: ""
+            __run_open_repo: true
+          ansible.builtin.include_tasks: tasks/import_station_run.yml
+
+        - name: Check | Fails closure, rolled back, nothing left
+          vars:
+            __after: "{{ __snaps['rollback-after'] }}"
+            __left_raw: "{{ __after | select('search', '^raw-hosted /repos/' ~ __bundle ~ '/') | list }}"
+            __left_tags: "{{ __after | select('search', '^docker-hosted .*/import-' ~ __bundle ~ '-') | list }}"
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'the bundle fails closure with NOT_CLOSED (no bootc baseline)', 'ok': __run_record.result | default('') == 'failed' and __run_record.code | default('') == 'NOT_CLOSED', 'info': 'result ' ~ (__run_record.result | default('none') | string) ~ ', code ' ~ (__run_record.code | default('none') | string) ~ ', message ' ~ (__run_record.message | default('') | string)},
+                {'name': 'the rollback finished (no ROLLBACK_INCOMPLETE)', 'ok': (__run_record.code | default('') != 'ROLLBACK_INCOMPLETE') and ('ROLLBACK_INCOMPLETE' not in (__run_out | join(' '))), 'info': 'cause ' ~ (__run_record.cause | default('none') | string)},
+                {'name': 'no raw asset under /repos/' ~ __bundle ~ '/ is left', 'ok': __left_raw | length == 0, 'info': __left_raw | join('; ')},
+                {'name': 'no docker tag import-' ~ __bundle ~ '-* is left', 'ok': __left_tags | length == 0, 'info': __left_tags | join('; ')},
+                {'name': 'the store is exactly as it was', 'ok': __snaps['rollback-before'] == __after, 'info': 'added ' ~ (__after | difference(__snaps['rollback-before']) | join('; ')) ~ ' removed ' ~ (__snaps['rollback-before'] | difference(__after) | join('; '))},
+                {'name': 'the alias file is exactly as it was', 'ok': __run_alias_before == __run_alias_after, 'info': __run_alias_before ~ ' then ' ~ __run_alias_after}
+              ] }}
+
+    # ===== record =====
+    - name: Record, the newest result line in the journal
+      tags: [record]
+      block:
+        - name: Read the newest sc-import line
+          ansible.builtin.command:
+            argv: [journalctl, --identifier, "{{ import_log_tag }}", --lines, "1", --output, cat, --no-pager]
+          register: __journal
+          changed_when: false
+          failed_when: false
+
+        - name: Check | The line parses and has every field
+          vars:
+            __line: "{{ __journal.stdout | default('') | trim }}"
+            __ok_json: "{{ __line is match('^[{]') }}"
+            __doc: "{{ __line | from_json if __ok_json | bool else {} }}"
+            __missing: "{{ __record_fields | difference(__doc.keys() | list) }}"
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'the newest ' ~ import_log_tag ~ ' line is a JSON record', 'ok': __ok_json | bool, 'info': __line[:120]},
+                {'name': 'the record has every field', 'ok': __ok_json | bool and __missing | length == 0, 'info': 'missing: ' ~ (__missing | join(', '))}
+              ] }}
+
+    - name: Show the results
+      ansible.builtin.debug:
+        msg: |-
+          {% for r in __results %}
+          {{ 'PASS' if r.ok else 'FAIL' }} {{ r.name }}{{ ' (' ~ r.info ~ ')' if r.info else '' }}
+          {% endfor %}
+      tags: [always]
+
+    - name: The verdict
+      vars:
+        __failed: "{{ __results | rejectattr('ok') | map(attribute='name') | list }}"
+      ansible.builtin.assert:
+        that: __failed | length == 0 and __results | length > 0
+        fail_msg: "{{ __failed | length }} check(s) failed: {{ __failed | join('; ') }}"
+        success_msg: "all {{ __results | length }} checks passed"
+      tags: [always]

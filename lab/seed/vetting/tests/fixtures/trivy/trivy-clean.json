@@ -1,0 +1,1 @@
+{"SchemaVersion": 2, "CreatedAt": "2026-11-28T15:00:00.000000000Z", "ArtifactName": "/work/oci/clean", "ArtifactType": "container_image", "Metadata": {"ImageConfig": {"architecture": "amd64", "os": "linux"}}}

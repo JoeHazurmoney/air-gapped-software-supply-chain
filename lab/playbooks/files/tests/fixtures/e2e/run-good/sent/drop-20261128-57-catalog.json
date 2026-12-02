@@ -1,0 +1,14 @@
+{
+  "catalog_commit": "9b2f6c1d4e8a7035b1c2d3e4f5a60718293a4b5c",
+  "drop": "drop-20261128-57-catalog",
+  "eco": "catalog",
+  "pins": [
+    {
+      "id": "dmz-catalog",
+      "key": "catalog:ffffffffffffffffffffffffffffffffffffffff"
+    }
+  ],
+  "pipeline_iid": 57,
+  "resend": false,
+  "sealed_at": "2026-11-28T10:20:00Z"
+}

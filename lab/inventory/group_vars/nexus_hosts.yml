@@ -1,0 +1,39 @@
+---
+# What every Nexus store shares: vet-store01 (nexus_servers, P1-F3-S1) and
+# tgta-import01 (target_stores, P1-F7-S1). Both run lab/playbooks/nexus.yml.
+# What differs sits in nexus_servers.yml and target_stores.yml. A child group's
+# value wins, so a name set in both places gets the child's.
+#
+# Nexus publishes no host port: it sits on the private podman network
+# `nexus`, and caddy-nexus (TLS) reaches it by name. The lab has no DNS, so it
+# is addressed by IP; the certificate names the host.
+nexus_url: https://{{ ansible_host }}          # caddy-nexus, 443
+nexus_api: "{{ nexus_url }}/service/rest/v1"
+
+nexus_image: "{{ bootstrap_ref_base }}/{{ bootstrap_images.nexus.repo }}@{{ bootstrap_images.nexus.digest }}"
+caddy_image: "{{ bootstrap_ref_base }}/{{ bootstrap_images.caddy.repo }}@{{ bootstrap_images.caddy.digest }}"
+
+# On the data disk (isolated.yml mounts it at /var/lib/blobstore)
+nexus_data_dir: /var/lib/blobstore/nexus-data
+nexus_network: nexus
+
+# Each store has its own admin password and secrets key file (the group sets
+# the file names), so a leak of one store's admin doesn't open the other.
+# Both are generated on first use beside the other lab secrets on the
+# provisioning VM.
+nexus_admin_password: "{{ lookup('ansible.builtin.password', nexus_admin_password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+
+# The key Nexus encrypts its stored secrets with, in place of its built-in
+# default (#52). Back it up with the other lab secrets: without it, no secret
+# Nexus stored can be read again.
+# To change it, add the new key with a new id beside the old one, make it
+# active, re-encrypt, and only then drop the old one.
+nexus_secrets_key_id: lab-key-1
+# The password lookup creates the file when it is missing, even under --check,
+# so a check run would write a real secret. Under --check this reads the file
+# if it exists and otherwise uses a placeholder.
+nexus_secrets_key: "{{ (lookup('ansible.builtin.file', nexus_secrets_key_file, errors='ignore') | default('', true) | trim or 'check-mode-placeholder') if ansible_check_mode else lookup('ansible.builtin.password', nexus_secrets_key_file, length=48, chars=['ascii_letters', 'digits']) }}"
+# Outside the data directory, so a copy of the data alone can't be decrypted.
+# The container sees it read-only at nexus_secrets_mount.
+nexus_secrets_dir: /var/lib/nexus-secrets
+nexus_secrets_mount: /nexus-secrets

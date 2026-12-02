@@ -1,0 +1,124 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# ocp-load: load an imported bundle's OpenShift archive into this host's registry (P1-F8-S5, #176).
+#   ocp-load <bundle>                 the bundle was already imported with import-bundle
+#   ocp-load <bundle> --source <dir>  read the bundle's archive from <dir>, a folder. For tests.
+# All the checking and loading is in the import container. This script takes the import lock, starts
+# the container and puts its last line in the journal. It reads no JSON and mounts no media.
+# It is the only owner of the lock: ocp_load.py takes none, and a second flock inside the container
+# would wait on its own parent. Every name comes from a variable, so an inventory rename changes this file only.
+set -euo pipefail
+
+TOOLS_IMAGE="{{ import_tools_image }}"
+STORE_URL="{{ import_store_url }}"
+REGISTRY="{{ import_registry }}"
+STATE_DIR="{{ import_state_dir }}"
+SCRATCH_DIR="{{ import_scratch_dir }}"
+CA_DIR="{{ import_ca_dir }}"
+LOG_TAG="{{ ocp_load_log_tag }}"
+PASSWORD_SECRET="{{ import_password_secret }}"
+# The container's memory cap, in MB. oc-mirror's page cache needs more than its own heap.
+MEMORY_MB="{{ ocp_load_memory_mb }}"
+# The only bundle name ocp_load.py accepts.
+NAME_RE='^target-a-[0-9]{4}\.[0-9]{2}-[0-9]+$'
+
+usage() {
+  echo "usage: ocp-load <bundle> [--source <dir>]" >&2
+}
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "ocp-load: run it as root." >&2
+  exit 2
+fi
+
+bundle=""
+source_dir=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --source)
+      if [ $# -lt 2 ] || [ -z "$2" ]; then usage; exit 2; fi
+      source_dir="$2"
+      shift 2 ;;
+    -h|--help)
+      usage
+      exit 0 ;;
+    -*)
+      usage
+      exit 2 ;;
+    *)
+      # Only one bundle. A second name is a typo, not a second job.
+      if [ -n "$bundle" ]; then usage; exit 2; fi
+      bundle="$1"
+      shift ;;
+  esac
+done
+
+if [ -z "$bundle" ]; then usage; exit 2; fi
+if ! [[ "$bundle" =~ $NAME_RE ]]; then
+  echo "ocp-load: $bundle is not a bundle name such as target-a-2026.11-4." >&2
+  usage
+  exit 2
+fi
+
+source_args=()
+cmd_tail=()
+if [ -n "$source_dir" ]; then
+  if [ ! -d "$source_dir" ]; then
+    echo "ocp-load: $source_dir is not a folder." >&2
+    exit 2
+  fi
+  # A shared label (z): the folder may be read by the import's own containers too.
+  source_args=(-v "$(realpath "$source_dir"):/source:ro,z")
+  cmd_tail=(--source /source)
+fi
+
+# One run at a time, shared with import-bundle: both write the same state folder and registry.
+# The lock is held over the container run, and released when this script ends.
+exec 9> "$STATE_DIR/.import.lock"
+if ! flock -n 9; then
+  # The name passed the check above, so it is safe inside the JSON.
+  busy="{\"event\": \"ocp-load\", \"bundle\": \"$bundle\", \"result\": \"refused\", \"code\": \"OCP_BUSY\", \"message\": \"another import or load is running\", \"host\": \"$(uname -n)\"}"
+  printf '%s\n' "$busy"
+  logger -t "$LOG_TAG" -- "$busy"
+  exit 1
+fi
+
+# Leftovers of a killed run must not stand in for this run's exit code or result line.
+rm -f "$STATE_DIR"/.ocp-last-line "$STATE_DIR"/.ocp-rc.*
+rc_file="$(mktemp "$STATE_DIR/.ocp-rc.XXXXXX")"
+trap 'rm -f "$rc_file"' EXIT
+
+# The output is read line by line: the last line is the result record. The password is a podman secret,
+# so it is in no argument, no environment variable and no log.
+{
+  rc=0
+  podman run --rm --pull never --network host --memory "${MEMORY_MB}m" \
+    -v "$STATE_DIR:/state:Z" \
+    -v "$SCRATCH_DIR:/scratch:Z" \
+    -v "$CA_DIR:/ca:ro,Z" \
+    "${source_args[@]}" \
+    --secret "$PASSWORD_SECRET" \
+    --env "SC_STORE_URL=$STORE_URL" \
+    --env "SC_REGISTRY=$REGISTRY" \
+    --env "SC_HOST=$(uname -n)" \
+    "$TOOLS_IMAGE" \
+    python3 /opt/import/bin/ocp_load.py "$bundle" "${cmd_tail[@]}" || rc=$?
+  echo "$rc" > "$rc_file"
+} | while IFS= read -r line; do
+  printf '%s\n' "$line"
+  printf '%s\n' "$line" > "$STATE_DIR/.ocp-last-line"
+done
+load_rc="$(cat "$rc_file")"
+last=""
+if [ -f "$STATE_DIR/.ocp-last-line" ]; then
+  last="$(cat "$STATE_DIR/.ocp-last-line")"
+  rm -f "$STATE_DIR/.ocp-last-line"
+fi
+
+if [ -n "$last" ]; then
+  logger -t "$LOG_TAG" -- "$last"
+else
+  logger -t "$LOG_TAG" -- "ocp-load: the container gave no result (exit $load_rc)"
+fi
+
+exit "$load_rc"

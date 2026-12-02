@@ -1,0 +1,22 @@
+# Catalog entry (story P1-F2-S4). Schema and rules: catalog/README.md.
+id: grype-db
+description: "Grype vulnerability database, schema v6 (the vetting enclave's scanner data)"
+ecosystem: raw
+license: LicenseRef-Anchore-Vulnerability-Data
+support_end: 2027-05-21
+owner: supply-chain
+size_bytes: 207137785
+notes: >-
+  The database for the grype entry (P1-F4-S5; spike P1-F1-S6); grype 0.122.1 reads schema v6. The
+  license is a LicenseRef because the data is aggregated by Anchore from many sources (NVD, vendor
+  advisories, GitHub advisories and others), each under its own terms. size_bytes is one day's
+  measurement (2026-11-22); the database is rebuilt daily. support_end is the date to check
+  that the v6 schema is still the one the current grype reads.
+source:
+  tool: "grype 0.122.1's database listing"
+  feed: grype-db-v6
+  listing_url: https://grype.anchore.io/databases/v6/latest.json
+  feed_reason: "Rebuilt daily at a name that changes with every build, so nothing can be pinned in the catalog; the vendor's listing names the current archive and its sha256."
+verification:
+  method: listing
+  description: "Anchore signs neither the listing nor the archive. The sha256 comes from the vendor's own listing (latest.json), fetched over https; both fetches are https-only, and the acquire record says so. The enclave's scan of the database's own content is the later check."

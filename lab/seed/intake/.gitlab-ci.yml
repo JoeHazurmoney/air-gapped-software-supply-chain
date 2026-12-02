@@ -1,0 +1,105 @@
+# The intake job, in the vetting GitLab (vet-git01; P1-F3-S2).
+# Seed copy: lab/playbooks/gitlab_seed.yml puts it at the project's root once.
+#
+# intake-drop runs only from the protected default branch, on its hourly schedule
+# or by hand ("Run pipeline"). These rules say so, and the job's own runner
+# (vet-git01-intake) enforces it: it takes jobs from protected branches only, and
+# only jobs tagged intake. Merge request pipelines run unit-tests and nothing else.
+# There are no other branch pipelines.
+#
+# Why unit-tests runs in merge requests only: GitLab gives every protected variable
+# (BUNDLES_TOKEN, INTAKE_JOB_PASSWORD, LAB_CA) to any job on a protected ref. The
+# shared vet-git01-podman runner is not locked, so a job there must never run on
+# main. On main, intake-drop runs the tests itself, on its own locked runner.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web")
+
+stages: [test, intake, import]
+
+# How long things stay in the quarantine intake (Nexus intake-raw). A schedule or
+# a manual run can override these. They are plain text, so a run can lower them to
+# test the cleanup.
+#
+# INTAKE_UNSEALED_HOURS: an unsealed drop has parts but no SHA256SUMS (a DMZ
+#   pipeline failed partway). It is deleted this many hours after its NEWEST file
+#   arrived, so a pipeline that is still uploading is never cut off.
+#   - A healthy pipeline seals within minutes (about 3 minutes in the lab).
+#   - The slow case is a person. A failed job may be retried by hand, and 24 hours
+#     lets an overnight failure be finished the next morning.
+#   - If a seal arrives after the cleanup, the drop is rejected and nothing partial
+#     is loaded. The fix is a new DMZ pipeline.
+#   - Not longer: the DMZ can't delete anything and the intake has no rate limit.
+#     A broken DMZ could keep adding partial drops of up to about 5 GiB each. A
+#     short window bounds the pile.
+# INTAKE_REJECTED_DAYS: a rejected drop is kept this many days, counted from the
+#   time the job rejected it. A reject means tampering, a swapped transfer or a bug
+#   in the acquire pipeline, and a person needs to look at the bytes.
+#   - 7 days covers a weekend plus five working days, so a Friday-night reject
+#     can still be inspected.
+#   - The record keeps why it was rejected, so the evidence outlives the bytes.
+#   - The disk stays bounded: one reject a day holds about 37 GiB at most.
+#   - Production: keep rejects longer, under the incident process, and move them
+#     to evidence storage rather than deleting them.
+# INTAKE_DRY_RUN: "true" reports what the job would do, and changes nothing.
+variables:
+  INTAKE_UNSEALED_HOURS: "24"
+  INTAKE_REJECTED_DAYS: "7"
+  INTAKE_DRY_RUN: "false"
+
+# The job's tests for merge requests, on the vet-git01 podman runner. The image is
+# a CI variable that is not protected, so merge request pipelines can use it.
+# Merge request pipelines only: see the note at the top.
+unit-tests:
+  stage: test
+  tags: [podman, vetting]
+  image: $INTAKE_TOOLS_IMAGE
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - python3 -m unittest discover -s tests -v
+
+# Verify each sealed drop, load it into quarantine, write its record to the
+# ledger (the drops branch of supply-chain/bundles), then delete the intake copy.
+# One run at a time: a second pipeline waits. The job's variables are protected,
+# and the job runs in a fresh container from the intake-tools image. It runs the
+# unit tests first, on this locked runner, and stops if they fail.
+intake-drop:
+  stage: intake
+  tags: [intake]
+  resource_group: intake
+  timeout: 3h
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web")
+  script:
+    - python3 -m unittest discover -s tests
+    - python3 bin/intake_drop.py
+
+# Import the DMZ catalog: open a merge request on vet catalog for each new
+# catalog drop in quarantine (P1-F1-S5). Joe merges it; the job can't.
+# It runs with `when: always` so a fault in an unrelated drop, which fails
+# intake-drop, doesn't hold the import back. It shares resource_group: intake with
+# intake-drop, so the two never write the drops branch at once. It honours
+# INTAKE_DRY_RUN.
+catalog-import:
+  stage: import
+  tags: [intake]
+  resource_group: intake
+  timeout: 30m
+  # Exit 2 is a refused drop (recorded, nothing pushed to vet catalog). It shows as a warning
+  # once. A fault exits 1 and stays a red failure.
+  allow_failure:
+    exit_codes: [2]
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web")
+      when: always
+  script:
+    - python3 -m unittest discover -s tests
+    - python3 bin/catalog_import.py

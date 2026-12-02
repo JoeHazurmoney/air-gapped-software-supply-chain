@@ -1,0 +1,23 @@
+---
+# Reads every page of a GitLab list (e2e_acquire.yml), 100 to a page, up to 30 pages.
+# A page's answer says in x_next_page whether another follows. Ansible expands the
+# loop at once, so the page file below stops itself with `when` once there is no next page.
+# Input: __what, __base (the URL, with or without a query), __hdr (as in e2e_get.yml).
+# Sets: __pages_all (the items of all pages, in order).
+- name: "{{ __what }} | Start the list"
+  ansible.builtin.set_fact:
+    __pages_all: []
+    __pages_more: true
+
+- name: "{{ __what }} | Each page"
+  ansible.builtin.include_tasks: e2e_page.yml
+  loop: "{{ range(1, 31) | list }}"
+  loop_control:
+    loop_var: __page
+    label: "page {{ __page }}"
+
+- name: "{{ __what }} | The last page was reached"
+  ansible.builtin.assert:
+    that: not (__pages_more | bool)
+    fail_msg: "{{ __what }}: still more after 30 pages of 100; the list is too long for this playbook"
+    quiet: true

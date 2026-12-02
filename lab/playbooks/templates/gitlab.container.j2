@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+# GitLab CE on {{ inventory_hostname }} ({{ gitlab_zone }}). The image is the bootstrap copy in the lab registry,
+# pinned by digest (group_vars/all.yml bootstrap_images); Ansible pulls it,
+# so the unit never does.
+[Unit]
+Description=GitLab CE ({{ gitlab_zone }})
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=gitlab
+Image={{ gitlab_image }}
+Pull=never
+HostName={{ inventory_hostname }}
+PublishPort=80:80
+PublishPort=443:443
+PublishPort={{ gitlab_ssh_port }}:22
+Volume={{ gitlab_dir }}/config:/etc/gitlab:Z
+Volume={{ gitlab_dir }}/logs:/var/log/gitlab:Z
+Volume={{ gitlab_dir }}/data:/var/opt/gitlab:Z
+ShmSize=256m
+
+[Service]
+Restart=always
+# Each start runs reconfigure, and the first one the database migrations
+TimeoutStartSec=900
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

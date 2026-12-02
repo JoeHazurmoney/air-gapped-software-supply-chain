@@ -1,0 +1,12 @@
+# These came from the spike on tgta-import01, 2026-11-30 14:33 to 14:35 UTC, bundle target-a-2026.11-4.
+# memory_peak_mb is the container cap (page cache); the anon peak was 62 MB.
+mapping_path: "dry-run/mapping.txt"
+catalog_json_glob: "operator-catalogs/redhat-operator-index/*/filtered-catalogs/*/catalog-config/*/catalog.json"
+catalogsource_ref: tag
+rebuilt_catalog_tag: "sha256-ab60b0eaec341f13a11666bf8b53aebbb96c98f88bedc185910807a77ef64dfc"
+cluster_files: ["cc-redhat-operator-index-sha256-ab60b.yaml", "cs-redhat-operator-index-sha256-ab60b.yaml", "idms-oc-mirror.yaml"]
+tools_oc_mirror: "4.22.22"
+memory_peak_mb: 1536
+memory_cap_mb: 1900
+mirror_seconds: 26
+restore_tag_ok: true

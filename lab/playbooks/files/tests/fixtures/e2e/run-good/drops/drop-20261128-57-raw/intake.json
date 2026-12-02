@@ -1,0 +1,10 @@
+{
+  "file_count": 2,
+  "handled_at": "2026-11-28T11:17:00Z",
+  "index": "drops/drop-20261128-57-raw/index.json",
+  "name": "drop-20261128-57-raw",
+  "reasons": [],
+  "schema": 1,
+  "status": "loaded",
+  "sums_sha256": "686ce3f20d6fddab37e058db467a95cdfc11723f4fcac6ccbd25d62fc62bc9e4"
+}

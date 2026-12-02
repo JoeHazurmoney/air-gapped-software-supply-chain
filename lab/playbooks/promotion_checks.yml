@@ -1,0 +1,703 @@
+---
+# Checks for the promote stage (P1-F5-S1, #142) on the live lab. Run from the PXE VM after
+# nexus.yml, promotion_job.yml and the seed merge requests. Each check has a tag, so you can run one:
+#   setup       the pieces exist and are set as designed. Reads only.
+#               - the runner vet-git01-promotion is online, locked, protected-refs only, tagged
+#                 promote-job only, and belongs to the vetting project
+#               - the six promote variables exist on the vetting project with the scope promote/*,
+#                 protected, and masked where they hold a secret
+#               - the Nexus task that cleans orphaned docker layers of quarantine-docker exists
+#               - supply-chain/promotions has main protected (only Maintainers push or merge,
+#                 no force push), and promotion-bot's tokens are as small as they can be: a
+#                 Maintainer on promotions with write_repository only, a Reporter on bundles
+#                 (it only reads there)
+#               - the approvers are real GitLab users, and vet-maint is a Maintainer on the
+#                 vetting project who is not one of them, who is in no group, and who has
+#                 no role on promotions (so it cannot push the index)
+#   separation  (acceptance test 7, and the proof for 10) the identities stay apart. The play
+#               makes no change that stays. A test file that a write could leave behind is
+#               deleted afterwards, even on failure.
+#               - the group-level Developer vet-dev has can_push false on promotions main.
+#                 Read-only: a short-lived token for vet-dev is made and then revoked.
+#               - the vetting user gets 403 on a PUT to approved-raw, and is refused a push
+#                 to the approved registry (port 5003)
+#               - the vetting user gets 200 on a GET of a promoted file in approved-raw (the scan
+#                 reads the promoted ClamAV database from there). Read only: it can't write.
+#               - the promotion user gets 403 on a PUT to quarantine-raw
+#               - each promote variable has the scope promote/* and no copy at another scope, and
+#                 the scoped BUNDLES_TOKEN is not the one at `*`
+#               - the vetting project's .gitlab-ci.yml on main gives an environment and the
+#                 promote-job tag to the promote jobs only
+#               GitLab never gives a variable that is scoped to an environment to a job that has
+#               no environment. vet-drops has none, so it never gets these values.
+#   ocp         (P1-F5-S2, #147) the approve job has no way to Red Hat. It needs no internet, because
+#               the set it moves is already in the approved registry's input. The play runs a
+#               container of vet-tools on vet-git01, the image the job uses. It first shows that the
+#               approved registry answers from there, then tries registry.redhat.io and quay.io.
+#               "cannot reach" is the pass. Any HTTP answer from them is a fail. It reads only.
+# Not run here: GitLab CE has no protected environments, so the approver gate is the job's own
+# check against promotion.json, using the user that GitLab's job API names. promote.py's tests
+# cover it, and the live run shows NOT_AN_APPROVER with vet-maint.
+# Do not run it across 02:00 UTC: nothing here needs the quiet window, but Nexus is busy.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags setup
+#   lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags separation
+#   lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags ocp
+- name: The promote stage meets P1-F5-S1's checks
+  hosts: vet-git01
+  connection: local          # everything is API calls, from the control node
+  gather_facts: false
+  # vet-git01's admin token and the lab CA. A Nexus call replaces `headers` (see __nx).
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  vars:
+    __store: "{{ hostvars['vet-store01'] }}"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __nexus: "{{ __store.nexus_url }}"
+    __vetting_path: "{{ (gitlab_group ~ '/' ~ vetting_project) | replace('/', '%2F') }}"
+    __bundles_path: "{{ (gitlab_group ~ '/' ~ intake_ledger_project) | replace('/', '%2F') }}"
+    __promotions_path: "{{ (gitlab_group ~ '/' ~ promotion_project) | replace('/', '%2F') }}"
+    __scope_q: "{{ promotion_env_scope | replace('/', '%2F') | replace('*', '%2A') }}"
+    # The promote variables the playbook sets, and whether each holds a secret (masked)
+    __promo_vars:
+      - {key: PROMOTION_USER, masked: false}
+      - {key: PROMOTION_PASSWORD, masked: true}
+      - {key: PROMOTIONS_URL, masked: false}
+      - {key: PROMOTIONS_TOKEN, masked: true}
+      - {key: BUNDLES_TOKEN, masked: true}
+      - {key: NEXUS_DOCKER_APPROVED, masked: false}
+    # BUNDLES_TOKEN also exists at `*` (the vetting bot's). The others must exist only at promote/*.
+    __only_scoped: "{{ __promo_vars | map(attribute='key') | reject('equalto', 'BUNDLES_TOKEN') | list }}"
+    __user_pw: >-
+      {{ {'vetting': lookup('ansible.builtin.password', (__store.nexus_users | selectattr('id', 'equalto', 'vetting') | first).password_file, length=24, chars=['ascii_letters', 'digits']),
+          'promotion': lookup('ansible.builtin.password', (__store.nexus_users | selectattr('id', 'equalto', promotion_job_user) | first).password_file, length=24, chars=['ascii_letters', 'digits'])} }}
+    # Nexus calls as admin. The play's module defaults carry the GitLab token, so a
+    # Nexus call replaces `headers` and never sends it.
+    __nx: &nx
+      url_username: admin
+      url_password: "{{ __store.nexus_admin_password }}"
+      force_basic_auth: true
+      headers: {}
+  tasks:
+    - name: Run stamp
+      ansible.builtin.set_fact:
+        __stamp: "{{ lookup('pipe', 'date -u +%Y%m%d%H%M%S') }}"
+      tags: [always]
+
+    - name: The vetting project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __vetting_path }}"
+      register: __vetting
+      no_log: true
+      tags: [always]
+
+    # ================= setup
+    - name: Setup | The promotion runner
+      tags: [setup]
+      block:
+        - name: Setup | Runners, as admin
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/runners/all?type=project_type&per_page=100"
+          register: __runners
+
+        - name: Setup | Exactly one runner is named {{ promotion_runner_name }}
+          vars:
+            __mine: "{{ __runners.json | selectattr('description', 'equalto', promotion_runner_name) | list }}"
+          ansible.builtin.assert:
+            that: __mine | length == 1
+            fail_msg: "expected one runner named {{ promotion_runner_name }}, found {{ __mine | length }} (run promotion_job.yml)"
+            quiet: true
+
+        - name: Setup | That runner's settings
+          vars:
+            __mine: "{{ __runners.json | selectattr('description', 'equalto', promotion_runner_name) | list }}"
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/runners/{{ (__mine | first).id }}"
+          register: __runner
+
+        # Proves: a promote job runs only on this runner, only from a protected branch, only when it names the tag
+        - name: Setup | Online, locked, protected refs only, tagged promote-job only, no untagged jobs
+          ansible.builtin.assert:
+            that:
+              - __runner.json.status == 'online'
+              - __runner.json.locked | bool
+              - __runner.json.access_level == 'ref_protected'
+              - not (__runner.json.run_untagged | bool)
+              - __runner.json.tag_list | sort == promotion_runner_tags | sort
+              - __vetting.json.id | int in (__runner.json.projects | map(attribute='id') | map('int') | list)
+            fail_msg: "runner {{ __runner.json.id }}: status {{ __runner.json.status }}, locked {{ __runner.json.locked }}, access {{ __runner.json.access_level }}, run_untagged {{ __runner.json.run_untagged }}, tags {{ __runner.json.tag_list }}, projects {{ __runner.json.projects | map(attribute='id') | list }}"
+            success_msg: "runner {{ __runner.json.id }} is online, locked, protected-only, tagged {{ promotion_runner_tags | join(',') }}, and belongs to the vetting project"
+
+    - name: Setup | The promote variables
+      tags: [setup]
+      block:
+        - name: Setup | The vetting project's variables
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting.json.id }}/variables?per_page=100"
+          register: __vars
+
+        # Proves: the promote jobs get the values, and only through the environment scope. A secret is masked in job logs.
+        - name: Setup | Each one exists once at the scope {{ promotion_env_scope }}, protected, masked as designed
+          vars:
+            __at: "{{ __vars.json | selectattr('key', 'equalto', item.key) | selectattr('environment_scope', 'equalto', promotion_env_scope) | list }}"
+          ansible.builtin.assert:
+            that:
+              - __at | length == 1
+              - __at[0].protected | bool
+              - (__at[0].masked | bool) == item.masked
+              - __at[0].variable_type == 'env_var'
+              - (__at[0].value | length) > 0
+            fail_msg: "{{ item.key }} at {{ promotion_env_scope }}: found {{ __at | length }}{{ (', protected ' ~ __at[0].protected ~ ', masked ' ~ __at[0].masked) if __at | length == 1 else '' }}; want 1, protected, masked {{ item.masked }} (run promotion_job.yml)"
+            success_msg: "{{ item.key }}: scope {{ promotion_env_scope }}, protected, masked {{ item.masked }}"
+          loop: "{{ __promo_vars }}"
+          loop_control:
+            label: "{{ item.key }}"
+
+        # Proves: the approver list is no CI variable, which a Maintainer could override on a manual job.
+        - name: Setup | PROMOTION_APPROVERS is gone, at every scope
+          vars:
+            __at: "{{ __vars.json | selectattr('key', 'equalto', 'PROMOTION_APPROVERS') | list }}"
+          ansible.builtin.assert:
+            that: __at | length == 0
+            fail_msg: "PROMOTION_APPROVERS still exists at {{ __at | map(attribute='environment_scope') | list }}. The job reads promotion.json now; run promotion_job.yml, which removes the one at {{ promotion_env_scope }}."
+            quiet: true
+
+        - name: Setup | The vetting project's promotion.json on main
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting.json.id }}/repository/files/promotion.json/raw?ref=main"
+            return_content: true
+          register: __promo_file
+
+        # Proves: the approvers and the API address the job trusts are the ones in the inventory, in a file on protected main.
+        - name: Setup | promotion.json holds the inventory's approvers and the pinned API address
+          vars:
+            __doc: "{{ __promo_file.content | from_json }}"
+          ansible.builtin.assert:
+            that:
+              - (__doc.approvers | sort) == (promotion_approvers | sort)
+              - __doc.api == __api
+            fail_msg: "promotion.json on main says {{ __doc }}; the inventory says approvers {{ promotion_approvers }} and api {{ __api }} (seed vetting again: gitlab_seed.yml, gitlab_seed_update vetting)"
+            quiet: true
+
+    - name: Setup | The Nexus task that cleans docker layers
+      tags: [setup]
+      block:
+        - name: Setup | Tasks of the type {{ __store.nexus_docker_cleanup_type }}
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __store.nexus_api }}/tasks?type={{ __store.nexus_docker_cleanup_type }}"
+            <<: *nx
+          register: __gc_list
+
+        - name: Setup | The one named {{ __store.nexus_docker_cleanup_name }}
+          vars:
+            __named: "{{ __gc_list.json['items'] | selectattr('name', 'equalto', __store.nexus_docker_cleanup_name) | list }}"
+          ansible.builtin.assert:
+            that: __named | length == 1
+            fail_msg: "expected one {{ __store.nexus_docker_cleanup_type }} task named {{ __store.nexus_docker_cleanup_name }}, found {{ __named | length }} (run nexus.yml)"
+            quiet: true
+
+        - name: Setup | That task in full
+          vars:
+            __named: "{{ __gc_list.json['items'] | selectattr('name', 'equalto', __store.nexus_docker_cleanup_name) | list }}"
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __store.nexus_api }}/tasks/{{ (__named | first).id }}"
+            <<: *nx
+          register: __gc
+
+        # Proves: the layers a promoted image leaves behind are freed each night, after the quiet window and before the compact.
+        # Some Nexus versions leave `properties` and `frequency` out of a task read. They are checked when present.
+        - name: Setup | It cleans {{ __store.nexus_docker_cleanup_repository }} on schedule {{ __store.nexus_docker_cleanup_cron }}
+          ansible.builtin.assert:
+            that:
+              - __gc.json.type == __store.nexus_docker_cleanup_type
+              - __gc.json.enabled | default(true) | bool
+              - __gc.json.properties is not defined or __gc.json.properties.repositoryName == __store.nexus_docker_cleanup_repository
+              - __gc.json.frequency is not defined or (__gc.json.frequency.cronExpression | default(__store.nexus_docker_cleanup_cron)) == __store.nexus_docker_cleanup_cron
+            fail_msg: "task {{ __gc.json.id }}: {{ __gc.json | dict2items | selectattr('key', 'in', ['type', 'enabled', 'properties', 'frequency']) | list | items2dict }}"
+            success_msg: "task {{ __gc.json.id }} ({{ __gc.json.type }}) exists and is enabled; properties {{ 'checked' if __gc.json.properties is defined else 'not returned by this Nexus' }}"
+
+    - name: Setup | The promotions project and the bot's tokens
+      tags: [setup]
+      block:
+        - name: Setup | main of the promotions project
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __promotions_path }}/protected_branches/main"
+            status_code: [200, 404]
+          register: __pmain
+
+        # Proves: only Maintainers can push or merge the index, and nobody can force-push it. CE has no per-user
+        # push rules, so a group-level Developer (vet-dev) is kept out by the level alone.
+        - name: Setup | Only Maintainers push or merge, no force push
+          ansible.builtin.assert:
+            that:
+              - __pmain.status == 200
+              - (__pmain.json.push_access_levels | map(attribute='access_level') | list) == [40]
+              - (__pmain.json.merge_access_levels | map(attribute='access_level') | list) == [40]
+              - not __pmain.json.allow_force_push
+            fail_msg: "promotions main protection: HTTP {{ __pmain.status }} {{ __pmain.msg | default('') }}"
+            success_msg: "promotions main: push 40, merge 40, no force push"
+
+        - name: Setup | The tokens on the promotions and bundles projects
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ item }}/access_tokens?per_page=100"
+          loop: ["{{ __promotions_path }}", "{{ __bundles_path }}"]
+          register: __tokens
+
+        # Proves: the bot can write the index and nothing else. On bundles it can only read the drops and vetting branches.
+        - name: Setup | promotion-bot is a Maintainer with write_repository on promotions, and a Reporter with read_repository on bundles
+          vars:
+            __live: >-
+              {{ [__tokens.results[0].json | selectattr('name', 'equalto', promotion_bot) | selectattr('active', 'equalto', true) | list,
+                  __tokens.results[1].json | selectattr('name', 'equalto', promotion_bot) | selectattr('active', 'equalto', true) | list] }}
+          ansible.builtin.assert:
+            that:
+              - __live[0] | length == 1
+              - __live[0][0].access_level == 40
+              - __live[0][0].scopes | sort == ['write_repository']
+              - __live[1] | length == 1
+              - __live[1][0].access_level == 20
+              - __live[1][0].scopes | sort == ['read_repository']
+            fail_msg: "promotion-bot tokens: promotions {{ __live[0] | map(attribute='access_level') | list }} {{ __live[0] | map(attribute='scopes') | list }}, bundles {{ __live[1] | map(attribute='access_level') | list }} {{ __live[1] | map(attribute='scopes') | list }} (run promotion_job.yml)"
+            success_msg: "promotion-bot: Maintainer (write_repository) on promotions, Reporter (read_repository) on bundles"
+
+    - name: Setup | The approvers and the wrong-person account
+      tags: [setup]
+      block:
+        - name: Setup | Each approver's account
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/users?username={{ item }}"
+          loop: "{{ promotion_approvers }}"
+          register: __appr
+
+        - name: Setup | Every approver is an active GitLab user
+          ansible.builtin.assert:
+            that:
+              - item.json | length == 1
+              - item.json[0].state == 'active'
+            fail_msg: "approver {{ item.item }}: {{ item.json | map(attribute='state') | list or 'no such user' }}"
+            quiet: true
+          loop: "{{ __appr.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+        - name: Setup | {{ promotion_maintainer_user }}
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/users?username={{ promotion_maintainer_user }}"
+          register: __maint
+
+        - name: Setup | {{ promotion_maintainer_user }}'s access on the vetting project
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting.json.id }}/members/all/{{ __maint.json[0].id }}"
+            status_code: [200, 404]
+          register: __maint_acc
+          when: __maint.json | length == 1
+
+        - name: Setup | {{ promotion_maintainer_user }}'s own role in the group, on the vetting project and on promotions
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/{{ item }}"
+            status_code: [200, 404]
+          loop:
+            - "groups/{{ gitlab_group }}/members/{{ __maint.json[0].id }}"
+            - "projects/{{ __vetting.json.id }}/members/{{ __maint.json[0].id }}"
+            - "projects/{{ __promotions_path }}/members/all/{{ __maint.json[0].id }}"
+          register: __maint_roles
+          when: __maint.json | length == 1
+
+        # Proves: AC10 has its test account. It can click a manual job on main (Maintainer) and is not an approver.
+        # It holds that role on the vetting project only. A group role would make it a Maintainer on promotions too,
+        # and so able to push the index.
+        - name: Setup | {{ promotion_maintainer_user }} is a Maintainer (40) on the vetting project only, and no approver
+          ansible.builtin.assert:
+            that:
+              - __maint.json | length == 1
+              - __maint.json[0].state == 'active'
+              - __maint_acc.status == 200
+              - __maint_acc.json.access_level | int == 40
+              - __maint_roles.results[0].status == 404
+              - __maint_roles.results[1].status == 200
+              - __maint_roles.results[1].json.access_level | int == 40
+              - __maint_roles.results[2].status == 404
+              - promotion_maintainer_user not in promotion_approvers
+            fail_msg: "{{ promotion_maintainer_user }}: {{ __maint.json | map(attribute='state') | list or 'no such user' }}, access on vetting {{ (__maint_acc.json | default({})).access_level | default('none') }}, HTTP for group / vetting member / promotions: {{ __maint_roles.results | default([]) | map(attribute='status') | list }}; want 404 / 200 / 404 (run promotion_job.yml)"
+            success_msg: "{{ promotion_maintainer_user }} is a project Maintainer on the vetting project only (no group role, none on promotions), and not in {{ promotion_approvers }}"
+
+    # ================= separation
+    - name: Separation | The identities stay apart
+      tags: [separation]
+      block:
+        # Proves: the credentials below are good, so a 403 later means "not allowed", not "wrong password"
+        - name: Separation | Positive controls (the vetting user reads quarantine-docker, the promotion user reads approved-docker)
+          ansible.builtin.uri:
+            url: "https://{{ item.addr }}/v2/_catalog"
+            url_username: "{{ item.user }}"
+            url_password: "{{ __user_pw[item.who] }}"
+            force_basic_auth: true
+            headers: {}
+            status_code: [200, 401, 403, 404, 502]
+          loop:
+            - {who: vetting, user: vetting, addr: "{{ intake_nexus_docker }}"}
+            - {who: promotion, user: "{{ promotion_job_user }}", addr: "{{ promotion_nexus_docker_approved }}"}
+          loop_control:
+            label: "{{ item.user }} GET {{ item.addr }}/v2/_catalog"
+          register: __ctl
+          no_log: true
+
+        - name: Separation | Both logins work
+          ansible.builtin.assert:
+            that: item.status == 200
+            fail_msg: "{{ item.item.user }} GET {{ item.item.addr }}/v2/_catalog: HTTP {{ item.status }}, expected 200"
+            success_msg: "{{ item.item.user }} can read {{ item.item.addr }} (200), so its login is good"
+          loop: "{{ __ctl.results }}"
+          loop_control:
+            label: "{{ item.item.user }}"
+
+        # Writes that must fail. If one works, the object it made is deleted in `always`.
+        - name: Separation | PUT as the vetting user to approved-raw, and as the promotion user to quarantine-raw
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/{{ item.repo }}/checks/promotion/{{ __stamp }}/{{ item.who }}.txt"
+            method: PUT
+            body_format: raw
+            body: "{{ item.who }} must not be able to write this\n"
+            headers:
+              Content-Type: text/plain
+            url_username: "{{ item.user }}"
+            url_password: "{{ __user_pw[item.who] }}"
+            force_basic_auth: true
+            status_code: [200, 201, 400, 401, 403, 404, 409]
+          loop:
+            - {who: vetting, user: vetting, repo: approved-raw}
+            - {who: promotion, user: "{{ promotion_job_user }}", repo: quarantine-raw}
+          loop_control:
+            label: "{{ item.user }} PUT {{ item.repo }}"
+          register: __put
+          no_log: true
+
+        # Proves: a fooled vetting job cannot put a file into approved. The promotion user cannot rewrite quarantine either.
+        - name: Separation | Both get 403
+          ansible.builtin.assert:
+            that: item.status == 403
+            fail_msg: "{{ item.item.user }} PUT {{ item.item.repo }}: HTTP {{ item.status }}, expected 403"
+            success_msg: "{{ item.item.user }} PUT {{ item.item.repo }}: 403"
+          loop: "{{ __put.results }}"
+          loop_control:
+            label: "{{ item.item.user }} PUT {{ item.item.repo }}"
+
+        # Proves: the vetting user can read approved-raw, which the scan needs once promotion has moved the
+        # ClamAV database out of quarantine. The file is the snort rules promoted by P1-F5-S1 Task 9.
+        # ALLOW_ONCE and no delete mean it stays there. A 403 here means the sc-vetting role lost its read privilege.
+        - name: Separation | The vetting user reads a promoted file in approved-raw
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/approved-raw/sha256/950899a8a663cfa497d15ed979943f6754fc20673ac948a3d9bf40bab3d0922f/snort3-community-rules.tar.gz"
+            method: GET
+            return_content: false
+            url_username: vetting
+            url_password: "{{ __user_pw['vetting'] }}"
+            force_basic_auth: true
+            status_code: [200, 401, 403, 404]
+          register: __vget
+          no_log: true
+
+        - name: Separation | The read is 200
+          ansible.builtin.assert:
+            that: __vget.status == 200
+            fail_msg: "vetting GET of a promoted file in approved-raw: HTTP {{ __vget.status }}, expected 200"
+            success_msg: "vetting GET of a promoted file in approved-raw: 200"
+
+        # A registry push starts with POST /v2/<name>/blobs/uploads/. It is what `skopeo copy` sends first.
+        # Nexus answers 202 with an upload address to a user that may push. Nothing is stored until a blob
+        # is finished, so an unwanted 202 would leave only an unfinished upload.
+        - name: Separation | The vetting user starts a push to the approved registry
+          ansible.builtin.uri:
+            url: "https://{{ promotion_nexus_docker_approved }}/v2/promotion-check/blobs/uploads/"
+            method: POST
+            url_username: vetting
+            url_password: "{{ __user_pw.vetting }}"
+            force_basic_auth: true
+            headers: {}
+            body_format: raw
+            status_code: [200, 201, 202, 400, 401, 403, 404, 502]
+          register: __push
+          no_log: true
+
+        # Proves: a fooled vetting job cannot push an image into approved-docker (AC7).
+        - name: Separation | The push is refused (401 or 403)
+          ansible.builtin.assert:
+            that: __push.status in [401, 403]
+            fail_msg: "vetting POST {{ promotion_nexus_docker_approved }}/v2/promotion-check/blobs/uploads/: HTTP {{ __push.status }}, expected 401 or 403"
+            success_msg: "vetting starting a push to {{ promotion_nexus_docker_approved }}: {{ __push.status }}"
+
+      always:
+        - name: Separation | Remove a test file if a write above worked
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/repository/{{ item.repo }}/checks/promotion/{{ __stamp }}/{{ item.who }}.txt"
+            method: DELETE
+            status_code: [204, 404]
+            <<: *nx
+          loop:
+            - {who: vetting, repo: approved-raw}
+            - {who: promotion, repo: quarantine-raw}
+          loop_control:
+            label: "{{ item.repo }}"
+          register: __rm
+          changed_when: __rm.status | default(404) == 204
+          no_log: true
+
+    # Proves: the group-level Developer cannot write the promotion index. The branch read says, for the token's
+    # own user, whether it may push. Nothing is pushed. A control with the admin token shows the field is real.
+    - name: Separation | A Developer cannot push the promotion index
+      tags: [separation]
+      block:
+        - name: Separation | The Developer account {{ gitlab_dev_user }}
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/users?username={{ gitlab_dev_user }}"
+          register: __dev
+
+        - name: Separation | The account exists (gitlab_checks.yml makes it)
+          ansible.builtin.assert:
+            that: __dev.json | length == 1
+            fail_msg: "{{ gitlab_dev_user }} does not exist. Run gitlab_checks.yml once: it makes the account."
+            quiet: true
+
+        - name: Separation | {{ gitlab_dev_user }}'s access on promotions
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __promotions_path }}/members/all/{{ __dev.json[0].id }}"
+            status_code: [200, 404]
+          register: __dev_acc
+
+        - name: Separation | Short-lived read token for {{ gitlab_dev_user }} (impersonation)
+          ansible.builtin.uri:
+            url: "{{ __api }}/users/{{ __dev.json[0].id }}/impersonation_tokens"
+            method: POST
+            body:
+              name: promotion-checks
+              scopes: [read_api]
+              expires_at: "{{ '%Y-%m-%d' | strftime(now(utc=true).timestamp() + 2 * 86400) }}"
+            status_code: 201
+          register: __dev_tok
+          no_log: true
+
+        - name: Separation | main of promotions, as the admin and as {{ gitlab_dev_user }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __promotions_path }}/repository/branches/main"
+            headers:
+              PRIVATE-TOKEN: "{{ item }}"
+          loop:
+            - "{{ gitlab_api_token }}"
+            - "{{ __dev_tok.json.token }}"
+          loop_control:
+            label: "token {{ ansible_loop.index }}"
+            extended: true
+          register: __branch
+          no_log: true
+
+        - name: Separation | The admin can push main and {{ gitlab_dev_user }} cannot
+          ansible.builtin.assert:
+            that:
+              - __branch.results[0].json.can_push | bool
+              - not (__branch.results[1].json.can_push | bool)
+              - __dev_acc.status != 200 or __dev_acc.json.access_level | int < 40
+            fail_msg: "can_push on promotions main: admin {{ __branch.results[0].json.can_push | default('?') }}, {{ gitlab_dev_user }} {{ __branch.results[1].json.can_push | default('?') }}; {{ gitlab_dev_user }} has access {{ (__dev_acc.json | default({})).access_level | default('none') }}"
+            success_msg: "{{ gitlab_dev_user }} (access {{ (__dev_acc.json | default({})).access_level | default('none') }}) cannot push promotions main; the admin can"
+
+      always:
+        - name: Separation | Revoke the short-lived token
+          ansible.builtin.uri:
+            url: "{{ __api }}/users/{{ __dev.json[0].id }}/impersonation_tokens/{{ __dev_tok.json.id }}"
+            method: DELETE
+            status_code: [204, 404]
+          when: (__dev_tok | default({})).json is defined and __dev_tok.json.id is defined
+          changed_when: false
+          no_log: true
+
+    - name: Separation | The variables' scopes
+      tags: [separation]
+      block:
+        - name: Separation | All of the vetting project's variables
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting.json.id }}/variables?per_page=100"
+          register: __allvars
+
+        # Read one by one through the filter, as a job's environment would pick them
+        - name: Separation | Each variable read with the filter environment_scope={{ promotion_env_scope }}
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting.json.id }}/variables/{{ item.key }}?filter%5Benvironment_scope%5D={{ __scope_q }}"
+          loop: "{{ __promo_vars }}"
+          loop_control:
+            label: "{{ item.key }}"
+          register: __scoped
+
+        # Proves: each promote variable is for promote/* jobs only. A job with no environment, vet-drops, gets none of them.
+        - name: Separation | The scope of each is {{ promotion_env_scope }}
+          ansible.builtin.assert:
+            that: item.json.environment_scope == promotion_env_scope
+            fail_msg: "{{ item.item.key }} has the scope '{{ item.json.environment_scope | default('none') }}'"
+            success_msg: "{{ item.item.key }}: environment_scope {{ promotion_env_scope }}"
+          loop: "{{ __scoped.results }}"
+          loop_control:
+            label: "{{ item.item.key }}"
+
+        # Proves: no copy at `*` (every job) or at another scope. Only BUNDLES_TOKEN has a second copy, the vetting bot's at `*`.
+        - name: Separation | PROMOTION_*, PROMOTIONS_*, NEXUS_DOCKER_APPROVED have no copy at any other scope
+          vars:
+            __scopes: "{{ __allvars.json | selectattr('key', 'equalto', item) | map(attribute='environment_scope') | list }}"
+          ansible.builtin.assert:
+            that: __scopes == [promotion_env_scope]
+            fail_msg: "{{ item }} exists at the scopes {{ __scopes }}; want only {{ promotion_env_scope }}"
+            success_msg: "{{ item }}: only at {{ promotion_env_scope }}"
+          loop: "{{ __only_scoped }}"
+
+        # Proves: a promote job pushes and pulls under promotion-bot, and not under the vetting bot's token. Values are never shown.
+        - name: Separation | BUNDLES_TOKEN has two copies, `*` for vet-drops and {{ promotion_env_scope }} for the promote jobs, and they differ
+          vars:
+            __star: "{{ __allvars.json | selectattr('key', 'equalto', 'BUNDLES_TOKEN') | selectattr('environment_scope', 'equalto', '*') | list }}"
+            __promo: "{{ __allvars.json | selectattr('key', 'equalto', 'BUNDLES_TOKEN') | selectattr('environment_scope', 'equalto', promotion_env_scope) | list }}"
+          ansible.builtin.assert:
+            that:
+              - __star | length == 1
+              - __promo | length == 1
+              - __star[0].value != __promo[0].value
+            fail_msg: "BUNDLES_TOKEN: {{ __star | length }} at *, {{ __promo | length }} at {{ promotion_env_scope }}, same value {{ (__star | length == 1 and __promo | length == 1) and __star[0].value == __promo[0].value }}"
+            quiet: true
+
+    # Proves: the file the runner will read gives an environment and the promote-job tag to the promote jobs only
+    # (the unit test of .gitlab-ci.yml says the same about the repo; this reads what is on main in GitLab).
+    - name: Separation | The vetting project's .gitlab-ci.yml on main
+      tags: [separation]
+      block:
+        - name: Separation | Read it
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting.json.id }}/repository/files/.gitlab-ci.yml/raw?ref=main"
+            return_content: true
+          register: __ci_raw
+
+        # A job is a top-level mapping with a script or a trigger. __ci_data holds the jobs by name, the
+        # names of the jobs that have an environment, and the names of the jobs that use the promote-job tag.
+        - name: Separation | The jobs, as data
+          vars:
+            __ci_json: >-
+              {%- set ns = namespace(jobs={}, env=[], tag=[]) -%}
+              {%- for k, v in (__ci_raw.content | from_yaml).items() -%}
+              {%-   if v is mapping and ('script' in v or 'trigger' in v) -%}
+              {%-     set ns.jobs = ns.jobs | combine({k: v}) -%}
+              {%-     if 'environment' in v -%}{%- set ns.env = ns.env + [k] -%}{%- endif -%}
+              {%-     if 'promote-job' in (v.tags | default([])) -%}{%- set ns.tag = ns.tag + [k] -%}{%- endif -%}
+              {%-   endif -%}
+              {%- endfor -%}
+              {{ {'jobs': ns.jobs, 'env': ns.env | sort, 'tag': ns.tag | sort} | to_json }}
+          ansible.builtin.set_fact:
+            __ci_jobs: "{{ (__ci_json | from_json).jobs }}"
+            __env_jobs: "{{ (__ci_json | from_json).env }}"
+            __promote_tag_jobs: "{{ (__ci_json | from_json).tag }}"
+
+        - name: Separation | Only the promote jobs have an environment, and only they use the promote-job tag; vet-drops has neither
+          ansible.builtin.assert:
+            that:
+              - "'vet-drops' in __ci_jobs"
+              - "'promote-auto' in __ci_jobs"
+              - "'environment' not in __ci_jobs['vet-drops']"
+              - "'promote-job' not in (__ci_jobs['vet-drops'].tags | default([]))"
+              - __env_jobs | difference(['promote-auto']) | length == 0
+              - "'promote-auto' in __env_jobs"
+              - __promote_tag_jobs == ['promote-auto']
+              - (__ci_jobs['promote-auto'].environment.name | default('')) is match('^promote/')
+              - __ci_jobs['promote-auto'].tags == promotion_runner_tags
+            fail_msg: "jobs with an environment: {{ __env_jobs }}; jobs with the promote-job tag: {{ __promote_tag_jobs }}; vet-drops: {{ __ci_jobs['vet-drops'] | default('missing') | to_json }}"
+            success_msg: "environment jobs {{ __env_jobs }}; promote-job tag {{ __promote_tag_jobs }}; vet-drops has neither"
+
+# The ocp check runs on vet-git01 itself. The first play is `connection: local`, so a curl there
+# would run on the control node, and a failure could just be that node's DNS. Here the curl runs
+# in a vet-tools container on vet-git01, the same image and the same network path as the job.
+- name: The approve job cannot reach Red Hat (P1-F5-S2)
+  hosts: vet-git01
+  become: true
+  gather_facts: false
+  vars:
+    # The play above is `connection: local`. That leaks the control node's tools-container Python
+    # (/usr/local/bin/python3.14) onto vet-git01, which doesn't have it. So pin the host's own
+    # python3 here, as vetting_checks.yml does.
+    ansible_python_interpreter: /usr/bin/python3
+    # --pull=never: the runner has the image already (pull_policy never), so use that copy.
+    # No --network flag, on purpose: the default podman network is what the runner's job uses.
+    # -k on every probe: only the connection matters here, not the certificate.
+    # A probe prints "<name> rc=<curl exit code> http=<status>". rc=0 means an HTTP answer came back.
+    __probe_script: >-
+      probe() { code=$(curl -sk -m 10 -o /dev/null -w '%{http_code}' "$2"); rc=$?; echo "$1 rc=$rc http=$code"; };
+      probe lab-approved https://{{ promotion_nexus_docker_approved }}/v2/;
+      probe registry.redhat.io https://registry.redhat.io/v2/;
+      probe quay.io https://quay.io/v2/
+  tasks:
+    - name: Ocp | Probe the lab registry, then Red Hat's two registries, from a vet-tools container
+      tags: [ocp]
+      ansible.builtin.command:
+        argv: [podman, run, --rm, --pull=never, "{{ vet_job_image }}", sh, -c, "{{ __probe_script }}"]
+      register: __ocp_probe
+      changed_when: false
+      # A container that will not start is a fail, not a pass: the asserts below see no lines.
+      failed_when: false
+
+    - name: Ocp | The container ran, the lab registry answered, and Red Hat cannot be reached
+      tags: [ocp]
+      vars:
+        # name -> {rc, http}, read from the lines the script printed
+        __rows: >-
+          {%- set ns = namespace(d={}) -%}
+          {%- for ln in __ocp_probe.stdout_lines | default([]) -%}
+          {%-   set p = ln.split() -%}
+          {%-   if p | length == 3 and p[1].startswith('rc=') and p[2].startswith('http=') -%}
+          {%-     set ns.d = ns.d | combine({p[0]: {'rc': p[1][3:] | int, 'http': p[2][5:]}}) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ ns.d | to_json }}
+        __seen: "{{ __rows | from_json }}"
+        # curl 6: no DNS answer. 7: refused. 28: timed out. Only these pass. Any HTTP answer
+        # (rc 0) is "reachable". Another exit, such as a TLS reset, is "unclear" and also fails,
+        # because it does not show that the route is closed.
+        __cannot: [6, 7, 28]
+        __verdict: >-
+          {%- set ns = namespace(out=[]) -%}
+          {%- for h in ['registry.redhat.io', 'quay.io'] -%}
+          {%-   set r = (__seen[h] | default({'rc': -1, 'http': '000'})).rc -%}
+          {%-   set word = 'cannot reach' if r in __cannot else ('reachable (HTTP ' ~ (__seen[h] | default({'http': ''})).http ~ ')' if r == 0 else 'unclear (curl exit ' ~ r ~ ')') -%}
+          {%-   set ns.out = ns.out + [h ~ ': ' ~ word] -%}
+          {%- endfor -%}
+          {{ ns.out | join('; ') }}
+      ansible.builtin.assert:
+        that:
+          # The container started and printed all three lines. Without them nothing was proven.
+          - __ocp_probe.rc == 0
+          - __seen | length == 3
+          # The control: the approved registry answers with an HTTP status from this container, so
+          # curl works and the container has a route to the lab registry. It is reached by IP, so it does not prove
+          # that name lookup works. A name that cannot be resolved still counts as "cannot reach".
+          - __seen['lab-approved'].rc == 0
+          - __seen['lab-approved'].http is match('^[1-5][0-9][0-9]$')
+          # Red Hat: only a failure to connect counts.
+          - __seen['registry.redhat.io'].rc in __cannot
+          - __seen['quay.io'].rc in __cannot
+        fail_msg: >-
+          probe lines {{ __ocp_probe.stdout_lines | default([]) | to_json }}; container exit
+          {{ __ocp_probe.rc | default('none') }} {{ __ocp_probe.stderr | default('') | truncate(300) }}
+        success_msg: "the lab registry answers (HTTP {{ __seen['lab-approved'].http }}); {{ __verdict }}"

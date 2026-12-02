@@ -1,0 +1,449 @@
+---
+# The GitLab side of the promote stage (P1-F5-S1, #142), on vet-git01. The job's code is
+# the promote stage in lab/seed/vetting; this makes what it runs on and with:
+#   host: config.toml and the Quadlet of the stage's own runner (gitlab-runner-promotion,
+#         rootful beside GitLab). The job image is the vetting job's, pulled by digest.
+#   API:  (admin token, on the control node)
+#         - the project supply-chain/promotions (the index of approved content), made
+#           through tasks/gitlab_project.yml. Its `main` is protected: only Maintainers push
+#           and merge, no force push. CE has no per-user push rules, so the group-level
+#           Developer vet-dev must not reach the index by role. promotion-bot is a project-level
+#           Maintainer there and pushes the index.
+#         - runner vet-git01-promotion: a project runner on supply-chain/vetting, tag
+#           promote-job, no untagged jobs, protected refs only, locked. It is not the vetting
+#           runner (tag vet-job): the two jobs keep apart, as P.14 asks.
+#         - two project access tokens named promotion-bot, 364 days each:
+#             on promotions: Maintainer, write_repository only, to push the index to main;
+#             on bundles: Reporter, read_repository. The job only reads the `drops` and
+#             `vetting` branches there (promote_services.py clones them, and only the index
+#             clone ever calls commit_push), so it gets no push right on bundles.
+#           Each is kept in lab_secrets_dir on the control node (promotion_bot_token_file and
+#           promotion_bundles_token_file), and made again only when GitLab refuses it.
+#         - the vetting project's promote variables, all with the environment scope
+#           promote/* and all protected: PROMOTION_USER, PROMOTION_PASSWORD (masked),
+#           PROMOTIONS_URL, PROMOTIONS_TOKEN (masked), BUNDLES_TOKEN (masked; it replaces
+#           the vetting bot's token for promote jobs only) and NEXUS_DOCKER_APPROVED.
+#           A job with no environment, such as vet-drops, never gets a variable scoped to an
+#           environment. A scoped value wins over the same key at `*`. The approvers are no
+#           variable: a variable set on a manual job outranks a project variable. They are
+#           the file promotion.json on the vetting project's main, which gitlab_seed.yml renders
+#           from promotion_approvers. This play deletes the old PROMOTION_APPROVERS variable.
+#         - the person account vet-maint (a project-level Maintainer on the vetting project only:
+#           not a group member, and not on promotions, so it cannot push the index; not in
+#           promotion_approvers). Its password is generated into lab_secrets_dir.
+#           The wrong-person check (AC10) uses it: a Maintainer who is not an approver.
+# The approval gate: GitLab CE has no protected environments (Premium). Anyone who may merge
+# to the vetting project's main can click a manual job. The job asks GitLab's job API who started
+# it (GET /api/v4/job with the job token) and checks that user against promotion.json. It never
+# trusts GITLAB_USER_LOGIN, which a manual job's variables can override. The protected variables
+# only reach jobs on a protected branch, and the locked runner only takes protected refs.
+# The Nexus user `promotion` and its role already exist (nexus_servers.yml, P1-F3-S1).
+# The runner caps the job container at promotion_runner_memory_mb (memory and memory_swap, so no swap).
+# The job image must be pinned first, so the play stops before it touches anything if
+# vet_job_image has no digest.
+# Lab order (the whole of Task 9 is in lab/README.md, section 22):
+#   1. lab/run-tools.sh ansible-playbook lab/playbooks/nexus.yml --limit vet-store01     # the docker cleanup task
+#   2. lab/run-tools.sh ansible-playbook lab/playbooks/promotion_job.yml                 # this play
+#   3. lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_seed.yml --limit vet-git01 \
+#        -e '{"gitlab_seed_update":["catalog","vetting"]}'                               # the seed MRs; Joe merges them
+#        (the vetting MR also carries promotion.json, with the approvers and the API address)
+#   4. lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags setup
+# Idempotent: a second run reports changed=0. No task that touches a token or a secret
+# variable shows its values (no_log).
+- name: The promote stage on vet-git01
+  hosts: vet-git01
+  become: true
+  gather_facts: false
+  force_handlers: true
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __vetting_path: "{{ (gitlab_group ~ '/' ~ vetting_project) | replace('/', '%2F') }}"
+    __bundles_path: "{{ (gitlab_group ~ '/' ~ intake_ledger_project) | replace('/', '%2F') }}"
+    # The runner templates (shared with gitlab.yml, vetting_job.yml and acquire_runner.yml)
+    __runner:
+      name: "{{ promotion_runner_name }}"
+      container: "{{ promotion_runner_container }}"
+      zone: vetting enclave
+      registered_to: "the {{ gitlab_group }}/{{ vetting_project }} project"
+      url: "{{ gitlab_external_url }}"
+      image: "{{ vet_job_image }}"
+      config_dir: "{{ promotion_runner_dir }}/config"
+      rootless: false
+      cache: false
+      memory_mb: "{{ promotion_runner_memory_mb }}"
+    # promotions: only Maintainers (40) push or merge main. promotion-bot is a project Maintainer.
+    __promotions_project:
+      name: "{{ promotion_project }}"
+      description: "Promotion: the index of approved content, by SHA-256 (P1-F5-S1)"
+      pipeline_must_pass: false
+      main_push_level: 40
+    # The vetting project's promote variables. type: env_var | file. Every one is protected
+    # and has the scope promotion_env_scope. A masked value needs 8 or more characters.
+    __ci_vars:
+      - {key: PROMOTION_USER, value: "{{ promotion_job_user }}", protected: true, masked: false, type: env_var}
+      - key: PROMOTION_PASSWORD
+        value: "{{ lookup('ansible.builtin.password', (hostvars['vet-store01'].nexus_users | selectattr('id', 'equalto', promotion_job_user) | first).password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+        protected: true
+        masked: true
+        type: env_var
+      - {key: PROMOTIONS_URL, value: "{{ promotion_url }}", protected: true, masked: false, type: env_var}
+      - {key: PROMOTIONS_TOKEN, value: "{{ __promotions_token | default('') }}", protected: true, masked: true, type: env_var}
+      # Replaces the vetting bot's BUNDLES_TOKEN (scope *) for the promote jobs only
+      - {key: BUNDLES_TOKEN, value: "{{ __bundles_token | default('') }}", protected: true, masked: true, type: env_var}
+      - {key: NEXUS_DOCKER_APPROVED, value: "{{ promotion_nexus_docker_approved }}", protected: true, masked: false, type: env_var}
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart the promotion runner
+      ansible.builtin.systemd_service:
+        name: "{{ promotion_runner_container }}"
+        state: restarted
+
+  tasks:
+    - name: The job image is pinned by digest
+      ansible.builtin.assert:
+        that: vet_job_image is match('^.+@sha256:[0-9a-f]{64}$')
+        fail_msg: >-
+          vet_job_image is {{ vet_job_image }}. Build the image with built_images.yml
+          -e built_image=vet_tools, then pin its digest in group_vars/all.yml
+          (bootstrap_built_images.vet_tools.digest).
+        quiet: true
+      delegate_to: localhost
+      become: false
+
+    - name: The approvers are named, and the wrong-person account is not one of them
+      ansible.builtin.assert:
+        that:
+          - promotion_approvers | length > 0
+          - promotion_maintainer_user not in promotion_approvers
+        fail_msg: >-
+          promotion_approvers is {{ promotion_approvers }}. It must name at least one login, and
+          must not name {{ promotion_maintainer_user }}, the Maintainer that AC10 uses as a non-approver.
+        quiet: true
+      delegate_to: localhost
+      become: false
+
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    - name: Runner config directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ promotion_runner_dir }}", mode: "0755"}
+        - {path: "{{ __runner.config_dir }}", mode: "0700"}
+        - {path: "{{ __runner.config_dir }}/certs", mode: "0755"}
+      loop_control:
+        label: "{{ item.path }}"
+
+    # --- The job image: vetting_job.yml pulls the same one. Pulled here only if it is missing.
+    - name: Is the vet-tools image on the host
+      ansible.builtin.command:
+        argv: [podman, image, exists, "{{ vet_job_image }}"]
+      register: __image
+      changed_when: false
+      failed_when: __image.rc not in [0, 1]
+
+    - name: Pull the vet-tools image
+      ansible.builtin.command:
+        argv: [podman, pull, --authfile, /etc/ostree/auth.json, "{{ vet_job_image }}"]
+      when: __image.rc != 0
+      changed_when: true
+
+    # --- The project, the runner, the tokens, the variables and the person account
+    - name: API (control node)
+      delegate_to: localhost
+      become: false
+      module_defaults:
+        ansible.builtin.uri:
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          headers:
+            PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+          body_format: json
+          timeout: 60
+      block:
+        - name: Wait for {{ inventory_hostname }} over HTTPS
+          ansible.builtin.uri:
+            url: "{{ gitlab_external_url }}/users/sign_in"
+            headers: {}
+          register: __up
+          until: __up.status | default(-1) == 200
+          retries: 60
+          delay: 10
+
+        # Made by gitlab.yml. Not made here: that playbook owns these projects.
+        - name: Project {{ gitlab_group }}/{{ vetting_project }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting_path }}"
+          register: __vetting
+          failed_when: false
+          no_log: true
+
+        - name: Project {{ gitlab_group }}/{{ intake_ledger_project }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __bundles_path }}"
+          register: __bundles
+          failed_when: false
+          no_log: true
+
+        - name: Group {{ gitlab_group }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/groups/{{ gitlab_group }}"
+          register: __promo_group
+          failed_when: false
+          no_log: true
+
+        - name: The projects and the group exist
+          ansible.builtin.assert:
+            that:
+              - __vetting.status | default(-1) == 200
+              - __bundles.status | default(-1) == 200
+              - __promo_group.status | default(-1) == 200
+            fail_msg: >-
+              GitLab answered {{ __vetting.status | default('nothing') }} for {{ gitlab_group }}/{{ vetting_project }},
+              {{ __bundles.status | default('nothing') }} for {{ gitlab_group }}/{{ intake_ledger_project }} and
+              {{ __promo_group.status | default('nothing') }} for the group. Run gitlab.yml first: it makes them.
+            quiet: true
+
+        # --- The promotions project (gitlab_project.yml wants __api, __group_id and __project)
+        - name: The group's id
+          ansible.builtin.set_fact:
+            __group_id: "{{ __promo_group.json.id }}"
+
+        - name: The promotions project, with main open to Maintainers' push only
+          ansible.builtin.include_tasks: tasks/gitlab_project.yml
+          vars:
+            __project: "{{ __promotions_project }}"
+
+        # --- Runner (project runner on vetting, locked, protected refs only)
+        - name: Runner token (registered through the API)
+          ansible.builtin.include_tasks: tasks/gitlab_runner_token.yml
+          vars:
+            __rr:
+              config_host: "{{ inventory_hostname }}"
+              config_file: "{{ __runner.config_dir }}/config.toml"
+              description: "{{ promotion_runner_name }}"
+              runner_type: project_type
+              scope_id: "{{ __vetting.json.id }}"
+              settings:
+                tag_list: "{{ promotion_runner_tags }}"
+                run_untagged: false
+                access_level: ref_protected
+                locked: true
+
+        # --- The bot tokens: kept on the control node, made again only when refused
+        # Maintainer (40) because main takes pushes from Maintainers only. The token's scope stays write_repository.
+        - name: The promotion bot token (promotions project, Maintainer)
+          ansible.builtin.include_tasks: tasks/gitlab_bot_token.yml
+          vars:
+            __bt:
+              project_id: "{{ __project_ids[promotion_project] }}"
+              name: "{{ promotion_bot }}"
+              scopes: [write_repository]
+              access_level: 40
+              file: "{{ promotion_bot_token_file }}"
+
+        - name: Keep the promotions token
+          ansible.builtin.set_fact:
+            __promotions_token: "{{ __bot_token_value }}"
+          no_log: true
+
+        # Reporter, read_repository: the job reads the drops and vetting branches and never pushes there
+        - name: The promotion bot token (bundles project, Reporter)
+          ansible.builtin.include_tasks: tasks/gitlab_bot_token.yml
+          vars:
+            __bt:
+              project_id: "{{ __bundles.json.id }}"
+              name: "{{ promotion_bot }}"
+              scopes: [read_repository]
+              access_level: 20
+              file: "{{ promotion_bundles_token_file }}"
+
+        - name: Keep the bundles token
+          ansible.builtin.set_fact:
+            __bundles_token: "{{ __bot_token_value }}"
+          no_log: true
+
+        # --- The person account for AC10: a Maintainer on the vetting project, and no approver
+        - name: Account {{ promotion_maintainer_user }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/users?username={{ promotion_maintainer_user }}"
+          register: __maint
+          no_log: true
+
+        - name: Create {{ promotion_maintainer_user }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/users"
+            method: POST
+            body:
+              username: "{{ promotion_maintainer_user }}"
+              name: "{{ gitlab_zone }} maintainer who is not an approver (checks)"
+              email: "{{ promotion_maintainer_user }}@{{ inventory_hostname }}.lab.invalid"
+              password: "{{ promotion_maintainer_password }}"
+              skip_confirmation: true
+            status_code: 201
+          register: __maint_new
+          when: __maint.json | length == 0
+          changed_when: true
+          no_log: true
+
+        - name: The id of {{ promotion_maintainer_user }}
+          ansible.builtin.set_fact:
+            __maint_id: "{{ (__maint_new.json.id if __maint.json | length == 0 else __maint.json[0].id) | int }}"
+
+        - name: The vetting project's own membership of {{ promotion_maintainer_user }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting.json.id }}/members/{{ __maint_id }}"
+            status_code: [200, 404]
+          register: __maint_member
+          no_log: true
+
+        - name: Make {{ promotion_maintainer_user }} a Maintainer (40) on the vetting project
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting.json.id }}/members{{ ('/' ~ __maint_id) if __maint_member.status == 200 else '' }}"
+            method: "{{ 'PUT' if __maint_member.status == 200 else 'POST' }}"
+            body: "{{ {'user_id': __maint_id | int, 'access_level': 40} if __maint_member.status == 404 else {'access_level': 40} }}"
+            status_code: [200, 201]
+          when: __maint_member.status == 404 or (__maint_member.json.access_level | int) != 40
+          changed_when: true
+          no_log: true
+
+        # --- The vetting project's promote variables, each with the scope promote/*
+        - name: The tokens were made
+          ansible.builtin.assert:
+            that:
+              - __promotions_token | length > 0
+              - __bundles_token | length > 0
+            fail_msg: "The promotion bot made no token. Run the playbook again."
+            quiet: true
+
+        - name: Read the CI variables
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting.json.id }}/variables?per_page=100"
+          register: __ivars
+          no_log: true
+
+        # The approvers used to be a variable. A manual job's own variables outrank it, so the job now
+        # reads promotion.json. Delete the old variable at the promote scope, only if it is there.
+        - name: Retire PROMOTION_APPROVERS at the scope {{ promotion_env_scope }}
+          vars:
+            __old: >-
+              {{ __ivars.json | selectattr('key', 'equalto', 'PROMOTION_APPROVERS')
+                 | selectattr('environment_scope', 'equalto', promotion_env_scope) | list }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting.json.id }}/variables/PROMOTION_APPROVERS?filter%5Benvironment_scope%5D={{ promotion_env_scope | replace('/', '%2F') | replace('*', '%2A') }}"
+            method: DELETE
+            status_code: 204
+          when: __old | length > 0
+          changed_when: true
+          no_log: true
+
+        # One key can exist at several scopes, so a variable is "had" only at the scope asked for.
+        # A change goes to the one at that scope: the filter in the URL picks it.
+        - name: CI variable at the scope {{ promotion_env_scope }}
+          vars:
+            __have: >-
+              {{ __ivars.json | selectattr('key', 'equalto', item.key)
+                 | selectattr('environment_scope', 'equalto', promotion_env_scope) | list }}
+          ansible.builtin.uri:
+            url: >-
+              {{ __api }}/projects/{{ __vetting.json.id }}/variables{{
+              ('/' ~ item.key ~ '?filter%5Benvironment_scope%5D=' ~ (promotion_env_scope | replace('/', '%2F') | replace('*', '%2A'))) if __have else '' }}
+            method: "{{ 'PUT' if __have else 'POST' }}"
+            body: >-
+              {{ {'key': item.key, 'value': item.value | string, 'protected': item.protected,
+                  'masked': item.masked, 'variable_type': item.type, 'raw': true,
+                  'environment_scope': promotion_env_scope} }}
+            status_code: [200, 201]
+          loop: "{{ __ci_vars | rejectattr('value', 'equalto', '') | list }}"
+          loop_control:
+            label: "{{ item.key }}"
+          when: >-
+            not __have
+            or (__have[0].value | trim) != (item.value | string | trim)
+            or __have[0].protected != item.protected
+            or __have[0].masked != item.masked
+            or __have[0].variable_type != item.type
+          changed_when: true
+          no_log: true
+
+    # --- Runner files and the Quadlet
+    - name: The runner trusts the lab CA
+      ansible.builtin.copy:
+        src: "{{ __ca }}"
+        dest: "{{ __runner.config_dir }}/certs/lab-ca.crt"
+        mode: "0644"
+      notify: Restart the promotion runner
+
+    - name: Runner config.toml
+      ansible.builtin.template:
+        src: gitlab-runner-config.toml.j2
+        dest: "{{ __runner.config_dir }}/config.toml"
+        mode: "0600"
+      diff: false   # holds the runner token
+      notify: Restart the promotion runner
+
+    - name: Runner Quadlet
+      ansible.builtin.template:
+        src: gitlab-runner.container.j2
+        dest: /etc/containers/systemd/{{ promotion_runner_container }}.container
+        mode: "0644"
+      notify: [Reload systemd, Restart the promotion runner]
+
+    - name: Apply runner changes now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Runner is running
+      ansible.builtin.systemd_service:
+        name: "{{ promotion_runner_container }}"
+        state: started
+
+    - name: Runner is online
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/{{ __runner_id }}"
+        ca_path: "{{ __ca }}"
+        headers:
+          PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      delegate_to: localhost
+      become: false
+      register: __runner_state
+      until: __runner_state.json.status | default('') == 'online'
+      retries: 20
+      delay: 6
+      failed_when: false
+      no_log: true
+
+    - name: The runner is online
+      ansible.builtin.assert:
+        that: __runner_state.json.status | default('') == 'online'
+        fail_msg: "runner {{ __runner_id }} is {{ __runner_state.json.status | default('not answering (GitLab answered ' ~ (__runner_state.status | default('nothing') | string) ~ ')') }}, not online. Look at journalctl -u {{ promotion_runner_container }} on {{ inventory_hostname }}."
+        quiet: true
+
+    - name: The runner is locked, protected-refs only, tagged promote-job only
+      ansible.builtin.assert:
+        that:
+          - __runner_state.json.locked | bool
+          - __runner_state.json.access_level == 'ref_protected'
+          - not (__runner_state.json.run_untagged | bool)
+          - __runner_state.json.tag_list | sort == promotion_runner_tags | sort
+        fail_msg: "runner {{ __runner_id }}: {{ __runner_state.json | dict2items | selectattr('key', 'in', ['locked', 'access_level', 'run_untagged', 'tag_list']) | list | items2dict }}"
+        quiet: true
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "runner {{ promotion_runner_name }} (id {{ __runner_id }}) online on {{ gitlab_external_url }}"
+          - "tags {{ __runner_state.json.tag_list | sort | join(',') }}; access {{ __runner_state.json.access_level }}; run_untagged {{ __runner_state.json.run_untagged }}; locked {{ __runner_state.json.locked }}; job memory cap {{ promotion_runner_memory_mb }} MB"
+          - "index: {{ gitlab_group }}/{{ promotion_project }} main (Maintainers push); bot token in {{ promotion_bot_token_file }} on the control node"
+          - "bundles read token (Reporter) in {{ promotion_bundles_token_file }} on the control node"
+          - "variables on {{ gitlab_group }}/{{ vetting_project }}: {{ __ci_vars | map(attribute='key') | join(', ') }}, all with scope {{ promotion_env_scope }}"
+          - "approvers (promotion.json on vetting main, from the seed): {{ promotion_approvers | join(' ') }}; wrong-person account {{ promotion_maintainer_user }} (Maintainer, password in {{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}gitlab-maint-password)"

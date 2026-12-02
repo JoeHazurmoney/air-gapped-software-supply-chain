@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+# Private network for Nexus and the Caddy proxies; containers reach each other
+# by container name (aardvark-dns). Nexus publishes no host port.
+[Network]
+NetworkName={{ nexus_network }}

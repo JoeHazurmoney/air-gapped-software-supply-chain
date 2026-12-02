@@ -1,0 +1,20 @@
+---
+document: modulemd
+version: 2
+data:
+  name: fixture
+  stream: "1.0"
+  version: 1
+  context: 00000000
+  arch: noarch
+  summary: A tiny module for the bundle tests
+  description: >-
+    Holds pkg-a and pkg-b. The bundle build copies this file unchanged and never reads inside it.
+  license:
+    module:
+      - MIT
+  artifacts:
+    rpms:
+      - pkg-a-0:1.0-1.noarch
+      - pkg-b-0:1.0-1.noarch
+...

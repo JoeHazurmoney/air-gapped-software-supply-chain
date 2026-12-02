@@ -1,0 +1,25 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+id: almalinux-bootc-10.3
+description: "AlmaLinux 10.3 bootc base image, two builds for the bootc pilot"
+ecosystem: oci
+license: LicenseRef-per-package
+support_end: 2035-05-31
+owner: supply-chain
+size_bytes: 1236098444
+notes: >-
+  The pilot installs the older build and upgrades to the newer (P1-F8-S3). The first 10.3 build
+  and the newest, so the upgrade is real: 22 of 65 layers differ. Replaces the 10.2 pair in
+  candidates.yaml, because 10.2 support ended 2026-11-16 when 10.3 shipped. size_bytes is
+  linux/amd64 with shared layers counted once, measured 2026-11-21 with skopeo. amd64 manifests:
+  sha256:32d6ada827761b63a578291da6f2cf75e995701a445e7f064a3a4ee7441bfea7,
+  sha256:1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f. Signatures checked
+  with cosign 2.6.1 against the pinned key on 2026-11-21.
+source:
+  images:
+    - quay.io/almalinuxorg/almalinux-bootc:10.3-20261117@sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8
+    - quay.io/almalinuxorg/almalinux-bootc:10.3-20261121@sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2
+  platforms: [linux/amd64]
+verification:
+  method: cosign-key
+  cosign_key_url: https://raw.githubusercontent.com/AlmaLinux/bootc-images/39674e90f871554dd8f1479a7640ec2a5f7af03f/cosign.pub
+  cosign_key_sha256: e9a7a126b7e8b37037ce81ea9125a7c00fe5435721b3b8f20eecde8dac2efaeb

@@ -1,0 +1,55 @@
+---
+# One-time setup of the transfer media hosts (P1-F0-S5): the mount point and
+# run-media-transfer.mount. vet-git01 mounts read-write at boot if the drive is attached.
+# tgta-import01 gets a read-only unit with no install section; the import job starts it.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/transfer_media_hosts.yml
+# Idempotent: a second run reports changed=0. It never touches the disk itself.
+- name: Transfer media mount units
+  hosts: transfer_media
+  gather_facts: false
+  become: true
+  tasks:
+    - name: The unit name is the one systemd makes from the real mount path
+      ansible.builtin.command:
+        argv: [systemd-escape, -p, --suffix=mount, "{{ transfer_media_where }}"]
+      register: __escaped
+      changed_when: false
+      failed_when: __escaped.rc != 0 or __escaped.stdout != transfer_media_unit
+      check_mode: false   # read-only
+
+    # /media is a link to /run/media on these hosts, so the folder is gone after a boot.
+    # The unit makes it again when it mounts; this just gives the first mount a place.
+    - name: The mount point exists
+      ansible.builtin.command:
+        argv: [mkdir, -p, "{{ transfer_media_where }}"]
+        creates: "{{ transfer_media_where }}"
+
+    # Consumers use /media/transfer. If /media stops being a link, it would not reach the mount.
+    - name: The consumer path leads to the real mount point
+      ansible.builtin.command:
+        argv: [readlink, --canonicalize-existing, "{{ transfer_media_mount }}"]
+      register: __via
+      changed_when: false
+      failed_when: __via.rc != 0 or __via.stdout != transfer_media_where
+      check_mode: false   # read-only
+
+    - name: The mount unit
+      ansible.builtin.template:
+        src: media-transfer.mount.j2
+        dest: "/etc/systemd/system/{{ transfer_media_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: __unit
+
+    - name: systemd reads the new unit
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: __unit.changed
+
+    # Only enabled, never started: the drive may not be attached yet.
+    - name: The writer mounts the drive at boot
+      ansible.builtin.systemd:
+        name: "{{ transfer_media_unit }}"
+        enabled: true
+      when: transfer_media_role == 'writer'

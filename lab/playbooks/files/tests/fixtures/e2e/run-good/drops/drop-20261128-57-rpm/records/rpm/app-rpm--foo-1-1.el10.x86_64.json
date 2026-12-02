@@ -1,0 +1,21 @@
+{
+  "acquired_at": "2026-11-28T10:30:00Z",
+  "catalog_commit": "9b2f6c1d4e8a7035b1c2d3e4f5a60718293a4b5c",
+  "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+  "drop_path": "content/rpm/app-rpm/packages/foo-1-1.el10.x86_64.rpm",
+  "ecosystem": "rpm",
+  "nevra": "foo-1-1.el10.x86_64",
+  "product_id": "app-rpm",
+  "repo_metadata": {},
+  "schema_version": 1,
+  "size_bytes": 1234,
+  "source_url": "https://rpm.example.com/el/10/Packages/foo-1-1.el10.x86_64.rpm",
+  "tool": {
+    "name": "t",
+    "version": "1"
+  },
+  "verification": {
+    "method": "digest",
+    "result": "verified"
+  }
+}

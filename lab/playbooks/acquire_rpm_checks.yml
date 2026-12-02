@@ -1,0 +1,845 @@
+---
+# Proves P1-F2-S3's acceptance criteria on the running acquire pipeline. Run it
+# after built_images.yml and acquire_runner.yml (acquire-tools with
+# python3-zstandard) and gitlab_seed.yml's update of dmz-git01's catalog (the
+# record schema's RPM fields) and acquire projects (lab/README.md).
+#   AC1  one scheduled pipeline: acquire-rpm took every pinned build of every
+#        rpm entry in the DMZ catalog's main, each from its entry's repo_url
+#   AC2  every package passed rpm -K with only the pinned key (its fingerprint,
+#        URL and key ID recorded), and its sha256 is the repo metadata's; the
+#        unit tests for every wrong-file and wrong-signature case passed in the
+#        job image; and, live with the real tools: a wrong fingerprint, another
+#        vendor's key and a build the repo doesn't have each fail with their code
+#   AC3  each repo's repomd.xml (and its signature, where the vendor signs it
+#        with the pinned key), primary.xml and updateinfo carried, each
+#        package tied to that repomd.xml; signed with the pinned key exactly
+#        where measured. An entry that pins a metadata key (#58, #82) counts as
+#        signed too: its signature is pinned-metadata-key, and the repomd.xml
+#        record names the metadata key
+#   AC4  each listed advisory found, with its fixed builds and an older build of each
+#   AC5  one record per file, from that job, reading that catalog commit (the
+#        job validated each against the catalog's schema before keeping it)
+#   AC6  (no regression) is acquire_runner_checks.yml and acquire_oci_checks.yml.
+#   AC7  (#57) evidence: each entry with new packages carries its vendor key
+#        (gpg-key) at evidence/rpm/<product>/gpg-key.asc, with a record whose
+#        fingerprint is the catalog's, and the job's own SHA256SUMS lists the
+#        file when the job sealed one. An entry with a metadata key also has
+#        one gpg-metadata-key record (evidence/rpm/<product>/gpg-metadata-key.asc)
+#        with that key's fingerprint
+# AC1, AC3, AC4 and AC7 cover the entries that list packages (source.packages).
+# A whole-repo entry (source.whole_repo, #82) is left out and named in the output;
+# acquire_snapshot_checks.yml proves it, from the pipeline that took it.
+# And nothing left behind on acquire01 afterwards. The pipeline downloads about
+# 4 GB of images and 1.8 GB of packages and discards them; allow up to an hour.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_rpm_checks.yml
+- name: The acquire pipeline meets P1-F2-S3's acceptance criteria
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    __catalog_path: "{{ (__gl.gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    __as_user_sh: runuser -u {{ acquire_runner_user }} -- env XDG_RUNTIME_DIR=/run/user/{{ __uid }}
+    # Job-log noise, stripped before matching (acquire_oci_checks.yml explains)
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    # AC3, measured 2026-11-22: AlmaLinux signs repomd.xml with its package
+    # key; EPEL doesn't sign it; GitLab signs it with a key the catalog doesn't
+    # pin. If a vendor changes that, this check says so.
+    __repomd_signed_with_pinned_key: [almalinux-10-baseos, almalinux-10-appstream, almalinux-10-crb]
+    __has_updateinfo: [almalinux-10-baseos, almalinux-10-appstream, almalinux-10-crb, epel-10]
+    # AC2: the unit tests that must have run and passed in the pipeline
+    # (test_pinned_key_verifies, test_flipped_byte_is_badsig and test_a_different_key_is_other_key
+    # use the real gpg in the job image; the metadata-key and download tests use fakes)
+    __must_fail_tests:
+      - test_key_fingerprint_mismatch
+      - test_two_pub_keys_in_the_key_file
+      - test_repomd_badsig
+      - test_repomd_signed_by_another_primary_key
+      - test_primary_digest_mismatch
+      - test_sha1_in_repomd_is_not_accepted
+      - test_package_not_in_repo
+      - test_http_key_url_is_refused
+      - test_dnf_download_fails_for_every_package
+      - test_extra_file
+      - test_missing_file
+      - test_sha256_mismatch_even_when_rpm_says_ok
+      - test_size_mismatch
+      - test_nevra_mismatch
+      - test_header_epoch_differs
+      - test_unsigned_package
+      - test_nokey
+      - test_tampered_payload_per_rpm
+      - test_corrupt_signature_header
+      - test_signed_by_a_key_that_is_not_the_pinned_one
+      - test_nokey_in_verbose_output
+      - test_updateinfo_digest_mismatch_fails_the_file_and_the_advisories
+      - test_advisory_not_found
+      - test_fix_not_carried
+      - test_pair_incomplete_without_an_older_build
+      - test_pair_incomplete_when_the_other_build_is_newer
+      - test_pinned_key_verifies
+      - test_flipped_byte_is_badsig
+      - test_a_different_key_is_other_key
+      # #82: the metadata key, and the whole-repo download rules
+      - test_unsigned_metadata_fails_the_entry
+      - test_other_key_metadata_fails_the_entry
+      - test_download_error_after_three_tries_fails_the_package
+      - test_wrong_hash_is_not_retried
+      - test_pinned_metadata_key_but_signed_by_another_key_fails
+      - test_metadata_key_fingerprint_mismatch
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ hostvars[acquire_runner_gitlab].gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: The runner user's uid
+      ansible.builtin.command:
+        argv: [id, -u, "{{ acquire_runner_user }}"]
+      register: __id
+      changed_when: false
+
+    - name: Uid
+      ansible.builtin.set_fact:
+        __uid: "{{ __id.stdout | trim }}"
+
+    # ---- What the job should acquire: the DMZ catalog's main, as the job reads it
+    - name: The DMZ catalog's main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/branches/main"
+      delegate_to: localhost
+      register: __catalog_main
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "The DMZ catalog's main | answered"
+      ansible.builtin.assert:
+        that: __catalog_main.status | default(0) in [200]
+        fail_msg: "The DMZ catalog's main: HTTP {{ __catalog_main.status | default('none') }} {{ __catalog_main.msg | default('') }}"
+        quiet: true
+
+    - name: Its entries
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/tree?path=catalog/entries&ref={{ __catalog_main.json.commit.id }}&per_page=100"
+      delegate_to: localhost
+      register: __tree
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Its entries | answered"
+      ansible.builtin.assert:
+        that: __tree.status | default(0) in [200]
+        fail_msg: "Its entries: HTTP {{ __tree.status | default('none') }} {{ __tree.msg | default('') }}"
+        quiet: true
+
+    - name: Each entry at that commit
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/files/{{ item.path | replace('/', '%2F') }}/raw?ref={{ __catalog_main.json.commit.id }}"
+        return_content: true
+      delegate_to: localhost
+      loop: "{{ __tree.json | selectattr('type', 'equalto', 'blob') | selectattr('name', 'match', '.*\\.ya?ml$') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __raw
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Each entry at that commit | answered"
+      ansible.builtin.assert:
+        that: __raw.results | selectattr('status', 'equalto', 200) | list | length == __raw.results | length
+        fail_msg: >-
+          Each entry at that commit: HTTP not 200 for
+          {{ __raw.results | rejectattr('status', 'equalto', 200) | map(attribute='item.name') | list }}
+          (statuses {{ __raw.results | rejectattr('status', 'equalto', 200) | map(attribute='status', default='none') | list }})
+        quiet: true
+
+    # A comment-only file parses to None and is skipped, as the job skips it
+    - name: Every rpm entry
+      ansible.builtin.set_fact:
+        __catalog_commit: "{{ __catalog_main.json.commit.id }}"
+        __entries: >-
+          {%- set out = {} -%}
+          {%- for f in __raw.results -%}
+          {%-   set e = f.content | from_yaml -%}
+          {%-   if e is mapping and e.ecosystem == 'rpm' -%}
+          {%-     set _ = out.update({e.id: e}) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ out }}
+        __advisories: >-
+          {%- set out = [] -%}
+          {%- for f in __raw.results -%}
+          {%-   set e = f.content | from_yaml -%}
+          {%-   if e is mapping and e.ecosystem == 'rpm' -%}
+          {%-     for a in e.source.advisories | default([]) -%}
+          {%-       set _ = out.append([e.id, a]) -%}
+          {%-     endfor -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ out }}
+
+    # A subset entry lists its packages. A whole-repo entry lists none and takes the
+    # repo as it is: acquire_snapshot_checks.yml checks that kind.
+    - name: Which entries list packages, and which take a whole repo
+      ansible.builtin.set_fact:
+        __subset: >-
+          {%- set out = {} -%}
+          {%- for id, e in __entries.items() -%}
+          {%-   if e.source.packages | default([]) | length > 0 -%}
+          {%-     set _ = out.update({id: e}) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ out }}
+        __whole: >-
+          {%- set out = [] -%}
+          {%- for id, e in __entries.items() -%}
+          {%-   if e.source.whole_repo | default(false) == true -%}
+          {%-     set _ = out.append(id) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: Whole-repo entries are left out of the per-entry checks
+      ansible.builtin.assert:
+        that:
+          - __subset.keys() | list | intersect(__whole) | length == 0
+          - __entries.keys() | list | difference(__subset.keys() | list) | difference(__whole) | length == 0
+        fail_msg: >-
+          every rpm entry must list packages or set whole_repo; neither:
+          {{ __entries.keys() | list | difference(__subset.keys() | list) | difference(__whole) }}
+        success_msg: >-
+          left out (acquire_snapshot_checks.yml covers them):
+          {{ __whole | join(', ') if __whole | length > 0 else 'none, the catalog has no whole-repo entry' }}
+
+    - name: The catalog has packages to acquire
+      ansible.builtin.assert:
+        that: __subset | length > 0
+        success_msg: >-
+          catalog {{ __catalog_commit[:12] }}: {{ __subset.values() | map(attribute='source.packages') | map('length') | sum }}
+          packages in {{ __subset.keys() | join(', ') }}
+
+    # ---- One scheduled run of the whole pipeline
+    - name: Project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_path }}"
+      delegate_to: localhost
+      register: __project
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Project | answered"
+      ansible.builtin.assert:
+        that: __project.status | default(0) in [200]
+        fail_msg: "Project: HTTP {{ __project.status | default('none') }} {{ __project.msg | default('') }}"
+        quiet: true
+
+    - name: The acquire schedule
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+      delegate_to: localhost
+      register: __schedules
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "The acquire schedule | answered"
+      ansible.builtin.assert:
+        that: __schedules.status | default(0) in [200]
+        fail_msg: "The acquire schedule: HTTP {{ __schedules.status | default('none') }} {{ __schedules.msg | default('') }}"
+        quiet: true
+
+    - name: Before the run, the runner user's containers and volumes
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          {{ __as_user_sh }} podman ps -a --format '{{ '{{' }}.Names{{ '}}' }}' | sort;
+          echo ---;
+          {{ __as_user_sh }} podman volume ls --format '{{ '{{' }}.Name{{ '}}' }}' | sort
+        executable: /bin/bash
+        chdir: /
+      register: __baseline
+      changed_when: false
+
+    - name: Latest pipeline before the run
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=1&order_by=id&sort=desc"
+      delegate_to: localhost
+      register: __before
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Latest pipeline before the run | answered"
+      ansible.builtin.assert:
+        that: __before.status | default(0) in [200]
+        fail_msg: "Latest pipeline before the run: HTTP {{ __before.status | default('none') }} {{ __before.msg | default('') }}"
+        quiet: true
+
+    # GitLab allows one play per schedule a minute (429 until then)
+    # The token is in module_defaults, so the uri is no_log; the rescue says what failed from status and msg only.
+    - name: Run the schedule
+      block:
+        - name: Play the schedule
+          vars:
+            __schedule: "{{ __schedules.json | selectattr('description', 'equalto', acquire_check_schedule.description) | first }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __schedule.id }}/play"
+            method: POST
+            status_code: [201, 429]
+          delegate_to: localhost
+          register: __play
+          until: __play.status | default(0) == 201
+          retries: 10
+          delay: 10
+          changed_when: false
+          no_log: true   # the token is in module_defaults; a failure would print it
+      rescue:
+        - name: The schedule could not be played
+          ansible.builtin.fail:
+            msg: "Run the schedule: HTTP {{ __play.status | default('none') }} {{ __play.msg | default('') }}"
+
+    - name: Wait for the pipeline (up to an hour)
+      block:
+        - name: Poll the project's newest pipeline
+          vars:
+            __last: "{{ (__before.json | first).id if __before.json else 0 }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=1&order_by=id&sort=desc"
+          delegate_to: localhost
+          register: __pipe
+          until: >-
+            __pipe.status | default(200) != 200
+            or (__pipe.json | length > 0 and __pipe.json[0].id > __last | int
+                and __pipe.json[0].status in ['success', 'failed', 'canceled', 'skipped'])
+          retries: 180
+          delay: 20
+          no_log: true   # the token is in module_defaults; a failure would print it
+      rescue:
+        - name: The pipeline wait failed
+          ansible.builtin.fail:
+            msg: "Wait for the pipeline: HTTP {{ __pipe.status | default('none') }} {{ __pipe.msg | default('') }}"
+
+    - name: Its jobs
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __pipe.json[0].id }}/jobs?per_page=100"
+      delegate_to: localhost
+      register: __jobs
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Its jobs | answered"
+      ansible.builtin.assert:
+        that: __jobs.status | default(0) in [200]
+        fail_msg: "Its jobs: HTTP {{ __jobs.status | default('none') }} {{ __jobs.msg | default('') }}"
+        quiet: true
+
+    - name: Their logs
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ item.id }}/trace"
+        return_content: true
+      delegate_to: localhost
+      loop: "{{ __jobs.json }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __traces
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Their logs | answered"
+      ansible.builtin.assert:
+        that: __traces.results | selectattr('status', 'equalto', 200) | list | length == __traces.results | length
+        fail_msg: >-
+          Their logs: HTTP not 200 for
+          {{ __traces.results | rejectattr('status', 'equalto', 200) | map(attribute='item.name') | list }}
+          (statuses {{ __traces.results | rejectattr('status', 'equalto', 200) | map(attribute='status', default='none') | list }})
+        quiet: true
+
+    - name: Logs by job name, as plain lines
+      ansible.builtin.set_fact:
+        __log: >-
+          {{ dict(__traces.results | map(attribute='item.name')
+               | zip(__traces.results | map(attribute='content')
+                     | map('regex_replace', __ansi_re, '') | map('regex_replace', __stamp_re, ''))) }}
+        __job: "{{ dict(__jobs.json | map(attribute='name') | zip(__jobs.json)) }}"
+
+    - name: A scheduled pipeline whose jobs all passed on {{ acquire_runner_name }}
+      ansible.builtin.assert:
+        that:
+          - __pipe.json[0].source == 'schedule'
+          - __pipe.json[0].status == 'success'
+          - "['acquire-oci', 'acquire-rpm', 'fresh-container', 'unit-tests'] | difference(__job.keys() | list) | length == 0"
+          - __jobs.json | rejectattr('status', 'equalto', 'success') | list | length == 0
+          - __jobs.json | map(attribute='runner.description') | unique | list == [acquire_runner_name]
+        fail_msg: >-
+          pipeline {{ __pipe.json[0].id }} {{ __pipe.json[0].status }}:
+          {{ __jobs.json | map(attribute='name') | zip(__jobs.json | map(attribute='status')) | list }};
+          acquire-rpm: {{ __log['acquire-rpm'] | default('') | truncate(3000) }}
+        success_msg: >-
+          pipeline {{ __pipe.json[0].id }} ({{ __pipe.json[0].source }}) success:
+          {{ __jobs.json | map(attribute='name') | join(', ') }} on {{ acquire_runner_name }}
+
+    # ---- AC2, unit tests
+    - name: AC2 | Every wrong-file and wrong-signature test ran and passed in the job image
+      vars:
+        __missing: >-
+          {{ __must_fail_tests | reject('in', __log['unit-tests'] | regex_findall('(test_[a-z0-9_]+) \(.*\) \.\.\. ok')) | list }}
+      ansible.builtin.assert:
+        that:
+          - __must_fail_tests | length > 0
+          - __missing | length == 0
+          - __log['unit-tests'] is search('(?m)^OK( \(skipped=\d+\))?\s*$')
+        fail_msg: "not passed: {{ __missing }}; {{ __log['unit-tests'] | truncate(3000) }}"
+        success_msg: >-
+          {{ __log['unit-tests'] | regex_search('Ran \d+ tests in [0-9.]+s') }}, OK; including
+          {{ __must_fail_tests | length }} that feed in a wrong file, metadata or signature and expect the code to refuse it
+
+    # ---- The records the job kept: the whole artifacts archive, since the
+    # metadata records are named after the vendor's (hashed) file names
+    - name: A scratch directory on the controller
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .rpm-records
+      delegate_to: localhost
+      register: __scratch
+      changed_when: false
+
+    - name: The acquire-rpm job's artifacts
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __job['acquire-rpm'].id }}/artifacts"
+        dest: "{{ __scratch.path }}/artifacts.zip"
+      delegate_to: localhost
+      register: __artifacts
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+      changed_when: false
+
+    - name: "The acquire-rpm job's artifacts | answered"
+      ansible.builtin.assert:
+        that: __artifacts.status | default(0) in [200]
+        fail_msg: "The acquire-rpm job's artifacts: HTTP {{ __artifacts.status | default('none') }} {{ __artifacts.msg | default('') }}"
+        quiet: true
+
+    - name: Its records
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import json, sys, zipfile
+            z = zipfile.ZipFile(sys.argv[1])
+            print(json.dumps({n.rsplit("/", 1)[1]: json.loads(z.read(n)) for n in z.namelist()
+                              if n.startswith("records/rpm/") and n.endswith(".json")}))
+          - "{{ __scratch.path }}/artifacts.zip"
+      delegate_to: localhost
+      register: __zip
+      changed_when: false
+
+    # The job's SHA256SUMS, only when it sealed a drop (DROP_PUSH=false seals nothing)
+    - name: Its SHA256SUMS, if it sealed a drop
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import sys, zipfile
+            z = zipfile.ZipFile(sys.argv[1])
+            print(z.read("SHA256SUMS").decode() if "SHA256SUMS" in z.namelist() else "", end="")
+          - "{{ __scratch.path }}/artifacts.zip"
+      delegate_to: localhost
+      register: __zipsums
+      changed_when: false
+
+    - name: Remove the scratch directory
+      ansible.builtin.file:
+        path: "{{ __scratch.path }}"
+        state: absent
+      delegate_to: localhost
+      changed_when: false
+
+    - name: Records by kind
+      ansible.builtin.set_fact:
+        __records: "{{ __zip.stdout | from_json }}"
+        __pkg: "{{ (__zip.stdout | from_json).values() | selectattr('nevra', 'defined') | list }}"
+        __meta: "{{ (__zip.stdout | from_json).values() | selectattr('metadata_type', 'defined') | list }}"
+        __ev: "{{ (__zip.stdout | from_json).values() | selectattr('ecosystem', 'equalto', 'evidence') | list }}"
+
+    - name: AC5 | acquire-rpm reported no error, and every file acquired and verified
+      ansible.builtin.assert:
+        that:
+          - __log['acquire-rpm'] is not search('(?m)^ERROR ')
+          - (__records | length ~ ' of ' ~ __records | length ~ ' files acquired and verified') in __log['acquire-rpm']
+          - ('CATALOG_COMMIT=' ~ __catalog_commit) in __log['acquire-rpm']
+          - __pkg | length + __meta | length + __ev | length == __records | length
+        fail_msg: "{{ __log['acquire-rpm'] | truncate(3000) }}"
+        success_msg: >-
+          {{ __log['acquire-rpm'] | regex_search('\d+ of \d+ files[^\r\n]*') }};
+          {{ __pkg | length }} packages, {{ __meta | length }} metadata files, {{ __ev | length }} evidence files
+
+    - name: AC1, AC5 | Each entry's records are exactly its pinned builds, from its repo, by dnf
+      vars:
+        e: "{{ item.value }}"
+        mine: "{{ __pkg | selectattr('product_id', 'equalto', item.key) | list }}"
+      ansible.builtin.assert:
+        that:
+          - mine | map(attribute='nevra') | sort == e.source.packages | sort
+          - mine | map(attribute='source_url') | select('match', '^' ~ (e.source.repo_url | regex_escape) ~ '.+[.]rpm$') | list | length == mine | length
+          - mine | map(attribute='tool.name') | unique | list == ['dnf']
+          - mine | map(attribute='ecosystem') | unique | list == ['rpm']
+        fail_msg: >-
+          {{ item.key }}: pinned not recorded {{ e.source.packages | difference(mine | map(attribute='nevra')) }};
+          recorded not pinned {{ mine | map(attribute='nevra') | difference(e.source.packages) }};
+          sources {{ mine | map(attribute='source_url') | list | truncate(1000) }}
+        success_msg: >-
+          {{ item.key }}: {{ mine | length }} of {{ e.source.packages | length }} pinned builds from {{ e.source.repo_url }},
+          {{ mine | map(attribute='size_bytes') | sum }} bytes; dnf {{ (mine | first).tool.version }}
+      loop: "{{ __subset | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: AC2 | Every package verified with only its entry's pinned key, and its sha256 from the repo metadata
+      vars:
+        e: "{{ __entries[r.product_id] }}"
+        v: "{{ r.verification }}"
+      ansible.builtin.assert:
+        that:
+          - v.method == 'gpg'
+          - v.result == 'verified'
+          - v.tool.name == 'rpm'
+          - v.key_fingerprint == e.verification.gpg_fingerprint | upper
+          - v.key_url == e.verification.gpg_key_url
+          - (e.verification.gpg_fingerprint | lower).endswith(v.key_id | lower)
+          - r.digest is match('^sha256:[0-9a-f]{64}$')
+          - r.size_bytes > 0
+        fail_msg: "{{ r.product_id }} {{ r.nevra }}: {{ r | to_json | truncate(1500) }}"
+        success_msg: "{{ r.product_id }} {{ r.nevra }} {{ r.digest[:19] }}: rpm {{ v.tool.version }} key ID {{ v.key_id }}"
+      loop: "{{ __pkg | selectattr('product_id', 'in', __subset.keys() | list) | list }}"
+      loop_control:
+        loop_var: r
+        label: "{{ r.nevra }}"
+
+    - name: AC3 | Each repo's metadata carried, and every package tied to that repomd.xml
+      vars:
+        md: "{{ __meta | selectattr('product_id', 'equalto', item) | list }}"
+        repomd: "{{ md | selectattr('metadata_type', 'equalto', 'repomd') | list }}"
+        sig: "{{ md | selectattr('metadata_type', 'equalto', 'repomd-signature') | list }}"
+        upd: "{{ md | selectattr('metadata_type', 'equalto', 'updateinfo') | list }}"
+        prim: "{{ md | selectattr('metadata_type', 'equalto', 'primary') | list }}"
+        pkgs: "{{ __pkg | selectattr('product_id', 'equalto', item) | list }}"
+        # an entry that pins a metadata key is signed by definition: the job refuses it otherwise
+        meta_fpr: "{{ __entries[item].verification.metadata_gpg_fingerprint | default('', true) | upper }}"
+        has_meta: "{{ meta_fpr != '' }}"
+        signed: "{{ has_meta or item in __repomd_signed_with_pinned_key }}"
+        want_sig: "{{ 'pinned-metadata-key' if has_meta else 'pinned-key' }}"
+        want_fpr: "{{ meta_fpr if has_meta else __entries[item].verification.gpg_fingerprint | upper }}"
+        want_result: "{{ 'verified' if signed else 'https-only' }}"
+      ansible.builtin.assert:
+        that:
+          - repomd | length == 1
+          - (repomd[0].repo_metadata.signature == want_sig) == signed
+          - repomd[0].verification.method == ('gpg' if signed else 'https')
+          - repomd[0].verification.result == want_result
+          - not signed or repomd[0].verification.key_fingerprint == want_fpr
+          - sig | length == (1 if signed else 0)
+          - not signed or sig[0].verification.key_fingerprint == want_fpr
+          - prim | length == 1
+          - prim[0].verification.method == 'repo-metadata'
+          - prim[0].verification.result == want_result
+          - upd | length == (1 if item in __has_updateinfo else 0)
+          - upd | map(attribute='verification.method') | reject('equalto', 'repo-metadata') | list | length == 0
+          - upd | map(attribute='verification.result') | reject('equalto', want_result) | list | length == 0
+          - md | map(attribute='source_url') | reject('match', '^' ~ (__entries[item].source.repo_url | regex_escape) ~ 'repodata/') | list | length == 0
+          - pkgs | map(attribute='repo_metadata.repomd_sha256') | unique | list == [repomd[0].digest]
+          - md | map(attribute='repo_metadata.repomd_sha256') | unique | list == [repomd[0].digest]
+        fail_msg: "{{ item }}: {{ md | to_json | truncate(2500) }}"
+        success_msg: >-
+          {{ item }}: repomd.xml revision {{ repomd[0].repo_metadata.revision }} ({{ repomd[0].repo_metadata.signature }};
+          {{ repomd[0].verification.method }} {{ repomd[0].verification.result }}
+          {{ 'with the metadata key ' ~ meta_fpr if has_meta else '' }}), carried
+          {{ md | map(attribute='metadata_type') | join(', ') }}; all {{ pkgs | length }} packages checked against it
+      loop: "{{ __subset.keys() | list }}"
+
+    - name: AC4 | Each listed advisory - found, its fixed builds carried, and an older build of each
+      vars:
+        e: "{{ __entries[item.0] }}"
+        lines: "{{ __log['acquire-rpm'] | regex_findall('(?m)^ADVISORY ' ~ (item.1 | regex_escape) ~ ' ' ~ item.0 ~ ': fixed (\\S+), before (\\S+)\\s*$') }}"
+      ansible.builtin.assert:
+        that:
+          - lines | length > 0
+          - lines | map('first') | difference(e.source.packages) | length == 0
+          - lines | map('last') | difference(e.source.packages) | length == 0
+        fail_msg: "{{ item.1 }} in {{ item.0 }}: {{ __log['acquire-rpm'] | regex_findall('(?m)^(?:ADVISORY|ERROR) .*$') }}"
+        success_msg: "{{ item.1 }}: {{ lines | map('join', ' fixes ') | list }}"
+      loop: "{{ __advisories }}"
+      loop_control:
+        label: "{{ item.0 }} {{ item.1 }}"
+
+    - name: AC5 | Every record from this job, reading this catalog commit
+      ansible.builtin.assert:
+        that:
+          - __records.values() | map(attribute='schema_version') | unique | list == [1]
+          - __records.values() | map(attribute='catalog_commit') | unique | list == [__catalog_commit]
+          - __records.values() | map(attribute='job.job_id') | unique | list == [__job['acquire-rpm'].id]
+          - __records.values() | map(attribute='job.runner') | unique | list == [acquire_runner_name]
+        fail_msg: >-
+          schema {{ __records.values() | map(attribute='schema_version') | unique | list | to_json }};
+          commits {{ __records.values() | map(attribute='catalog_commit') | unique | list | to_json }} (want {{ __catalog_commit }});
+          jobs {{ __records.values() | map(attribute='job') | unique | list | to_json }} (want {{ __job['acquire-rpm'].id }}, {{ acquire_runner_name }})
+        success_msg: "{{ __records | length }} records, job {{ __job['acquire-rpm'].id }}, catalog {{ __catalog_commit[:12] }}"
+
+    # ---- AC7 (#57): the vendor's key, as evidence, for each entry with new packages. The check
+    # schedule ignores the ledger, so every entry's packages are new here. An entry with a
+    # metadata key (#82) also carries that key, as a second record with its own role.
+    - name: AC7 | Each entry's vendor key - one gpg-key record (and one gpg-metadata-key where a metadata key is pinned), its file under evidence/rpm/, the catalog's fingerprint, in SHA256SUMS if sealed
+      vars:
+        e: "{{ item.value }}"
+        meta_fpr: "{{ e.verification.metadata_gpg_fingerprint | default('', true) | upper }}"
+        has_meta: "{{ meta_fpr != '' }}"
+        all_ev: "{{ __ev | selectattr('product_id', 'equalto', item.key) | list }}"
+        mine: "{{ all_ev | selectattr('evidence_role', 'equalto', 'gpg-key') | list }}"
+        meta_mine: "{{ all_ev | selectattr('evidence_role', 'equalto', 'gpg-metadata-key') | list }}"
+        r: "{{ mine | first | default({}) }}"
+        m: "{{ meta_mine | first | default({}) }}"
+        sums: "{{ __zipsums.stdout }}"
+      ansible.builtin.assert:
+        that:
+          - mine | length == 1
+          - meta_mine | length == (1 if has_meta else 0)
+          - all_ev | length == mine | length + meta_mine | length
+          - r.ecosystem == 'evidence'
+          - r.evidence_for == 'rpm'
+          - r.evidence_role == 'gpg-key'
+          - r.drop_path == 'evidence/rpm/' ~ item.key ~ '/gpg-key.asc'
+          - r.digest is match('^sha256:[0-9a-f]{64}$')
+          - r.size_bytes > 0
+          - r.source_url == e.verification.gpg_key_url
+          - r.verification.key_fingerprint == e.verification.gpg_fingerprint | upper
+          - r.catalog_commit == __catalog_commit
+          - r.job.job_id == __job['acquire-rpm'].id
+          - sums == '' or (r.digest[7:] ~ '  ' ~ r.drop_path) in sums
+          - not has_meta or m.ecosystem == 'evidence'
+          - not has_meta or m.evidence_for == 'rpm'
+          - not has_meta or m.evidence_role == 'gpg-metadata-key'
+          - not has_meta or m.drop_path == 'evidence/rpm/' ~ item.key ~ '/gpg-metadata-key.asc'
+          - not has_meta or m.digest is match('^sha256:[0-9a-f]{64}$')
+          - not has_meta or m.size_bytes > 0
+          - not has_meta or m.source_url == e.verification.metadata_gpg_key_url
+          - not has_meta or m.verification.key_fingerprint == meta_fpr
+          - not has_meta or m.catalog_commit == __catalog_commit
+          - not has_meta or m.job.job_id == __job['acquire-rpm'].id
+          - not has_meta or sums == '' or (m.digest[7:] ~ '  ' ~ m.drop_path) in sums
+        fail_msg: "{{ item.key }}: {{ all_ev | to_json | truncate(2500) }}; SHA256SUMS {{ 'absent' if sums == '' else 'present' }}"
+        success_msg: >-
+          {{ item.key }}: {{ r.drop_path }} {{ r.digest[:19] }}, {{ r.size_bytes }} bytes, fingerprint {{ r.verification.key_fingerprint }};
+          {{ (m.drop_path ~ ' ' ~ m.digest[:19] ~ ', fingerprint ' ~ m.verification.key_fingerprint ~ '; ') if has_meta else '' }}
+          SHA256SUMS {{ 'lists ' ~ ('both' if has_meta else 'it') if sums != '' else 'absent (nothing sealed in this run)' }}
+      loop: "{{ __subset | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    # ---- AC2, live: the real gpg, rpmkeys and dnf refuse what they should.
+    # The DMZ acquire project's own code runs in a fresh acquire-tools
+    # container per case, on one small entry (CRB), with the catalog changed.
+    - name: AC2 live | The acquire project's acquire_rpm.py at main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/repository/files/bin%2Facquire_rpm.py/raw?ref=main"
+        return_content: true
+      delegate_to: localhost
+      register: __code
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "AC2 live | The acquire project's acquire_rpm.py at main | answered"
+      ansible.builtin.assert:
+        that: __code.status | default(0) in [200]
+        fail_msg: "AC2 live | The acquire project's acquire_rpm.py at main: HTTP {{ __code.status | default('none') }} {{ __code.msg | default('') }}"
+        quiet: true
+
+    # acquire_rpm.py imports ledger (P1-F2-S8), so the module goes beside it.
+    # no_log: the call carries the GitLab admin token in its header.
+    - name: AC2 live | The acquire project's ledger.py at main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/repository/files/bin%2Fledger.py/raw?ref=main"
+        return_content: true
+      delegate_to: localhost
+      register: __code_ledger
+      failed_when: false
+      no_log: true
+
+    - name: AC2 live | ledger.py | answered
+      ansible.builtin.assert:
+        that: __code_ledger.status | default(0) == 200
+        fail_msg: "bin/ledger.py at main: HTTP {{ __code_ledger.status | default('none') }} {{ __code_ledger.msg | default('') }}"
+        quiet: true
+
+    # acquire_rpm.py imports evidence too (P1-F2-S6/S7), so that module goes beside it.
+    - name: AC2 live | The acquire project's evidence.py at main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/repository/files/bin%2Fevidence.py/raw?ref=main"
+        return_content: true
+      delegate_to: localhost
+      register: __code_evidence
+      failed_when: false
+      no_log: true
+
+    - name: AC2 live | evidence.py | answered
+      ansible.builtin.assert:
+        that: __code_evidence.status | default(0) == 200
+        fail_msg: "bin/evidence.py at main: HTTP {{ __code_evidence.status | default('none') }} {{ __code_evidence.msg | default('') }}"
+        quiet: true
+
+    - name: AC2 live | A scratch directory for the runner user
+      become: true
+      ansible.builtin.tempfile:
+        state: directory
+        path: /var/tmp
+        suffix: .rpm-check
+      register: __live
+      changed_when: false
+
+    - name: AC2 live | Owned by the runner user, whose rootless podman mounts it
+      become: true
+      ansible.builtin.file:
+        path: "{{ __live.path }}"
+        owner: "{{ acquire_runner_user }}"
+        mode: "0755"
+      changed_when: false
+
+    - name: AC2 live | The cases
+      vars:
+        crb: "{{ __entries['almalinux-10-crb'] }}"
+        epel: "{{ __entries['epel-10'] }}"
+        fpr: "{{ crb.verification.gpg_fingerprint }}"
+      ansible.builtin.set_fact:
+        __cases:
+          - name: control
+            entry: "{{ crb }}"
+            want: "^OK almalinux-10-crb "
+            rc: 0
+          - name: wrong-fingerprint
+            entry: "{{ crb | combine({'verification': {'gpg_fingerprint': fpr[:-1] ~ ('0' if fpr[-1] != '0' else '1')}}, recursive=true) }}"
+            want: "^ERROR KEY_FINGERPRINT_MISMATCH almalinux-10-crb "
+            rc: 1
+          - name: another-vendors-key
+            entry: "{{ crb | combine({'verification': epel.verification}, recursive=true) }}"
+            want: "^ERROR SIGNATURE_INVALID almalinux-10-crb "
+            rc: 1
+          - name: build-not-in-repo
+            entry: "{{ crb | combine({'source': {'packages': ['libyaml-devel-0.2.5-99.el10.x86_64']}}, recursive=true) }}"
+            want: "^ERROR PACKAGE_NOT_IN_REPO almalinux-10-crb "
+            rc: 1
+
+    - name: AC2 live | Write the code
+      become: true
+      ansible.builtin.copy:
+        content: "{{ __code.content }}"
+        dest: "{{ __live.path }}/acquire_rpm.py"
+        owner: "{{ acquire_runner_user }}"
+        mode: "0644"
+      changed_when: false
+
+    - name: AC2 live | Write ledger.py beside it
+      become: true
+      ansible.builtin.copy:
+        content: "{{ __code_ledger.content }}"
+        dest: "{{ __live.path }}/ledger.py"
+        owner: "{{ acquire_runner_user }}"
+        mode: "0644"
+      changed_when: false
+
+    - name: AC2 live | Write evidence.py beside it
+      become: true
+      ansible.builtin.copy:
+        content: "{{ __code_evidence.content }}"
+        dest: "{{ __live.path }}/evidence.py"
+        owner: "{{ acquire_runner_user }}"
+        mode: "0644"
+      changed_when: false
+
+    - name: AC2 live | Each case's directory
+      become: true
+      ansible.builtin.file:
+        path: "{{ __live.path }}/{{ item.name }}"
+        state: directory
+        owner: "{{ acquire_runner_user }}"
+        mode: "0755"
+      loop: "{{ __cases }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: false
+
+    - name: AC2 live | Each case's catalog entry
+      become: true
+      ansible.builtin.copy:
+        content: "{{ item.entry | to_nice_yaml }}"
+        dest: "{{ __live.path }}/{{ item.name }}/almalinux-10-crb.yaml"
+        owner: "{{ acquire_runner_user }}"
+        mode: "0644"
+      loop: "{{ __cases }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: false
+
+    - name: AC2 live | Run each case in a fresh acquire-tools container
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          {{ __as_user_sh }} podman run --rm --pull=never
+          -v {{ __live.path }}:/w:Z
+          {{ acquire_job_image | quote }}
+          python3 /w/acquire_rpm.py --catalog /w/{{ item.name }}
+          --catalog-commit {{ __catalog_commit }}
+          --records /tmp/records --work /tmp/rpm
+        chdir: /
+      loop: "{{ __cases }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __runs
+      failed_when: false
+      changed_when: false
+
+    - name: AC2 live | Remove the scratch directory
+      become: true
+      ansible.builtin.file:
+        path: "{{ __live.path }}"
+        state: absent
+      changed_when: false
+
+    - name: AC2 live | Each case gave its result and code
+      ansible.builtin.assert:
+        that:
+          - item.rc == item.item.rc
+          - item.stdout is search('(?m)' ~ item.item.want)
+          # a failing case verifies no package (its repo metadata may still be carried)
+          - item.item.rc == 0 or item.stdout is not search('(?m)^OK \S+ \S+[.](x86_64|noarch|aarch64) ')
+        fail_msg: "{{ item.item.name }}: rc {{ item.rc }}, want {{ item.item.rc }}; {{ item.stdout | truncate(2000) }} {{ item.stderr | truncate(1000) }}"
+        success_msg: "{{ item.item.name }}: rc {{ item.rc }}; {{ item.stdout | regex_findall('(?m)^(?:OK|ERROR) .*$') | first | truncate(220) }}"
+      loop: "{{ __runs.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    # ---- The content was discarded with the job's container
+    - name: After the pipeline, the runner user's containers and volumes
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          {{ __as_user_sh }} podman ps -a --format '{{ '{{' }}.Names{{ '}}' }}' | sort;
+          echo ---;
+          {{ __as_user_sh }} podman volume ls --format '{{ '{{' }}.Name{{ '}}' }}' | sort
+        executable: /bin/bash
+        chdir: /
+      register: __left
+      until: __left.stdout == __baseline.stdout
+      retries: 20
+      delay: 3
+      changed_when: false
+
+    - name: Nothing left behind
+      ansible.builtin.assert:
+        that: __left.stdout == __baseline.stdout
+        fail_msg: "before: {{ __baseline.stdout_lines }}; after: {{ __left.stdout_lines }}"
+        success_msg: "as before the pipeline: {{ __left.stdout_lines }}"

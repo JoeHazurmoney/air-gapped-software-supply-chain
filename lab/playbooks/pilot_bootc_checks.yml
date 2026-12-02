@@ -1,0 +1,239 @@
+---
+# Read-only checks for the bootc pilot (P1-F8-S3, #175). Each tag proves one step of pilot_bootc.yml.
+# Run a tag after its step, each as its own command:
+#   bash lab/run-tools.sh ansible-playbook lab/playbooks/pilot_bootc_checks.yml --limit tgta-pilot02 --tags prep
+#     prep        after prep: every local file exists and is in the ostree config diff, and the
+#                 vendor update timer is masked. This tag runs no skopeo, because on the lab image system
+#                 trust would pass it and prove nothing.
+#     switched    after switch (and its reboot): the older image is booted. The store answers a
+#                 skopeo read of the follow ref. On the vendor image before post, only the CA folder can
+#                 make that pass, so it proves the CA that prep put there.
+#     vendor      on the vendor image, after post: system trust alone fetches resolved.yaml, the
+#                 timer is masked, sshd refuses passwords, sshd and chronyd run, and the firewall
+#                 is checked when the host has one.
+#     retargeted  after retarget: the pilot follows the moving tag, still boots the older image,
+#                 and has nothing staged.
+#     upgraded    after upgrade (and its reboot): the newer image is booted, the older is the rollback.
+#     rolledback  after rollback (and its reboot): the older image is booted, the newer is the rollback.
+# Each status tag also checks that the store's tag for the digest it expects still points there.
+# At the end state the newer image is booted. Run only --tags prep,vendor,upgraded then. The
+# switched, retargeted and rolledback tags assert the older image and fail by design. Never run
+# this playbook untagged after the last upgrade.
+# It writes nothing on the pilot. The status JSON goes to the control node, as S2 does for pilot_images.py.
+# Reads carry check_mode: false, so --check sees the real host.
+- name: Check the bootc pilot
+  hosts: bootc_pilots
+  become: true
+  gather_facts: false
+  tasks:
+    # Every step needs the bundle and the pair, so this runs whatever the tags are.
+    - name: Read the bundle and pick the older and newer image
+      ansible.builtin.import_tasks: tasks/bootc_pair.yml
+      check_mode: false
+      tags: [always]
+
+    - name: Prep left its files on the pilot
+      tags: [prep]
+      block:
+        # The local files exist and the vendor timer is masked. The change playbook uses the
+        # same file before it stages anything.
+        - name: Check the files and the masked timer
+          ansible.builtin.import_tasks: tasks/bootc_prep_done.yml
+
+        - name: List what differs from the image's default /etc
+          ansible.builtin.command:
+            argv: [ostree, admin, config-diff]
+          register: __config_diff
+          changed_when: false
+          check_mode: false
+
+        # A file outside the config diff would be lost at the next deployment.
+        # The command prints paths without the leading /etc/, after a status letter.
+        - name: Every local file is in the config diff
+          vars:
+            __diff_paths: "{{ __config_diff.stdout_lines | map('regex_replace', '^\\S+\\s+', '') | list }}"
+          ansible.builtin.assert:
+            that: (item | regex_replace('^/etc/', '')) in __diff_paths
+            fail_msg: "{{ item }} is not in ostree admin config-diff, so a deployment would not keep it"
+            quiet: true
+          loop: "{{ bootc_pilot_local_files }}"
+
+    - name: The older vendor image is booted
+      tags: [switched]
+      block:
+        - name: The older image is booted
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_booted: "{{ __older.digest }}"
+
+        - name: The store has the older image under its ref tag
+          ansible.builtin.import_tasks: tasks/bootc_store_digest.yml
+          vars:
+            __x_tag: "{{ __older.ref }}"
+            __x_digest: "{{ __older.digest }}"
+
+        # N3. Before post, the vendor image trusts the lab CA only through its CA folder, so this read
+        # passing is the proof that prep's CA works. On the lab image, system trust would pass it too.
+        - name: Container tools read the follow ref with the CA prep put in place
+          ansible.builtin.command:
+            argv: [skopeo, inspect, --no-creds, "docker://{{ bootc_pilot_follow_ref }}"]
+          changed_when: false
+          check_mode: false
+
+    - name: The vendor image has what the lab needs
+      tags: [vendor]
+      block:
+        # No ca_path, so only the system trust that post rebuilt can pass this.
+        - name: Fetch the bundle's resolved list with system trust only
+          ansible.builtin.uri:
+            url: "{{ target_store_url }}/repository/{{ pilot_raw_repo }}/bundles/{{ __bundle }}/resolved.yaml"
+            validate_certs: true
+            status_code: 200
+          changed_when: false
+          check_mode: false
+
+        # The files survived the switch and the timer is still masked.
+        - name: Check the files and the masked timer
+          ansible.builtin.import_tasks: tasks/bootc_prep_done.yml
+
+        # sshd -T prints the settings sshd would run with, so it sees the hardening file.
+        - name: Read the sshd settings
+          ansible.builtin.command:
+            argv: [sshd, -T]
+          register: __sshd_conf
+          changed_when: false
+          check_mode: false
+
+        - name: sshd refuses passwords
+          ansible.builtin.assert:
+            that: "'passwordauthentication no' in __sshd_conf.stdout_lines"
+            fail_msg: "sshd would accept passwords, so the lab's hardening file did not load"
+            quiet: true
+
+        - name: Ask whether sshd and chronyd run
+          ansible.builtin.command:
+            argv: [systemctl, is-active, "{{ item }}"]
+          loop: [sshd, chronyd]
+          register: __services
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: sshd and chronyd are active
+          ansible.builtin.assert:
+            that: item.stdout | trim == 'active'
+            fail_msg: "{{ item.item }} is '{{ item.stdout | trim }}', not active"
+            quiet: true
+          loop: "{{ __services.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+        - name: Is there a firewall on the running host
+          ansible.builtin.import_tasks: tasks/bootc_firewall_fact.yml
+
+        - name: Read the active firewall zones
+          ansible.builtin.command:
+            argv: [firewall-cmd, --get-active-zones]
+          register: __zones
+          changed_when: false
+          check_mode: false
+          when: __booted_fw | bool
+
+        # Zone names start in column one. Their interfaces are indented under them.
+        - name: A lab zone is active
+          ansible.builtin.assert:
+            that: __zones.stdout_lines | select('match', '^sc-') | list | length > 0
+            fail_msg: "No active zone starts with sc-. Active zones: {{ __zones.stdout }}"
+            quiet: true
+          when: __booted_fw | bool
+
+        # Read on every host, so the record below always has an answer (N2).
+        - name: Ask whether the lab's nftables unit is active
+          ansible.builtin.command:
+            argv: [systemctl, is-active, sc-enclave-nft.service]
+          register: __nft_unit
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: The lab's nftables unit is active
+          ansible.builtin.assert:
+            that: __nft_unit.stdout | trim == 'active'
+            fail_msg: "sc-enclave-nft.service is '{{ __nft_unit.stdout | trim }}', not active"
+            quiet: true
+          when: __booted_fw | bool
+
+        - name: Note a host with no firewall
+          ansible.builtin.debug:
+            msg: "no firewalld on the pilot (owner exemption, 2026-11-27)"
+          when: not (__booted_fw | bool)
+
+        # The unit lives in /etc and the vendor image has nftables, so it can still load the
+        # sc_enclave table with no firewalld. A line here shows only that. It is no proof of the
+        # firewall, and the pass above does not depend on it.
+        - name: Record the lab's nftables unit
+          ansible.builtin.debug:
+            msg: "sc-enclave-nft.service is-active: {{ __nft_unit.stdout | trim }}"
+
+    - name: Following the moving tag
+      tags: [retargeted]
+      block:
+        - name: The pilot follows the tag, runs the older image and has nothing staged
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_spec: "{{ bootc_pilot_follow_ref }}"
+            __x_booted: "{{ __older.digest }}"
+            __x_staged: none
+
+        - name: The store has the older image under its ref tag
+          ansible.builtin.import_tasks: tasks/bootc_store_digest.yml
+          vars:
+            __x_tag: "{{ __older.ref }}"
+            __x_digest: "{{ __older.digest }}"
+
+    - name: The newer image is booted
+      tags: [upgraded]
+      block:
+        - name: The pilot follows the tag, runs the newer image and keeps the older as the rollback
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_spec: "{{ bootc_pilot_follow_ref }}"
+            __x_booted: "{{ __newer.digest }}"
+            __x_rollback: "{{ __older.digest }}"
+
+        - name: The store's stable tag points at the newer image
+          ansible.builtin.import_tasks: tasks/bootc_store_digest.yml
+          vars:
+            __x_tag: stable
+            __x_digest: "{{ __newer.digest }}"
+
+    - name: The older image is booted again
+      tags: [rolledback]
+      block:
+        - name: The older image is booted and the newer one is the rollback
+          ansible.builtin.import_tasks: tasks/bootc_expect.yml
+          vars:
+            __x_booted: "{{ __older.digest }}"
+            __x_rollback: "{{ __newer.digest }}"
+
+        - name: The store has the older image under its ref tag
+          ansible.builtin.import_tasks: tasks/bootc_store_digest.yml
+          vars:
+            __x_tag: "{{ __older.ref }}"
+            __x_digest: "{{ __older.digest }}"
+
+        - name: The store's stable tag points at the newer image
+          ansible.builtin.import_tasks: tasks/bootc_store_digest.yml
+          vars:
+            __x_tag: stable
+            __x_digest: "{{ __newer.digest }}"
+
+    # The record for the vault.
+    - name: Record what this run checked
+      tags: [always]
+      ansible.builtin.debug:
+        msg:
+          bundle: "{{ __bundle }}"
+          older_digest: "{{ __older.digest }}"
+          newer_digest: "{{ __newer.digest }}"
+          summary: "{{ __summary | default('no tag in this run read bootc status') }}"

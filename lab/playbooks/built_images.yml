@@ -1,0 +1,59 @@
+---
+# Builds the "built" bootstrap images (group_vars/all.yml bootstrap_built_images)
+# on the provisioning VM and pushes them to the lab registry. Hosts pull them by
+# digest (pull_policy never):
+#   catalog_tools  the catalog and manifest validators' CI image (P1-F1-S4)
+#   acquire_tools  the acquire jobs' only image on acquire01 (P1-F2-S1)
+#   intake_tools   the intake job's only image on vet-git01 (P1-F3-S2)
+#   vet_tools      the vetting job's only image on vet-git01 (P1-F4-S1)
+#   release_tools  the manifest bot's and the lock check's image on vet-git01 (P1-F1-S8)
+#   lab/run-tools.sh ansible-playbook lab/playbooks/built_images.yml
+#   ... -e built_image=acquire_tools      one image only
+#
+# Each tag is a hash of that image's build inputs, so an unchanged image is
+# never rebuilt. A rebuild gives a new digest (image builds aren't
+# reproducible), and the play stops until that digest is pinned in
+# group_vars/all.yml (bootstrap_built_images.<name>.digest).
+- name: Built bootstrap images are in the lab registry at their pinned digests
+  hosts: pxe_servers
+  gather_facts: false
+  vars:
+    built_image: ""
+  tasks:
+    - name: built_image names a built image
+      ansible.builtin.assert:
+        that: not built_image or built_image in bootstrap_built_images
+        fail_msg: "built_image={{ built_image }}: not one of {{ bootstrap_built_images.keys() | list }}"
+        quiet: true
+
+    - name: Temporary registry auth file
+      ansible.builtin.tempfile:
+        suffix: .auth.json
+      register: __authfile
+      changed_when: false
+
+    - name: Write the lab registry credentials
+      ansible.builtin.copy:
+        content: "{{ lab_registry_auth | to_json }}"
+        dest: "{{ __authfile.path }}"
+        mode: "0600"
+      changed_when: false
+      no_log: true
+
+    - name: Build, push, verify
+      block:
+        - name: Each built image
+          ansible.builtin.include_tasks: tasks/built_image.yml
+          loop: >-
+            {{ bootstrap_built_images | dict2items
+               | selectattr('key', 'in', [built_image] if built_image else bootstrap_built_images.keys() | list)
+               | list }}
+          loop_control:
+            loop_var: __img
+            label: "{{ __img.key }}"
+      always:
+        - name: Remove the temporary auth file
+          ansible.builtin.file:
+            path: "{{ __authfile.path }}"
+            state: absent
+          changed_when: false

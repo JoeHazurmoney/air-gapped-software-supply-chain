@@ -1,0 +1,186 @@
+---
+# Checks for the podman pilot (P1-F8-S2): the pilot pulls the approved runner image by the digest
+# in the bundle's resolved.yaml, runs it, and is refused an image the bundle doesn't carry.
+#   bash lab/run-tools.sh ansible-playbook lab/playbooks/pilot_podman_checks.yml --limit tgta-pilot02
+# Read-only on the store. On the pilot it writes only podman's image store, and the last step
+# removes what it pulled, even when a check failed.
+# Don't run it while an import is loading or committing, because the tags move then.
+# Under --check it reads the bundle and prints what it would pull. It pulls and runs nothing.
+- name: Check the podman pilot
+  hosts: podman_pilots
+  become: true
+  gather_facts: false
+  tasks:
+    # Every task here has the pull tag, so --tags pull runs the reads the pull block needs.
+    # The reads carry check_mode: false, so --check still sees the real bundle.
+    - name: Read the newest imported bundle
+      ansible.builtin.import_tasks: tasks/pilot_bundle.yml
+      check_mode: false
+      tags: [pull]
+
+    # The pilots don't resolve lab names, so the registry is the store's address and port.
+    - name: Name the registry
+      ansible.builtin.set_fact:
+        __registry: "{{ hostvars[__store].import_registry }}"
+      check_mode: false
+      tags: [pull]
+
+    # This runs on the pilot, so it proves the pilot's own trust of the store's certificate
+    # and the anonymous read, which are what a service owner depends on.
+    - name: Fetch the bundle's resolved list
+      ansible.builtin.uri:
+        url: "{{ target_store_url }}/repository/{{ pilot_raw_repo }}/bundles/{{ __bundle }}/resolved.yaml"
+        return_content: true
+        validate_certs: true
+      register: __resolved
+      changed_when: false
+      check_mode: false
+      tags: [pull]
+
+    - name: Pick the image to pull
+      delegate_to: localhost
+      become: false
+      run_once: true
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -I
+          - "{{ playbook_dir }}/files/pilot_images.py"
+          - image-ref
+          - --catalog
+          - "{{ podman_pilot_catalog }}"
+          - --platform
+          - "{{ podman_pilot_platform }}"
+        stdin: "{{ __resolved.content }}"
+      register: __image_out
+      changed_when: false
+      check_mode: false
+      tags: [pull]
+
+    - name: Confirm the refused image is not in the bundle
+      delegate_to: localhost
+      become: false
+      run_once: true
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -I
+          - "{{ playbook_dir }}/files/pilot_images.py"
+          - absent-ref
+          - --name
+          - "{{ podman_pilot_absent_name }}"
+        stdin: "{{ __resolved.content }}"
+      register: __absent_out
+      changed_when: false
+      check_mode: false
+      tags: [pull]
+
+    - name: Keep the image and the absent name
+      ansible.builtin.set_fact:
+        __image: "{{ __image_out.stdout | from_json }}"
+        __absent: "{{ __absent_out.stdout | trim }}"
+      check_mode: false
+      tags: [pull]
+
+    - name: Show what would be pulled
+      ansible.builtin.debug:
+        msg: >-
+          Would pull {{ __registry }}/{{ __image.catalog }}@{{ __image.digest }}
+          ({{ __image.ref }}) from bundle {{ __bundle }}, and try {{ __registry }}/{{ __absent }}:latest.
+      when: ansible_check_mode
+      tags: [pull]
+
+    - name: Pull checks
+      tags: [pull]
+      # A command does nothing under --check, so its results would be empty for the asserts.
+      when: not ansible_check_mode
+      vars:
+        __by_digest: "{{ __registry }}/{{ __image.catalog }}@{{ __image.digest }}"
+        __by_tag: "{{ __registry }}/{{ __image.catalog }}:{{ __image.ref }}"
+        __version: "{{ __image.ref | regex_replace('^v', '') }}"
+      block:
+        - name: Pull the image by digest
+          ansible.builtin.command:
+            argv: [podman, pull, "{{ __by_digest }}"]
+          register: __pull
+
+        - name: The pull worked
+          ansible.builtin.assert:
+            that: __pull.rc == 0
+            fail_msg: "podman pull of {{ __by_digest }} failed: {{ __pull.stderr }}"
+
+        - name: Read the digest podman holds
+          ansible.builtin.command:
+            argv: [podman, image, inspect, --format, "{% raw %}{{.Digest}}{% endraw %}", "{{ __by_digest }}"]
+          register: __inspect
+          changed_when: false
+
+        - name: Podman holds the digest in the bundle
+          ansible.builtin.assert:
+            that: __inspect.stdout | trim == __image.digest
+            fail_msg: >-
+              Podman holds {{ __inspect.stdout | trim }}, but resolved.yaml says {{ __image.digest }}.
+
+        - name: Read the digest the tag points at
+          ansible.builtin.command:
+            argv: [skopeo, inspect, --no-creds, --format, "{% raw %}{{.Digest}}{% endraw %}", "docker://{{ __by_tag }}"]
+          register: __tag_digest
+          changed_when: false
+
+        # The import sets the lock's ref as a tag, so a tag that disagrees means a bad import.
+        - name: The tag points at the digest in the bundle
+          ansible.builtin.assert:
+            that: __tag_digest.stdout | trim == __image.digest
+            fail_msg: >-
+              Tag {{ __image.ref }} points at {{ __tag_digest.stdout | trim }}, but resolved.yaml
+              says {{ __image.digest }}.
+
+        # No network: the version check needs nothing from outside, and this shows it.
+        - name: Run the image
+          ansible.builtin.command:
+            argv: [podman, run, --rm, --network, none, "{{ __by_digest }}", --version]
+          register: __run
+          changed_when: false
+
+        - name: The image runs and reports its version
+          ansible.builtin.assert:
+            that:
+              - __run.rc == 0
+              - __version in __run.stdout
+            fail_msg: >-
+              The image should print version {{ __version }}. Exit code {{ __run.rc }},
+              output {{ __run.stdout }}{{ __run.stderr }}
+
+        - name: Pull the image the bundle doesn't carry
+          ansible.builtin.command:
+            argv: [podman, pull, "{{ __registry }}/{{ __absent }}:latest"]
+          register: __refused
+          failed_when: false
+          changed_when: false
+
+        - name: The refusal says the image is not found
+          ansible.builtin.assert:
+            that:
+              - __refused.rc != 0
+              - __refused.stderr is regex('manifest unknown|not found|name unknown', ignorecase=True)
+            fail_msg: >-
+              The pull of {{ __absent }} should fail because the store doesn't have it. Exit code
+              {{ __refused.rc }}, error {{ __refused.stderr }}. A different error proves nothing:
+              it may be TLS or the network, not the store's refusal.
+
+        # The record for the vault.
+        - name: Record the result
+          ansible.builtin.debug:
+            msg:
+              - "Bundle: {{ __bundle }}"
+              - "Pulled: {{ __by_digest }}"
+              - "Digest: {{ __image.digest }}"
+              - "Version line: {{ __run.stdout | trim }}"
+              - "Refused: {{ __registry }}/{{ __absent }}:latest ({{ __refused.stderr | trim }})"
+      always:
+        # Clean up even after a failed check. --ignore means a pull that never happened isn't an error.
+        - name: Remove the pulled image
+          ansible.builtin.command:
+            argv: [podman, rmi, --ignore, "{{ __by_digest }}"]
+          register: __rmi
+          changed_when: __rmi.stdout | trim | length > 0

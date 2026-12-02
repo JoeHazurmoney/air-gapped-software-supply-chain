@@ -1,0 +1,97 @@
+---
+# Bootstrap exception (P1-F1-S3): copy the images the vetting enclave needs
+# before the chain exists (group_vars/all.yml bootstrap_images) from upstream
+# into the lab registry, once, by digest. Runs on the provisioning VM, the
+# only lab host with both an uplink and the registry.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/bootstrap_images.yml
+# Idempotent: an image already in the registry at its digest isn't copied again.
+- name: Bootstrap images are in the lab registry at their pinned digests
+  hosts: pxe_servers
+  gather_facts: false
+  vars:
+    __dest_base: "{{ lab_registry }}/{{ bootstrap_registry_namespace }}"
+  tasks:
+    # Registry credentials in a private temporary auth file, not on command lines
+    - name: Temporary registry auth file
+      ansible.builtin.tempfile:
+        suffix: .auth.json
+      register: __authfile
+      changed_when: false
+
+    - name: Write the lab registry credentials
+      ansible.builtin.copy:
+        content: "{{ lab_registry_auth | to_json }}"
+        dest: "{{ __authfile.path }}"
+        mode: "0600"
+      changed_when: false
+      no_log: true
+
+    - name: Copy and verify
+      block:
+        - name: Check which images are already in the lab registry
+          ansible.builtin.command:
+            argv:
+              - skopeo
+              - inspect
+              - --raw
+              - --authfile
+              - "{{ __authfile.path }}"
+              - docker://{{ __dest_base }}/{{ item.value.repo }}@{{ item.value.digest }}
+          loop: "{{ bootstrap_images | dict2items }}"
+          loop_control:
+            label: "{{ item.value.repo }}"
+          register: __present
+          changed_when: false
+          failed_when: false
+
+        # skopeo refuses a reference with both a tag and a digest, so the
+        # source drops its tag (the digest is what's pinned). Without --all,
+        # skopeo copies only the linux/amd64 image from the index, and
+        # --preserve-digests makes it fail rather than rewrite the manifest:
+        # the registry holds exactly the upstream amd64 manifest.
+        - name: Copy missing images from upstream (single-arch, digests preserved)
+          ansible.builtin.command:
+            argv:
+              - skopeo
+              - copy
+              - --preserve-digests
+              - --override-arch=amd64
+              - --override-os=linux
+              - --dest-authfile
+              - "{{ __authfile.path }}"
+              - docker://{{ item.item.value.src | regex_replace(':[^/:@]+@', '@') }}
+              - docker://{{ __dest_base }}/{{ item.item.value.repo }}:{{ item.item.value.tag }}
+          loop: "{{ __present.results }}"
+          loop_control:
+            label: "{{ item.item.value.repo }}"
+          when: item.rc != 0
+          changed_when: true
+
+        - name: Read each tag's digest in the lab registry
+          ansible.builtin.shell:
+            cmd: >-
+              set -o pipefail;
+              skopeo inspect --raw --authfile {{ __authfile.path | quote }}
+              docker://{{ __dest_base }}/{{ item.value.repo }}:{{ item.value.tag }}
+              | sha256sum | cut -d' ' -f1
+            executable: /bin/bash
+          loop: "{{ bootstrap_images | dict2items }}"
+          loop_control:
+            label: "{{ item.value.repo }}"
+          register: __digests
+          changed_when: false
+
+        - name: Each tag in the lab registry is the pinned amd64 digest
+          ansible.builtin.assert:
+            that: ('sha256:' ~ item.stdout) == item.item.value.digest
+            fail_msg: "{{ item.item.value.repo }}:{{ item.item.value.tag }} is sha256:{{ item.stdout }}, pinned {{ item.item.value.digest }}"
+            success_msg: "{{ __dest_base }}/{{ item.item.value.repo }}@{{ item.item.value.digest }}"
+          loop: "{{ __digests.results }}"
+          loop_control:
+            label: "{{ item.item.value.repo }}"
+      always:
+        - name: Remove the temporary auth file
+          ansible.builtin.file:
+            path: "{{ __authfile.path }}"
+            state: absent
+          changed_when: false

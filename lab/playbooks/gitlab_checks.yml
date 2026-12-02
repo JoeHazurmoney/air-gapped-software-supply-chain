@@ -1,0 +1,432 @@
+---
+# Proves a GitLab instance's acceptance criteria (P1-F1-S3 for vet-git01,
+# P1-F2-S0 for dmz-git01) on the running GitLab (after gitlab.yml):
+#   AC1  GitLab and the runner are Quadlet services on the pinned bootstrap digests
+#   AC2  the HTTPS certificate is the lab CA's and validates from another host
+#   AC3  group, projects, protected main: a direct commit to main is refused
+#        even for the admin, a Developer can't merge, a Maintainer can
+#   AC4  the group runner is online and runs a job offline (podman executor)
+# Leaves main unchanged: test branches are deleted and the MR closed. The
+# closed MR, the pipeline records and the gitlab_dev_user account (a Developer,
+# used to prove Developers can't merge) remain.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_checks.yml
+- name: Each GitLab CE instance meets its acceptance criteria
+  hosts: gitlab_servers
+  gather_facts: false
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __catalog: "{{ (gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    # Runner smoke test in a project with no CI of its own (host_vars: gitlab_checks_ci_project)
+    __ci_project: "{{ (gitlab_group ~ '/' ~ gitlab_checks_ci_project) | replace('/', '%2F') }}"
+    __dev_user: "{{ gitlab_dev_user }}"
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    # Fixed once: a vars expression with now() would change between tasks
+    - name: Names of this run's test branches
+      ansible.builtin.set_fact:
+        __mr_branch: check-mr-{{ now(utc=true).strftime('%Y%m%d%H%M%S') }}
+        __ci_branch: check-ci-{{ now(utc=true).strftime('%Y%m%d%H%M%S') }}
+
+    # After a reboot or restart GitLab needs a few minutes before it answers
+    - name: Wait for GitLab over HTTPS
+      ansible.builtin.uri:
+        url: "{{ gitlab_external_url }}/users/sign_in"
+        headers: {}
+      delegate_to: localhost
+      register: __up
+      until: __up.status | default(-1) == 200
+      retries: 60
+      delay: 10
+
+    # ---- AC1
+    - name: AC1 | Read the services and their containers
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          for s in gitlab gitlab-runner; do
+          echo "$s $(systemctl is-active $s) $(systemctl show -P SourcePath $s) $(podman inspect --format '{{ '{{' }}.ImageDigest{{ '}}' }}' $s)";
+          done
+        executable: /bin/bash
+      register: __svc
+      changed_when: false
+
+    - name: AC1 | Quadlet services, running the pinned bootstrap digests
+      vars:
+        __want:
+          - "gitlab active /etc/containers/systemd/gitlab.container {{ bootstrap_images.gitlab_ce.digest }}"
+          - "gitlab-runner active /etc/containers/systemd/gitlab-runner.container {{ bootstrap_images.gitlab_runner.digest }}"
+      ansible.builtin.assert:
+        that: __svc.stdout_lines | map('regex_replace', '\s+', ' ') | map('trim') | list == __want
+        fail_msg: "{{ __svc.stdout_lines | to_json }}"
+        success_msg: "{{ __want }}"
+
+    # ---- AC2
+    - name: AC2 | Fetch the HTTPS certificate
+      community.crypto.get_certificate:
+        host: "{{ ansible_host }}"
+        port: 443
+        ca_cert: "{{ __ca }}"
+      delegate_to: localhost
+      register: __tls
+
+    - name: AC2 | Parse it
+      community.crypto.x509_certificate_info:
+        content: "{{ __tls.cert }}"
+      delegate_to: localhost
+      register: __tls_info
+
+    - name: AC2 | Issued by the lab CA, for this host's IP and name
+      ansible.builtin.assert:
+        that:
+          - __tls_info.issuer.commonName == 'bootc lab CA'
+          - ('IP:' ~ ansible_host) in __tls_info.subject_alt_name
+          - ('DNS:' ~ inventory_hostname) in __tls_info.subject_alt_name
+          - not __tls_info.expired
+        success_msg: >-
+          issuer {{ __tls_info.issuer.commonName }}; SAN {{ __tls_info.subject_alt_name | join(', ') }};
+          {{ __tls_info.public_key_type }}; until {{ __tls_info.not_after }}
+
+    - name: AC2 | Validates against the lab CA (no verification override)
+      ansible.builtin.uri:
+        url: "{{ gitlab_external_url }}/users/sign_in"
+        headers: {}
+      delegate_to: localhost
+
+    # ---- AC3: structure
+    - name: AC3 | Group
+      ansible.builtin.uri:
+        url: "{{ __api }}/groups/{{ gitlab_group }}"
+      delegate_to: localhost
+      register: __group
+
+    - name: AC3 | Projects
+      ansible.builtin.uri:
+        url: "{{ __api }}/groups/{{ __group.json.id }}/projects?per_page=100"
+      delegate_to: localhost
+      register: __projects
+
+    - name: AC3 | Private group with its projects, default branch main
+      vars:
+        __have: "{{ __projects.json | map(attribute='path') | sort }}"
+      ansible.builtin.assert:
+        that:
+          - __group.json.visibility == 'private'
+          - __have == (gitlab_projects | map(attribute='name') | sort)
+          - __projects.json | map(attribute='default_branch') | unique | list == ['main']
+        success_msg: "{{ gitlab_group }}: {{ __have }}"
+
+    - name: AC3 | Read main's protection on each project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ item.id }}/protected_branches/main"
+      delegate_to: localhost
+      loop: "{{ __projects.json }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: __prot
+
+    - name: AC3 | Protected main (push No one, merge Maintainers, no force push)
+      ansible.builtin.assert:
+        that:
+          - item.json.push_access_levels | map(attribute='access_level') | list == [0]
+          - item.json.merge_access_levels | map(attribute='access_level') | list == [40]
+          - not item.json.allow_force_push
+        quiet: true
+      loop: "{{ __prot.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    # ---- AC3: behaviour, on catalog
+    - name: AC3 | A direct commit to main is refused, even for the admin
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog }}/repository/commits"
+        method: POST
+        body:
+          branch: main
+          commit_message: "check: direct commit to main (must be refused)"
+          actions: [{action: create, file_path: direct-push-probe.txt, content: x}]
+        status_code: [400, 403]
+      delegate_to: localhost
+      register: __direct
+
+    # A 400 could also be a bad request; only the push-protection refusal counts
+    - name: AC3 | Refused by branch protection, not for another reason
+      ansible.builtin.assert:
+        that: "'not allowed' in (__direct.json.message | default('') | string | lower)"
+        fail_msg: "HTTP {{ __direct.status }}: {{ __direct.json | default({}) | to_json }}"
+        success_msg: "HTTP {{ __direct.status }}: {{ __direct.json.message }}"
+
+    - name: AC3 | Developer user {{ __dev_user }}
+      ansible.builtin.uri:
+        url: "{{ __api }}/users?username={{ __dev_user }}"
+      delegate_to: localhost
+      register: __dev
+
+    - name: AC3 | Create {{ __dev_user }}
+      ansible.builtin.uri:
+        url: "{{ __api }}/users"
+        method: POST
+        body:
+          username: "{{ __dev_user }}"
+          name: "{{ gitlab_zone }} developer (checks)"
+          email: "{{ __dev_user }}@{{ inventory_hostname }}.lab.invalid"
+          password: "{{ gitlab_dev_password }}"
+          skip_confirmation: true
+        status_code: 201
+      delegate_to: localhost
+      register: __dev_new
+      when: __dev.json | length == 0
+      no_log: true
+
+    - name: AC3 | Developer id
+      ansible.builtin.set_fact:
+        __dev_id: "{{ (__dev_new.json.id if __dev.json | length == 0 else __dev.json[0].id) | int }}"
+
+    - name: AC3 | {{ __dev_user }} is a Developer (30) in {{ gitlab_group }}
+      ansible.builtin.uri:
+        url: "{{ __api }}/groups/{{ __group.json.id }}/members"
+        method: POST
+        body: {user_id: "{{ __dev_id | int }}", access_level: 30}
+        status_code: [201, 409]
+      delegate_to: localhost
+      register: __member
+      changed_when: __member.status == 201
+
+    - name: AC3 | Short-lived token for {{ __dev_user }} (impersonation)
+      ansible.builtin.uri:
+        url: "{{ __api }}/users/{{ __dev_id }}/impersonation_tokens"
+        method: POST
+        body:
+          name: gitlab-checks
+          scopes: [api]
+          expires_at: "{{ '%Y-%m-%d' | strftime(now(utc=true).timestamp() + 2 * 86400) }}"
+        status_code: 201
+      delegate_to: localhost
+      register: __dev_token
+      changed_when: false
+      no_log: true
+
+    - name: AC3 | Developer opens an MR
+      vars:
+        __branch: "{{ __mr_branch }}"
+      block:
+        - name: AC3 | Developer pushes a branch
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog }}/repository/commits"
+            method: POST
+            headers:
+              PRIVATE-TOKEN: "{{ __dev_token.json.token }}"
+            body:
+              branch: "{{ __branch }}"
+              start_branch: main
+              commit_message: "check: change proposed by a developer"
+              actions: [{action: create, file_path: mr-probe.txt, content: "proposed\n"}]
+            status_code: 201
+          delegate_to: localhost
+          changed_when: false
+
+        - name: AC3 | Developer opens the MR
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog }}/merge_requests"
+            method: POST
+            headers:
+              PRIVATE-TOKEN: "{{ __dev_token.json.token }}"
+            body:
+              source_branch: "{{ __branch }}"
+              target_branch: main
+              title: "check: developer MR (closed by gitlab_checks.yml)"
+            status_code: 201
+          delegate_to: localhost
+          register: __mr
+          changed_when: false
+
+        - name: AC3 | Developer's view of the MR
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog }}/merge_requests/{{ __mr.json.iid }}"
+            headers:
+              PRIVATE-TOKEN: "{{ __dev_token.json.token }}"
+          delegate_to: localhost
+          register: __mr_dev
+
+        - name: AC3 | Developer tries to merge
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog }}/merge_requests/{{ __mr.json.iid }}/merge"
+            method: PUT
+            headers:
+              PRIVATE-TOKEN: "{{ __dev_token.json.token }}"
+            status_code: [401, 403, 405, 422]
+          delegate_to: localhost
+          register: __dev_merge
+
+        - name: AC3 | Maintainer's view of the MR
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog }}/merge_requests/{{ __mr.json.iid }}"
+          delegate_to: localhost
+          register: __mr_root
+
+        - name: AC3 | Only maintainers can merge
+          ansible.builtin.assert:
+            that:
+              - not __mr_dev.json.user.can_merge
+              - __mr_root.json.user.can_merge
+            success_msg: >-
+              developer can_merge={{ __mr_dev.json.user.can_merge }} (merge refused,
+              HTTP {{ __dev_merge.status }}); maintainer can_merge={{ __mr_root.json.user.can_merge }};
+              direct commit to main refused (HTTP {{ __direct.status }})
+      always:
+        - name: AC3 | Close the MR
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog }}/merge_requests/{{ __mr.json.iid }}"
+            method: PUT
+            body: {state_event: close}
+          delegate_to: localhost
+          when: __mr.json.iid is defined
+          changed_when: false
+
+        - name: AC3 | Delete the branch
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog }}/repository/branches/{{ __branch }}"
+            method: DELETE
+            status_code: [204, 404]
+          delegate_to: localhost
+          changed_when: false
+
+        - name: AC3 | Revoke the developer token
+          ansible.builtin.uri:
+            url: "{{ __api }}/users/{{ __dev_id }}/impersonation_tokens/{{ __dev_token.json.id }}"
+            method: DELETE
+            status_code: [204, 404]
+          delegate_to: localhost
+          when: __dev_token.json.id is defined
+          changed_when: false
+
+    # ---- P1-F4-S7: the promotion rule for the vetting project (vet-git01 only).
+    # Nothing reaches main without a merge request that a Maintainer merges, and a
+    # Developer can't push to main.
+    - name: S7 | Vetting project checks
+      when: "'vetting' in (__projects.json | map(attribute='path') | list)"
+      block:
+        - name: S7 | Vetting main is protected (push No one, merge Maintainers, no force push)
+          vars:
+            __vp: "{{ __prot.results | selectattr('item.path', 'equalto', 'vetting') | map(attribute='json') | first }}"
+          ansible.builtin.assert:
+            that:
+              - __vp.push_access_levels | map(attribute='access_level') | list == [0]
+              - __vp.merge_access_levels | map(attribute='access_level') | list == [40]
+              - not __vp.allow_force_push
+            quiet: true
+
+        - name: S7 | Read {{ __dev_user }}'s access on the vetting project
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ (__projects.json | selectattr('path', 'equalto', 'vetting') | first).id }}/members/all/{{ __dev_id }}"
+          delegate_to: localhost
+          register: __vet_dev
+
+        - name: S7 | {{ __dev_user }} is at most a Developer (30) on the vetting project
+          ansible.builtin.assert:
+            that: __vet_dev.json.access_level | int <= 30
+            fail_msg: "{{ __dev_user }} has access level {{ __vet_dev.json.access_level }} on the vetting project"
+            quiet: true
+
+    # ---- AC4
+    - name: AC4 | Group runners
+      ansible.builtin.uri:
+        url: "{{ __api }}/groups/{{ __group.json.id }}/runners?type=group_type"
+      delegate_to: localhost
+      register: __runners
+
+    - name: AC4 | {{ gitlab_runner_name }} is online
+      ansible.builtin.assert:
+        that: >-
+          __runners.json | selectattr('description', 'equalto', gitlab_runner_name)
+          | selectattr('status', 'equalto', 'online') | list | length == 1
+        fail_msg: "{{ __runners.json | to_json }}"
+        quiet: true
+
+    - name: AC4 | A pipeline runs on the runner
+      vars:
+        __branch: "{{ __ci_branch }}"
+        __ci: |
+          smoke:
+            tags: [podman]
+            script:
+              - grep PRETTY_NAME /etc/os-release
+              - test -f README.md && echo "cloned $CI_PROJECT_PATH at $CI_COMMIT_SHORT_SHA"
+              - echo "runner $CI_RUNNER_DESCRIPTION"
+      block:
+        # dmz-git01's acquire project has its own pipeline (P1-F2-S1): replace it on the branch
+        - name: AC4 | Does the project have a .gitlab-ci.yml
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ci_project }}/repository/files/.gitlab-ci.yml?ref=main"
+            method: HEAD
+            status_code: [200, 404]
+          delegate_to: localhost
+          register: __has_ci
+
+        - name: AC4 | Push a branch with a CI job
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ci_project }}/repository/commits"
+            method: POST
+            body:
+              branch: "{{ __branch }}"
+              start_branch: main
+              commit_message: "check: runner smoke test"
+              actions:
+                - action: "{{ 'update' if __has_ci.status == 200 else 'create' }}"
+                  file_path: .gitlab-ci.yml
+                  content: "{{ __ci }}"
+            status_code: 201
+          delegate_to: localhost
+          changed_when: false
+
+        - name: AC4 | Wait for the pipeline
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ci_project }}/pipelines?ref={{ __branch }}"
+          delegate_to: localhost
+          register: __pipe
+          until: >-
+            __pipe.json | length > 0 and __pipe.json[0].status in
+            ['success', 'failed', 'canceled', 'skipped']
+          retries: 40
+          delay: 6
+
+        - name: AC4 | Read the job
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ci_project }}/pipelines/{{ __pipe.json[0].id }}/jobs"
+          delegate_to: localhost
+          register: __jobs
+
+        - name: AC4 | Read the job log
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ci_project }}/jobs/{{ __jobs.json[0].id }}/trace"
+            return_content: true
+          delegate_to: localhost
+          register: __trace
+
+        - name: AC4 | The job succeeded on {{ gitlab_runner_name }} in the bootstrap job image
+          ansible.builtin.assert:
+            that:
+              - __pipe.json[0].status == 'success'
+              - __jobs.json[0].runner.description == gitlab_runner_name
+              - "'AlmaLinux' in __trace.content"
+              - "'cloned ' ~ gitlab_group ~ '/' ~ gitlab_checks_ci_project in __trace.content"
+            fail_msg: "{{ __pipe.json[0].status }}: {{ __trace.content | default('') | truncate(3000) }}"
+            success_msg: >-
+              pipeline {{ __pipe.json[0].id }} {{ __pipe.json[0].status }} on {{ __jobs.json[0].runner.description }};
+              {{ __trace.content | regex_search('PRETTY_NAME=.*') }}
+      always:
+        - name: AC4 | Delete the branch
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ci_project }}/repository/branches/{{ __branch }}"
+            method: DELETE
+            status_code: [204, 404]
+          delegate_to: localhost
+          changed_when: false

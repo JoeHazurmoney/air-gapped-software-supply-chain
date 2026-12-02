@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "subject": {
+    "kind": "file",
+    "sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "drop_path": "x/00aa00aa00aa00aa",
+    "item_path": "x/00aa00aa00aa00aa"
+  },
+  "drop": "drop-20261120-1-rpm",
+  "record_path": null,
+  "product_id": "rhel9-bash",
+  "catalog_commit": "6666666666666666666666666666666666666666",
+  "verdict": "pass",
+  "catalog_match": {
+    "entry": "rhel9-baseos",
+    "by": "nevra",
+    "value": "bash-5.1.8-6.el9.x86_64"
+  }
+}

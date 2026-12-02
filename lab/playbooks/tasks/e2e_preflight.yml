@@ -1,0 +1,389 @@
+---
+# The preflight of e2e_acquire.yml: it proves the lab is in a known state before the run
+# changes anything. Every check only reads, so it runs without -e e2e_go=true and under
+# --check. A check that fails stops the run, and its message says what to do.
+#   1  the clock: the first phase fits outside the quiet hours (tasks/e2e_window.yml)
+#   2  nothing is running or waiting in `acquire` (DMZ) or `intake` (vetting side)
+#   3  no open MR in the DMZ `catalog`, and none from a `dmz/` branch in the vetting `catalog`
+#   5  the change files are files under catalog/, and no entry's id changes
+#   4  no drift: the lab copy's catalog/ is DMZ main's, except the change files, and each
+#      of those really differs (files/e2e_state.py drift, by git blob ids). Prose docs
+#      (e2e_drift_ignore, default catalog/*.md) are skipped and listed: the acquire run
+#      never reads them, and only their own MR can carry them to the DMZ.
+#   6  free space on vet-store01's Nexus disk covers the change's measured size plus 5 GiB
+# Check 5 runs before 4 because drift refuses a path outside catalog/.
+# Input from the play: the e2e_* variables, __api, __vapi, __gl, __vgl, __store, __hdr_dmz,
+# __hdr_vet, __repo, __run_dir.
+# Writes __run_dir/tree.json and preflight.json. Sets __project and __iproject (the acquire
+# and intake projects), __cat, __vcat, and __pre (one line per check).
+- name: Preflight | The inputs
+  ansible.builtin.assert:
+    that:
+      - e2e_change_files is defined and e2e_change_files is sequence and e2e_change_files is not string
+      - e2e_change_files | length > 0
+      - e2e_change_title is defined and e2e_change_title is string and e2e_change_title | trim | length > 0
+      - e2e_phases | difference(['A', 'B', 'C']) | length == 0
+      - e2e_phases | length > 0
+      - not ((e2e_go | bool) and ansible_check_mode)
+    fail_msg: >-
+      Give -e '{"e2e_change_files": ["catalog/entries/<x>.yaml", ...]}' (files under catalog/) and
+      -e 'e2e_change_title=<words>'. e2e_phases is a list of A, B and C. Run a real run without --check.
+    quiet: true
+
+- name: Preflight | The fail entry for Phase B is in the lab copy
+  ansible.builtin.stat:
+    path: "{{ __repo }}/catalog/entries/{{ e2e_fail_entry }}.yaml"
+  delegate_to: localhost
+  check_mode: false
+  register: __fail_entry
+  when: "'B' in e2e_phases"
+
+- name: Preflight | The fail entry exists
+  ansible.builtin.assert:
+    that: __fail_entry.stat.exists
+    fail_msg: "Phase B needs catalog/entries/{{ e2e_fail_entry }}.yaml, a small raw entry (-e e2e_fail_entry=<id>)"
+    quiet: true
+  when: "'B' in e2e_phases"
+
+# ---- 1: the clock
+- name: Preflight | Check 1 | The first phase fits the clock
+  vars:
+    __first: "{{ e2e_phases | first }}"
+    __phase_label: "Phase {{ __first }}"
+    __phase_minutes: "{{ e2e_phase_minutes[__first] if __first in e2e_phase_minutes else (e2e_checks | first).minutes | default(30) }}"
+    __cross_rule: "{{ false if __first in e2e_phase_minutes else (e2e_checks | first).cross_rule | default(false) }}"
+  ansible.builtin.include_tasks: e2e_window.yml
+
+- name: Preflight | Check 1 | Summary
+  ansible.builtin.set_fact:
+    __pre: ["1 ok: {{ __win_text | regex_replace('^ok: ', '') }}"]
+
+# ---- The four projects the checks read
+- name: Preflight | The DMZ acquire project
+  vars:
+    __what: Preflight | The DMZ acquire project
+    __url: "{{ __api }}/projects/{{ __project_path }}"
+  ansible.builtin.include_tasks: e2e_get.yml
+
+- name: Preflight | Keep the DMZ acquire project (its id only, no headers)
+  ansible.builtin.set_fact:
+    __project: "{{ {'json': {'id': __got.json.id}} }}"
+
+- name: Preflight | The DMZ catalog project
+  vars:
+    __what: Preflight | The DMZ catalog project
+    __url: "{{ __api }}/projects/{{ __catalog_path }}"
+  ansible.builtin.include_tasks: e2e_get.yml
+
+- name: Preflight | Keep the DMZ catalog project
+  ansible.builtin.set_fact:
+    __cat: "{{ {'json': {'id': __got.json.id}} }}"
+
+- name: Preflight | The intake project on vet-git01
+  vars:
+    __what: Preflight | The intake project on vet-git01
+    __url: "{{ __vapi }}/projects/{{ __intake_path }}"
+    __hdr: "{{ __hdr_vet }}"
+  ansible.builtin.include_tasks: e2e_get.yml
+
+- name: Preflight | Keep the intake project
+  ansible.builtin.set_fact:
+    __iproject: "{{ {'json': {'id': __got.json.id}} }}"
+
+- name: Preflight | The catalog project on vet-git01
+  vars:
+    __what: Preflight | The catalog project on vet-git01
+    __url: "{{ __vapi }}/projects/{{ __vcatalog_path }}"
+    __hdr: "{{ __hdr_vet }}"
+  ansible.builtin.include_tasks: e2e_get.yml
+
+- name: Preflight | Keep the vet catalog project
+  ansible.builtin.set_fact:
+    __vcat: "{{ {'json': {'id': __got.json.id}} }}"
+
+# ---- 2: nothing running
+- name: Preflight | Check 2 | Pipelines of acquire that are not finished
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?status={{ item }}&per_page=100"
+    headers: "{{ __hdr_dmz }}"
+  loop: [created, waiting_for_resource, preparing, pending, running]
+  loop_control:
+    label: "{{ item }}"
+  delegate_to: localhost
+  check_mode: false
+  register: __busy_dmz
+  failed_when: false
+  no_log: true   # the token is in the headers; a failure would print it
+
+- name: Preflight | Check 2 | Pipelines of intake that are not finished
+  ansible.builtin.uri:
+    url: "{{ __vapi }}/projects/{{ __iproject.json.id }}/pipelines?status={{ item }}&per_page=100"
+    headers: "{{ __hdr_vet }}"
+  loop: [created, waiting_for_resource, preparing, pending, running]
+  loop_control:
+    label: "{{ item }}"
+  delegate_to: localhost
+  check_mode: false
+  register: __busy_vet
+  failed_when: false
+  no_log: true   # the token is in the headers; a failure would print it
+
+- name: Preflight | Check 2 | Both lists answered
+  ansible.builtin.assert:
+    that:
+      - __busy_dmz.results | selectattr('status', 'defined') | selectattr('status', 'equalto', 200) | list | length == 5
+      - __busy_vet.results | selectattr('status', 'defined') | selectattr('status', 'equalto', 200) | list | length == 5
+    fail_msg: >-
+      Check 2: a pipeline list failed. acquire statuses {{ __busy_dmz.results | map(attribute='status', default='none') | list }},
+      intake statuses {{ __busy_vet.results | map(attribute='status', default='none') | list }}
+    quiet: true
+
+- name: Preflight | Check 2 | Nothing is running or waiting
+  vars:
+    __dmz_busy: "{{ __busy_dmz.results | map(attribute='json') | flatten | map(attribute='web_url') | list }}"
+    __vet_busy: "{{ __busy_vet.results | map(attribute='json') | flatten | map(attribute='web_url') | list }}"
+  ansible.builtin.assert:
+    that:
+      - __dmz_busy | length == 0
+      - __vet_busy | length == 0
+    fail_msg: >-
+      Check 2: pipelines are not finished. acquire: {{ __dmz_busy }}. intake: {{ __vet_busy }}.
+      Wait for them to end, or cancel them, then run again.
+    success_msg: "no running or waiting pipeline in acquire or intake"
+    quiet: true
+
+- name: Preflight | Check 2 | Summary
+  ansible.builtin.set_fact:
+    __pre: "{{ __pre + ['2 ok: no running or waiting pipeline in acquire or intake'] }}"
+
+# ---- 3: no open MR
+- name: Preflight | Check 3 | Open MRs in the DMZ catalog
+  vars:
+    __what: Preflight | Check 3 | Open MRs in the DMZ catalog
+    __url: "{{ __api }}/projects/{{ __cat.json.id }}/merge_requests?state=opened&per_page=100"
+  ansible.builtin.include_tasks: e2e_get.yml
+
+- name: Preflight | Check 3 | Keep the DMZ list
+  ansible.builtin.set_fact:
+    __open_dmz: "{{ __got.json | map(attribute='web_url') | list }}"
+
+- name: Preflight | Check 3 | Open MRs in the vetting catalog
+  vars:
+    __what: Preflight | Check 3 | Open MRs in the vetting catalog
+    __url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/merge_requests?state=opened&per_page=100"
+    __hdr: "{{ __hdr_vet }}"
+  ansible.builtin.include_tasks: e2e_get.yml
+
+- name: Preflight | Check 3 | Keep the import MRs (source branch dmz/...)
+  ansible.builtin.set_fact:
+    __open_imports: "{{ __got.json | selectattr('source_branch', 'match', '^dmz/') | map(attribute='web_url') | list }}"
+
+- name: Preflight | Check 3 | No open catalog MR, and no open import
+  ansible.builtin.assert:
+    that:
+      - __open_dmz | length == 0
+      - __open_imports | length == 0
+    fail_msg: >-
+      Check 3: open MRs. DMZ catalog: {{ __open_dmz }}. Vetting catalog imports: {{ __open_imports }}.
+      An open import makes the intake hold newer drops, and a second change would muddle the join.
+      Merge or close them, then run again.
+    quiet: true
+
+- name: Preflight | Check 3 | Summary
+  ansible.builtin.set_fact:
+    __pre: "{{ __pre + ['3 ok: no open MR in the DMZ catalog, no open import in the vetting catalog'] }}"
+
+# ---- 5: the change files (before 4, see the header)
+- name: Preflight | Check 5 | The change files are plain paths to files under catalog/ in the lab copy
+  ansible.builtin.stat:
+    path: "{{ __repo }}/{{ item }}"
+  loop: "{{ e2e_change_files }}"
+  delegate_to: localhost
+  check_mode: false
+  register: __chg_stat
+
+- name: Preflight | Check 5 | Each path is under catalog/ and is a file
+  ansible.builtin.assert:
+    that:
+      - item.item is match('^catalog/[A-Za-z0-9._/+-]+$')
+      - "'..' not in item.item.split('/')"
+      - "'' not in item.item.split('/')"
+      - item.stat.exists and item.stat.isreg
+    fail_msg: "Check 5: '{{ item.item }}' is not a file under catalog/ in the lab copy (copy the lab again, lab/README.md step 2)"
+    quiet: true
+  loop: "{{ __chg_stat.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Preflight | Check 5 | The entry files' old versions on DMZ main
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __cat.json.id }}/repository/files/{{ item | urlencode | replace('/', '%2F') }}/raw?ref=main"
+    headers: "{{ __hdr_dmz }}"
+    return_content: true
+    status_code: [200, 404]
+  loop: "{{ e2e_change_files | select('match', '^catalog/entries/[^/]+[.]ya?ml$') | list }}"
+  delegate_to: localhost
+  check_mode: false
+  register: __old_entries
+  failed_when: false
+  no_log: true   # the token is in the headers; a failure would print it
+
+- name: Preflight | Check 5 | Those reads answered
+  vars:
+    __live: "{{ __old_entries.results | selectattr('skipped', 'undefined') | list }}"
+    __ok: "{{ __live | selectattr('status', 'defined') | selectattr('status', 'in', [200, 404]) | list }}"
+  ansible.builtin.assert:
+    that: __ok | length == __live | length
+    fail_msg: "Check 5: HTTP not in [200, 404] for {{ __live | map(attribute='item') | list | difference(__ok | map(attribute='item') | list) }}"
+    quiet: true
+
+- name: Preflight | Check 5 | No entry changes its id
+  vars:
+    __id_text: >-
+      {%- set out = {'ids': [], 'bad': []} -%}
+      {%- for r in __old_entries.results -%}
+      {%- set new = lookup('ansible.builtin.file', __repo ~ '/' ~ r.item) | from_yaml -%}
+      {%- set _ = out.ids.append(new.id) -%}
+      {%- if r.status == 200 -%}
+      {%- set old = r.content | from_yaml -%}
+      {%- if old.id != new.id -%}{%- set _ = out.bad.append(r.item ~ ': id ' ~ old.id ~ ' became ' ~ new.id) -%}{%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}{{ out | to_json }}
+    __id_out: "{{ __id_text | from_json }}"
+  ansible.builtin.assert:
+    that: __id_out.bad | length == 0
+    fail_msg: >-
+      Check 5: an entry's id changed ({{ __id_out.bad }}). Renaming an entry breaks the ledger's
+      history, so it is not a small change. Keep the id.
+    quiet: true
+
+- name: Preflight | Check 5 | The ids of the changed entries
+  vars:
+    __id_text: >-
+      {%- set out = [] -%}
+      {%- for f in e2e_change_files | select('match', '^catalog/entries/[^/]+[.]ya?ml$') -%}
+      {%- set _ = out.append((lookup('ansible.builtin.file', __repo ~ '/' ~ f) | from_yaml).id) -%}
+      {%- endfor -%}{{ out | to_json }}
+  ansible.builtin.set_fact:
+    __chg_ids: "{{ __id_text | from_json }}"
+
+- name: Preflight | Check 5 | Summary
+  ansible.builtin.set_fact:
+    __pre: "{{ __pre + ['5 ok: ' ~ (e2e_change_files | length) ~ ' change file(s) under catalog/, entry ids unchanged (' ~ (__chg_ids | join(', ') or 'no entry files') ~ ')'] }}"
+
+# ---- 4: drift
+- name: Preflight | Check 4 | The run folder
+  ansible.builtin.file:
+    path: "{{ __run_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["", checks]
+  delegate_to: localhost
+  check_mode: false
+
+- name: Preflight | Check 4 | The files of DMZ main's catalog/ (the tree, by git blob id)
+  vars:
+    __what: Preflight | Check 4 | DMZ main's catalog/ tree
+    __base: "{{ __api }}/projects/{{ __cat.json.id }}/repository/tree?path=catalog&recursive=true&ref=main"
+    __hdr: "{{ __hdr_dmz }}"
+  ansible.builtin.include_tasks: e2e_get_pages.yml
+
+- name: Preflight | Check 4 | Write tree.json
+  ansible.builtin.copy:
+    content: "{{ __pages_all | to_json }}"
+    dest: "{{ __run_dir }}/tree.json"
+    mode: "0644"
+  delegate_to: localhost
+  check_mode: false
+
+# Phase A's commit needs to know which change files are new (create) and which are old (update)
+- name: Preflight | Check 4 | The file paths on DMZ main, for the MR's commit
+  ansible.builtin.set_fact:
+    __main_paths: "{{ __pages_all | selectattr('type', 'equalto', 'blob') | map(attribute='path') | list }}"
+
+- name: Preflight | Check 4 | Compare the lab copy with it
+  ansible.builtin.command:
+    argv: >-
+      {{ ['python3', '-I', playbook_dir ~ '/files/e2e_state.py', 'drift', '--local', __repo,
+          '--remote', __run_dir ~ '/tree.json', '--change'] + e2e_change_files
+         + (['--ignore'] + e2e_drift_ignore if e2e_drift_ignore else []) }}
+  delegate_to: localhost
+  check_mode: false
+  changed_when: false
+  failed_when: __drift.rc not in [0, 1]
+  register: __drift
+
+- name: Preflight | Check 4 | No drift
+  vars:
+    __d: "{{ __drift.stdout | from_json }}"
+  ansible.builtin.assert:
+    that: __drift.rc == 0
+    fail_msg: >-
+      Check 4: the lab copy's catalog/ is not DMZ main's, apart from the change files. Otherwise the run
+      would test a catalog nobody reviewed. Differences that are not change files: {{ __d.unexpected }}.
+      Change files that do not differ from main: {{ __d.unchanged_change_files }}.
+      Change files missing here: {{ __d.missing_change_files }}.
+      A change file must really change something in the lab copy. Any other difference must go into
+      DMZ main by its own MR first, or the lab copy must be copied again (lab/README.md step 2).
+    quiet: true
+
+- name: Preflight | Check 4 | Summary
+  vars:
+    __d: "{{ __drift.stdout | from_json }}"
+  ansible.builtin.set_fact:
+    __pre: >-
+      {{ __pre + ['4 ok: lab copy equals DMZ main except ' ~ (__d.differ + __d.only_local + __d.only_remote) | unique | join(', ')
+                  ~ ((' (' ~ (__d.ignored | length) ~ ' prose doc(s) skipped: ' ~ (__d.ignored | join(', ')) ~ ')') if __d.ignored else '')] }}
+
+# ---- 6: disk on vet-store01
+- name: Preflight | Check 6 | The measured sizes (the lab copy's measured.json)
+  ansible.builtin.set_fact:
+    __measured: "{{ lookup('ansible.builtin.file', __repo ~ '/catalog/sizing/measured.json') | from_json }}"
+
+- name: Preflight | Check 6 | Free bytes on the Nexus disk, on vet-store01
+  ansible.builtin.command:
+    argv: [df, --output=avail, -B1, "{{ __store.nexus_data_dir }}"]
+  delegate_to: vet-store01
+  check_mode: false
+  changed_when: false
+  register: __df
+
+- name: Preflight | Check 6 | Free space covers the change, plus 5 GiB (plus 34 GiB with e2e_heavy)
+  vars:
+    __gib: "{{ 1024 ** 3 }}"
+    __free: "{{ (__df.stdout_lines | last | trim) | int }}"
+    __own: "{{ __measured | selectattr('id', 'in', __chg_ids) | map(attribute='bytes') | map('int') | sum }}"
+    __need: "{{ (__own | int) + ((5 + (34 if (e2e_heavy | bool) else 0)) * (__gib | int)) }}"
+    __unmeasured: "{{ __chg_ids | difference(__measured | map(attribute='id') | list) }}"
+  ansible.builtin.assert:
+    that: (__free | int) >= (__need | int)
+    fail_msg: >-
+      Check 6: {{ (__free | int / (__gib | int)) | round(1) }} GiB is free on {{ __store.nexus_data_dir }}; the change needs
+      {{ ((__need | int) / (__gib | int)) | round(1) }} GiB ({{ ((__own | int) / (__gib | int)) | round(2) }} GiB measured
+      for {{ __chg_ids }} plus the margin). Free space on vet-store01 first.
+    quiet: true
+
+- name: Preflight | Check 6 | Summary
+  vars:
+    __gib: "{{ 1024 ** 3 }}"
+    __free: "{{ (__df.stdout_lines | last | trim) | int }}"
+    __own: "{{ __measured | selectattr('id', 'in', __chg_ids) | map(attribute='bytes') | map('int') | sum }}"
+    __unmeasured: "{{ __chg_ids | difference(__measured | map(attribute='id') | list) }}"
+  ansible.builtin.set_fact:
+    __pre: >-
+      {{ __pre + ['6 ok: ' ~ ((__free | int) / (__gib | int)) | round(1) ~ ' GiB free on vet-store01; the change measures '
+                  ~ ((__own | int) / (__gib | int)) | round(2) ~ ' GiB'
+                  ~ ((' (not in measured.json: ' ~ (__unmeasured | join(', ')) ~ ')') if __unmeasured else '')] }}
+
+# ---- The result
+- name: Preflight | Write preflight.json
+  ansible.builtin.copy:
+    content: "{{ {'stamp': __stamp, 'go': e2e_go | bool, 'change_files': e2e_change_files, 'change_title': e2e_change_title, 'checks': __pre} | to_nice_json }}\n"
+    dest: "{{ __run_dir }}/preflight.json"
+    mode: "0644"
+  delegate_to: localhost
+  check_mode: false
+
+- name: Preflight | Passed
+  ansible.builtin.debug:
+    msg: "{{ ['Preflight passed (' ~ (__pre | length) ~ ' of 6 checks), stamp ' ~ __stamp] + __pre }}"

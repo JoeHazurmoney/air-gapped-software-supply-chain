@@ -1,0 +1,47 @@
+# {{ ansible_managed }}
+{% if __runner.rootless %}
+# GitLab Runner, rootless (P1-F2-S1): a user Quadlet for {{ acquire_runner_user }}. Its
+# "docker" executor talks to that user's podman socket, so every job container
+# is rootless too. Bootstrap image, pinned by digest.
+[Unit]
+Description=GitLab Runner (rootless podman executor)
+Requires=podman.socket
+After=podman.socket
+
+[Container]
+ContainerName={{ __runner.container | default('gitlab-runner') }}
+Image={{ gitlab_runner_image }}
+Pull=never
+Volume={{ __runner.config_dir }}:/etc/gitlab-runner:Z
+Volume=%t/podman/podman.sock:/var/run/docker.sock
+# Needed to use the user's podman socket from inside the container
+SecurityLabelDisable=true
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
+{% else %}
+# GitLab Runner, podman executor (P1-F1-S3): the runner's "docker" executor
+# talking to the host's rootful podman socket. Bootstrap image, pinned by digest.
+[Unit]
+Description=GitLab Runner (podman executor)
+Requires=podman.socket
+After=podman.socket gitlab.service
+
+[Container]
+ContainerName={{ __runner.container | default('gitlab-runner') }}
+Image={{ gitlab_runner_image }}
+Pull=never
+Volume={{ __runner.config_dir }}:/etc/gitlab-runner:Z
+Volume=/run/podman/podman.sock:/var/run/docker.sock
+# Needed to use the host's podman socket from inside the container
+SecurityLabelDisable=true
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+{% endif %}

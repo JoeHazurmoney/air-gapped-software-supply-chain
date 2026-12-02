@@ -1,0 +1,24 @@
+---
+# Runs in the rescue of each step in transfer_media_guest.yml: print the refusal as the
+# step's MEDIA_RESULT line, then fail the play. Needs __step. The Windows script reads the
+# line first, so it can say why the move stopped, and the failed play stops the move too.
+- name: Build the refusal result
+  ansible.builtin.set_fact:
+    __result:
+      ok: false
+      step: "{{ __step }}"
+      host: "{{ inventory_hostname }}"
+      error: "{{ __code if __known else 'UNEXPECTED' }}"
+      detail: "{{ __msg.split(': ', 1)[1] if __known else __msg }}"
+  vars:
+    __msg: "{{ ansible_failed_result.msg | default('unknown failure') | string }}"
+    __code: "{{ __msg.split(':')[0] }}"
+    __known: "{{ __code in transfer_media_error_codes and ': ' in __msg }}"
+
+- name: Print the result line
+  ansible.builtin.debug:
+    msg: "MEDIA_RESULT {{ __result | to_json }}"
+
+- name: Fail the step
+  ansible.builtin.fail:
+    msg: "{{ __result.error }}: {{ __result.detail }}"

@@ -1,0 +1,234 @@
+---
+# The runner of the full bundle build (P1-F6-S2, #154), on vet-git01. The job's code is
+# lab/seed/release (bin/build_bundle.py, the build-bundle job); this makes what it runs on:
+#   host: the staging folder bundle_staging_dir (/var/lib/sc-bundles, mode 0750), the release-tools
+#         image pulled by digest, config.toml and the Quadlet of the job's own runner
+#         (gitlab-runner-bundle, rootful beside GitLab)
+#   API:  (admin token, on the control node)
+#         - runner vet-git01-bundle: a project runner on supply-chain/release, tag bundle, no
+#           untagged jobs, protected refs only, locked, one job at a time (concurrent = 1).
+#           The job container is capped at bundle_runner_memory_mb (memory and memory_swap).
+# The runner mounts the staging folder into every job as /bundles, read-write, with the label z
+# (shared). This is the only runner that mounts it read-write. S3's media-write runner mounts the
+# same folder read-only, as :ro,z. A private label (Z) would lock S3 out, so it must not be Z.
+# The job containers run as root (the release-tools image sets no user), so the folder is root's.
+# The build never deletes a bundle (Global Constraints). A person removes an old one, after S3 has
+# recorded it: see lab/seed/release/README.md.
+# The release-bot token and the RELEASE_BOT_TOKEN variable are made by release_job.yml, not here.
+# Lab order: release_job.yml first (it makes the release project's variables), then this play, then the
+# seed MRs of release and manifests (lab/playbooks/gitlab_seed.yml). Run this play only when Joe says go.
+# Idempotent: a second run reports changed=0. No task that touches the runner token shows its value.
+- name: The bundle build runner on vet-git01
+  hosts: vet-git01
+  become: true
+  gather_facts: false
+  force_handlers: true
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    # The runner templates (shared with gitlab.yml, release_job.yml and the other job playbooks)
+    __runner:
+      name: "{{ bundle_runner_name }}"
+      container: "{{ bundle_runner_container }}"
+      zone: vetting enclave
+      registered_to: "the {{ gitlab_group }}/{{ release_project }} project"
+      url: "{{ gitlab_external_url }}"
+      image: "{{ gitlab_release_tools_image }}"
+      config_dir: "{{ bundle_runner_dir }}/config"
+      rootless: false
+      cache: false
+      memory_mb: "{{ bundle_runner_memory_mb }}"
+      # The one host folder a job may mount. The mount path is bundle_mount_dir in bot.json.
+      volumes: ["{{ bundle_staging_dir }}:/bundles:rw,z"]
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart the bundle runner
+      ansible.builtin.systemd_service:
+        name: "{{ bundle_runner_container }}"
+        state: restarted
+
+  tasks:
+    - name: The job image is pinned by digest
+      ansible.builtin.assert:
+        that: gitlab_release_tools_image is match('^.+@sha256:[0-9a-f]{64}$')
+        fail_msg: >-
+          gitlab_release_tools_image is {{ gitlab_release_tools_image }}. Build the image with
+          built_images.yml -e built_image=release_tools, then pin its digest in group_vars/all.yml
+          (bootstrap_built_images.release_tools.digest).
+        quiet: true
+      delegate_to: localhost
+      become: false
+
+    - name: The mount path is the one the job reads
+      ansible.builtin.assert:
+        that: bundle_mount_dir == '/bundles'
+        fail_msg: "bundle_mount_dir is {{ bundle_mount_dir }}. The runner mounts the folder at /bundles."
+        quiet: true
+      delegate_to: localhost
+      become: false
+
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    - name: Runner config directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ bundle_runner_dir }}", mode: "0755"}
+        - {path: "{{ __runner.config_dir }}", mode: "0700"}
+        - {path: "{{ __runner.config_dir }}/certs", mode: "0755"}
+      loop_control:
+        label: "{{ item.path }}"
+
+    # Only root reads it here. S3's runner mounts it read-only (:ro,z), and that is a mount, not a user.
+    - name: The staging folder for bundles
+      ansible.builtin.file:
+        path: "{{ bundle_staging_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    # The image is the release runner's. release_job.yml and gitlab.yml pull it too.
+    - name: Is the release-tools image on the host
+      ansible.builtin.command:
+        argv: [podman, image, exists, "{{ gitlab_release_tools_image }}"]
+      register: __image
+      changed_when: false
+      failed_when: __image.rc not in [0, 1]
+
+    - name: Pull the release-tools image
+      ansible.builtin.command:
+        argv: [podman, pull, --authfile, /etc/ostree/auth.json, "{{ gitlab_release_tools_image }}"]
+      when: __image.rc != 0
+      changed_when: true
+
+    - name: API (control node)
+      delegate_to: localhost
+      become: false
+      module_defaults:
+        ansible.builtin.uri:
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          headers:
+            PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+          body_format: json
+          timeout: 60
+      block:
+        - name: Wait for {{ inventory_hostname }} over HTTPS
+          ansible.builtin.uri:
+            url: "{{ __api }}/users/sign_in"
+            headers: {}
+          register: __up
+          until: __up.status | default(-1) == 200
+          retries: 60
+          delay: 10
+          # sign_in is not under /api/v4
+          vars:
+            __api: "{{ gitlab_external_url }}"
+
+        - name: Look up the release project
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ (gitlab_group ~ '/' ~ release_project) | replace('/', '%2F') }}"
+          register: __release
+          failed_when: false
+          no_log: true
+
+        - name: The release project exists
+          ansible.builtin.assert:
+            that: __release.status | default(-1) == 200
+            fail_msg: "GitLab did not find {{ gitlab_group }}/{{ release_project }}. Run gitlab.yml first."
+            quiet: true
+
+        # --- Runner (project runner on release, locked, protected refs only)
+        - name: Runner token (registered through the API)
+          ansible.builtin.include_tasks: tasks/gitlab_runner_token.yml
+          vars:
+            __rr:
+              config_host: "{{ inventory_hostname }}"
+              config_file: "{{ __runner.config_dir }}/config.toml"
+              description: "{{ bundle_runner_name }}"
+              runner_type: project_type
+              scope_id: "{{ __release.json.id }}"
+              settings:
+                tag_list: "{{ bundle_runner_tags }}"
+                run_untagged: false
+                access_level: ref_protected
+                locked: true
+
+    # --- Runner files and the Quadlet
+    - name: The runner trusts the lab CA
+      ansible.builtin.copy:
+        src: "{{ __ca }}"
+        dest: "{{ __runner.config_dir }}/certs/lab-ca.crt"
+        mode: "0644"
+      notify: Restart the bundle runner
+
+    - name: Runner config.toml
+      ansible.builtin.template:
+        src: gitlab-runner-config.toml.j2
+        dest: "{{ __runner.config_dir }}/config.toml"
+        mode: "0600"
+      diff: false   # holds the runner token
+      notify: Restart the bundle runner
+
+    - name: Runner Quadlet
+      ansible.builtin.template:
+        src: gitlab-runner.container.j2
+        dest: /etc/containers/systemd/{{ bundle_runner_container }}.container
+        mode: "0644"
+      notify: [Reload systemd, Restart the bundle runner]
+
+    - name: Apply runner changes now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Runner is running
+      ansible.builtin.systemd_service:
+        name: "{{ bundle_runner_container }}"
+        state: started
+
+    - name: Runner is online
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/{{ __runner_id }}"
+        ca_path: "{{ __ca }}"
+        headers:
+          PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      delegate_to: localhost
+      become: false
+      register: __runner_state
+      until: __runner_state.json.status | default('') == 'online'
+      retries: 20
+      delay: 6
+      failed_when: false
+      no_log: true
+
+    - name: The runner is online
+      ansible.builtin.assert:
+        that: __runner_state.json.status | default('') == 'online'
+        fail_msg: "runner {{ __runner_id }} is {{ __runner_state.json.status | default('not answering (GitLab answered ' ~ (__runner_state.status | default('nothing') | string) ~ ')') }}, not online. Look at journalctl -u {{ bundle_runner_container }} on {{ inventory_hostname }}."
+        quiet: true
+
+    - name: The runner is locked, protected-refs only, tagged bundle only
+      ansible.builtin.assert:
+        that:
+          - __runner_state.json.locked | bool
+          - __runner_state.json.access_level == 'ref_protected'
+          - not (__runner_state.json.run_untagged | bool)
+          - __runner_state.json.tag_list | sort == bundle_runner_tags | sort
+        fail_msg: "runner {{ __runner_id }}: {{ __runner_state.json | dict2items | selectattr('key', 'in', ['locked', 'access_level', 'run_untagged', 'tag_list']) | list | items2dict }}"
+        quiet: true
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "runner {{ bundle_runner_name }} (id {{ __runner_id }}) online on {{ gitlab_external_url }}"
+          - "tags {{ __runner_state.json.tag_list | sort | join(',') }}; access {{ __runner_state.json.access_level }}; run_untagged {{ __runner_state.json.run_untagged }}; locked {{ __runner_state.json.locked }}; job memory cap {{ bundle_runner_memory_mb }} MB"
+          - "mount {{ bundle_staging_dir }} -> /bundles read-write (label z); job image {{ gitlab_release_tools_image }}"

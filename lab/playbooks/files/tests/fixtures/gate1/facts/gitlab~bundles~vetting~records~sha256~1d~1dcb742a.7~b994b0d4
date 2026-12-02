@@ -1,0 +1,3875 @@
+{
+  "analysis": {
+    "code": null,
+    "counts": {
+      "CRITICAL": 11,
+      "HIGH": 995,
+      "LOW": 8455,
+      "MEDIUM": 22337,
+      "NEGLIGIBLE": 15,
+      "UNKNOWN": 79
+    },
+    "coverage": [
+      {
+        "covered": true,
+        "distro": "almalinux",
+        "version": "10.3"
+      }
+    ],
+    "gated": [
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-99362",
+        "package": "kernel",
+        "severity": "CRITICAL",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-99362",
+        "package": "kernel-core",
+        "severity": "CRITICAL",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-99362",
+        "package": "kernel-modules",
+        "severity": "CRITICAL",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-99362",
+        "package": "kernel-modules-core",
+        "severity": "CRITICAL",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-99362",
+        "package": "kernel-modules-extra",
+        "severity": "CRITICAL",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "GO-2026-6604",
+        "package": "stdlib",
+        "severity": "CRITICAL",
+        "version": "go1.26.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "GO-2026-6612",
+        "package": "golang.org/x/net",
+        "severity": "CRITICAL",
+        "version": "v0.59.0"
+      },
+      {
+        "fix": "fixed",
+        "id": "GO-2026-6612",
+        "package": "stdlib",
+        "severity": "CRITICAL",
+        "version": "go1.26.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2023-4408",
+        "package": "bind-libs",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2023-4408",
+        "package": "bind-license",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2023-4408",
+        "package": "bind-utils",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2023-5517",
+        "package": "bind-libs",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2023-5517",
+        "package": "bind-license",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2023-5517",
+        "package": "bind-utils",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-11187",
+        "package": "bind-libs",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-11187",
+        "package": "bind-license",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-11187",
+        "package": "bind-utils",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-11218",
+        "package": "podman",
+        "severity": "HIGH",
+        "version": "7:6.1.4-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-1737",
+        "package": "bind-libs",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-1737",
+        "package": "bind-license",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-1737",
+        "package": "bind-utils",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-1975",
+        "package": "bind-libs",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-1975",
+        "package": "bind-license",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-1975",
+        "package": "bind-utils",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-32462",
+        "package": "flatpak-session-helper",
+        "severity": "HIGH",
+        "version": "1.18.0-2.el10_3.5"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-34156",
+        "package": "skopeo",
+        "severity": "HIGH",
+        "version": "3:1.24.1-1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-4076",
+        "package": "bind-libs",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-4076",
+        "package": "bind-license",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2024-4076",
+        "package": "bind-utils",
+        "severity": "HIGH",
+        "version": "32:9.18.33-30.el10_3.1"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2025-35998",
+        "package": "microcode_ctl",
+        "severity": "HIGH",
+        "version": "4:20260812-1.el10"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-38000",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-38000",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-38000",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-38000",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-38000",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-38001",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-38001",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-38001",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-38001",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-38001",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-40186",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-40186",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-40186",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-40186",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-40186",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-40347",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-40347",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-40347",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-40347",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-40347",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68182",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68182",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68182",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68182",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68182",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68192",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68192",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68192",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68192",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68192",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68215",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68215",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68215",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68215",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68215",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68221",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68221",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68221",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68221",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68221",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68284",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68284",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68284",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68284",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68284",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68307",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68307",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68307",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68307",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2025-68307",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-106583",
+        "package": "openssh",
+        "severity": "HIGH",
+        "version": "9.9p1-33.el10_3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-106583",
+        "package": "openssh-clients",
+        "severity": "HIGH",
+        "version": "9.9p1-33.el10_3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-106583",
+        "package": "openssh-server",
+        "severity": "HIGH",
+        "version": "9.9p1-33.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-107494",
+        "package": "openssl",
+        "severity": "HIGH",
+        "version": "1:3.5.9-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-107494",
+        "package": "openssl-fips-provider",
+        "severity": "HIGH",
+        "version": "1:3.5.9-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-107494",
+        "package": "openssl-libs",
+        "severity": "HIGH",
+        "version": "1:3.5.9-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-111943",
+        "package": "crun",
+        "severity": "HIGH",
+        "version": "1.30.1-2.el10_2"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-116591",
+        "package": "podman",
+        "severity": "HIGH",
+        "version": "7:6.1.4-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-116591",
+        "package": "skopeo",
+        "severity": "HIGH",
+        "version": "3:1.24.1-1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-119373",
+        "package": "sqlite-libs",
+        "severity": "HIGH",
+        "version": "3.46.1-6.el10_2"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-119374",
+        "package": "sqlite-libs",
+        "severity": "HIGH",
+        "version": "3.46.1-6.el10_2"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-119379",
+        "package": "sqlite-libs",
+        "severity": "HIGH",
+        "version": "3.46.1-6.el10_2"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-119586",
+        "package": "sqlite-libs",
+        "severity": "HIGH",
+        "version": "3.46.1-6.el10_2"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-120194",
+        "package": "json-glib",
+        "severity": "HIGH",
+        "version": "1.8.0-5.el10"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-121876",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-121876",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-121876",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-121876",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-121876",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-124709",
+        "package": "openssl",
+        "severity": "HIGH",
+        "version": "1:3.5.9-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-124709",
+        "package": "openssl-fips-provider",
+        "severity": "HIGH",
+        "version": "1:3.5.9-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-124709",
+        "package": "openssl-libs",
+        "severity": "HIGH",
+        "version": "1:3.5.9-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-124851",
+        "package": "bootc",
+        "severity": "HIGH",
+        "version": "1.17.1-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-124851",
+        "package": "libzstd",
+        "severity": "HIGH",
+        "version": "1.5.5-9.el10"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-124851",
+        "package": "rpm-ostree",
+        "severity": "HIGH",
+        "version": "2026.3-2.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-124851",
+        "package": "rpm-ostree-libs",
+        "severity": "HIGH",
+        "version": "2026.3-2.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-124851",
+        "package": "zstd",
+        "severity": "HIGH",
+        "version": "1.5.5-9.el10"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-129975",
+        "package": "gpgme",
+        "severity": "HIGH",
+        "version": "1.23.2-6.el10.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-133553",
+        "package": "crun",
+        "severity": "HIGH",
+        "version": "1.30.1-2.el10_2"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-133842",
+        "package": "flatpak-session-helper",
+        "severity": "HIGH",
+        "version": "1.18.0-2.el10_3.5"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-133845",
+        "package": "flatpak-session-helper",
+        "severity": "HIGH",
+        "version": "1.18.0-2.el10_3.5"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-19774",
+        "package": "bluez",
+        "severity": "HIGH",
+        "version": "5.87+1.git30db66dc971b-1.el10"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-23185",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-23185",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-23185",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-23185",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-23185",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-25679",
+        "package": "conmon",
+        "severity": "HIGH",
+        "version": "3:2.2.1-4.el10"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-27137",
+        "package": "conmon",
+        "severity": "HIGH",
+        "version": "3:2.2.1-4.el10"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-27137",
+        "package": "skopeo",
+        "severity": "HIGH",
+        "version": "3:1.24.1-1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-33810",
+        "package": "skopeo",
+        "severity": "HIGH",
+        "version": "3:1.24.1-1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-33814",
+        "package": "podman",
+        "severity": "HIGH",
+        "version": "7:6.1.4-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-33814",
+        "package": "skopeo",
+        "severity": "HIGH",
+        "version": "3:1.24.1-1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-34580",
+        "package": "sequoia-sq",
+        "severity": "HIGH",
+        "version": "1.4.0.2-3.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-39822",
+        "package": "podman",
+        "severity": "HIGH",
+        "version": "7:6.1.4-1.el10_3.alma.1"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-42784",
+        "package": "podman-sequoia",
+        "severity": "HIGH",
+        "version": "0.4.0~pqc.3-1.el10_2"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-45447",
+        "package": "shim-x64",
+        "severity": "HIGH",
+        "version": "16.1-4.el10.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-45972",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-45972",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-45972",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-45972",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-45972",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46075",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46075",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46075",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46075",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46075",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46195",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46195",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46195",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46195",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46195",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46309",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46309",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46309",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46309",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-46309",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-47766",
+        "package": "crun",
+        "severity": "HIGH",
+        "version": "1.30.1-2.el10_2"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-52951",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-52951",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-52951",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-52951",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-52951",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53000",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53000",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53000",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53000",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53000",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53002",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53002",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53002",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53002",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53002",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53262",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53262",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53262",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53262",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-53262",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-53360",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-53360",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-53360",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-53360",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-53360",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63797",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63797",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63797",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63797",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63797",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63830",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63830",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63830",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63830",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63830",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63939",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63939",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63939",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63939",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63939",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63950",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63950",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63950",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63950",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63950",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63956",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63956",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63956",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63956",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-63956",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64007",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64007",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64007",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64007",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64007",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64026",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64026",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64026",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64026",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64026",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64061",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64061",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64061",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64061",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64061",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64217",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64217",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64217",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64217",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64217",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64366",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64366",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64366",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64366",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64366",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64434",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64434",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64434",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64434",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64434",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64439",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64439",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64439",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64439",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64439",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64558",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64558",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64558",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64558",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-64558",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64562",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64562",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64562",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64562",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-64562",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68138",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68138",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68138",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68138",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68138",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68156",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68156",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68156",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68156",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68156",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68160",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68160",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68160",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68160",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68160",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68376",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68376",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68376",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68376",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68376",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68984",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68984",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68984",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68984",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-68984",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-72061",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-72061",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-72061",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-72061",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-72061",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72137",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72137",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72137",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72137",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72137",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72217",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72217",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72217",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72217",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72217",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-72251",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-72251",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-72251",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-72251",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-72251",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72323",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72323",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72323",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72323",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72323",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72339",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72339",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72339",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72339",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72339",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-72446",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-72446",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-72446",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-72446",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-72446",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72449",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72449",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72449",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72449",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-72449",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74269",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74269",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74269",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74269",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74269",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-74270",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-74270",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-74270",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-74270",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-74270",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74310",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74310",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74310",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74310",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74310",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-74394",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-74394",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-74394",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-74394",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-74394",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74434",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74434",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74434",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74434",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74434",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74476",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74476",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74476",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74476",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74476",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74488",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74488",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74488",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74488",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74488",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74520",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74520",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74520",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74520",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74520",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74573",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74573",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74573",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74573",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74573",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74597",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74597",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74597",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74597",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74597",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74615",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74615",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74615",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74615",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74615",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74616",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74616",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74616",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74616",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74616",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74630",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74630",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74630",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74630",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74630",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74640",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74640",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74640",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74640",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74640",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74662",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74662",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74662",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74662",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74662",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74743",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74743",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74743",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74743",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-74743",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-76641",
+        "package": "expat",
+        "severity": "HIGH",
+        "version": "2.7.3-2.el10_3.8"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-78661",
+        "package": "podman",
+        "severity": "HIGH",
+        "version": "7:6.1.4-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80186",
+        "package": "bluez",
+        "severity": "HIGH",
+        "version": "5.87+1.git30db66dc971b-1.el10"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80530",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80530",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80530",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80530",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80530",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80725",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80725",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80725",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80725",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80725",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80778",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80778",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80778",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80778",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80778",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80780",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80780",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80780",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80780",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80780",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80810",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80810",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80810",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80810",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80810",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80837",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80837",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80837",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80837",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80837",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80840",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80840",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80840",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80840",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80840",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80841",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80841",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80841",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80841",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80841",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-80842",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-80842",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-80842",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-80842",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "wont-fix",
+        "id": "CVE-2026-80842",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80848",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80848",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80848",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80848",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80848",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80852",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80852",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80852",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80852",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80852",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80878",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80878",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80878",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80878",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-80878",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-82049",
+        "package": "python-unversioned-command",
+        "severity": "HIGH",
+        "version": "3.12.16-2.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-82049",
+        "package": "python3",
+        "severity": "HIGH",
+        "version": "3.12.16-2.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-82049",
+        "package": "python3-libs",
+        "severity": "HIGH",
+        "version": "3.12.16-2.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-84782",
+        "package": "bootc",
+        "severity": "HIGH",
+        "version": "1.17.1-1.el10_3.alma.1"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-84782",
+        "package": "clevis-pin-tpm2",
+        "severity": "HIGH",
+        "version": "0.5.5-1.el10"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-85218",
+        "package": "bluez",
+        "severity": "HIGH",
+        "version": "5.87+1.git30db66dc971b-1.el10"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89161",
+        "package": "bootc",
+        "severity": "HIGH",
+        "version": "1.17.1-1.el10_3.alma.1"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-89450",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-89450",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-89450",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-89450",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-89450",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89487",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89487",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89487",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89487",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89487",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89536",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89536",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89536",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89536",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89536",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-89545",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-89545",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-89545",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-89545",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "fixed",
+        "id": "CVE-2026-89545",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89563",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89563",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89563",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89563",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89563",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89564",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89564",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89564",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89564",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89564",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89569",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89569",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89569",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89569",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89569",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89620",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89620",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89620",
+        "package": "kernel-modules",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89620",
+        "package": "kernel-modules-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89620",
+        "package": "kernel-modules-extra",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89652",
+        "package": "kernel",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      },
+      {
+        "fix": "not-fixed",
+        "id": "CVE-2026-89652",
+        "package": "kernel-core",
+        "severity": "HIGH",
+        "version": "6.12.0-264.17.1.el10_3"
+      }
+    ],
+    "secrets": [],
+    "secrets_total": 0,
+    "secrets_truncated": false,
+    "status": "ok",
+    "truncated": true,
+    "vuln_db": {
+      "age_days": 0,
+      "built": "2026-11-28T06:20:09Z",
+      "code": "SCAN_LIMIT",
+      "feed_drop": "drop-20261128-217-feed",
+      "schema": "v6.1.10",
+      "sha256": "20e87eca6bc40cb81914053c71cda4bb2521174e9e8bbf9752cab98ea5cc99a7"
+    }
+  },
+  "catalog_commit": "97e8477b8b26a2c8eeaf0ad07b7e8361313abcad",
+  "catalog_match": {
+    "by": "digest",
+    "entry": "almalinux-bootc-10.3",
+    "value": "sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2"
+  },
+  "checks": [
+    {
+      "code": null,
+      "detail": "ClamAV 1.4.6, daily 28194: 66 files, 896795423 bytes, nothing found",
+      "name": "malware-scan",
+      "result": "passed"
+    },
+    {
+      "code": null,
+      "detail": "1 stored manifest(s) hash to their digests",
+      "name": "stored",
+      "result": "passed"
+    },
+    {
+      "code": null,
+      "detail": "the pinned index names the stored manifest for each platform",
+      "name": "index",
+      "result": "passed"
+    },
+    {
+      "code": null,
+      "detail": "the pinned key signed the pinned digest sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+      "name": "signature",
+      "result": "passed"
+    },
+    {
+      "code": null,
+      "detail": "the pinned index names the stored manifest for each platform",
+      "name": "catalog-match",
+      "result": "passed"
+    }
+  ],
+  "code": null,
+  "decision": {
+    "decided_at": "2026-11-29T01:07:58Z",
+    "exceptions_sha256": "adcb3da5568263b51ed81385330ba8556d1d262925999b5ec74e7448b48ef00c",
+    "policy_commit": "72854262d962805c67c4992dd37914cb7f51e6f8",
+    "reasons": [
+      {
+        "code": "CRITICAL",
+        "detail": "3 Critical finding(s) with a fix",
+        "findings": [
+          "GO-2026-6612 golang.org/x/net v0.59.0",
+          "GO-2026-6612 stdlib go1.26.1",
+          "GO-2026-6604 stdlib go1.26.1"
+        ]
+      },
+      {
+        "code": "HIGH_FIXABLE",
+        "detail": "138 High finding(s) with a fix",
+        "findings": [
+          "GO-2026-5026 stdlib go1.26.1",
+          "GO-2026-4981 stdlib go1.26.1",
+          "GO-2026-4977 stdlib go1.26.1",
+          "GO-2026-4986 stdlib go1.26.1",
+          "GO-2026-6603 golang.org/x/net v0.59.0",
+          "GO-2026-6603 stdlib go1.26.1",
+          "GO-2026-4918 stdlib go1.26.1",
+          "GO-2026-6611 golang.org/x/net v0.59.0",
+          "GO-2026-6611 stdlib go1.26.1",
+          "GO-2026-6617 golang.org/x/net v0.59.0",
+          "GO-2026-6617 stdlib go1.26.1",
+          "CVE-2026-99288 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99288 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99288 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99288 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99288 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "GO-2026-6607 stdlib go1.26.1",
+          "CVE-2026-98490 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98490 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98490 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98490 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98490 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89713 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89713 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89713 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89713 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89713 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "GO-2026-6608 stdlib go1.26.1",
+          "GHSA-2v4p-qf9q-27wj google.golang.org/grpc v1.82.0",
+          "GHSA-2v4p-qf9q-27wj google.golang.org/grpc v1.82.1",
+          "GO-2026-6609 stdlib go1.26.1",
+          "GHSA-vp52-pcj8-j9qc google.golang.org/grpc v1.82.0",
+          "GHSA-vp52-pcj8-j9qc google.golang.org/grpc v1.82.1",
+          "GO-2026-6605 stdlib go1.26.1",
+          "GO-2026-6613 stdlib go1.26.1",
+          "GHSA-mgcc-cww5-fp2q github.com/go-jose/go-jose/v4 v4.1.4",
+          "GO-2026-5942 stdlib go1.26.1",
+          "GO-2026-4947 stdlib go1.26.1",
+          "GO-2026-4870 stdlib go1.26.1",
+          "GO-2026-4971 stdlib go1.26.1",
+          "GO-2026-6629 golang.org/x/text v0.21.0",
+          "GO-2026-5970 golang.org/x/text v0.21.0",
+          "GO-2026-6865 github.com/klauspost/compress v1.19.1",
+          "CVE-2026-98549 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98549 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98549 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98549 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98549 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "GO-2026-6088 stdlib go1.26.1",
+          "GO-2026-6089 stdlib go1.26.1",
+          "GO-2026-5972 stdlib go1.26.1",
+          "GO-2026-6090 stdlib go1.26.1",
+          "GO-2026-5038 stdlib go1.26.1",
+          "CVE-2026-99064 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99064 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99064 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99064 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99064 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "GO-2026-5037 stdlib go1.26.1",
+          "GO-2026-6610 golang.org/x/net v0.59.0",
+          "GO-2026-6610 stdlib go1.26.1",
+          "GO-2026-6860 golang.org/x/net v0.59.0",
+          "GO-2026-6860 golang.org/x/net v0.60.0",
+          "CVE-2026-89708 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89708 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89708 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89708 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89708 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "GO-2026-4866 stdlib go1.26.1",
+          "GHSA-4hq8-gpf5-8p68 go.podman.io/podman/v6 v6.0.0-20261119234946-975488759263+dirty",
+          "GO-2026-4946 stdlib go1.26.1",
+          "CVE-2026-53360 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-53360 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-53360 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-53360 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-53360 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "GO-2026-6180 golang.org/x/mod v0.20.0",
+          "CVE-2026-99661 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99661 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99661 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99661 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99661 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "GO-2026-4970 stdlib go1.26.1",
+          "CVE-2026-121876 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-121876 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-121876 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-121876 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-121876 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98232 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98232 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98232 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98232 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-98232 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89545 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89545 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89545 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89545 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89545 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99580 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99580 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99580 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99580 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99580 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99592 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99592 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99592 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99592 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99592 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99463 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99477 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99463 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99477 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99463 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99477 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99463 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99477 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99463 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99477 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "CVE-2026-72061 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-72061 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-72061 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-72061 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-72061 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99227 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99227 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99227 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99227 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-99227 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "GO-2026-6179 golang.org/x/mod v0.20.0",
+          "CVE-2026-106583 openssh 9.9p1-33.el10_3.alma.1",
+          "CVE-2026-106583 openssh-clients 9.9p1-33.el10_3.alma.1",
+          "CVE-2026-106583 openssh-server 9.9p1-33.el10_3.alma.1",
+          "CVE-2026-89450 kernel 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89450 kernel-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89450 kernel-modules 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89450 kernel-modules-core 6.12.0-264.17.1.el10_3",
+          "CVE-2026-89450 kernel-modules-extra 6.12.0-264.17.1.el10_3",
+          "GHSA-hrxh-6v49-42gf google.golang.org/grpc v1.82.0"
+        ]
+      }
+    ],
+    "result": "approval",
+    "waived": []
+  },
+  "drop": "drop-20261126-180-oci",
+  "notes": [],
+  "pipeline": {
+    "id": 817,
+    "job_id": 560,
+    "project": "supply-chain/vetting",
+    "source": "schedule",
+    "started_by": {
+      "id": 1,
+      "login": "root"
+    },
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/817"
+  },
+  "product_id": "almalinux-bootc-10.3",
+  "record_path": "records/oci/almalinux-bootc-10.3--6e00fd0ff19e29f1.json",
+  "reports": [
+    {
+      "kind": "sbom-spdx",
+      "location": "artifacts",
+      "path": "reports/drop-20261126-180-oci/1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f/spdx.json.gz",
+      "sha256": "a6b07ed897add1f971fa6b5f1eba38712f57031762c1a82303d8f03971abb73d"
+    },
+    {
+      "kind": "sbom-cyclonedx",
+      "location": "artifacts",
+      "path": "reports/drop-20261126-180-oci/1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f/cyclonedx.json.gz",
+      "sha256": "490f2c575c8f1fa275a0d4fc42dec186cd49d94f37e6ec059f6e250207455b00"
+    },
+    {
+      "kind": "vuln-scan",
+      "location": "artifacts",
+      "path": "reports/drop-20261126-180-oci/1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f/grype.json.gz",
+      "sha256": "e989d0965d4261c8097c4a268ca702352d61f0f4bae25e71e2fff84323771d35"
+    },
+    {
+      "kind": "secret-scan",
+      "location": "branch",
+      "path": "reports/drop-20261126-180-oci/1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f/secrets.json",
+      "sha256": "1fcf34304e79ded010bc9afbdef6883b6420754499ee5eafa8c94a18d2af5144"
+    },
+    {
+      "kind": "page",
+      "location": "branch",
+      "path": "reports/drop-20261126-180-oci/index.html",
+      "sha256": "dcbdd8bfe886ab410103f042e3da8e0d6dd0dda8b8bd4c06889b71960326f952"
+    }
+  ],
+  "scan_db": {
+    "age_days": 3,
+    "feed_drop": "drop-20261128-217-feed",
+    "files": [
+      {
+        "build_time": "2025-09-11T12:29:19Z",
+        "flevel": 90,
+        "name": "bytecode.cvd",
+        "sha256": "6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb",
+        "signatures": 80,
+        "version": "339"
+      },
+      {
+        "build_time": "2026-11-25T06:26:59Z",
+        "flevel": 90,
+        "name": "daily.cvd",
+        "sha256": "88beb774b475593ce7e785234ab9f7731c236a44103f05b1e42f12489f1de312",
+        "signatures": 355842,
+        "version": "28194"
+      },
+      {
+        "build_time": "2025-12-16T23:18:22Z",
+        "flevel": 90,
+        "name": "main.cvd",
+        "sha256": "0b2182d229f46981ec8f535382222f7c9dfdd656b250ad47988b910a8d302365",
+        "signatures": 3287027,
+        "version": "63"
+      }
+    ],
+    "notes": []
+  },
+  "schema_version": 1,
+  "subject": {
+    "drop_path": "content/oci/almalinux-bootc-10.3--6e00fd0ff19e29f1",
+    "item_path": "content/oci/almalinux-bootc-10.3--6e00fd0ff19e29f1",
+    "kind": "image",
+    "platform": "linux/amd64",
+    "sha256": "1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f"
+  },
+  "tools": [
+    {
+      "name": "python3",
+      "version": "3.12.16"
+    },
+    {
+      "name": "git",
+      "version": "2.52.0"
+    },
+    {
+      "name": "gpg",
+      "version": "2.4.5"
+    },
+    {
+      "name": "rpm",
+      "version": "4.19.1.1"
+    },
+    {
+      "name": "skopeo",
+      "version": "1.24.1"
+    },
+    {
+      "name": "cosign",
+      "version": "3.1.4"
+    },
+    {
+      "name": "sigtool",
+      "version": "1.4.6"
+    },
+    {
+      "name": "clamscan",
+      "version": "1.4.6"
+    },
+    {
+      "name": "zstd",
+      "version": "1.5.5"
+    },
+    {
+      "name": "syft",
+      "version": "1.57.2"
+    },
+    {
+      "name": "grype",
+      "version": "0.122.1"
+    },
+    {
+      "name": "trivy",
+      "version": "0.76.2"
+    }
+  ],
+  "tools_image": "10.77.0.10:5000/bootstrap/vet-tools@sha256:854424a1dba1726517d2c8c9f14419a20d9e2bc8288255aba6a6471fe65fa09a",
+  "verdict": "passed",
+  "vetted_at": "2026-11-29T01:07:58Z"
+}

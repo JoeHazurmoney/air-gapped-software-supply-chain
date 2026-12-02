@@ -1,0 +1,37 @@
+---
+# One page of e2e_nexus_list.yml. Skipped once an earlier page had no continuationToken.
+# The call replaces the play's GitLab headers with a Nexus admin login, so no GitLab token
+# goes to Nexus.
+# An empty __nx_q leaves out &q=, so every asset of the repository is listed (Nexus refuses q=*).
+# Input: __np, __nx_what, __nx_repo, __nx_q, __nx_token, __nx_more, __nx_items, __store.
+- name: "{{ __nx_what }} | Page {{ __np }}"
+  ansible.builtin.uri:
+    url: >-
+      {{ __store.nexus_url }}/service/rest/v1/search/assets?repository={{ __nx_repo }}{{
+      ('&q=' ~ (__nx_q | urlencode)) if __nx_q else '' }}{{
+      ('&continuationToken=' ~ (__nx_token | urlencode)) if __nx_token else '' }}
+    url_username: admin
+    url_password: "{{ __store.nexus_admin_password }}"
+    force_basic_auth: true
+    headers: {}
+  delegate_to: localhost
+  check_mode: false
+  register: __nx_got
+  failed_when: false
+  no_log: true   # the admin password is in the request; a failure would print it
+  when: __nx_more | bool
+
+- name: "{{ __nx_what }} | Page {{ __np }} | answered"
+  ansible.builtin.assert:
+    that: __nx_got.status | default(0) in [200]
+    fail_msg: "{{ __nx_what }} | Page {{ __np }}: HTTP {{ __nx_got.status | default('none') }} {{ __nx_got.msg | default('') }}"
+    quiet: true
+  when: __nx_more | bool
+
+- name: "{{ __nx_what }} | Keep page {{ __np }}, and say whether a next one follows"
+  ansible.builtin.set_fact:
+    __nx_items: "{{ __nx_items + __nx_got.json['items'] }}"
+    __nx_token: "{{ __nx_got.json.continuationToken | default('') | default('', true) | string }}"
+    __nx_more: "{{ (__nx_got.json.continuationToken | default('') | default('', true) | string) != '' }}"
+  when: __nx_more | bool
+  no_log: true

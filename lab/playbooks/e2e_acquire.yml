@@ -1,0 +1,279 @@
+---
+# Proves P1-F2-S7: one run takes a real catalog change through every piece built so far,
+# and checks that the pieces join up. Design: docs/superpowers/specs/2026-11-27-p1-f2-s7-e2e-acquire-design.md.
+#   Preflight  read-only checks of a known state: the clock, nothing running, no open
+#              MR, no drift between the lab copy's catalog/ and DMZ main, enough disk
+#   Phase A    the change goes through: a DMZ MR for the change files, merged; the acquire
+#              run it starts; the ledger; the intake; the import MR; then every join
+#              checked by files/e2e_join.py (every entry covered, one record per sent
+#              pin, no stray record, the catalog commit, and the intake's own verdict)
+#   Phase B    a failure is caught: one small raw drop is made incomplete before the
+#              intake, is rejected MISSING_FILE, and a re-send under a new drop ID loads
+#   Phase C    each earlier story's check playbook, in order, with one summary table
+# Without -e e2e_go=true the run is the preflight only, so a typo can't start a 6-hour run.
+# The intake-drop schedule is set inactive for the whole run and put back as it was, even
+# on failure (if the run is killed, run intake_job.yml). The import MR is left open for a
+# person: merging it starts vetting, which is a later story's job.
+# Variables (-e name=value, or -e @file.yml):
+#   e2e_change_files   list of files under catalog/ that the change touches (required), as
+#                      -e '{"e2e_change_files": ["catalog/entries/ocp-operators.yaml"]}'.
+#                      The lab copy has the new versions. DMZ main has the old ones.
+#   e2e_change_title   words for the MR title, "catalog: <title> (P1-F2-S7 e2e)" (required)
+#   e2e_go             true to run; default false (preflight only)
+#   e2e_phases         default [A, B, C]; Phase A alone suits a re-run after a pin move
+#   e2e_fail_entry     the small raw entry Phase B sends, default ansible-community-general
+#   e2e_drift_ignore   globs of catalog/ paths that the drift check skips, default ["catalog/*.md"]
+#   e2e_heavy          true to add the S5 and S8 checks to Phase C (each puts 12 to 17 GiB
+#                      into quarantine), default false
+#   e2e_checks         the Phase C list, each {name, playbook, args, minutes, cross_rule,
+#                      after_upload_minutes}; the default is e2e_checks_default below
+# Files go to /work/.e2e/<stamp>/ in the lab copy, never into git. They can hold Nexus URLs
+# but no tokens. Time: preflight a minute; a whole run about 6 hours, so start between
+# 02:20 and 17:00 UTC. Nothing else should run in the lab meanwhile.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/e2e_acquire.yml -e @/work/.e2e-vars.yml
+#   lab/run-tools.sh ansible-playbook lab/playbooks/e2e_acquire.yml -e @/work/.e2e-vars.yml -e e2e_go=true
+- name: A catalog change goes end to end to a verified drop (P1-F2-S7)
+  hosts: acquire
+  gather_facts: false
+  vars:
+    # ---- What a person sets (see above)
+    e2e_go: false
+    e2e_phases: [A, B, C]
+    e2e_fail_entry: ansible-community-general
+    e2e_heavy: false
+    # Paths the drift check skips (and lists): prose docs, which the acquire run never reads
+    e2e_drift_ignore: ["catalog/*.md"]
+    # How long each phase may take, in minutes. The clock check (files/e2e_state.py) keeps a
+    # phase out of the quiet hours, 01:40 to 02:20 UTC. Phase C checks the clock per check.
+    # Phase A is the long one: up to 90 minutes for the MR's pipeline, up to 140 for the acquire
+    # pipeline it starts, and up to 75 for the intake; a change that moves a big pin is slowest.
+    e2e_phase_minutes: {A: 240, B: 60}
+    # Phase C, in this order. The three that run a pipeline for an hour come first, so that
+    # intake_drop_checks.yml starts at least an hour after Phase A's last upload (the handoff
+    # rule; after_upload_minutes makes the run wait for it). None of these uploads a drop of
+    # its own, except the small synthetic ones in intake_drop_checks.yml.
+    e2e_checks_default:
+      - {name: s1-runner, playbook: acquire_runner_checks.yml, args: "", minutes: 15, cross_rule: false, after_upload_minutes: 0}
+      - {name: s2-oci, playbook: acquire_oci_checks.yml, args: "", minutes: 90, cross_rule: true, after_upload_minutes: 0}
+      - {name: s3-rpm, playbook: acquire_rpm_checks.yml, args: "", minutes: 90, cross_rule: true, after_upload_minutes: 0}
+      - {name: s4-raw, playbook: acquire_raw_checks.yml, args: "", minutes: 90, cross_rule: true, after_upload_minutes: 0}
+      - {name: s6-ocp, playbook: acquire_ocp_checks.yml, args: "", minutes: 30, cross_rule: true, after_upload_minutes: 0}
+      - {name: f3-nexus, playbook: nexus_checks.yml, args: "", minutes: 30, cross_rule: false, after_upload_minutes: 0}
+      - {name: f3-intake-reach, playbook: intake_reach_checks.yml, args: "", minutes: 30, cross_rule: false, after_upload_minutes: 0}
+      - {name: f3-intake-drop, playbook: intake_drop_checks.yml, args: "", minutes: 60, cross_rule: true, after_upload_minutes: 60}
+      - {name: s5-catalog-import-setup, playbook: catalog_import_checks.yml, args: "-e s5_pass=setup", minutes: 30, cross_rule: false, after_upload_minutes: 0}
+    # Added after the default list with -e e2e_heavy=true
+    e2e_checks_heavy:
+      - {name: s5-drop-checks, playbook: acquire_drop_checks.yml, args: "", minutes: 180, cross_rule: true, after_upload_minutes: 0}
+      - {name: s8-changed-checks, playbook: acquire_changed_checks.yml, args: "", minutes: 180, cross_rule: true, after_upload_minutes: 0}
+    e2e_checks: "{{ e2e_checks_default + (e2e_checks_heavy if (e2e_heavy | bool) else []) }}"
+    # ---- Where things are
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __vgl: "{{ hostvars['vet-git01'] }}"
+    __store: "{{ hostvars['vet-store01'] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __vapi: "{{ __vgl.gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    __catalog_path: "{{ (__gl.gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    __intake_path: "{{ (__vgl.gitlab_group ~ '/' ~ __vgl.intake_project) | replace('/', '%2F') }}"
+    __ledger_path: "{{ (__vgl.gitlab_group ~ '/' ~ __vgl.intake_ledger_project) | replace('/', '%2F') }}"
+    __vcatalog_path: "{{ (__vgl.gitlab_group ~ '/' ~ __vgl.catalog_import_project) | replace('/', '%2F') }}"
+    # The lab copy's root: /work in the tools container
+    __repo: "{{ playbook_dir | dirname | dirname }}"
+    # A token for each GitLab. The play's default is the DMZ's; a task that talks to vet-git01
+    # says headers: "{{ __hdr_vet }}", or sits in a block with that as its module_defaults.
+    __hdr_dmz: {PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"}
+    __hdr_vet: {PRIVATE-TOKEN: "{{ __vgl.gitlab_api_token }}"}
+    # Job-log noise, stripped before matching (as in acquire_drop_checks.yml)
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      headers: "{{ __hdr_dmz }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: Run stamp and run folder
+      ansible.builtin.set_fact:
+        __stamp: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y%m%dT%H%M%SZ') }}"
+
+    - name: Run folder name
+      ansible.builtin.set_fact:
+        __run_dir: "{{ __repo }}/.e2e/{{ __stamp }}"
+
+    - name: Preflight, the known state
+      ansible.builtin.include_tasks: tasks/e2e_preflight.yml
+
+    - name: Preflight only
+      ansible.builtin.debug:
+        msg: >-
+          Preflight only: nothing was changed. Files are in {{ __run_dir }}.
+          Run again with -e e2e_go=true to make the change.
+      when: not (e2e_go | bool)
+
+    - name: Stop after the preflight
+      ansible.builtin.meta: end_play
+      when: not (e2e_go | bool)
+
+    # ---- The intake-drop schedule on vet-git01: remembered, off for the whole run, put back
+    # An hourly intake run in the middle of a phase would load or reject a drop under it.
+    - name: The schedules on vet-git01
+      vars:
+        __what: The schedules on vet-git01
+        __url: "{{ __vapi }}/projects/{{ __iproject.json.id }}/pipeline_schedules?per_page=100"
+        __hdr: "{{ __hdr_vet }}"
+      ansible.builtin.include_tasks: tasks/e2e_get.yml
+
+    - name: There is one intake-drop schedule
+      vars:
+        __want: "{{ __got.json | selectattr('description', 'equalto', 'intake-drop') | list }}"
+      ansible.builtin.assert:
+        that: __want | length == 1
+        fail_msg: "expected one schedule 'intake-drop' on vet-git01, found {{ __want | length }} (run intake_job.yml)"
+        quiet: true
+
+    - name: Remember the schedule and whether it was active
+      ansible.builtin.set_fact:
+        __sch_id0: "{{ (__got.json | selectattr('description', 'equalto', 'intake-drop') | first).id }}"
+        __was_active: "{{ (__got.json | selectattr('description', 'equalto', 'intake-drop') | first).active }}"
+
+    - name: The phases, with the intake-drop schedule off
+      block:
+        - name: Set the intake-drop schedule inactive
+          ansible.builtin.uri:
+            url: "{{ __vapi }}/projects/{{ __iproject.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+            method: PUT
+            headers: "{{ __hdr_vet }}"
+            body: {active: false}
+            status_code: [200]
+          delegate_to: localhost
+          changed_when: __was_active | bool
+          register: __sch_off
+          failed_when: false
+          no_log: true   # the token is in the headers; a failure would print it
+
+        - name: "Set the intake-drop schedule inactive | answered"
+          ansible.builtin.assert:
+            that: __sch_off.status | default(0) in [200]
+            fail_msg: "Set the intake-drop schedule inactive: HTTP {{ __sch_off.status | default('none') }} {{ __sch_off.msg | default('') }}"
+            quiet: true
+
+        # Each phase's start and end (seconds since 1970) go to the summary. A phase that
+        # fails has a start and no end.
+        - name: Phase A starts
+          ansible.builtin.set_fact:
+            __t_a0: "{{ (lookup('ansible.builtin.pipe', 'date +%s') | int) }}"
+          when: "'A' in e2e_phases"
+
+        - name: Phase A, the change goes through
+          ansible.builtin.include_tasks: tasks/e2e_phase_a.yml
+          when: "'A' in e2e_phases"
+
+        - name: Phase A ends
+          ansible.builtin.set_fact:
+            __t_a1: "{{ (lookup('ansible.builtin.pipe', 'date +%s') | int) }}"
+          when: "'A' in e2e_phases"
+
+        - name: Phase B starts
+          ansible.builtin.set_fact:
+            __t_b0: "{{ (lookup('ansible.builtin.pipe', 'date +%s') | int) }}"
+          when: "'B' in e2e_phases"
+
+        - name: Phase B, a failure is caught and a re-send repairs it
+          ansible.builtin.include_tasks: tasks/e2e_phase_b.yml
+          when: "'B' in e2e_phases"
+
+        - name: Phase B ends
+          ansible.builtin.set_fact:
+            __t_b1: "{{ (lookup('ansible.builtin.pipe', 'date +%s') | int) }}"
+          when: "'B' in e2e_phases"
+
+        # A failed check is a row in the summary, not a stop. The play fails after the summary.
+        - name: Phase C, every story's check
+          ansible.builtin.include_tasks: tasks/e2e_phase_c.yml
+          when: "'C' in e2e_phases"
+
+      always:
+        # Back to what it was, with no variables, even when a phase failed. If the run is
+        # killed before this, run intake_job.yml: it puts the schedule right.
+        # A failure here is written down and does not stop the steps after it, so the summary
+        # is always written. The play fails at the end of this part, after the summary.
+        - name: No clean-up problems yet
+          ansible.builtin.set_fact:
+            __end_errs: []
+
+        - name: Restore the intake-drop schedule's active flag
+          ansible.builtin.uri:
+            url: "{{ __vapi }}/projects/{{ __iproject.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+            method: PUT
+            headers: "{{ __hdr_vet }}"
+            body: "{{ {'active': __was_active | bool} }}"
+            status_code: [200]
+          delegate_to: localhost
+          changed_when: __was_active | bool
+          register: __sch_restore
+          failed_when: false
+          no_log: true   # the token is in the headers; a failure would print it
+
+        - name: "Restore the intake-drop schedule's active flag | answered"
+          ansible.builtin.set_fact:
+            __end_errs: "{{ __end_errs + ['Restoring the active flag of the intake-drop schedule: HTTP ' ~ (__sch_restore.status | default('none')) ~ ' ' ~ (__sch_restore.msg | default('')) ~ '. Run intake_job.yml to put it right.'] }}"
+          when: __sch_restore.status | default(0) not in [200]
+
+        - name: The intake-drop schedule's variables now
+          ansible.builtin.uri:
+            url: "{{ __vapi }}/projects/{{ __iproject.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+            headers: "{{ __hdr_vet }}"
+          delegate_to: localhost
+          register: __sch_end
+          failed_when: false
+          no_log: true   # the token is in the headers; a failure would print it
+
+        - name: "The intake-drop schedule's variables now | answered"
+          ansible.builtin.set_fact:
+            __end_errs: "{{ __end_errs + ['Read the intake-drop schedule: HTTP ' ~ (__sch_end.status | default('none')) ~ ' ' ~ (__sch_end.msg | default('')) ~ '. Its variables were not cleared.'] }}"
+          when: __sch_end.status | default(0) not in [200]
+
+        - name: Clear the intake-drop schedule's variables
+          ansible.builtin.uri:
+            url: "{{ __vapi }}/projects/{{ __iproject.json.id }}/pipeline_schedules/{{ __sch_id0 }}/variables/{{ item.key }}"
+            method: DELETE
+            headers: "{{ __hdr_vet }}"
+            status_code: [200, 202, 204]
+          loop: "{{ __sch_end.json.variables | default([]) }}"
+          loop_control:
+            label: "{{ item.key }}"
+          delegate_to: localhost
+          changed_when: true
+          register: __sch_clear
+          failed_when: false
+          no_log: true   # the token is in the headers; a failure would print it
+
+        - name: "Clear the intake-drop schedule's variables | answered"
+          vars:
+            __bad_keys: "{{ __sch_clear.results | default([]) | rejectattr('status', 'in', [200, 202, 204]) | map(attribute='item.key') | list }}"
+          ansible.builtin.set_fact:
+            __end_errs: "{{ __end_errs + ['Clearing the variables of the intake-drop schedule: HTTP not in [200, 202, 204] for ' ~ (__bad_keys | join(', '))] }}"
+          when: __sch_clear.results | default([]) | rejectattr('status', 'in', [200, 202, 204]) | list | length > 0
+
+        # The summary comes after the clean-up, so a run that stopped halfway still says how
+        # far it got
+        - name: The summary
+          ansible.builtin.include_tasks: tasks/e2e_summary.yml
+
+        - name: The clean-up worked
+          ansible.builtin.assert:
+            that: __end_errs | length == 0
+            fail_msg: "The clean-up at the end of the run had problems: {{ __end_errs }}"
+            quiet: true
+
+    - name: Every step passed
+      ansible.builtin.assert:
+        that: __s_failed | int == 0
+        fail_msg: >-
+          {{ __s_failed }} step(s) did not pass: {{ __s_rows | rejectattr('result', 'equalto', 'passed') | map(attribute='name') | list }}.
+          The table above and {{ __run_dir }}/summary.json say which; each check's log is in {{ __run_dir }}/checks/.
+        success_msg: "Every step passed. The summary is {{ __run_dir }}/summary.json"

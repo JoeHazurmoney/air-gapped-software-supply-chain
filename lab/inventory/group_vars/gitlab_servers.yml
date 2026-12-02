@@ -1,0 +1,217 @@
+---
+# GitLab CE and its local runner, one instance per zone (lab/playbooks/gitlab.yml):
+#   vet-git01  vetting enclave (P1-F1-S3)
+#   dmz-git01  DMZ (P1-F2-S0, plan P.12)
+# What differs per instance (projects, runner, seeds, secret file names) is in
+# host_vars/<host>.yml. The lab has no DNS, so GitLab is addressed by IP; the
+# certificate also names the host.
+gitlab_external_url: https://{{ ansible_host }}
+gitlab_ssh_port: 2222          # the host's own sshd keeps 22
+gitlab_dir: /var/lib/gitlab    # config, logs, data (bind-mounted into the container)
+gitlab_runner_dir: /var/lib/gitlab-runner
+
+gitlab_image: "{{ lab_registry }}/{{ bootstrap_registry_namespace }}/{{ bootstrap_images.gitlab_ce.repo }}@{{ bootstrap_images.gitlab_ce.digest }}"
+# gitlab_runner_image and gitlab_runner_helper_image: all.yml (acquire01 runs them too)
+gitlab_job_image: "{{ lab_registry }}/{{ bootstrap_registry_namespace }}/{{ bootstrap_images.job_almalinux.repo }}@{{ bootstrap_images.job_almalinux.digest }}"
+# Runs the catalog and manifest validators (P1-F1-S4); group CI variable CATALOG_TOOLS_IMAGE
+gitlab_catalog_tools_image: "{{ lab_registry }}/{{ bootstrap_registry_namespace }}/{{ bootstrap_built_images.catalog_tools.repo }}@{{ bootstrap_built_images.catalog_tools.digest }}"
+# The manifest bot's only image (P1-F1-S8, #146); group CI variable RELEASE_TOOLS_IMAGE. No default: the digest
+# must be pinned (bootstrap_built_images.release_tools.digest) before gitlab.yml runs.
+gitlab_release_tools_image: "{{ lab_registry }}/{{ bootstrap_registry_namespace }}/{{ bootstrap_built_images.release_tools.repo }}@{{ bootstrap_built_images.release_tools.digest }}"
+# The intake job's only image (P1-F3-S2)
+intake_job_image: "{{ bootstrap_ref_base }}/{{ bootstrap_built_images.intake_tools.repo }}@{{ bootstrap_built_images.intake_tools.digest }}"
+
+# Secrets, generated on first use beside the other lab secrets on the
+# provisioning VM (git-ignored there). Each instance has its own: the file
+# names start with gitlab_secret_prefix ('' for vet-git01, which predates it).
+gitlab_secret_prefix: ""
+gitlab_root_password_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}gitlab-root-password"
+gitlab_root_password: "{{ lookup('ansible.builtin.password', gitlab_root_password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+# Admin API token for Ansible, seeded into GitLab by gitlab-rails (api scope)
+gitlab_api_token: "glpat-{{ lookup('ansible.builtin.password', lab_secrets_dir ~ '/' ~ gitlab_secret_prefix ~ 'gitlab-api-token', length=24, chars=['ascii_letters', 'digits']) }}"
+# A Developer-level user, used only to prove that developers can't merge to main
+gitlab_dev_password: "{{ lookup('ansible.builtin.password', lab_secrets_dir ~ '/' ~ gitlab_secret_prefix ~ 'gitlab-dev-password', length=24, chars=['ascii_letters', 'digits']) }}"
+
+gitlab_group: supply-chain
+
+# The intake job (P1-F3-S2): lab/playbooks/intake_job.yml, on vet-git01 only.
+# Its own locked runner takes the intake-drop job; the ledger is the drops branch
+# of the bundles project, written by a project access token for the intake bot.
+intake_project: intake
+intake_runner_name: "{{ inventory_hostname }}-intake"
+intake_runner_container: gitlab-runner-intake
+intake_runner_dir: /var/lib/gitlab-runner-intake
+intake_runner_tags: [intake]
+intake_ledger_project: bundles
+intake_ledger_branch: drops
+intake_bot_token_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}{{ inventory_hostname }}-bundles-bot-token"
+# The catalog import (P1-F1-S5): the catalog-import job, in the intake project,
+# opens merge requests on this project. Its bot token is kept on the control node.
+catalog_import_project: catalog
+catalog_import_token_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}{{ inventory_hostname }}-catalog-bot-token"
+catalog_import_url: "{{ gitlab_external_url }}/{{ gitlab_group }}/{{ catalog_import_project }}.git"
+intake_schedule_cron: "17 * * * *"
+# The job's CI variables. Nexus is vet-store01; the lab has no DNS.
+intake_nexus_url: "https://{{ hostvars['vet-store01'].ansible_host }}"
+intake_nexus_docker: "{{ hostvars['vet-store01'].ansible_host }}:5002"
+intake_bundles_url: "{{ gitlab_external_url }}/{{ gitlab_group }}/{{ intake_ledger_project }}.git"
+intake_job_user: intake-job
+intake_sources: "{{ groups['acquire'] | map('extract', hostvars, 'ansible_host') | join(' ') }}"
+
+# The vetting job (P1-F4-S1): lab/playbooks/vetting_job.yml, on vet-git01 only.
+# Its own locked runner takes the vet-drops job. The tag is vet-job, because the
+# shared podman runner already has the tag vetting. The verdict records are the
+# vetting branch of the bundles project, written by the vetting-bot token. Nexus
+# and bundles addresses are the intake's (intake_nexus_url and the rest).
+vetting_project: vetting
+vetting_runner_name: "{{ inventory_hostname }}-vetting"
+vetting_runner_container: gitlab-runner-vetting
+vetting_runner_dir: /var/lib/gitlab-runner-vetting
+vetting_runner_tags: [vet-job]
+vetting_records_branch: vetting
+vetting_bot_token_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}{{ inventory_hostname }}-bundles-vetting-bot-token"
+# The issue bot's token (P1-F4-S7): a project token on the vetting project, role Reporter,
+# scope api. The job opens an issue for each rejected item with it.
+vetting_issue_bot_token_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}{{ inventory_hostname }}-vetting-issue-bot-token"
+vetting_schedule_cron: "47 * * * *"
+vetting_job_user: vetting
+# The first drop day to vet (eight digits). Empty: no project variable is set, and
+# the job's own default (every drop) applies. Set to the first S8 nightly's date.
+vetting_from: "20261125"
+vetting_catalog_url: "{{ gitlab_external_url }}/{{ gitlab_group }}/catalog.git"
+# The vetting job's only image. No digest until built_images.yml has built it.
+vet_job_image: "{{ bootstrap_ref_base }}/{{ bootstrap_built_images.vet_tools.repo }}@{{ bootstrap_built_images.vet_tools.digest | default('') }}"
+# Memory for the ClamAV scan (P1-F4-S2). clamscan's resident memory grows with the
+# size of the file it scans. Measured on 2026-11-27 in vet-tools with the final flags:
+# the database alone loads at about 965 MB. A 914 MB image (largest layer 303 MB)
+# peaked at 1,056 MB. A 1.5 GB file peaked at 1,271 MB, a 2,000 MB file at 1,371 MB
+# and a 2,040 MB file at 1,381 MB. Files near ClamAV's 2 GiB limit are the worst case.
+# The cap on the vetting job container: the 2 GB file peak + 300, rounded up to 50
+# (1,381 + 300 = 1,681, so 1,700), then raised to 1,800 (Joe, 2026-11-27). The job's own
+# memory reached about 256 MB on a 117-package rpm drop, and 1,700 - 1,500 left it only 200.
+# With the catalog match (P1-F4-S3) the same drop, now 136 items, used about 336 MB, so
+# 1,800 failed it every time. The cap is now 2,000, which leaves the job 500 MB: 336 plus
+# about half again (Joe's "increase it if needed", 2026-11-27).
+# The earlier cap of 1,400 came from the small image and was too low. Page cache is
+# reclaimed under the cap.
+# vet-git01 has 2 CPUs, no swap, and 7 GB of RAM for this (P1-F4-S2, Joe's call on
+# 2026-11-27, chosen over a lower per-file limit). At 6 GB it had about 2,050 MB
+# available at rest, which failed the go rule for files near 2 GiB. At 7 GB it had
+# 3,227 MB available at rest (2026-11-27), so a 2,000 MB cap still fits.
+vetting_runner_memory_mb: 2000
+# What the job checks before each clamscan batch (VET_SCAN_MIN_MB): the 2 GB file
+# peak + 100, rounded up to 50 (1,381 + 100 = 1,481, so 1,500). It must stay below
+# the cap, because inside the capped container the room can never reach the cap. The
+# gap (300 MB) is what the job itself may use while ClamAV runs.
+vetting_scan_min_available_mb: 1500
+# The SBOM and scan pass (P1-F4-S5). VET_ANALYSE_MIN_MB is the room the job checks before it
+# builds a report page. It is judged on the working set, not on the size of the files
+# (Joe, 2026-11-28), and it stays below the cap for the same reason as the scan's.
+vetting_analyse_min_available_mb: 1500
+# The distro the vulnerability scan assumes for an RPM (VET_EL_DISTRO). The lab's RPMs are AlmaLinux's.
+vetting_el_distro: almalinux
+# The job keeps each drop's gzipped SBOMs and scans as artifacts for 30 days. GitLab's default
+# limit is 100 MB for a job's artifacts, which one big image scan can pass. This is the
+# instance-wide limit on vet-git01, in MB (vetting_job.yml sets it through the API).
+vetting_max_artifacts_mb: 2048
+
+# The release project (P1-F1-S8, #146): lab/playbooks/release_job.yml, on vet-git01 only.
+# Its own locked runner takes the propose-locks job, which runs the manifest bot (lab/seed/release).
+# The bot is the regular user manifest-bot: Developer on manifests (its main stays protected), Reporter
+# on catalog, promotions, bundles and release. Its personal access token is kept on the control node.
+# The job reads Nexus and the approved registry as the `bundle` user (role sc-bundle: read only).
+release_project: release
+release_runner_name: "{{ inventory_hostname }}-release"
+release_runner_container: gitlab-runner-release
+release_runner_dir: /var/lib/gitlab-runner-release
+release_runner_tags: [release]
+# The cap on the job container (memory and memory_swap, so no swap). The bot holds four clones and one
+# manifest at a time, and asks Nexus for each file by HEAD. It never holds a file. vet-git01 has 7 GB.
+release_runner_memory_mb: 512
+release_bot: manifest-bot
+release_bot_token_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}{{ inventory_hostname }}-manifest-bot-token"
+# Daily at 06:10 UTC, after the nightly acquire, the intake and the vetting runs. Most runs find nothing to do (D3).
+release_schedule_cron: "10 6 * * *"
+# GitLab logins that own targets. Each gets the same Reporter reads as the bot (where they do not already
+# have them), so a merge request pipeline of theirs can clone the four projects. A name with no account is skipped.
+release_target_owners: ["{{ gitlab_dev_user }}"]
+# The Nexus user and the approved registry's address, as the promote jobs know them
+release_nexus_user: bundle
+release_registry_host: "{{ promotion_nexus_docker_approved }}"
+
+# The full bundle build (P1-F6-S2, #154): lab/playbooks/bundle_job.yml, on vet-git01 only.
+# build-bundle runs on its own locked runner, tag bundle. It is the only runner that mounts the staging
+# folder read-write. S3's media-write runner mounts the same folder read-only, with the shared label (:z).
+bundle_staging_dir: /var/lib/sc-bundles     # on the host
+bundle_mount_dir: /bundles                  # in the job container
+bundle_runner_name: "{{ inventory_hostname }}-bundle"
+bundle_runner_container: gitlab-runner-bundle
+bundle_runner_dir: /var/lib/gitlab-runner-bundle
+bundle_runner_tags: [bundle]
+# The cap on the job container, with no swap. oc-mirror peaked at 1,060 MiB in the F6-S4 spike, so the
+# release runner's 512 MB is too small (Ruling S4-D5).
+bundle_runner_memory_mb: 1536
+# The job refuses to start with less memory than this free: the cap plus 300 MB for the host (Ruling S4-D5).
+# It reaches the job in bot.json, not as a variable.
+bundle_min_free_mb: 1836
+# The build job pushes its record to the `builds` branch of the release project as this project access
+# token (Developer, write_repository). The manifest-bot token is not used: it has the api scope.
+release_record_bot: release-bot
+release_record_bot_token_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}{{ inventory_hostname }}-release-bot-token"
+
+# The write-media job (P1-F6-S3, #162): lab/playbooks/media_job.yml, on vet-git01 only.
+# write-media runs on its own locked runner, tag media-write. It mounts the staging folder read-only
+# (:ro,z, the same shared label as the bundle runner) and the transfer media m2 read-write. It is the
+# only runner that mounts the media. Its container runs as root, like the bundle runner's.
+media_runner_name: "{{ inventory_hostname }}-media"
+media_runner_container: gitlab-runner-media
+media_runner_dir: /var/lib/gitlab-runner-media
+media_runner_tags: [media-write]
+media_runner_memory_mb: 512
+# The job records each write on this branch of the release project, as the media-bot project access
+# token (Developer, write_repository). It is protected like `builds`: Developers push, no one merges.
+media_transfers_branch: transfers
+media_bot: media-bot
+# MEDIA_BOT_TOKEN is scoped to this environment name. Only the job that names `media/write` gets it.
+media_env_scope: "media/*"
+media_bot_token_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}{{ inventory_hostname }}-release-media-bot-token"
+
+# The promotion job (P1-F5-S1, #142): lab/playbooks/promotion_job.yml, on vet-git01 only.
+# The promote stage of the vetting pipeline runs on its own locked runner, with the tag
+# promote-job, under its own identity: the promotion Nexus user (nexus_servers.yml) and
+# promotion-bot. The index of approved content is the `main` branch of the promotions
+# project. Its CI variables belong to the vetting project and are scoped to the
+# environment promote/*, so the vet-drops job (which has no environment) never gets them.
+promotion_project: promotions
+promotion_runner_name: "{{ inventory_hostname }}-promotion"
+promotion_runner_container: gitlab-runner-promotion
+promotion_runner_dir: /var/lib/gitlab-runner-promotion
+promotion_runner_tags: [promote-job]
+# The cap on a promote job's container (memory and memory_swap, so no swap). The job holds
+# one file at a time and runs skopeo for an image. The vetting job may use 2,000 MB, and the
+# promote jobs share its resource group, so the two never run together. vet-git01 has 7 GB.
+# The cap is for the approve job too, the one that moves an OpenShift set with oc-mirror. A full
+# disk-to-mirror run passed at 768 MB with no out-of-memory kill (P1-F5-S2), so it stays.
+# If a bigger set ever fails with a kill, set it to the measured peak plus 300, up to the next 100.
+promotion_runner_memory_mb: 768
+promotion_bot: promotion-bot
+# Two tokens, both named promotion-bot, kept on the control node. On `promotions` it is a
+# Maintainer (only Maintainers push main there; the token scope is write_repository only) and
+# pushes the index. On `bundles` it is a Reporter: the job only reads
+# the drops and vetting branches there (checked in lab/seed/vetting/bin/promote_services.py).
+promotion_bot_token_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}{{ inventory_hostname }}-promotions-bot-token"
+promotion_bundles_token_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}{{ inventory_hostname }}-bundles-promotion-bot-token"
+# GitLab logins that may click approve-promotion. The CI variable holds them space-separated.
+# GitLab CE has no protected environments, so this list and a protected main are the gate.
+promotion_approvers: [root]
+promotion_job_user: promotion
+# The CI variable scope of the promote jobs' environments (promote/auto, promote/approved, promote/refused)
+promotion_env_scope: "promote/*"
+# A person account for the wrong-person check (AC10): a Maintainer on the vetting project
+# who is not in promotion_approvers. Its password is made on first use beside the other lab secrets.
+promotion_maintainer_user: vet-maint
+promotion_maintainer_password: "{{ lookup('ansible.builtin.password', lab_secrets_dir ~ '/' ~ gitlab_secret_prefix ~ 'gitlab-maint-password', length=24, chars=['ascii_letters', 'digits']) }}"
+# Where the promote jobs push and pull. Built like intake_bundles_url.
+promotion_url: "{{ gitlab_external_url }}/{{ gitlab_group }}/{{ promotion_project }}.git"
+# The approved registry's address, from the Nexus port map (nexus_servers.yml) and vet-store01's address
+promotion_nexus_docker_approved: "{{ hostvars['vet-store01'].ansible_host }}:{{ hostvars['vet-store01'].nexus_docker_ports['approved-docker'].caddy }}"

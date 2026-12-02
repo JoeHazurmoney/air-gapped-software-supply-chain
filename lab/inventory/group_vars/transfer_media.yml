@@ -1,0 +1,38 @@
+---
+# The transfer media m2 (P1-F0-S5): a VHDX that moves one way, from vetting to
+# target A. Rules and the move itself: lab/hyperv/TransferMedia.ps1 and
+# Move-TransferMedia.ps1. The guest steps: lab/playbooks/transfer_media_guest.yml.
+
+# Vetting writes the media; the target only reads it. Adding a host is one row.
+transfer_media_roles:
+  vet-git01: writer
+  tgta-import01: reader
+transfer_media_role: "{{ transfer_media_roles[inventory_hostname] }}"
+
+transfer_media_id: m2
+# XFS allows 12 characters. Must match $TransferMedia in TransferMedia.ps1.
+transfer_media_label: SC-M2
+transfer_media_size_gib: 64
+# The path consumers use (the import job, container binds, the write job). /media is a link to
+# run/media on these hosts, so this path leads to transfer_media_where.
+transfer_media_mount: /media/transfer
+# The real path. systemd names a mount unit from the real path, and findmnt shows it, so Where=,
+# the mkdir and every mount check use this one.
+transfer_media_where: /run/media/transfer
+# What systemd-escape -p --suffix=mount makes of transfer_media_where (transfer_media_hosts.yml checks it).
+# Anything that starts or stops the mount (the import job, the write job) uses this name.
+transfer_media_unit: run-media-transfer.mount
+# SCSI controller 0, location 2, as $MediaSlot in TransferMedia.ps1. By slot, not sdX,
+# because sdX names swap between boots on Hyper-V. Slot 1 is the data disk on tgta-import01.
+transfer_media_device: /dev/disk/by-path/acpi-MSFT1000:00-scsi-0:0:0:2
+
+# A refusal in transfer_media_guest.yml starts its message with one of these and a colon
+transfer_media_error_codes:
+  - PARTIAL
+  - MANY_BUNDLES
+  - BUSY
+  - NOT_WRITER
+  - WRONG_DEVICE
+  - WRONG_SIZE
+  - NO_DEVICE
+  - WRONG_LABEL

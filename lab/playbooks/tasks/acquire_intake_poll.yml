@@ -1,0 +1,41 @@
+---
+# One pass of check 6 (acquire_changed_checks.yml): reads drops/<drop>.json on
+# vet-git01's bundles `drops` branch for each drop in __s6_drops, sets each
+# drop's status, and waits 60 s if some drop has no record in a final status.
+# Input: __s6_drops, __s6_final (the final statuses), s8_skip_intake_wait, and
+# from the play __vapi, __vgl, __ledger_path.
+# Sets: __s6_status (a dict from drop to its status, or "no record yet") and
+# __s6_done (true when every drop is final, or when waiting is switched off).
+# Nothing here fails on a missing record: the caller asserts at the end.
+# no_log: the call carries vet-git01's admin token in its header.
+- name: "Intake poll {{ __poll }} | Read each drop's record"
+  ansible.builtin.uri:
+    url: "{{ __vapi }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ item }}.json/raw?ref={{ __vgl.intake_ledger_branch }}"
+    headers:
+      PRIVATE-TOKEN: "{{ __vgl.gitlab_api_token }}"
+    return_content: true
+    status_code: [200, 404]
+  delegate_to: localhost
+  loop: "{{ __s6_drops }}"
+  register: __s6_raw
+  no_log: true
+
+- name: "Intake poll {{ __poll }} | Their statuses"
+  vars:
+    __st_txt: >-
+      {%- set out = {} -%}
+      {%- for r in __s6_raw.results -%}
+      {%- set _ = out.update({r.item: ((r.content | from_json).status | default('unknown')) if r.status == 200 else 'no record yet'}) -%}
+      {%- endfor -%}{{ out | to_json }}
+  ansible.builtin.set_fact:
+    __s6_status: "{{ __st_txt | from_json }}"
+
+- name: "Intake poll {{ __poll }} | Done when every drop is final (or waiting is off)"
+  ansible.builtin.set_fact:
+    __s6_done: "{{ (s8_skip_intake_wait | default(false) | bool) or (__s6_status.values() | reject('in', __s6_final) | list | length == 0) }}"
+
+- name: "Intake poll {{ __poll }} | Wait a minute for the next intake pass"
+  when: not __s6_done
+  ansible.builtin.wait_for:
+    timeout: 60
+  delegate_to: localhost

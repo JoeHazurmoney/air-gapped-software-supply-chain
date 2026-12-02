@@ -1,0 +1,240 @@
+---
+# Phase A of e2e_acquire.yml: the catalog change goes through to a loaded drop, and every
+# join is checked. In order:
+#   1  the MR into the DMZ catalog, merged (tasks/e2e_dmz_mr.yml)
+#   2  the acquire pipeline that the merge starts: found, followed to its end, read
+#   3  the acquire ledger: this run's files, then the whole sent/ folder; the catalog's
+#      entries at the merge commit; merge.json
+#   4  the intake-drop schedule played once on vet-git01, then polled until each drop is final
+#   5  each drop's intake record, SHA256SUMS and record files; the catalog import record
+#   6  the join check (files/e2e_join.py) over the run folder; it needs no network
+# Input: the play's variables and the preflight's facts (see e2e_acquire.yml).
+# Sets: __a_drops (sealed eco to drop ID), __a_done_at, __a_pipe, __a_intake (drop to status),
+# __a_import, __a_join_ok, __a_join_lines.
+# acquire_pipeline_read.yml overwrites __pipe, __jobs, __job, __log, __drops, __sealed and
+# __nothing on every call, and the intake run below calls it again. So the acquire pipeline's
+# values are copied into __a_* at once.
+
+# ---- 1
+- name: Phase A | The MR into the DMZ catalog
+  ansible.builtin.include_tasks: e2e_dmz_mr.yml
+
+# ---- 2
+- name: Phase A | The acquire pipeline that the merge started
+  delegate_to: localhost
+  block:
+    # The catalog's main pipeline validates, then trigger-acquire starts this one
+    - name: Phase A | Wait for the new acquire pipeline (source pipeline, id above {{ __acq_before }})
+      block:
+        - name: Phase A | Poll for the new acquire pipeline
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?source=pipeline&per_page=1&order_by=id&sort=desc"
+          register: __a_new
+          until: >-
+            __a_new.status | default(200) != 200
+            or (__a_new.json | length > 0 and __a_new.json[0].id > __acq_before | int)
+          retries: 80
+          delay: 15
+          no_log: true   # the token is in module_defaults or headers; a failure would print it
+      rescue:
+        - name: Phase A | The wait for the acquire pipeline failed
+          ansible.builtin.fail:
+            msg: "Phase A | Wait for the acquire pipeline the merge started: HTTP {{ __a_new.status | default('none') }} {{ __a_new.msg | default('') }} after {{ __a_new.attempts | default('?') }} tries (timed out, or an unexpected answer). Merge commit {{ __merge_commit }}."
+
+    - name: Phase A | Its id
+      ansible.builtin.set_fact:
+        __a_pipe_id: "{{ __a_new.json[0].id }}"
+
+    # A big change downloads several GB in the DMZ: allow two hours
+    - name: Phase A | Wait for it to end
+      block:
+        - name: Phase A | Poll the pipeline for its end
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __a_pipe_id }}"
+          register: __a_wait
+          until: >-
+            __a_wait.status | default(200) != 200
+            or __a_wait.json.status in ['success', 'failed', 'canceled', 'skipped']
+          retries: 240
+          delay: 30
+          no_log: true   # the token is in module_defaults or headers; a failure would print it
+      rescue:
+        - name: Phase A | The wait for the pipeline's end failed
+          ansible.builtin.fail:
+            msg: "Phase A | Wait for acquire pipeline {{ __a_pipe_id }} to end: HTTP {{ __a_wait.status | default('none') }} {{ __a_wait.msg | default('') }} after {{ __a_wait.attempts | default('?') }} tries (timed out, or an unexpected answer)"
+
+- name: Phase A | Read the acquire pipeline, its jobs and logs
+  vars:
+    __run: "A (catalog MR)"
+    __pipe_id: "{{ __a_pipe_id }}"
+  ansible.builtin.include_tasks: acquire_pipeline_read.yml
+
+- name: Phase A | Keep the acquire pipeline's values
+  ansible.builtin.set_fact:
+    __a_pipe: "{{ __pipe }}"
+    __a_jobs: "{{ __jobs }}"
+    __a_sealed: "{{ __sealed }}"
+    __a_nothing: "{{ __nothing }}"
+    __a_drops: "{{ dict(__sealed | zip(__sealed | map('extract', __drops))) }}"
+    __a_done_at: "{{ (__pipe.finished_at | default(none)) or lookup('ansible.builtin.pipe', 'date -u +%Y-%m-%dT%H:%M:%SZ') }}"
+
+- name: Phase A | The pipeline came from the merge, passed, and sealed the catalog
+  ansible.builtin.assert:
+    that:
+      - __a_pipe.source == 'pipeline'
+      - __a_pipe.status == 'success'
+      - __a_jobs | rejectattr('status', 'equalto', 'success') | list | length == 0
+      - "'catalog' in __a_sealed"
+    fail_msg: >-
+      Phase A | acquire pipeline {{ __a_pipe.id }} ({{ __a_pipe.source }}) {{ __a_pipe.status }}; jobs not successful:
+      {{ __a_jobs | rejectattr('status', 'equalto', 'success') | map(attribute='name') | list }}; sealed {{ __a_sealed }}
+      (the catalog drop is always new after a merge)
+    quiet: true
+
+# ---- 3
+- name: Phase A | This run's ledger files
+  vars:
+    __ledger_drops: "{{ __a_drops }}"
+  ansible.builtin.include_tasks: acquire_ledger_read.yml
+
+- name: Phase A | Every sealed drop has a ledger file
+  ansible.builtin.assert:
+    that: __ledger.keys() | sort | list == __a_sealed | sort
+    fail_msg: "Phase A | ledger files for {{ __ledger.keys() | sort | list }}, drops sealed for {{ __a_sealed | sort }}"
+    quiet: true
+
+- name: Phase A | The whole sent/ folder, this run's files and older ones
+  vars:
+    __rf_what: Phase A | sent/
+    __rf_api: "{{ __api }}"
+    __rf_project: "{{ __project_path }}"
+    __rf_ref: "{{ acquire_ledger_branch }}"
+    __rf_dir: sent
+    __rf_match: '.*[.]json$'
+    __rf_dest: "{{ __run_dir }}/sent"
+  ansible.builtin.include_tasks: e2e_repo_files.yml
+
+- name: Phase A | The catalog's entries at the merge commit
+  vars:
+    __rf_what: Phase A | entries/
+    __rf_api: "{{ __api }}"
+    __rf_project: "{{ __catalog_path }}"
+    __rf_ref: "{{ __merge_commit }}"
+    __rf_dir: catalog/entries
+    __rf_match: '.*[.]ya?ml$'
+    __rf_dest: "{{ __run_dir }}/entries"
+  ansible.builtin.include_tasks: e2e_repo_files.yml
+
+- name: Phase A | merge.json
+  ansible.builtin.copy:
+    content: "{{ {'merge_commit': __merge_commit, 'merged_at': __merged_at, 'pipeline_iid': __a_pipe.iid, 'pipeline_id': __a_pipe.id, 'dmz_mr': __dmz_mr} | to_nice_json }}\n"
+    dest: "{{ __run_dir }}/merge.json"
+    mode: "0644"
+  delegate_to: localhost
+  check_mode: false
+
+# ---- 4
+- name: Phase A | Play the intake and read each drop's status
+  vars:
+    __ir_label: Phase A
+    __ir_drops: "{{ __a_drops.values() | list | sort }}"
+  ansible.builtin.include_tasks: e2e_intake_run.yml
+
+- name: Phase A | Keep the intake's result
+  ansible.builtin.set_fact:
+    __a_intake: "{{ __ir_status }}"
+    __a_intake_pipe: "{{ __ir_pipe }}"
+
+# ---- 5
+- name: Phase A | Each drop's record, SHA256SUMS and record files
+  ansible.builtin.include_tasks: e2e_fetch_drop.yml
+  loop: "{{ __a_drops.values() | list }}"
+  loop_control:
+    loop_var: __drop
+
+- name: Phase A | The catalog import
+  when: "'catalog' in __a_drops"
+  delegate_to: localhost
+  block:
+    # The import job is in the intake pipeline, so its record is there once that pipeline ends
+    - name: Phase A | The import record of the catalog drop
+      ansible.builtin.uri:
+        url: "{{ __vapi }}/projects/{{ __ledger_path }}/repository/files/imports%2F{{ __a_drops.catalog }}.json/raw?ref={{ __vgl.intake_ledger_branch }}"
+        headers: "{{ __hdr_vet }}"
+        return_content: true
+        status_code: [200, 404]
+      register: __a_imp_got
+      until: __a_imp_got.status | default(0) == 200
+      retries: 10
+      delay: 30
+      failed_when: false
+      no_log: true   # the token is in the headers; a failure would print it
+
+    - name: Phase A | Write imports/<drop>.json
+      ansible.builtin.file:
+        path: "{{ __run_dir }}/imports"
+        state: directory
+        mode: "0755"
+      when: __a_imp_got.status | default(0) == 200
+
+    - name: Phase A | Write the import record
+      ansible.builtin.copy:
+        content: "{{ __a_imp_got.content }}"
+        dest: "{{ __run_dir }}/imports/{{ __a_drops.catalog }}.json"
+        mode: "0644"
+      when: __a_imp_got.status | default(0) == 200
+      no_log: true
+
+    - name: Phase A | Keep the import record
+      ansible.builtin.set_fact:
+        __a_import: "{{ (__a_imp_got.content | from_json) if __a_imp_got.status | default(0) == 200 else {} }}"
+      no_log: true
+
+    # The import's commit names the DMZ commit it imports (a trailer). The join compares the
+    # record's dmz_commit field; this reads the commit itself on vet-git01.
+    - name: Phase A | The import MR's commits
+      ansible.builtin.uri:
+        url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/merge_requests/{{ __a_import.mr.iid }}/commits"
+        headers: "{{ __hdr_vet }}"
+      register: __a_mrc
+      failed_when: false
+      no_log: true   # the token is in the headers; a failure would print it
+      when: __a_import.status | default('') == 'mr-opened'
+
+    - name: Phase A | The trailer check
+      vars:
+        __msgs: "{{ (__a_mrc.json | default([])) | map(attribute='message') | list }}"
+      ansible.builtin.set_fact:
+        __a_trailer_ok: >-
+          {{ (__a_import.status | default('')) != 'mr-opened'
+             or (__a_mrc.status | default(0) == 200 and (__msgs | select('search', 'DMZ-Commit: ' ~ __merge_commit) | list | length) > 0) }}
+
+# ---- 6
+- name: Phase A | The join check over the run folder
+  ansible.builtin.command:
+    argv: ["python3", "-I", "{{ playbook_dir }}/files/e2e_join.py", "check", "{{ __run_dir }}"]
+  delegate_to: localhost
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  register: __a_join
+
+- name: Phase A | The join's lines
+  ansible.builtin.debug:
+    msg: "{{ __a_join.stdout_lines + (['stderr: ' ~ __a_join.stderr] if __a_join.stderr else []) }}"
+
+- name: Phase A | Keep the join's result
+  ansible.builtin.set_fact:
+    __a_join_ok: "{{ __a_join.rc == 0 }}"
+    __a_join_lines: "{{ __a_join.stdout_lines }}"
+
+- name: Phase A | Every join holds, and the import MR names the merge commit
+  ansible.builtin.assert:
+    that:
+      - __a_join_ok
+      - __a_trailer_ok | default(true) | bool
+    fail_msg: >-
+      Phase A | the join check ended with code {{ __a_join.rc }} ({{ __a_join_lines | select('match', '^(BREAK|JOIN)') | list | length }} lines above);
+      import MR commit trailer ok: {{ __a_trailer_ok | default('not checked') }}.
+      A break is a bug in an earlier story. The run folder is {{ __run_dir }}.
+    success_msg: "Phase A | every join holds for {{ __a_drops | length }} drops from pipeline {{ __a_pipe.iid }} (merge commit {{ __merge_commit }})"

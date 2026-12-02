@@ -1,0 +1,42 @@
+---
+# Every file under one folder of the `vetting` branch, from GitLab's tree API, for vetting_checks.yml's
+# `records` tag (P1-F4-S4, #87). The listing is recursive and paginated, so a long folder is never cut off.
+# It adds each file's full path to __tree_files, which the caller sets to [] first.
+# Input: __tree_folder (the folder, no slash at the end), __tree_page (the page to read, 1 to start),
+# and from the play: __api, __ledger_path, vetting_records_branch.
+# The page after this one is read by including this file again. `__tree_page` is a task var that names
+# `__tree_np` (the next page), and only the set_fact below changes `__tree_np`, so each page reads its own number.
+# The uri carries the GitLab token, so it has no_log: true; the assert says only the folder and the status.
+- name: "Tree | {{ __tree_folder }}, page {{ __tree_page }}"
+  no_log: true
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __ledger_path }}/repository/tree?path={{ __tree_folder | urlencode
+      }}&ref={{ vetting_records_branch }}&recursive=true&per_page=100&page={{ __tree_page }}"
+    return_content: true
+  register: __tree
+  failed_when: false
+
+- name: "Tree | {{ __tree_folder }}, page {{ __tree_page }} was read"
+  ansible.builtin.assert:
+    that: __tree.status | default(-1) == 200
+    fail_msg: "tree of {{ __tree_folder }} page {{ __tree_page }}: HTTP {{ __tree.status | default(-1) }} {{
+      __tree.msg | default('') }}"
+    quiet: true
+
+- name: "Tree | {{ __tree_folder }}: keep this page's files, and find the next page"
+  ansible.builtin.set_fact:
+    __tree_files: "{{ __tree_files | default([]) + (__tree.json | selectattr('type', 'equalto', 'blob')
+      | map(attribute='path') | list) }}"
+    __tree_np: "{{ __tree.x_next_page | default('') | string | int(0) }}"
+
+- name: "Tree | {{ __tree_folder }}: the page count is sane"
+  ansible.builtin.assert:
+    that: __tree_np | int < 100
+    fail_msg: "tree of {{ __tree_folder }}: more than 100 pages, so something is wrong"
+    quiet: true
+
+- name: "Tree | {{ __tree_folder }}: the next page"
+  ansible.builtin.include_tasks: vetting_records_tree.yml
+  vars:
+    __tree_page: "{{ __tree_np }}"
+  when: __tree_np | int > 0

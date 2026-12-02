@@ -1,0 +1,13 @@
+apiVersion: mirror.openshift.io/v2alpha1
+kind: ImageSetConfiguration
+mirror:
+  additionalImages:
+  - name: registry.access.redhat.com/ubi10/ubi-minimal@sha256:d63890a635f8f19177bce1775f74f587a47f4456844f1392456c4e3673a48753
+  operators:
+  - catalog: registry.redhat.io/redhat/redhat-operator-index@sha256:e977f3357274000aadf0a0ef2d5139095d4a182949934827140ba156c40f65de
+    packages:
+    - channels:
+      - maxVersion: 1.5.0
+        minVersion: 1.5.0
+        name: stable
+      name: file-integrity-operator

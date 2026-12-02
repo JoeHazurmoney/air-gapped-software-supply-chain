@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "product_id": "almalinux-bootc-10.3",
+  "ecosystem": "oci",
+  "source_url": "docker://quay.io/almalinuxorg/almalinux-bootc@sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+  "acquired_at": "2026-11-26T22:17:44Z",
+  "digest": "sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+  "media_type": "application/vnd.oci.image.index.v1+json",
+  "size_bytes": 896806162,
+  "content": [
+    {
+      "platform": "linux/amd64",
+      "digest": "sha256:1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f",
+      "media_type": "application/vnd.oci.image.manifest.v1+json",
+      "size_bytes": 896806162
+    }
+  ],
+  "verification": {
+    "method": "cosign-key",
+    "result": "verified",
+    "tool": {
+      "name": "cosign",
+      "version": "v3.1.4"
+    },
+    "key_url": "https://raw.githubusercontent.com/AlmaLinux/bootc-images/39674e90f871554dd8f1479a7640ec2a5f7af03f/cosign.pub",
+    "key_sha256": "e9a7a126b7e8b37037ce81ea9125a7c00fe5435721b3b8f20eecde8dac2efaeb",
+    "signed_digest": "sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2"
+  },
+  "tool": {
+    "name": "skopeo",
+    "version": "1.24.1"
+  },
+  "catalog_commit": "0a2000970e2be5d71246c55b725c826495e4a464",
+  "catalog_ref": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261121@sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+  "job": {
+    "pipeline_id": 232,
+    "job_id": 894,
+    "job_url": "https://10.77.0.121/supply-chain/acquire/-/jobs/894",
+    "runner": "acquire01-acquire"
+  },
+  "drop_path": "content/oci/almalinux-bootc-10.3--6e00fd0ff19e29f1"
+}

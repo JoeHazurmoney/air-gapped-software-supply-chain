@@ -1,0 +1,10 @@
+{
+  "file_count": 2,
+  "handled_at": "2026-11-28T11:17:00Z",
+  "index": "drops/drop-20261128-57-catalog/index.json",
+  "name": "drop-20261128-57-catalog",
+  "reasons": [],
+  "schema": 1,
+  "status": "loaded",
+  "sums_sha256": "ddd8f2d80cc7b89b15f6b8c147f482809ebb6d7cc009aa72d31a67fb4102cdd7"
+}

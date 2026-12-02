@@ -1,0 +1,400 @@
+---
+# Proves P1-F2-S5's checks 1 to 5 and 7 on the live lab (after the S5 DMZ MRs,
+# acquire_runner.yml for the schedules, and nexus.yml for the gateway).
+#   1  full drops (the "acquire drop checks" schedule with RESEND=all, DROP_PUSH
+#      true, so ACQUIRE_OCP is its default "true", OpenShift included, about 5 GiB
+#      more). There is no seal-drop: each acquire job seals its own drop,
+#      drop-<date>-<pipeline>-<eco>, and prints OK sealed <drop> (or NOTHING NEW
+#      <eco>). Every job passes; as Nexus admin, in each sealed drop every file
+#      has the sha256 SHA256SUMS lists (Nexus's own checksum, no 7 GiB
+#      download); no file missing from the list or from the drop; every content
+#      file has exactly one record (how records cover content)
+#   2  SHA256SUMS was each drop's last PUT in caddy-intake's access log
+#   3  retrying acquire-raw in that pipeline fails with a 409 on its first
+#      upload; the raw drop's files are unchanged
+#   4  ACQUIRE_ONLY_RPM=no-such-product: acquire-rpm fails and its drop has no files and
+#      no SHA256SUMS; the other kinds still seal their own drops
+#   5  DROP_BUDGET_GIB=1: an oci or rpm job fails with OVER_BUDGET before
+#      uploading (nothing in its kind's drop); no SHA256SUMS there
+#   7  the "acquire checks (no upload)" schedule still has exactly DROP_PUSH=false
+# Each run downloads several GB in the DMZ; allow an hour or more per run.
+# Runs 4 and 5 set ACQUIRE_OCP=false: they aren't about OpenShift, and each
+# would otherwise mirror 4.9 GiB (acquire_ocp_checks.yml proves P1-F2-S6).
+# All three runs set RESEND=all, so a ledger full from earlier runs can't make a
+# kind say NOTHING NEW. Each kind that seals in runs 1, 4 and 5 is a finished drop
+# that the vetting side's intake will take, as the full drop always was. A kind
+# that failed uploads nothing, so it leaves no partial drop.
+# The drop-checks schedule's variables are cleared at the end, even on failure.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_drop_checks.yml
+- name: The acquire pipeline meets P1-F2-S5's checks
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __store: "{{ hostvars['vet-store01'] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    # Job-log noise, stripped before matching (as in acquire_oci_checks.yml)
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    __verify_argv: "{{ ['python3', '-I', playbook_dir ~ '/files/drop_verify.py', __store.nexus_url, __ca] }}"
+    __intake_log: /var/log/caddy-intake/access.log
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: Check summary
+      ansible.builtin.set_fact:
+        __summary: []
+
+    - name: The checks
+      block:
+        - name: The acquire project
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project_path }}"
+          delegate_to: localhost
+          register: __project
+
+        # ---- 7: the no-upload schedule must stay no-upload
+        - name: The schedules
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+          delegate_to: localhost
+          register: __schedules
+
+        - name: Check 7 | The no-upload schedule, read itself
+          vars:
+            __want: "{{ __schedules.json | selectattr('description', 'equalto', acquire_check_schedule.description) | list }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __want[0].id }}"
+          delegate_to: localhost
+          register: __nu
+          when: __want | length == 1
+
+        - name: Check 7 | It has exactly one variable, DROP_PUSH=false
+          ansible.builtin.assert:
+            that:
+              - __nu is not skipped
+              - __nu.json.variables | length == 1
+              - __nu.json.variables[0].key == 'DROP_PUSH'
+              - __nu.json.variables[0].value == 'false'
+            fail_msg: "the no-upload schedule is missing or has variables {{ (__nu.json | default({})).variables | default('n/a') }}"
+            success_msg: "'{{ acquire_check_schedule.description }}' has exactly DROP_PUSH=false"
+
+        - name: Check 7 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 7 OK: no-upload schedule still has exactly DROP_PUSH=false'] }}"
+
+        # ---- 1: full drops, one per kind
+        # RESEND=all sends everything again even if the ledger says it was sent,
+        # so this check still has files to seal after earlier nightly runs.
+        - name: Check 1 | Run the drop-checks schedule with RESEND=all
+          vars:
+            __run: "1 (full drops)"
+            __run_vars: {RESEND: all}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        # There is no seal-drop job: each acquire job seals its own drop and
+        # prints OK sealed <drop>, or NOTHING NEW <eco> if it had nothing to send.
+        - name: Check 1 | A scheduled pipeline whose jobs all passed, each kind sealed (or had nothing new)
+          ansible.builtin.assert:
+            that:
+              - __pipe.source == 'schedule'
+              - __pipe.status == 'success'
+              - "['acquire-oci', 'acquire-ocp', 'acquire-rpm', 'acquire-raw', 'acquire-feed', 'acquire-catalog', 'fresh-container', 'unit-tests'] | difference(__job.keys() | list) | length == 0"
+              - "'seal-drop' not in __job"
+              - __jobs | rejectattr('status', 'equalto', 'success') | list | length == 0
+              - "(__sealed + __nothing) | sort == ['feed', 'ocp', 'oci', 'raw', 'rpm', 'catalog'] | sort"
+              # with RESEND=all these five have files, so they seal
+              - "['oci', 'rpm', 'raw', 'ocp', 'catalog'] | difference(__sealed) | length == 0"
+            fail_msg: >-
+              pipeline {{ __pipe.id }} {{ __pipe.status }}:
+              {{ __jobs | map(attribute='name') | zip(__jobs | map(attribute='status')) | list }};
+              sealed {{ __sealed }}, nothing new {{ __nothing }};
+              {{ __log | dict2items | selectattr('key', 'match', '^acquire-') | map(attribute='value') | map('truncate', 600) | list }}
+            success_msg: "pipeline {{ __pipe.id }} (iid {{ __pipe.iid }}) success: {{ __jobs | map(attribute='name') | join(', ') }}; sealed {{ __sealed | map('extract', __drops) | join(', ') }}; nothing new {{ __nothing }}"
+
+        - name: Check 1 | Keep what checks 2 and 3 need
+          ansible.builtin.set_fact:
+            __full_drops: "{{ __drops }}"
+            __full_sealed: "{{ __sealed }}"
+            __full_job: "{{ __job }}"
+
+        - name: Check 1 | Each sealed drop as Nexus admin (sha256 per file, SHA256SUMS, records)
+          ansible.builtin.command:
+            argv: "{{ __verify_argv + [__full_drops[item]] }}"
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          loop: "{{ __full_sealed }}"
+          register: __v1_raw
+          changed_when: false
+
+        - name: Check 1 | Parse them, by kind
+          ansible.builtin.set_fact:
+            __v1_by: "{{ dict(__v1_raw.results | map(attribute='item') | zip(__v1_raw.results | map(attribute='stdout') | map('from_json'))) }}"
+
+        - name: Check 1 | Every listed file has its sha256, none is missing or extra, records cover content
+          vars:
+            __v1: "{{ __v1_by[item] }}"
+          ansible.builtin.assert:
+            that:
+              - __v1.error is not defined
+              - __v1.has_sums
+              - __v1.listed > 0
+              - __v1.listed == __v1.file_count - 1
+              - __v1.bad_lines | length == 0
+              - __v1.duplicate_listed | length == 0
+              - not __v1.unsorted
+              - __v1.bad_sha | length == 0
+              - __v1.listed_missing | length == 0
+              - __v1.unlisted | length == 0
+              - __v1.records > 0
+              - __v1.record_no_drop_path | length == 0
+              - __v1.record_path_missing | length == 0
+              - __v1.uncovered | length == 0
+              - __v1.doubly_covered | length == 0
+              - __v1.oci_incomplete | length == 0
+            fail_msg: "{{ item }}: {{ (__v1 | dict2items | rejectattr('key', 'equalto', 'assets') | items2dict) | to_json | truncate(3000) }}"
+            success_msg: >-
+              {{ __full_drops[item] }}: {{ __v1.file_count }} files in Nexus, {{ __v1.listed }} listed in SHA256SUMS, every sha256 equal,
+              {{ __v1.records }} records cover every content file exactly once
+          loop: "{{ __full_sealed }}"
+
+        - name: Check 1 | Summary
+          vars:
+            __parts: "{{ __full_sealed | map('extract', __full_drops) | join(', ') }}"
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 1 OK: each kind sealed its own drop (no seal-drop): ' ~ __parts ~ '; sha256 and records verified in each'] }}"
+
+        # ---- 2: SHA256SUMS was each drop's last PUT. Read before the retry in
+        # check 3, which adds a PUT (the 409) to the same log.
+        - name: Check 2 | Each drop's lines in caddy-intake's access log
+          become: true
+          ansible.builtin.command:
+            argv: [grep, -F, "--", "/repository/intake-raw/{{ __full_drops[item] }}/", "{{ __intake_log }}"]
+          delegate_to: vet-store01
+          loop: "{{ __full_sealed }}"
+          register: __lines
+          changed_when: false
+          failed_when: __lines.rc > 1
+
+        - name: Check 2 | SHA256SUMS is the last PUT of each drop, and every PUT was 201
+          vars:
+            __v1: "{{ __v1_by[item.item] }}"
+            __puts: "{{ item.stdout_lines | select('match', '^[{]') | map('from_json') | selectattr('request.method', 'eq', 'PUT') | list }}"
+          ansible.builtin.assert:
+            that:
+              - __puts | length == __v1.file_count
+              - __puts | map(attribute='status') | unique | list == [201]
+              - (__puts | last).request.uri is search('/SHA256SUMS$')
+              - __puts | selectattr('request.uri', 'search', '/SHA256SUMS$') | list | length == 1
+            fail_msg: "{{ __puts | length }} PUTs for {{ __full_drops[item.item] }}, {{ __v1.file_count }} files; last: {{ ((__puts | last) | default({})).request.uri | default('none') if __puts | length > 0 else 'none' }}"
+            success_msg: "{{ __full_drops[item.item] }}: {{ __puts | length }} PUTs, all 201; the last is {{ (__puts | last).request.uri }}"
+          loop: "{{ __lines.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+        - name: Check 2 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 2 OK: SHA256SUMS was the last PUT of ' ~ (__full_sealed | map('extract', __full_drops) | join(', '))] }}"
+
+        # ---- 3: a retry in the same pipeline can't overwrite
+        - name: Check 3 | Acquire-raw sealed a drop
+          ansible.builtin.assert:
+            that: "'raw' in __full_sealed"
+            fail_msg: "acquire-raw sealed nothing in check 1, so there is no drop to retry into"
+            quiet: true
+
+        - name: Check 3 | Retry acquire-raw in the same pipeline
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __full_job['acquire-raw'].id }}/retry"
+            method: POST
+            status_code: [201]
+          delegate_to: localhost
+          register: __retry
+          changed_when: false
+
+        - name: Check 3 | Wait for the retried job to end
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __retry.json.id }}"
+          delegate_to: localhost
+          register: __rj
+          until: __rj.json.status in ['success', 'failed', 'canceled']
+          retries: 240
+          delay: 30
+
+        - name: Check 3 | Its log
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __retry.json.id }}/trace"
+            return_content: true
+          delegate_to: localhost
+          register: __rtrace
+
+        - name: Check 3 | The raw drop again as Nexus admin
+          ansible.builtin.command:
+            argv: "{{ __verify_argv + [__full_drops['raw']] }}"
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          register: __v3_raw
+          changed_when: false
+
+        - name: Check 3 | The retry failed on its first upload with 409, and no stored file changed
+          vars:
+            __v1: "{{ __v1_by['raw'] }}"
+            __v3: "{{ __v3_raw.stdout | from_json }}"
+            __plain: "{{ __rtrace.content | regex_replace(__ansi_re, '') | regex_replace(__stamp_re, '') }}"
+          ansible.builtin.assert:
+            that:
+              - __rj.json.status == 'failed'
+              - __plain is search('(?m)^ERROR PUSH_FAILED .*answered 409')
+              - __v3.error is not defined
+              - __v3.assets == __v1.assets
+            fail_msg: >-
+              retry {{ __rj.json.status }}; log: {{ __plain | truncate(2500) }};
+              files unchanged: {{ __v3.assets | default({}) == __v1.assets }}
+            success_msg: "retry job {{ __retry.json.id }} failed: {{ __plain | regex_search('ERROR PUSH_FAILED [^\\r\\n]*') }}; the {{ __v1.file_count }} files and their sha256 are as before"
+
+        - name: Check 3 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 3 OK: retry of acquire-raw failed with 409; ' ~ __full_drops['raw'] ~ ' is unchanged'] }}"
+
+        # ---- 4: a failed part leaves that kind with no seal; the other kinds still seal
+        - name: Check 4 | Run with ACQUIRE_ONLY_RPM=no-such-product
+          vars:
+            __run: "4 (no such rpm product)"
+            __run_vars: {ACQUIRE_ONLY_RPM: no-such-product, ACQUIRE_OCP: "false", RESEND: all}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Check 4 | The rpm drop, and each sealed drop, as Nexus admin
+          ansible.builtin.command:
+            argv: "{{ __verify_argv + [__drops[item]] }}"
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          loop: "{{ ['rpm'] + __sealed }}"
+          register: __v4_raw
+          changed_when: false
+
+        - name: Check 4 | Parse them, by kind
+          ansible.builtin.set_fact:
+            __v4_by: "{{ dict(__v4_raw.results | map(attribute='item') | zip(__v4_raw.results | map(attribute='stdout') | map('from_json'))) }}"
+
+        - name: Check 4 | acquire-rpm failed with nothing uploaded, so its drop has no SHA256SUMS; the other kinds sealed
+          vars:
+            __v4: "{{ __v4_by['rpm'] }}"
+          ansible.builtin.assert:
+            that:
+              - __v4.error is not defined
+              - __job['acquire-rpm'].status == 'failed'
+              - __log['acquire-rpm'] is search('(?m)^ERROR NO_ENTRIES ')
+              - "'rpm' not in __sealed"
+              - __job['acquire-oci'].status == 'success'
+              - __job['acquire-raw'].status == 'success'
+              - __job['acquire-feed'].status == 'success'
+              - __job['acquire-catalog'].status == 'success'
+              - "['oci', 'raw', 'catalog'] | difference(__sealed) | length == 0"
+              - "'seal-drop' not in __job"
+              - __pipe.status == 'failed'
+              - not __v4.has_sums
+              - __v4.file_count == 0
+              - __sealed | map('extract', __v4_by) | selectattr('has_sums') | list | length == __sealed | length
+            fail_msg: >-
+              statuses {{ __jobs | map(attribute='name') | zip(__jobs | map(attribute='status')) | list }};
+              sealed {{ __sealed }}; rpm SHA256SUMS present: {{ __v4.has_sums | default('?') }}, files {{ __v4.file_count | default('?') }}; {{ __v4.error | default('') }};
+              acquire-rpm: {{ __log['acquire-rpm'] | default('') | truncate(1500) }}
+            success_msg: >-
+              acquire-rpm failed, so {{ __drops['rpm'] }} is empty with no SHA256SUMS;
+              sealed: {{ __sealed | map('extract', __drops) | join(', ') }}
+
+        - name: Check 4 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 4 OK: acquire-rpm failed, ' ~ __drops['rpm'] ~ ' has no SHA256SUMS and no files; ' ~ (__sealed | join(', ')) ~ ' sealed'] }}"
+
+        # ---- 5: over budget fails before uploading
+        - name: Check 5 | Run with DROP_BUDGET_GIB=1
+          vars:
+            __run: "5 (budget 1 GiB)"
+            __run_vars: {DROP_BUDGET_GIB: "1", ACQUIRE_OCP: "false", RESEND: all}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        # Which acquire jobs failed with OVER_BUDGET (by their ecosystem)
+        - name: Check 5 | The jobs that ran over budget
+          ansible.builtin.set_fact:
+            __over: >-
+              {{ __log | dict2items | selectattr('key', 'match', '^acquire-')
+                 | selectattr('value', 'search', '(?m)^ERROR OVER_BUDGET') | map(attribute='key')
+                 | select('in', __jobs | selectattr('status', 'equalto', 'failed') | map(attribute='name') | list)
+                 | map('regex_replace', '^acquire-', '') | list }}
+
+        - name: Check 5 | Each over-budget kind's drop as Nexus admin
+          ansible.builtin.command:
+            argv: "{{ __verify_argv + [__drops[item]] }}"
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          loop: "{{ __over }}"
+          register: __v5_raw
+          changed_when: false
+
+        - name: Check 5 | A job failed with OVER_BUDGET and uploaded nothing; its drop is not sealed
+          vars:
+            __v5_all: "{{ __v5_raw.results | map(attribute='stdout') | map('from_json') | list }}"
+          ansible.builtin.assert:
+            that:
+              - __over | intersect(['oci', 'rpm']) | length >= 1
+              - "'seal-drop' not in __job"
+              - __pipe.status == 'failed'
+              - __v5_all | selectattr('error', 'defined') | list | length == 0
+              # a job that failed the budget uploaded no file and sealed no drop
+              - __v5_all | rejectattr('has_sums', 'equalto', false) | list | length == 0
+              - __v5_all | rejectattr('file_count', 'equalto', 0) | list | length == 0
+              - __over | intersect(__sealed) | length == 0
+            fail_msg: >-
+              statuses {{ __jobs | map(attribute='name') | zip(__jobs | map(attribute='status')) | list }};
+              over budget: {{ __over }}; sealed: {{ __sealed }}; file counts {{ __v5_all | map(attribute='file_count', default='?') | list }}
+            success_msg: >-
+              {{ __over | map('extract', __drops) | join(', ') }}: failed with OVER_BUDGET before uploading
+              ({{ __log['acquire-' ~ (__over | first)] | regex_search('ERROR OVER_BUDGET [^\r\n]*') }}); no SHA256SUMS, no files
+
+        - name: Check 5 | Summary
+          ansible.builtin.set_fact:
+            __summary: "{{ __summary + ['check 5 OK: ' ~ (__over | join(',')) ~ ' failed OVER_BUDGET, nothing uploaded by it, no SHA256SUMS in its drop'] }}"
+
+      always:
+        - name: Summary, one line per check
+          ansible.builtin.debug:
+            msg: "{{ __summary }}"
+
+        # The drop-check schedule keeps no variables between runs
+        - name: Clear the drop-checks schedule's variables
+          when: __project is defined and __project.json is defined
+          delegate_to: localhost
+          block:
+            - name: The schedules now
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+              register: __schedules
+
+            - name: Set none
+              vars:
+                __sch: "{{ acquire_drop_check_schedule | combine({'variables': {}}) }}"
+              ansible.builtin.include_tasks: tasks/acquire_schedule.yml
+
+            - name: Read it back
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id }}"
+              register: __cleared
+
+            - name: It has no variables
+              ansible.builtin.assert:
+                that: __cleared.json.variables | default([]) | length == 0
+                success_msg: "'{{ acquire_drop_check_schedule.description }}' has no variables"
+

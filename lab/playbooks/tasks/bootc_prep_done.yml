@@ -1,0 +1,38 @@
+---
+# Did prep run? (P1-F8-S3, #175) Read-only. The switch step imports this before it stages
+# anything, so a skipped or half-done prep stops the run while spec.image is still the lab
+# image and the step can be run again. The staged checks import it too, so one file says what
+# prep leaves behind.
+# These are the files prep wrote on the running host. The next boot keeps them only if ostree
+# sees them in /etc.
+- name: Look for each local file on the running host
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ bootc_pilot_local_files }}"
+  register: __local_stats
+  check_mode: false
+
+- name: Every local file exists
+  ansible.builtin.assert:
+    that: item.stat.exists
+    fail_msg: "{{ item.item }} does not exist on the running host"
+    quiet: true
+  loop: "{{ __local_stats.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+# A masked unit makes this command exit 1 and print "masked", so the exit code is ignored and
+# the assert reads the text.
+- name: Ask whether the vendor update timer is masked
+  ansible.builtin.command:
+    argv: [systemctl, is-enabled, bootc-fetch-apply-updates.timer]
+  register: __timer_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The vendor update timer is masked
+  ansible.builtin.assert:
+    that: __timer_state.stdout | trim == 'masked'
+    fail_msg: "bootc-fetch-apply-updates.timer is '{{ __timer_state.stdout | trim }}', not masked, so the vendor timer could pull on its own"
+    quiet: true

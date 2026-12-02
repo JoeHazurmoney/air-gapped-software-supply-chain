@@ -1,0 +1,28 @@
+{
+  "acquired_at": "2026-11-28T10:30:00Z",
+  "archives": [
+    {
+      "name": "mirror_000001.tar",
+      "sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+      "size_bytes": 5000
+    }
+  ],
+  "catalog_commit": "9b2f6c1d4e8a7035b1c2d3e4f5a60718293a4b5c",
+  "catalog_ref": "registry.redhat.io/redhat/redhat-operator-index:v4.22@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "content": [],
+  "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "drop_path": "content/ocp/ocp-ops",
+  "ecosystem": "ocp",
+  "product_id": "ocp-ops",
+  "schema_version": 1,
+  "size_bytes": 1234,
+  "source_url": "docker://registry.redhat.io/redhat/redhat-operator-index@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "tool": {
+    "name": "t",
+    "version": "1"
+  },
+  "verification": {
+    "method": "digest",
+    "result": "verified"
+  }
+}

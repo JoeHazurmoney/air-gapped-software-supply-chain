@@ -1,0 +1,47 @@
+---
+# Which bundle target A last imported (P1-F8-S1, shared with P1-F8-S2). Sets __store (the target
+# store's inventory name) and __bundle (the newest imported bundle's name). Read-only on the store.
+# Shared by the pilot checks, so they can't disagree about the bundle.
+# The helper runs on the control node, so the command carries check_mode: false: a command does
+# nothing under --check, and the next tasks need its answer.
+- name: The target store's inventory name
+  ansible.builtin.set_fact:
+    __store: "{{ groups['target_stores'][0] }}"
+
+# Delegated tasks take their variables from the pilot, not from the store, so the store's own
+# settings are read through hostvars. The state folder is 0700 root, so these need become.
+- name: List the import state files on the target store
+  delegate_to: "{{ __store }}"
+  run_once: true
+  become: true
+  ansible.builtin.find:
+    paths: "{{ hostvars[__store].import_state_dir }}/imported"
+    patterns: ['*.json']
+  register: __state_files
+
+- name: Read each import state file
+  delegate_to: "{{ __store }}"
+  run_once: true
+  become: true
+  ansible.builtin.slurp:
+    src: "{{ item.path }}"
+  loop: "{{ __state_files.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  register: __state_data
+
+- name: Pick the newest imported bundle
+  delegate_to: localhost
+  run_once: true
+  become: false
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/pilot_repos.py", latest-imported]
+    stdin: "{{ __state_data.results | map(attribute='content') | map('b64decode') | map('from_json') | list | to_json }}"
+  register: __bundle_out
+  changed_when: false
+  check_mode: false
+
+- name: Keep the bundle name
+  run_once: true
+  ansible.builtin.set_fact:
+    __bundle: "{{ __bundle_out.stdout | trim }}"

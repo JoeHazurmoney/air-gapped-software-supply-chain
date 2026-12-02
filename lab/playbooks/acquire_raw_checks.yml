@@ -1,0 +1,608 @@
+---
+# Proves P1-F2-S4's acceptance criteria on the running acquire pipeline. Run it
+# after built_images.yml and acquire_runner.yml (acquire-tools with sigtool and
+# cvdupdate) and gitlab_seed.yml's update of dmz-git01's catalog (the raw
+# entries' signature pins, grype, grype-db, the record schema) and acquire
+# projects (lab/README.md).
+#   AC1  one scheduled pipeline: acquire-raw took every raw entry with a url
+#        from that url (the vendor feeds, ClamAV and grype-db, have their own
+#        acquire-feed job since P1-F2-S8; AC3, AC4 and the feed half of AC5 read
+#        that job's log and records)
+#   AC2  each such file's sha256 is the pin; where the vendor publishes a
+#        checksums file it was carried, and where it is signed, its signature
+#        was verified with the identity or key the catalog pins, and carried;
+#        the unit tests for every wrong-file and wrong-signature case passed;
+#        and, live with the real tools: a wrong pin, a wrong cosign identity and
+#        a wrong gpg fingerprint each fail with their code
+#   AC3  each ClamAV file the entry lists passed sigtool, with its version
+#   AC4  grype is acquired as AC2; the grype database by its listing, recorded
+#        as https-only, with its build time
+#   AC5  one record per file, from that job, reading that catalog commit
+#   AC6  (no regression) is acquire_runner_checks.yml, acquire_oci_checks.yml
+#        and acquire_rpm_checks.yml.
+# And nothing left behind on acquire01 afterwards. Allow up to an hour.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_raw_checks.yml
+- name: The acquire pipeline meets P1-F2-S4's acceptance criteria
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    __catalog_path: "{{ (__gl.gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    __as_user_sh: runuser -u {{ acquire_runner_user }} -- env XDG_RUNTIME_DIR=/run/user/{{ __uid }}
+    # Job-log noise, stripped before matching (acquire_oci_checks.yml explains)
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    # AC2: the unit tests that must have run and passed in the pipeline
+    # (the test_a_* ones near the end use the real gpg in the job image)
+    __must_fail_tests:
+      - test_http_is_refused
+      - test_redirect_to_http_is_refused_and_to_https_followed
+      - test_digest_mismatch_on_the_product
+      - test_checksums_line_differs_from_the_pin
+      - test_checksums_line_missing
+      - test_two_lines_for_the_name
+      - test_download_over_the_cap
+      - test_cosign_refuses_the_bundle
+      - test_signed_checksums_that_disagree_with_the_pin
+      - test_badsig
+      - test_valid_but_another_primary_key
+      - test_unsigned_message
+      - test_plain_file_differs_from_the_signed_content
+      - test_key_fingerprint_mismatch
+      - test_two_keys_in_the_key_file
+      - test_sigtool_verification_failed
+      - test_sigtool_exits_nonzero
+      - test_a_cvd_is_missing
+      - test_cvdupdate_fails
+      - test_listing_not_active
+      - test_listing_checksum_malformed
+      - test_listing_path_unsafe
+      - test_archive_digest_mismatch
+      - test_a_flipped_byte_in_the_signed_content_fails
+      - test_a_flipped_byte_in_the_plain_file_fails_the_equality
+      - test_another_key_signing_fails
+      - test_a_pin_that_is_not_the_key_file
+      - test_every_fetch_sends_our_user_agent
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ hostvars[acquire_runner_gitlab].gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: The runner user's uid
+      ansible.builtin.command:
+        argv: [id, -u, "{{ acquire_runner_user }}"]
+      register: __id
+      changed_when: false
+
+    - name: Uid
+      ansible.builtin.set_fact:
+        __uid: "{{ __id.stdout | trim }}"
+
+    # ---- What the job should acquire: the DMZ catalog's main, as the job reads it
+    - name: The DMZ catalog's main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/branches/main"
+      delegate_to: localhost
+      register: __catalog_main
+
+    - name: Its entries
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/tree?path=catalog/entries&ref={{ __catalog_main.json.commit.id }}&per_page=100"
+      delegate_to: localhost
+      register: __tree
+
+    - name: Each entry at that commit
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/files/{{ item.path | replace('/', '%2F') }}/raw?ref={{ __catalog_main.json.commit.id }}"
+        return_content: true
+      delegate_to: localhost
+      loop: "{{ __tree.json | selectattr('type', 'equalto', 'blob') | selectattr('name', 'match', '.*\\.ya?ml$') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __raw
+
+    # A comment-only file parses to None and is skipped, as the job skips it
+    - name: Every raw entry
+      ansible.builtin.set_fact:
+        __catalog_commit: "{{ __catalog_main.json.commit.id }}"
+        __entries: >-
+          {%- set out = {} -%}
+          {%- for f in __raw.results -%}
+          {%-   set e = f.content | from_yaml -%}
+          {%-   if e is mapping and e.ecosystem == 'raw' -%}
+          {%-     set _ = out.update({e.id: e}) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: The catalog has raw entries, among them grype and grype-db
+      ansible.builtin.assert:
+        that:
+          - __entries | length > 0
+          - "'grype' in __entries and 'grype-db' in __entries"
+        success_msg: "catalog {{ __catalog_commit[:12] }}: {{ __entries.keys() | join(', ') }}"
+
+    # ---- One scheduled run of the whole pipeline
+    - name: Project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_path }}"
+      delegate_to: localhost
+      register: __project
+
+    - name: The acquire schedule
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+      delegate_to: localhost
+      register: __schedules
+
+    - name: Before the run, the runner user's containers and volumes
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          {{ __as_user_sh }} podman ps -a --format '{{ '{{' }}.Names{{ '}}' }}' | sort;
+          echo ---;
+          {{ __as_user_sh }} podman volume ls --format '{{ '{{' }}.Name{{ '}}' }}' | sort
+        executable: /bin/bash
+        chdir: /
+      register: __baseline
+      changed_when: false
+
+    - name: Latest pipeline before the run
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=1&order_by=id&sort=desc"
+      delegate_to: localhost
+      register: __before
+
+    # GitLab allows one play per schedule a minute (429 until then)
+    - name: Run the schedule
+      vars:
+        __schedule: "{{ __schedules.json | selectattr('description', 'equalto', acquire_check_schedule.description) | first }}"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __schedule.id }}/play"
+        method: POST
+        status_code: [201, 429]
+      delegate_to: localhost
+      register: __play
+      until: __play.status == 201
+      retries: 10
+      delay: 10
+      changed_when: false
+
+    - name: Wait for the pipeline (up to an hour)
+      vars:
+        __last: "{{ (__before.json | first).id if __before.json else 0 }}"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=1&order_by=id&sort=desc"
+      delegate_to: localhost
+      register: __pipe
+      until: >-
+        __pipe.json | length > 0 and __pipe.json[0].id > __last | int
+        and __pipe.json[0].status in ['success', 'failed', 'canceled', 'skipped']
+      retries: 180
+      delay: 20
+
+    - name: Its jobs
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __pipe.json[0].id }}/jobs?per_page=100"
+      delegate_to: localhost
+      register: __jobs
+
+    - name: Their logs
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ item.id }}/trace"
+        return_content: true
+      delegate_to: localhost
+      loop: "{{ __jobs.json }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __traces
+
+    - name: Logs by job name, as plain lines
+      ansible.builtin.set_fact:
+        __log: >-
+          {{ dict(__traces.results | map(attribute='item.name')
+               | zip(__traces.results | map(attribute='content')
+                     | map('regex_replace', __ansi_re, '') | map('regex_replace', __stamp_re, ''))) }}
+        __job: "{{ dict(__jobs.json | map(attribute='name') | zip(__jobs.json)) }}"
+
+    - name: A scheduled pipeline whose jobs all passed on {{ acquire_runner_name }}
+      ansible.builtin.assert:
+        that:
+          - __pipe.json[0].source == 'schedule'
+          - __pipe.json[0].status == 'success'
+          - "['acquire-oci', 'acquire-raw', 'acquire-feed', 'acquire-rpm', 'fresh-container', 'unit-tests'] | difference(__job.keys() | list) | length == 0"
+          - __jobs.json | rejectattr('status', 'equalto', 'success') | list | length == 0
+          - __jobs.json | map(attribute='runner.description') | unique | list == [acquire_runner_name]
+        fail_msg: >-
+          pipeline {{ __pipe.json[0].id }} {{ __pipe.json[0].status }}:
+          {{ __jobs.json | map(attribute='name') | zip(__jobs.json | map(attribute='status')) | list }};
+          acquire-raw: {{ __log['acquire-raw'] | default('') | truncate(3000) }}
+          acquire-feed: {{ __log['acquire-feed'] | default('') | truncate(3000) }}
+        success_msg: >-
+          pipeline {{ __pipe.json[0].id }} ({{ __pipe.json[0].source }}) success:
+          {{ __jobs.json | map(attribute='name') | join(', ') }} on {{ acquire_runner_name }}
+
+    # ---- AC2, unit tests
+    - name: AC2 | Every wrong-file and wrong-signature test ran and passed in the job image
+      vars:
+        __missing: >-
+          {{ __must_fail_tests | reject('in', __log['unit-tests'] | regex_findall('(test_[a-z0-9_]+) \(.*\) \.\.\. ok')) | list }}
+      ansible.builtin.assert:
+        that:
+          - __must_fail_tests | length > 0
+          - __missing | length == 0
+          - __log['unit-tests'] is search('(?m)^OK( \(skipped=\d+\))?\s*$')
+        fail_msg: "not passed: {{ __missing }}; {{ __log['unit-tests'] | truncate(3000) }}"
+        success_msg: >-
+          {{ __log['unit-tests'] | regex_search('Ran \d+ tests in [0-9.]+s') }}, OK; including
+          {{ __must_fail_tests | length }} that feed in a wrong file, checksum, listing or signature and expect the code to refuse it
+
+    # ---- The records the job kept (the whole artifacts archive)
+    - name: A scratch directory on the controller
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .raw-records
+      delegate_to: localhost
+      register: __scratch
+      changed_when: false
+
+    - name: The acquire-raw job's artifacts
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __job['acquire-raw'].id }}/artifacts"
+        dest: "{{ __scratch.path }}/artifacts.zip"
+      delegate_to: localhost
+      changed_when: false
+
+    - name: Its records
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import json, sys, zipfile
+            z = zipfile.ZipFile(sys.argv[1])
+            print(json.dumps({n.rsplit("/", 1)[1]: json.loads(z.read(n)) for n in z.namelist()
+                              if n.startswith("records/raw/") and n.endswith(".json")}))
+          - "{{ __scratch.path }}/artifacts.zip"
+      delegate_to: localhost
+      register: __zip
+      changed_when: false
+
+    # The vendor feeds (clamav-db, grype-db) are acquire-feed's, not acquire-raw's (P1-F2-S8).
+    # no_log: the call carries the GitLab admin token in its header.
+    - name: The acquire-feed job's artifacts
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __job['acquire-feed'].id }}/artifacts"
+        dest: "{{ __scratch.path }}/artifacts-feed.zip"
+      delegate_to: localhost
+      changed_when: false
+      failed_when: false
+      no_log: true
+      register: __feed_art
+
+    - name: The acquire-feed job's artifacts | answered
+      ansible.builtin.assert:
+        that: __feed_art.status | default(0) == 200
+        fail_msg: "acquire-feed artifacts: HTTP {{ __feed_art.status | default('none') }} {{ __feed_art.msg | default('') }}"
+        quiet: true
+
+    - name: Its feed records
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import json, sys, zipfile
+            z = zipfile.ZipFile(sys.argv[1])
+            print(json.dumps({n.rsplit("/", 1)[1]: json.loads(z.read(n)) for n in z.namelist()
+                              if n.startswith("records/feed/") and n.endswith(".json")}))
+          - "{{ __scratch.path }}/artifacts-feed.zip"
+      delegate_to: localhost
+      register: __feed_zip
+      changed_when: false
+
+    - name: Remove the scratch directory
+      ansible.builtin.file:
+        path: "{{ __scratch.path }}"
+        state: absent
+      delegate_to: localhost
+      changed_when: false
+
+    - name: Records by name
+      ansible.builtin.set_fact:
+        __records: "{{ __zip.stdout | from_json }}"
+        __feed_records: "{{ __feed_zip.stdout | from_json }}"
+
+    - name: AC5 | acquire-raw reported no error, and every file acquired and verified
+      ansible.builtin.assert:
+        that:
+          - __log['acquire-raw'] is not search('(?m)^ERROR ')
+          - (__records | length ~ ' of ' ~ __records | length ~ ' files acquired and verified') in __log['acquire-raw']
+          - ('CATALOG_COMMIT=' ~ __catalog_commit) in __log['acquire-raw']
+        fail_msg: "{{ __log['acquire-raw'] | truncate(3000) }}"
+        success_msg: >-
+          {{ __log['acquire-raw'] | regex_search('\d+ of \d+ files[^\r\n]*') }}: {{ __records.keys() | sort | join(', ') }}
+
+    - name: AC5 | acquire-feed reported no error, and every feed file acquired and verified
+      ansible.builtin.assert:
+        that:
+          - __feed_records | length > 0
+          - __log['acquire-feed'] is not search('(?m)^ERROR ')
+          - (__feed_records | length ~ ' of ' ~ __feed_records | length ~ ' files acquired and verified') in __log['acquire-feed']
+          - ('CATALOG_COMMIT=' ~ __catalog_commit) in __log['acquire-feed']
+        fail_msg: "{{ __log['acquire-feed'] | truncate(3000) }}"
+        success_msg: >-
+          {{ __log['acquire-feed'] | regex_search('\d+ of \d+ files[^\r\n]*') }}: {{ __feed_records.keys() | sort | join(', ') }}
+
+    - name: AC1, AC2, AC4 | Each url entry - its file at the pin, its checksums and their signature as the catalog pins them
+      vars:
+        e: "{{ item.value }}"
+        name: "{{ e.source.url | basename }}"
+        r: "{{ __records[item.key ~ '--' ~ name ~ '.json'] | default({}) }}"
+        mine: "{{ __records.values() | selectattr('product_id', 'equalto', item.key) | list }}"
+        sums: "{{ mine | selectattr('metadata_type', 'defined') | selectattr('metadata_type', 'equalto', 'checksums') | list }}"
+        sigs: "{{ mine | selectattr('metadata_type', 'defined') | selectattr('metadata_type', 'equalto', 'checksums-signature') | list }}"
+        bundle: "{{ e.source.checksums_bundle_url is defined }}"
+        signed: "{{ e.source.checksums_signed_url is defined }}"
+      ansible.builtin.assert:
+        that:
+          - r | length > 0
+          - r.source_url == e.source.url
+          - r.digest == 'sha256:' ~ e.verification.sha256
+          - r.verification.method == 'sha256' and r.verification.result == 'verified'
+          - r.size_bytes > 0
+          - sums | length == (1 if e.source.checksums_url is defined else 0)
+          - sigs | length == (1 if (bundle or signed) else 0)
+          - not bundle or (sigs + sums) | map(attribute='verification.method') | unique | list == ['cosign-keyless']
+          - not bundle or (sigs + sums + [r]) | map(attribute='verification.identity') | unique | list == [e.verification.identity]
+          - not signed or (sigs + sums) | map(attribute='verification.method') | unique | list == ['gpg']
+          - not signed or (sigs + sums + [r]) | map(attribute='verification.key_fingerprint') | unique | list == [e.verification.gpg_fingerprint]
+          - not (bundle or signed) or (sigs + sums) | map(attribute='verification.result') | unique | list == ['verified']
+        fail_msg: "{{ item.key }}: {{ mine | to_json | truncate(2500) }}"
+        success_msg: >-
+          {{ item.key }}: {{ name }} {{ r.digest[:19] }} ({{ r.size_bytes }} bytes) is the pin;
+          {{ ('checksums signed, ' ~ (sigs | first).verification.method ~ ' verified') if (bundle or signed)
+             else ('checksums unsigned' if sums else 'no checksums file (the catalog pin only)') }}
+      loop: "{{ __entries | dict2items | selectattr('value.source.url', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: AC3 | Each ClamAV file the entry lists, signature checked by sigtool, with its version
+      vars:
+        r: "{{ __feed_records['clamav-db--' ~ item ~ '.json'] | default({}) }}"
+      ansible.builtin.assert:
+        that:
+          - r | length > 0
+          - r.verification.method == 'vendor-signature' and r.verification.result == 'verified'
+          - r.verification.tool.name == 'sigtool'
+          - r.version is match('^[0-9]+$')
+          - r.source_url == 'https://database.clamav.net/' ~ item
+          - r.size_bytes > 0
+        fail_msg: "{{ item }}: {{ r | to_json | truncate(1500) }}"
+        success_msg: >-
+          {{ item }} version {{ r.version }}, {{ r.size_bytes }} bytes: sigtool {{ r.verification.tool.version }} verified;
+          {{ r.tool.name }} {{ r.tool.version }}
+      loop: "{{ __entries['clamav-db'].source.files }}"
+
+    - name: AC4 | The grype database, by its listing, recorded as https-only with its build time
+      vars:
+        mine: "{{ __feed_records.values() | selectattr('product_id', 'equalto', 'grype-db') | list }}"
+        listing: "{{ mine | selectattr('metadata_type', 'defined') | list }}"
+        db: "{{ mine | rejectattr('metadata_type', 'defined') | list }}"
+      ansible.builtin.assert:
+        that:
+          - listing | length == 1 and listing[0].metadata_type == 'listing'
+          - listing[0].source_url == __entries['grype-db'].source.listing_url
+          - db | length == 1
+          - db[0].source_url is match('^' ~ (__entries['grype-db'].source.listing_url | dirname | regex_escape) ~ '/[^/]+[.]tar[.]zst$')
+          - mine | map(attribute='verification.result') | unique | list == ['https-only']
+          - db[0].version is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}T')
+          - db[0].size_bytes > 0
+        fail_msg: "{{ mine | to_json | truncate(2000) }}"
+        success_msg: "{{ db[0].source_url | basename }} built {{ db[0].version }}, {{ db[0].size_bytes }} bytes, {{ db[0].digest[:19] }}; https-only"
+
+    - name: AC5 | Every record from this job, reading this catalog commit
+      ansible.builtin.assert:
+        that:
+          - __records.values() | map(attribute='schema_version') | unique | list == [1]
+          - __records.values() | map(attribute='ecosystem') | unique | list == ['raw']
+          - __records.values() | map(attribute='catalog_commit') | unique | list == [__catalog_commit]
+          - __records.values() | map(attribute='job.job_id') | unique | list == [__job['acquire-raw'].id]
+          - __records.values() | map(attribute='job.runner') | unique | list == [acquire_runner_name]
+        fail_msg: >-
+          schema {{ __records.values() | map(attribute='schema_version') | unique | list | to_json }};
+          commits {{ __records.values() | map(attribute='catalog_commit') | unique | list | to_json }} (want {{ __catalog_commit }});
+          jobs {{ __records.values() | map(attribute='job') | unique | list | to_json }} (want {{ __job['acquire-raw'].id }}, {{ acquire_runner_name }})
+        success_msg: "{{ __records | length }} records, job {{ __job['acquire-raw'].id }}, catalog {{ __catalog_commit[:12] }}"
+
+    - name: AC5 | Every feed record from the acquire-feed job, reading this catalog commit
+      ansible.builtin.assert:
+        that:
+          - __feed_records.values() | map(attribute='schema_version') | unique | list == [1]
+          - __feed_records.values() | map(attribute='ecosystem') | unique | list == ['raw']
+          - __feed_records.values() | map(attribute='catalog_commit') | unique | list == [__catalog_commit]
+          - __feed_records.values() | map(attribute='job.job_id') | unique | list == [__job['acquire-feed'].id]
+          - __feed_records.values() | map(attribute='job.runner') | unique | list == [acquire_runner_name]
+        fail_msg: >-
+          schema {{ __feed_records.values() | map(attribute='schema_version') | unique | list | to_json }};
+          commits {{ __feed_records.values() | map(attribute='catalog_commit') | unique | list | to_json }} (want {{ __catalog_commit }});
+          jobs {{ __feed_records.values() | map(attribute='job') | unique | list | to_json }} (want {{ __job['acquire-feed'].id }}, {{ acquire_runner_name }})
+        success_msg: "{{ __feed_records | length }} feed records, job {{ __job['acquire-feed'].id }}, catalog {{ __catalog_commit[:12] }}"
+
+    # ---- AC2, live: the real cosign, gpg and downloads refuse what they should.
+    # The DMZ acquire project's own code runs in a fresh acquire-tools
+    # container per case, with one entry changed. The signature cases fail
+    # before their file is downloaded.
+    - name: AC2 live | The acquire project's acquire_raw.py at main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/repository/files/bin%2Facquire_raw.py/raw?ref=main"
+        return_content: true
+      delegate_to: localhost
+      register: __code
+
+    # acquire_raw.py imports ledger (P1-F2-S8), so the module goes beside it.
+    # no_log: the call carries the GitLab admin token in its header.
+    - name: AC2 live | The acquire project's ledger.py at main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/repository/files/bin%2Fledger.py/raw?ref=main"
+        return_content: true
+      delegate_to: localhost
+      register: __code_ledger
+      failed_when: false
+      no_log: true
+
+    - name: AC2 live | ledger.py | answered
+      ansible.builtin.assert:
+        that: __code_ledger.status | default(0) == 200
+        fail_msg: "bin/ledger.py at main: HTTP {{ __code_ledger.status | default('none') }} {{ __code_ledger.msg | default('') }}"
+        quiet: true
+
+    - name: AC2 live | A scratch directory for the runner user
+      become: true
+      ansible.builtin.tempfile:
+        state: directory
+        path: /var/tmp
+        suffix: .raw-check
+      register: __live
+      changed_when: false
+
+    - name: AC2 live | Owned by the runner user, whose rootless podman mounts it
+      become: true
+      ansible.builtin.file:
+        path: "{{ __live.path }}"
+        owner: "{{ acquire_runner_user }}"
+        mode: "0755"
+      changed_when: false
+
+    - name: AC2 live | The cases
+      vars:
+        acg: "{{ __entries['ansible-community-general'] }}"
+        sha: "{{ acg.verification.sha256 }}"
+        fpr: "{{ __entries['oc-mirror-client'].verification.gpg_fingerprint }}"
+      ansible.builtin.set_fact:
+        __cases:
+          - name: control
+            entry: "{{ acg }}"
+            want: "^OK ansible-community-general "
+            rc: 0
+          - name: wrong-pin
+            entry: "{{ acg | combine({'verification': {'sha256': sha[:-1] ~ ('0' if sha[-1] != '0' else '1')}}, recursive=true) }}"
+            want: "^ERROR DIGEST_MISMATCH ansible-community-general "
+            rc: 1
+          - name: wrong-cosign-identity
+            entry: "{{ __entries['grype'] | combine({'verification': {'identity': __entries['syft'].verification.identity}}, recursive=true) }}"
+            want: "^ERROR SIGNATURE_INVALID grype "
+            rc: 1
+          - name: wrong-gpg-fingerprint
+            entry: "{{ __entries['oc-mirror-client'] | combine({'verification': {'gpg_fingerprint': fpr[:-1] ~ ('0' if fpr[-1] != '0' else '1')}}, recursive=true) }}"
+            want: "^ERROR KEY_FINGERPRINT_MISMATCH oc-mirror-client "
+            rc: 1
+
+    - name: AC2 live | Write the code
+      become: true
+      ansible.builtin.copy:
+        content: "{{ __code.content }}"
+        dest: "{{ __live.path }}/acquire_raw.py"
+        owner: "{{ acquire_runner_user }}"
+        mode: "0644"
+      changed_when: false
+
+    - name: AC2 live | Write ledger.py beside it
+      become: true
+      ansible.builtin.copy:
+        content: "{{ __code_ledger.content }}"
+        dest: "{{ __live.path }}/ledger.py"
+        owner: "{{ acquire_runner_user }}"
+        mode: "0644"
+      changed_when: false
+
+    - name: AC2 live | Each case's directory
+      become: true
+      ansible.builtin.file:
+        path: "{{ __live.path }}/{{ item.name }}"
+        state: directory
+        owner: "{{ acquire_runner_user }}"
+        mode: "0755"
+      loop: "{{ __cases }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: false
+
+    - name: AC2 live | Each case's catalog entry
+      become: true
+      ansible.builtin.copy:
+        content: "{{ item.entry | to_nice_yaml }}"
+        dest: "{{ __live.path }}/{{ item.name }}/{{ item.entry.id }}.yaml"
+        owner: "{{ acquire_runner_user }}"
+        mode: "0644"
+      loop: "{{ __cases }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: false
+
+    - name: AC2 live | Run each case in a fresh acquire-tools container
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          {{ __as_user_sh }} podman run --rm --pull=never
+          -v {{ __live.path }}:/w:Z
+          {{ acquire_job_image | quote }}
+          python3 /w/acquire_raw.py --catalog /w/{{ item.name }}
+          --catalog-commit {{ __catalog_commit }}
+          --records /tmp/records --work /tmp/raw
+        chdir: /
+      loop: "{{ __cases }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __runs
+      failed_when: false
+      changed_when: false
+
+    - name: AC2 live | Remove the scratch directory
+      become: true
+      ansible.builtin.file:
+        path: "{{ __live.path }}"
+        state: absent
+      changed_when: false
+
+    - name: AC2 live | Each case gave its result and code
+      ansible.builtin.assert:
+        that:
+          - item.rc == item.item.rc
+          - item.stdout is search('(?m)' ~ item.item.want)
+          - item.item.rc == 0 or item.stdout is not search('(?m)^OK ')
+        fail_msg: "{{ item.item.name }}: rc {{ item.rc }}, want {{ item.item.rc }}; {{ item.stdout | truncate(2000) }} {{ item.stderr | truncate(1000) }}"
+        success_msg: "{{ item.item.name }}: rc {{ item.rc }}; {{ item.stdout | regex_findall('(?m)^(?:OK|ERROR) .*$') | first | truncate(220) }}"
+      loop: "{{ __runs.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    # ---- The content was discarded with the job's container
+    - name: After the pipeline, the runner user's containers and volumes
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          {{ __as_user_sh }} podman ps -a --format '{{ '{{' }}.Names{{ '}}' }}' | sort;
+          echo ---;
+          {{ __as_user_sh }} podman volume ls --format '{{ '{{' }}.Name{{ '}}' }}' | sort
+        executable: /bin/bash
+        chdir: /
+      register: __left
+      until: __left.stdout == __baseline.stdout
+      retries: 20
+      delay: 3
+      changed_when: false
+
+    - name: Nothing left behind
+      ansible.builtin.assert:
+        that: __left.stdout == __baseline.stdout
+        fail_msg: "before: {{ __baseline.stdout_lines }}; after: {{ __left.stdout_lines }}"
+        success_msg: "as before the pipeline: {{ __left.stdout_lines }}"

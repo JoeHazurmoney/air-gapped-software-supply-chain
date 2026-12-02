@@ -1,0 +1,99 @@
+---
+# One project in gitlab_group, with main protected: nobody pushes, only
+# Maintainers merge, no force push. Changes reach main only by MR.
+# One exception, set by the caller: __project.main_push_level (30 = Developers, 40 =
+# Maintainers) lets that role push to main. Only promotion_job.yml sets it, for the
+# promotions project, where promotion-bot pushes the index. No project gets it by default.
+# Included by gitlab.yml (loop_var __project); runs on the control node
+# with the API defaults set there.
+- name: Look up {{ gitlab_group }}/{{ __project.name }}
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ (gitlab_group ~ '/' ~ __project.name) | urlencode | replace('/', '%2F') }}"
+    status_code: [200, 404]
+  register: __proj
+
+- name: Create {{ gitlab_group }}/{{ __project.name }}
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects"
+    method: POST
+    body:
+      name: "{{ __project.name }}"
+      path: "{{ __project.name }}"
+      namespace_id: "{{ __group_id | int }}"
+      description: "{{ __project.description }}"
+      visibility: private
+      default_branch: main
+      initialize_with_readme: true
+      remove_source_branch_after_merge: true
+    status_code: 201
+  register: __proj_new
+  when: __proj.status == 404
+  changed_when: true
+
+- name: Project id
+  ansible.builtin.set_fact:
+    __project_id: "{{ (__proj_new.json if __proj.status == 404 else __proj.json).id }}"
+    __project_ids: "{{ __project_ids | default({}) | combine({__project.name: (__proj_new.json if __proj.status == 404 else __proj.json).id}) }}"
+
+# Projects with CI merge only MRs whose pipeline passed (P1-F1-S4)
+- name: MRs need a passing pipeline ({{ __project.pipeline_must_pass | default(false) }})
+  vars:
+    __now: "{{ (__proj_new.json if __proj.status == 404 else __proj.json).only_allow_merge_if_pipeline_succeeds | default(false) }}"
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project_id }}"
+    method: PUT
+    body:
+      only_allow_merge_if_pipeline_succeeds: "{{ __project.pipeline_must_pass | default(false) | bool }}"
+  when: __now | bool != __project.pipeline_must_pass | default(false) | bool
+  changed_when: true
+
+- name: Read main's protection
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __project_id }}/protected_branches/main"
+    status_code: [200, 404]
+  register: __prot
+
+# Push: No one (0), or the project's main_push_level. Merge: Maintainers (40). Force push: off.
+- name: Protect main (push {{ __project.main_push_level | default(0) }}, merge maintainers)
+  vars:
+    __ok: >-
+      {{ __prot.status == 200
+         and (__prot.json.push_access_levels | map(attribute='access_level') | list) == [__project.main_push_level | default(0) | int]
+         and (__prot.json.merge_access_levels | map(attribute='access_level') | list) == [40]
+         and not __prot.json.allow_force_push }}
+  when: not __ok
+  block:
+    - name: Remove main's current protection
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_id }}/protected_branches/main"
+        method: DELETE
+        status_code: 204
+      when: __prot.status == 200
+
+    # 409: GitLab's background job protected main again in between; the
+    # check below decides whether that protection is the right one
+    - name: Protect main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_id }}/protected_branches"
+        method: POST
+        body:
+          name: main
+          push_access_level: "{{ __project.main_push_level | default(0) | int }}"
+          merge_access_level: 40
+          allow_force_push: false
+        status_code: [201, 409]
+      changed_when: true
+
+    - name: Read main's protection again
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_id }}/protected_branches/main"
+      register: __prot2
+
+    - name: main is protected as intended
+      ansible.builtin.assert:
+        that:
+          - (__prot2.json.push_access_levels | map(attribute='access_level') | list) == [__project.main_push_level | default(0) | int]
+          - (__prot2.json.merge_access_levels | map(attribute='access_level') | list) == [40]
+          - not __prot2.json.allow_force_push
+        fail_msg: "main on {{ __project.name }}: {{ __prot2.json }}. Run the playbook again."
+        quiet: true

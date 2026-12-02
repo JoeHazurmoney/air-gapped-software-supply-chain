@@ -1,0 +1,368 @@
+---
+# The GitLab side of the intake job (P1-F3-S2), on vet-git01. The job's code is
+# the seed in lab/seed/intake; this makes what it runs on and with:
+#   host: the intake-tools image pulled by digest, config.toml and the Quadlet of
+#         the job's own runner (gitlab-runner-intake, rootful beside GitLab)
+#   API:  (admin token, on the control node)
+#         - runner vet-git01-intake: a project runner on supply-chain/intake, tag
+#           intake, no untagged jobs, protected refs only, locked
+#         - the `drops` branch of supply-chain/bundles (the ledger), made from main
+#           and protected: Developers push, Maintainers merge, no force push
+#         - the project access token `intake-bot` (Developer, write_repository,
+#           364 days: exactly 365 can pass GitLab's maximum and give a 400) on bundles. It is kept in {{ lab_secrets_dir }}/vet-git01-bundles-bot-token
+#           on the control node, and made again only when GitLab refuses it.
+#         - the project access token `catalog-import-bot` (Developer, api +
+#           write_repository, 364 days) on the catalog project (P1-F1-S5). The
+#           catalog-import job uses it to push dmz/* branches and open and close
+#           its own merge requests. Developer can't merge to main. It is kept in
+#           catalog_import_token_file and made the same way
+#           (tasks/gitlab_bot_token.yml).
+#         - the intake project's CI variables, all protected except
+#           INTAKE_TOOLS_IMAGE (not a secret; merge request pipelines need it).
+#           INTAKE_JOB_PASSWORD, BUNDLES_TOKEN and CATALOG_TOKEN are masked,
+#           LAB_CA is a file. CATALOG_URL and CATALOG_PROJECT are plain text.
+#         - the schedule `intake-drop`, hourly at minute 17, on main (its pipelines appear at about :23)
+# Lab order:
+#   1. lab/run-tools.sh ansible-playbook lab/playbooks/gitlab.yml --limit vet-git01   # makes the project
+#   2. lab/run-tools.sh ansible-playbook lab/playbooks/intake_job.yml                  # this playbook
+#   3. lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_seed.yml \
+#        -e '{"gitlab_seed_update":["intake"]}' -e gitlab_seed_merge=true               # the job's code
+# Step 2 comes before step 3 because the seed's merge request pipeline runs
+# unit-tests, and that needs INTAKE_TOOLS_IMAGE. To keep the schedule from firing
+# until you are ready, add -e intake_schedule_active=false.
+# Idempotent: a second run reports changed=0. No task that touches the bot token
+# or a secret variable shows its values (no_log).
+- name: The intake job on vet-git01
+  hosts: vet-git01
+  become: true
+  gather_facts: false
+  force_handlers: true
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __project_path: "{{ (gitlab_group ~ '/' ~ intake_project) | replace('/', '%2F') }}"
+    __ledger_path: "{{ (gitlab_group ~ '/' ~ intake_ledger_project) | replace('/', '%2F') }}"
+    __catalog_path: "{{ (gitlab_group ~ '/' ~ catalog_import_project) | replace('/', '%2F') }}"
+    # The runner templates (shared with gitlab.yml and acquire_runner.yml)
+    __runner:
+      name: "{{ intake_runner_name }}"
+      container: "{{ intake_runner_container }}"
+      zone: vetting enclave
+      registered_to: "the {{ gitlab_group }}/{{ intake_project }} project"
+      url: "{{ gitlab_external_url }}"
+      image: "{{ intake_job_image }}"
+      config_dir: "{{ intake_runner_dir }}/config"
+      rootless: false
+      cache: false
+    # The drops branch: Developers (30) push, Maintainers (40) merge, no force push
+    __drops_push: 30
+    __drops_merge: 40
+    # The intake project's CI variables. type: env_var | file.
+    __ci_vars:
+      - {key: NEXUS_URL, value: "{{ intake_nexus_url }}", protected: true, masked: false, type: env_var}
+      - {key: NEXUS_DOCKER, value: "{{ intake_nexus_docker }}", protected: true, masked: false, type: env_var}
+      - {key: LAB_CA, value: "{{ lookup('ansible.builtin.file', __ca) }}", protected: true, masked: false, type: file}
+      - {key: INTAKE_JOB_USER, value: "{{ intake_job_user }}", protected: true, masked: false, type: env_var}
+      - key: INTAKE_JOB_PASSWORD
+        value: "{{ lookup('ansible.builtin.password', (hostvars['vet-store01'].nexus_users | selectattr('id', 'equalto', intake_job_user) | first).password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+        protected: true
+        masked: true
+        type: env_var
+      - {key: BUNDLES_URL, value: "{{ intake_bundles_url }}", protected: true, masked: false, type: env_var}
+      - {key: BUNDLES_TOKEN, value: "{{ __bot_token | default('') }}", protected: true, masked: true, type: env_var}
+      - {key: INTAKE_SOURCES, value: "{{ intake_sources }}", protected: true, masked: false, type: env_var}
+      - {key: CATALOG_URL, value: "{{ catalog_import_url }}", protected: true, masked: false, type: env_var}
+      - {key: CATALOG_PROJECT, value: "{{ gitlab_group }}/{{ catalog_import_project }}", protected: true, masked: false, type: env_var}
+      - {key: CATALOG_TOKEN, value: "{{ __catalog_token | default('') }}", protected: true, masked: true, type: env_var}
+      # Not protected: merge request pipelines run unit-tests in this image
+      - {key: INTAKE_TOOLS_IMAGE, value: "{{ intake_job_image }}", protected: false, masked: false, type: env_var}
+    __schedule:
+      description: intake-drop
+      cron: "{{ intake_schedule_cron }}"
+      active: "{{ intake_schedule_active | default(true) | bool }}"
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart the intake runner
+      ansible.builtin.systemd_service:
+        name: "{{ intake_runner_container }}"
+        state: restarted
+
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    - name: Runner config directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ intake_runner_dir }}", mode: "0755"}
+        - {path: "{{ __runner.config_dir }}", mode: "0700"}
+        - {path: "{{ __runner.config_dir }}/certs", mode: "0755"}
+      loop_control:
+        label: "{{ item.path }}"
+
+    # --- The job image, pulled once by digest from the lab registry (rootful, so
+    # the intake runner and the podman runner both find it)
+    - name: Is the intake-tools image on the host
+      ansible.builtin.command:
+        argv: [podman, image, exists, "{{ intake_job_image }}"]
+      register: __image
+      changed_when: false
+      failed_when: __image.rc not in [0, 1]
+
+    - name: Pull the intake-tools image
+      ansible.builtin.command:
+        argv: [podman, pull, --authfile, /etc/ostree/auth.json, "{{ intake_job_image }}"]
+      when: __image.rc != 0
+      changed_when: true
+
+    # --- The runner, the ledger branch, the bot token, the variables and the schedule
+    - name: API (control node)
+      delegate_to: localhost
+      become: false
+      module_defaults:
+        ansible.builtin.uri:
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          headers:
+            PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+          body_format: json
+          timeout: 60
+      block:
+        - name: Wait for {{ inventory_hostname }} over HTTPS
+          ansible.builtin.uri:
+            url: "{{ gitlab_external_url }}/users/sign_in"
+            headers: {}
+          register: __up
+          until: __up.status | default(-1) == 200
+          retries: 60
+          delay: 10
+
+        # Made by gitlab.yml. Not made here: that playbook owns the projects.
+        - name: Project {{ gitlab_group }}/{{ intake_project }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project_path }}"
+          register: __project
+
+        - name: Project {{ gitlab_group }}/{{ intake_ledger_project }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}"
+          register: __ledger
+
+        - name: Project {{ gitlab_group }}/{{ catalog_import_project }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog_path }}"
+          register: __catalog
+
+        # --- Runner (project runner on intake, locked, protected refs only)
+        - name: Runner token (registered through the API)
+          ansible.builtin.include_tasks: tasks/gitlab_runner_token.yml
+          vars:
+            __rr:
+              config_host: "{{ inventory_hostname }}"
+              config_file: "{{ __runner.config_dir }}/config.toml"
+              description: "{{ intake_runner_name }}"
+              runner_type: project_type
+              scope_id: "{{ __project.json.id }}"
+              settings:
+                tag_list: "{{ intake_runner_tags }}"
+                run_untagged: false
+                access_level: ref_protected
+                locked: true
+
+        # --- The ledger branch
+        - name: Look for the {{ intake_ledger_branch }} branch
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger.json.id }}/repository/branches/{{ intake_ledger_branch }}"
+            status_code: [200, 404]
+          register: __branch
+
+        - name: Create the {{ intake_ledger_branch }} branch from main
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger.json.id }}/repository/branches?branch={{ intake_ledger_branch }}&ref=main"
+            method: POST
+            status_code: 201
+          when: __branch.status == 404
+          changed_when: true
+
+        - name: Read the {{ intake_ledger_branch }} protection
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger.json.id }}/protected_branches/{{ intake_ledger_branch }}"
+            status_code: [200, 404]
+          register: __prot
+
+        - name: Protect {{ intake_ledger_branch }} (push developers, merge maintainers)
+          vars:
+            __ok: >-
+              {{ __prot.status == 200
+                 and (__prot.json.push_access_levels | map(attribute='access_level') | list) == [__drops_push | int]
+                 and (__prot.json.merge_access_levels | map(attribute='access_level') | list) == [__drops_merge | int]
+                 and not __prot.json.allow_force_push }}
+          when: not __ok
+          block:
+            - name: Remove the current protection
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger.json.id }}/protected_branches/{{ intake_ledger_branch }}"
+                method: DELETE
+                status_code: 204
+              when: __prot.status == 200
+
+            - name: Protect the branch
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger.json.id }}/protected_branches"
+                method: POST
+                body:
+                  name: "{{ intake_ledger_branch }}"
+                  push_access_level: "{{ __drops_push | int }}"
+                  merge_access_level: "{{ __drops_merge | int }}"
+                  allow_force_push: false
+                status_code: [201, 409]
+              changed_when: true
+
+            - name: Read the protection again
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger.json.id }}/protected_branches/{{ intake_ledger_branch }}"
+              register: __prot2
+
+            - name: The branch is protected as intended
+              ansible.builtin.assert:
+                that:
+                  - (__prot2.json.push_access_levels | map(attribute='access_level') | list) == [__drops_push | int]
+                  - (__prot2.json.merge_access_levels | map(attribute='access_level') | list) == [__drops_merge | int]
+                  - not __prot2.json.allow_force_push
+                fail_msg: "{{ intake_ledger_branch }} on {{ intake_ledger_project }}: {{ __prot2.json }}. Run the playbook again."
+                quiet: true
+
+        # --- The bot tokens: kept on the control node, made again only when refused
+        - name: The intake bot token (bundles project)
+          ansible.builtin.include_tasks: tasks/gitlab_bot_token.yml
+          vars:
+            __bt:
+              project_id: "{{ __ledger.json.id }}"
+              name: intake-bot
+              scopes: [write_repository]
+              access_level: 30
+              file: "{{ intake_bot_token_file }}"
+
+        - name: Keep the intake bot token
+          ansible.builtin.set_fact:
+            __bot_token: "{{ __bot_token_value }}"
+          no_log: true
+
+        # Pushes dmz/* branches and opens and closes its own import merge requests.
+        # Developer can't merge to main, so Joe still merges every one.
+        - name: The catalog import bot token (catalog project)
+          ansible.builtin.include_tasks: tasks/gitlab_bot_token.yml
+          vars:
+            __bt:
+              project_id: "{{ __catalog.json.id }}"
+              name: catalog-import-bot
+              scopes: [api, write_repository]
+              access_level: 30
+              file: "{{ catalog_import_token_file }}"
+
+        - name: Keep the catalog import bot token
+          ansible.builtin.set_fact:
+            __catalog_token: "{{ __bot_token_value }}"
+          no_log: true
+
+        # --- The intake project's CI variables
+        - name: Read the CI variables
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/variables?per_page=100"
+          register: __ivars
+          no_log: true
+
+        - name: CI variable
+          vars:
+            __have: "{{ __ivars.json | selectattr('key', 'equalto', item.key) | list }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/variables{{ ('/' ~ item.key) if __have else '' }}"
+            method: "{{ 'PUT' if __have else 'POST' }}"
+            body: >-
+              {{ {'key': item.key, 'value': item.value | string, 'protected': item.protected,
+                  'masked': item.masked, 'variable_type': item.type, 'raw': true} }}
+            status_code: [200, 201]
+          loop: "{{ __ci_vars }}"
+          loop_control:
+            label: "{{ item.key }}"
+          when: >-
+            not __have
+            or (__have[0].value | trim) != (item.value | string | trim)
+            or __have[0].protected != item.protected
+            or __have[0].masked != item.masked
+            or __have[0].variable_type != item.type
+          changed_when: true
+          no_log: true
+
+        # --- The schedule (acquire_schedule.yml wants __project and __schedules)
+        - name: Pipeline schedules
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+          register: __schedules
+
+        - name: The intake-drop schedule on main
+          ansible.builtin.include_tasks: tasks/acquire_schedule.yml
+          vars:
+            __sch: "{{ __schedule }}"
+
+    # --- Runner files and the Quadlet
+    - name: The runner trusts the lab CA
+      ansible.builtin.copy:
+        src: "{{ __ca }}"
+        dest: "{{ __runner.config_dir }}/certs/lab-ca.crt"
+        mode: "0644"
+      notify: Restart the intake runner
+
+    - name: Runner config.toml
+      ansible.builtin.template:
+        src: gitlab-runner-config.toml.j2
+        dest: "{{ __runner.config_dir }}/config.toml"
+        mode: "0600"
+      diff: false   # holds the runner token
+      notify: Restart the intake runner
+
+    - name: Runner Quadlet
+      ansible.builtin.template:
+        src: gitlab-runner.container.j2
+        dest: /etc/containers/systemd/{{ intake_runner_container }}.container
+        mode: "0644"
+      notify: [Reload systemd, Restart the intake runner]
+
+    - name: Apply runner changes now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Runner is running
+      ansible.builtin.systemd_service:
+        name: "{{ intake_runner_container }}"
+        state: started
+
+    - name: Runner is online
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/{{ __runner_id }}"
+        ca_path: "{{ __ca }}"
+        headers:
+          PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      delegate_to: localhost
+      become: false
+      register: __runner_state
+      until: __runner_state.json.status | default('') == 'online'
+      retries: 20
+      delay: 6
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "runner {{ intake_runner_name }} (id {{ __runner_id }}) online on {{ gitlab_external_url }}"
+          - "tags {{ __runner_state.json.tag_list | sort | join(',') }}; access {{ __runner_state.json.access_level }}; run_untagged {{ __runner_state.json.run_untagged }}; locked {{ __runner_state.json.locked }}"
+          - "ledger: {{ gitlab_group }}/{{ intake_ledger_project }} branch {{ intake_ledger_branch }}; bot token in {{ intake_bot_token_file }} on the control node"
+          - "catalog import: {{ gitlab_group }}/{{ catalog_import_project }}; bot token in {{ catalog_import_token_file }} on the control node"
+          - "schedule intake-drop {{ intake_schedule_cron }} UTC, active {{ __schedule.active }}; job image {{ intake_job_image }}"

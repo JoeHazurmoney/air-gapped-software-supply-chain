@@ -1,0 +1,5 @@
+# Written by import-bundle (P1-F7-S2) for bundle target-a-2026.11-4.
+uri replace /repository/raw-hosted/repos/current/almalinux-10-appstream/ /repository/raw-hosted/repos/target-a-2026.11-4/almalinux-10-appstream/
+uri replace /repository/raw-hosted/repos/current/almalinux-10-baseos/ /repository/raw-hosted/repos/target-a-2026.11-4/almalinux-10-baseos/
+uri replace /repository/raw-hosted/repos/current/epel-10/ /repository/raw-hosted/repos/target-a-2026.11-4/epel-10/
+uri replace /repository/raw-hosted/repos/current/gitlab-runner-rpm/ /repository/raw-hosted/repos/target-a-2026.11-4/gitlab-runner-rpm/

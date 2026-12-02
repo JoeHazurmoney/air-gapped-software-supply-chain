@@ -1,0 +1,11 @@
+---
+# The bootc pilot (P1-F8-S3, #175). Shared settings: group_vars/bootc_pilots.yml.
+
+# The image the host check expects. This holds only after the retarget (step 4 of the play);
+# before that the host runs the lab image and the check would fail.
+host_expected_image: "{{ bootc_pilot_follow_ref }}"
+
+# The owner exempted this host from the zone firewall on 2026-11-27. The spike found nftables
+# present and firewalld absent on the vendor image. The flag reaches the enclave playbooks only
+# once the pilot has no zones (after the switch); until then they still check its zones. That is harmless.
+enclave_firewall_exempt: true

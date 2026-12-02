@@ -1,0 +1,10 @@
+{
+ "target-raw/bundles/target-a-2026.11-3/resolved.yaml": "blobs/lock-4eb8d337.yaml",
+ "target-raw/bundles/target-a-2026.11-3/vetting/1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f.json": "blobs/vetting-image.json",
+ "target-raw/bundles/target-a-2026.11-3/vetting/54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352.json": "blobs/vetting-rpm.json",
+ "target-raw/bundles/target-a-2026.11-4/resolved.yaml": "blobs/lock-70533b60.yaml",
+ "target-raw/bundles/target-a-2026.11-4/vetting/1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f.json": "blobs/vetting-image.json",
+ "target-raw/bundles/target-a-2026.11-4/vetting/54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352.json": "blobs/vetting-rpm.json",
+ "vet-raw/approved-raw/records/sha256/1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f/drop-20261126-180-oci.9b77336b3e92c8c6.json": "blobs/vetting-image.json",
+ "vet-raw/approved-raw/records/sha256/54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352/drop-20261126-177-rpm.6bfa16c03fa79f9c.json": "blobs/vetting-rpm.json"
+}

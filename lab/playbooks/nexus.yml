@@ -1,0 +1,1023 @@
+---
+# Nexus Community Edition on every host in nexus_hosts: vet-store01 (P1-F3-S1, the
+# vetting store) and tgta-import01 (P1-F7-S1, target A's local store).
+#   host:  bootstrap images pulled by digest, the `nexus` podman network,
+#          Nexus and caddy-nexus as Quadlet services, TLS from the lab CA, firewalld,
+#          and the secrets key file (#52)
+#   API:   admin password set, EULA accepted, anonymous access as nexus_anonymous
+#          says, the repositories, their roles and the service accounts, and the
+#          stored secrets re-encrypted with the lab key (#52)
+# Nexus publishes no host port: it is reached only through the Caddy proxies
+# on the nexus network (caddy-nexus, 443; on the vetting store also caddy-intake, 8443).
+# What differs per store is in group_vars: nexus_servers.yml and target_stores.yml.
+# Switches:
+#   nexus_intake_gateway     caddy-intake and its port (the vetting store only)
+#   nexus_anonymous          {enabled, roles}: anonymous access and what it may do
+#   nexus_alias_include      caddy-nexus imports /etc/caddy-nexus/alias.caddy (target A)
+#   nexus_allowed_sources    only these clients get past caddy-nexus (target A)
+#   nexus_active_realms_add  realms to switch on (target A: DockerToken)
+# The API calls run on the control node (the tools container) through
+# caddy-nexus, validating its certificate against the lab CA.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/bootstrap_images.yml   # once
+#   lab/run-tools.sh ansible-playbook lab/playbooks/nexus.yml
+#   lab/run-tools.sh ansible-playbook lab/playbooks/nexus_checks.yml       # proves the AC
+# Idempotent: a second run reports changed=0.
+- name: Nexus CE and its proxies
+  hosts: nexus_hosts
+  become: true
+  gather_facts: false
+  # A restart notified before a later failure still happens; a re-run would
+  # find the files unchanged and never notify it again
+  force_handlers: true
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart Nexus
+      ansible.builtin.systemd_service:
+        name: nexus
+        state: restarted
+
+    - name: Restart caddy-nexus
+      ansible.builtin.systemd_service:
+        name: caddy-nexus
+        state: restarted
+
+    - name: Restart caddy-intake
+      ansible.builtin.systemd_service:
+        name: caddy-intake
+        state: restarted
+
+  tasks:
+    # ===== Host =====
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    - name: Gather facts
+      ansible.builtin.setup:
+        gather_subset: [min]
+
+    # Read-only, so it also runs under --check: a host without firewalld
+    # must skip the firewall task there too
+    - name: Is firewalld running
+      ansible.builtin.command:
+        argv: [firewall-cmd, --state]
+      register: __fw
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    # Exists only because the lab's isolated hosts have no DNS, so
+    # NetworkManager writes no /etc/resolv.conf, and the network's DNS server
+    # (aardvark-dns, which resolves container names such as `nexus`) refuses to
+    # start without one. An empty file is enough: it only forwards names it
+    # doesn't know. Written only when the path doesn't exist at all (a symlink
+    # or an existing file is left alone).
+    - name: Does /etc/resolv.conf exist
+      ansible.builtin.stat:
+        path: /etc/resolv.conf
+        follow: false
+      register: __resolv
+
+    - name: A resolv.conf for aardvark-dns (the lab has no upstream DNS)
+      ansible.builtin.copy:
+        content: "# No DNS in this enclave. Present only so aardvark-dns (container names) starts.
+"
+        dest: /etc/resolv.conf
+        mode: "0644"
+      when: not __resolv.stat.exists
+
+    # 443 and the docker ports: caddy-nexus. 8443: caddy-intake (the upload-only
+    # gateway), on the vetting store only
+    # With the enclave zones on (enclave_firewall.yml), the lab NIC is in sc-lab, not
+    # `public`, so this rule would do nothing but mislead. The zones own the ports.
+    # An exempt host (enclave_firewall_exempt) has no zones, so it still opens them here.
+    - name: Open caddy-nexus and, where there is one, the intake port
+      ansible.posix.firewalld:
+        port: "{{ item }}/tcp"
+        permanent: true
+        immediate: true
+        state: enabled
+      loop: "{{ [443] + (nexus_docker_ports.values() | map(attribute='caddy') | list) + ([intake_port] if nexus_intake_gateway | default(false) | bool else []) }}"
+      when: __fw.rc == 0 and not (lab_enclave_firewall | bool and not (enclave_firewall_exempt | default(false) | bool))
+
+    # Bootstrap exception: pulled once from the lab registry by digest, with
+    # the registry credentials the Kickstart left for bootc
+    - name: Check which bootstrap images are present
+      ansible.builtin.command:
+        argv: [podman, image, exists, "{{ item }}"]
+      loop:
+        - "{{ nexus_image }}"
+        - "{{ caddy_image }}"
+      register: __images
+      check_mode: false
+      changed_when: false
+      failed_when: __images.rc not in [0, 1]
+
+    - name: Pull missing bootstrap images from the lab registry
+      ansible.builtin.command:
+        argv: [podman, pull, --authfile, /etc/ostree/auth.json, "{{ item.item }}"]
+      loop: "{{ __images.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.rc != 0
+      changed_when: true
+
+    # ===== Nexus =====
+    - name: Nexus network Quadlet
+      ansible.builtin.template:
+        src: nexus.network.j2
+        dest: /etc/containers/systemd/nexus.network
+        mode: "0644"
+      notify: Reload systemd
+
+    # The image's nexus user is uid/gid 200
+    - name: Nexus data directory (on the data disk)
+      ansible.builtin.file:
+        path: "{{ nexus_data_dir }}"
+        state: directory
+        owner: "200"
+        group: "200"
+        mode: "0755"
+
+    # The secrets key (#52). Only Nexus's user (uid 200) may read the file.
+    # Nexus reads it at start, so a change restarts Nexus.
+    - name: Nexus secrets key directory (outside the data directory)
+      ansible.builtin.file:
+        path: "{{ nexus_secrets_dir }}"
+        state: directory
+        owner: "200"
+        group: "200"
+        mode: "0500"
+
+    - name: Nexus secrets key file
+      ansible.builtin.template:
+        src: nexus-secrets.json.j2
+        dest: "{{ nexus_secrets_dir }}/secrets.json"
+        owner: "200"
+        group: "200"
+        mode: "0400"
+      no_log: true
+      notify: Restart Nexus
+
+    - name: Nexus etc directory in the data directory
+      ansible.builtin.file:
+        path: "{{ nexus_data_dir }}/etc"
+        state: directory
+        owner: "200"
+        group: "200"
+
+    - name: Point Nexus at the key file (nexus.properties)
+      ansible.builtin.lineinfile:
+        path: "{{ nexus_data_dir }}/etc/nexus.properties"
+        regexp: '^#?\s*nexus\.secrets\.file\s*='
+        line: "nexus.secrets.file={{ nexus_secrets_mount }}/secrets.json"
+        create: true
+        owner: "200"
+        group: "200"
+        mode: "0644"
+      notify: Restart Nexus
+
+    - name: Nexus Quadlet
+      ansible.builtin.template:
+        src: nexus.container.j2
+        dest: /etc/containers/systemd/nexus.container
+        mode: "0644"
+      notify: [Reload systemd, Restart Nexus]
+
+    # The #33 spike set JAVA_TOOL_OPTIONS here. The Quadlet above now carries
+    # the proxy flags, so a leftover drop-in would give the JVM the proxy twice.
+    - name: Remove the spike drop-in from issue 33
+      ansible.builtin.file:
+        path: /etc/containers/systemd/nexus.container.d/spike-33-proxy.conf
+        state: absent
+      notify: [Reload systemd, Restart Nexus]
+
+    - name: Remove the drop-in directory if it is empty
+      ansible.builtin.command:
+        argv: [rmdir, /etc/containers/systemd/nexus.container.d]
+      register: __rmdir
+      changed_when: __rmdir.rc == 0
+      failed_when: false
+      notify: [Reload systemd, Restart Nexus]
+
+    # ===== caddy-nexus: TLS in front of Nexus =====
+    - name: caddy-nexus certificate
+      ansible.builtin.include_tasks: tasks/lab_tls_cert.yml
+      vars:
+        __tls:
+          dir: /etc/caddy-nexus/tls
+          name: caddy-nexus
+          owner: root
+          notify: Restart caddy-nexus
+
+    - name: caddy-nexus Caddyfile
+      ansible.builtin.template:
+        src: Caddyfile-nexus.j2
+        dest: /etc/caddy-nexus/Caddyfile
+        mode: "0644"
+      notify: Restart caddy-nexus
+
+    # P1-F7-S2 writes the stable-alias rewrites here after a good import. Empty
+    # until then. Created only if missing, so an import's file is never reset.
+    - name: caddy-nexus alias include (empty until the first import)
+      ansible.builtin.copy:
+        content: "# Written by import-bundle (P1-F7-S2). Empty until the first import.\n"
+        dest: /etc/caddy-nexus/alias.caddy
+        owner: root
+        group: root
+        mode: "0644"
+        force: false
+      when: nexus_alias_include | default(false) | bool
+
+    - name: caddy-nexus Quadlet
+      ansible.builtin.template:
+        src: caddy-nexus.container.j2
+        dest: /etc/containers/systemd/caddy-nexus.container
+        mode: "0644"
+      notify: [Reload systemd, Restart caddy-nexus]
+
+    # ===== caddy-intake: the DMZ's upload-only gateway (8443) =====
+    # Forwards only PUT to intake-raw with the dmz-intake login and refuses
+    # everything else before Nexus sees it (Caddyfile-intake.j2 has the rules).
+    - name: Intake gateway
+      when: nexus_intake_gateway | default(false) | bool
+      block:
+        - name: caddy-intake directory
+          ansible.builtin.file:
+            path: /etc/caddy-intake
+            state: directory
+            mode: "0755"
+
+        - name: caddy-intake certificate (same names as caddy-nexus)
+          ansible.builtin.include_tasks: tasks/lab_tls_cert.yml
+          vars:
+            __tls:
+              dir: /etc/caddy-intake/tls
+              name: caddy-intake
+              owner: root
+              notify: Restart caddy-intake
+
+        # The dmz-intake password's Caddy half: the bcrypt hash and its marker
+        # (tasks/intake_credential.yml, shared with intake_credential.yml). The
+        # Nexus half runs after the users exist, further down.
+        - name: caddy-intake password hash
+          ansible.builtin.include_tasks: tasks/intake_credential.yml
+          vars:
+            __part: caddy
+
+        # No relabelling (label=disable) and no network: this must not touch the
+        # running container's files
+        - name: caddy-intake Caddyfile (checked with caddy validate before it is installed)
+          ansible.builtin.template:
+            src: Caddyfile-intake.j2
+            dest: /etc/caddy-intake/Caddyfile
+            mode: "0644"
+            validate: >-
+              podman run --rm --network none --security-opt label=disable
+              -v %s:/etc/caddy/Caddyfile:ro
+              -v /etc/caddy-intake/tls:/etc/caddy/tls:ro
+              -v /etc/caddy-intake/dmz-intake.hash:/etc/caddy/dmz-intake.hash:ro
+              {{ caddy_image }} caddy validate --config /etc/caddy/Caddyfile
+          notify: Restart caddy-intake
+
+        # Root only; Caddy (root in the container) creates access.log inside it
+        - name: caddy-intake access log directory
+          ansible.builtin.file:
+            path: /var/log/caddy-intake
+            state: directory
+            owner: root
+            group: root
+            mode: "0700"
+
+        - name: caddy-intake Quadlet
+          ansible.builtin.template:
+            src: caddy-intake.container.j2
+            dest: /etc/containers/systemd/caddy-intake.container
+            mode: "0644"
+          notify: [Reload systemd, Restart caddy-intake]
+
+    - name: Apply Nexus, caddy-nexus and caddy-intake changes now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Nexus, caddy-nexus and, where there is one, caddy-intake are running
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: started
+      loop: "{{ ['nexus', 'caddy-nexus'] + (['caddy-intake'] if nexus_intake_gateway | default(false) | bool else []) }}"
+
+    # ===== Nexus API (control node, through caddy-nexus) =====
+    # A --check run before the first deploy has no Nexus to ask. Then the API
+    # steps are skipped, and the host steps above still show their changes.
+    - name: Is Nexus answering (check mode only)
+      ansible.builtin.uri:
+        url: "{{ nexus_api }}/status/writable"
+        ca_path: "{{ __ca }}"
+        validate_certs: true
+        timeout: 10
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      register: __probe
+      changed_when: false
+      failed_when: false
+      when: ansible_check_mode
+
+    - name: API and settings (control node)
+      delegate_to: localhost
+      become: false
+      when: not ansible_check_mode or (__probe.status | default(-1)) == 200
+      module_defaults:
+        ansible.builtin.uri:
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          body_format: json
+          timeout: 60
+      block:
+        # First start (JVM, OrientDB/H2 init, bundles) takes minutes. This also
+        # proves the certificate chains to the lab CA from another host.
+        - name: Wait for Nexus to be writable
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/status/writable"
+            status_code: 200
+          register: __up
+          until: __up.status | default(-1) == 200
+          retries: 80
+          delay: 15
+
+        - name: Does the admin password work
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/users?userId=admin"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            status_code: [200, 401]
+          register: __whoami
+          no_log: true
+
+        # First start only: Nexus writes a random admin password into the data
+        # directory and wants it replaced
+        - name: Initial admin password (first start)
+          ansible.builtin.slurp:
+            src: "{{ nexus_data_dir }}/admin.password"
+          delegate_to: "{{ inventory_hostname }}"
+          become: true
+          register: __initial
+          when: __whoami.status == 401
+          no_log: true
+
+        # Without this, privileged writes get 403 "You must accept the End User
+        # License Agreement" (Nexus CE 3.98). Accepted by the lab owner's
+        # decision (2026-11-22): https://links.sonatype.com/products/nxrm/ce-eula
+        # Accepted before the repositories are created. On the first start the
+        # admin password is still the initial one, so the EULA is read and
+        # accepted with it; the password change comes after.
+        - name: Admin password in force for the EULA step
+          ansible.builtin.set_fact:
+            __admin_now: "{{ (__initial.content | b64decode | trim) if __whoami.status == 401 else nexus_admin_password }}"
+          no_log: true
+
+        - name: Read the EULA status
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/system/eula"
+            url_username: admin
+            url_password: "{{ __admin_now }}"
+            force_basic_auth: true
+          register: __eula
+          no_log: true
+
+        - name: Accept the Nexus CE EULA
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/system/eula"
+            method: POST
+            url_username: admin
+            url_password: "{{ __admin_now }}"
+            force_basic_auth: true
+            body:
+              accepted: true
+              disclaimer: "{{ __eula.json.disclaimer }}"
+            status_code: 204
+          when: not __eula.json.accepted
+          changed_when: true
+          no_log: true
+
+        - name: Set the admin password
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/users/admin/change-password"
+            method: PUT
+            url_username: admin
+            url_password: "{{ __admin_now }}"
+            force_basic_auth: true
+            headers:
+              Content-Type: text/plain
+            body_format: raw
+            body: "{{ nexus_admin_password }}"
+            status_code: 204
+          when: __whoami.status == 401
+          changed_when: true
+          no_log: true
+
+        - name: Read the anonymous access setting
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/anonymous"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          register: __anon
+          no_log: true
+
+        # Off is the default. Where nexus_anonymous.enabled is true (target A),
+        # it is switched on later, after the role it is limited to exists.
+        - name: Turn anonymous access off
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/anonymous"
+            method: PUT
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              enabled: false
+              userId: anonymous
+              realmName: NexusAuthorizingRealm
+            status_code: 200
+          when: __anon.json.enabled and not (nexus_anonymous.enabled | bool)
+          changed_when: true
+          no_log: true
+
+        # Home-lab-only exception (#33): Nexus sends its telemetry through the
+        # Squid proxy on the PXE VM. Switch off: HTTPS proxy disabled, host empty.
+        # Back out: set lab_telemetry_proxy to false, run telemetry_proxy.yml, then nexus.yml.
+        # Only enabled, host and port are compared. GET returns port "" when unset.
+        - name: Read the HTTP proxy settings
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/http"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          register: __http
+          no_log: true
+
+        - name: Set the HTTP proxy settings
+          vars:
+            __want_https:
+              enabled: "{{ lab_telemetry_proxy | bool }}"
+              host: "{{ lab_pxe_ip if lab_telemetry_proxy | bool else '' }}"
+              port: "{{ (telemetry_proxy_port | int) if lab_telemetry_proxy | bool else '' }}"
+              authInfo: &noauth {enabled: false, username: "", password: "", ntlmHost: "", ntlmDomain: ""}
+            __want_http:
+              enabled: false
+              host: ""
+              port: ""
+              authInfo: *noauth
+            __have_https: "{{ __http.json.httpsProxy | default({}) }}"
+            __have_http: "{{ __http.json.httpProxy | default({}) }}"
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/http"
+            method: PUT
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              httpProxy: "{{ __want_http }}"
+              httpsProxy: "{{ __want_https }}"
+              nonProxyHosts: []
+              timeout: 20
+              retries: 2
+              # Nexus answers 400 ("must not be null") without it. Send back what it has.
+              userAgent: "{{ __http.json.userAgent | default('', true) }}"
+            status_code: 204
+          when: >-
+            (__have_https.enabled | default(false) | bool) != (__want_https.enabled | bool)
+            or (__have_https.host | default('', true)) != __want_https.host
+            or (__have_https.port | default(0) | int) != (__want_https.port | default(0) | int)
+            or (__have_http.enabled | default(false) | bool)
+            or (__have_http.host | default('', true)) != ''
+            or (__have_http.port | default(0) | int) != 0
+          changed_when: true
+          no_log: true
+
+        # Accepted by Joe's decision (2026-11-23), like the EULA: Sonatype's
+        # mandatory-telemetry notice, home-lab-only (#33).
+        - name: Read the mandatory-telemetry acknowledgement
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/system/mandatory-telemetry-acknowledgement"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          register: __ack
+          when: lab_telemetry_proxy | bool
+          no_log: true
+
+        - name: Acknowledge the mandatory telemetry notice
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/system/mandatory-telemetry-acknowledgement"
+            method: POST
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              acknowledgement: true
+            status_code: 204
+          when: lab_telemetry_proxy | bool and not (__ack.json.acknowledgement | bool)
+          changed_when: true
+          no_log: true
+
+        # ===== Repositories, roles, users =====
+        # Each item: GET, create (POST) on 404, update (PUT) when a field that
+        # matters differs, so a second run changes nothing. Only the fields
+        # this design sets are compared (write policy, strict content type,
+        # docker connector, force basic auth, privilege list as a set).
+        - name: Repositories now in Nexus
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/repositories"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          register: __present
+          no_log: true
+
+        # Nexus's own default repositories (maven-*, nuget*; the proxies point
+        # at the internet) are deleted. Any other repository, such as one a
+        # later story adds, is left alone. Groups go first, so no member is
+        # deleted from under one.
+        - name: Delete Nexus's default repositories
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/repositories/{{ item.name }}"
+            method: DELETE
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            status_code: 204
+          loop: "{{ __present.json | selectattr('name', 'match', '^(maven-|nuget)') | sort(attribute='type') }}"
+          loop_control:
+            label: "{{ item.name }} ({{ item.type }})"
+          changed_when: true
+          no_log: true
+
+        - name: Read each repository
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/repositories/{{ item.format }}/hosted/{{ item.name }}"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            status_code: [200, 404]
+          loop: "{{ nexus_repositories }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: __repo
+          no_log: true
+
+        - name: Create the missing repositories
+          vars:
+            __storage:
+              blobStoreName: default
+              strictContentTypeValidation: "{{ item.item.strict }}"
+              writePolicy: "{{ item.item.write_policy }}"
+            __fmt:
+              raw:
+                raw: {contentDisposition: ATTACHMENT}
+              docker:
+                docker:
+                  v1Enabled: false
+                  forceBasicAuth: "{{ item.item.force_basic_auth | default(true) | bool }}"
+                  httpPort: "{{ item.item.docker_port | default(0) | int }}"
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/repositories/{{ item.item.format }}/hosted"
+            method: POST
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body: "{{ {'name': item.item.name, 'online': true, 'storage': __storage} | combine(__fmt[item.item.format]) }}"
+            status_code: 201
+          loop: "{{ __repo.results }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+          when: item.status == 404
+          changed_when: true
+          no_log: true
+
+        - name: Update the repositories whose settings differ
+          vars:
+            __j: "{{ item.json }}"
+            __storage:
+              blobStoreName: default
+              strictContentTypeValidation: "{{ item.item.strict }}"
+              writePolicy: "{{ item.item.write_policy }}"
+            __fmt:
+              raw:
+                raw: {contentDisposition: ATTACHMENT}
+              docker:
+                docker:
+                  v1Enabled: false
+                  forceBasicAuth: "{{ item.item.force_basic_auth | default(true) | bool }}"
+                  httpPort: "{{ item.item.docker_port | default(0) | int }}"
+            __differs: >-
+              {{ __j.storage.writePolicy != item.item.write_policy
+              or __j.storage.strictContentTypeValidation != item.item.strict
+              or (item.item.format == 'docker'
+                  and ((__j.docker.httpPort | default(0) | int) != (item.item.docker_port | int)
+                       or (__j.docker.forceBasicAuth | bool) != (item.item.force_basic_auth | default(true) | bool)
+                       or __j.docker.v1Enabled)) }}
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/repositories/{{ item.item.format }}/hosted/{{ item.item.name }}"
+            method: PUT
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body: "{{ {'name': item.item.name, 'online': true, 'storage': __storage} | combine(__fmt[item.item.format]) }}"
+            status_code: 204
+          loop: "{{ __repo.results }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+          when: item.status == 200 and __differs | bool
+          changed_when: true
+          no_log: true
+
+        - name: Read each role
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/roles/{{ item.id }}"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            status_code: [200, 404]
+          loop: "{{ nexus_roles }}"
+          loop_control:
+            label: "{{ item.id }}"
+          register: __role
+          no_log: true
+
+        - name: Create the missing roles
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/roles"
+            method: POST
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              id: "{{ item.item.id }}"
+              name: "{{ item.item.id }}"
+              description: "Supply chain service role (P1-F3-S1)"
+              privileges: "{{ item.item.privileges | map('regex_replace', '^', 'nx-repository-view-') | list }}"
+              roles: []
+            status_code: [200, 201]
+          loop: "{{ __role.results }}"
+          loop_control:
+            label: "{{ item.item.id }}"
+          when: item.status == 404
+          changed_when: true
+          no_log: true
+
+        - name: Update the roles whose privileges differ
+          vars:
+            __want: "{{ item.item.privileges | map('regex_replace', '^', 'nx-repository-view-') | sort }}"
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/roles/{{ item.item.id }}"
+            method: PUT
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              id: "{{ item.item.id }}"
+              name: "{{ item.item.id }}"
+              description: "Supply chain service role (P1-F3-S1)"
+              privileges: "{{ __want }}"
+              roles: []
+            status_code: [200, 204]
+          loop: "{{ __role.results }}"
+          loop_control:
+            label: "{{ item.item.id }}"
+          when: item.status == 200 and ((item.json.privileges | sort) != __want or item.json.roles | length > 0)
+          changed_when: true
+          no_log: true
+
+        - name: Read each service account
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/users?userId={{ item.id }}"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          loop: "{{ nexus_users }}"
+          loop_control:
+            label: "{{ item.id }}"
+          register: __user
+          no_log: true
+
+        - name: Create the missing service accounts
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/users"
+            method: POST
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              userId: "{{ item.item.id }}"
+              firstName: "{{ item.item.id }}"
+              lastName: service account
+              emailAddress: "{{ item.item.id }}@{{ inventory_hostname }}.lab"
+              password: "{{ lookup('ansible.builtin.password', item.item.password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+              status: active
+              roles: ["{{ item.item.role }}"]
+            status_code: [200, 201]
+          loop: "{{ __user.results }}"
+          loop_control:
+            label: "{{ item.item.id }}"
+          when: (item.json | selectattr('userId', 'eq', item.item.id) | list | length) == 0
+          changed_when: true
+          no_log: true
+
+        - name: Update the service accounts whose role or status differs
+          vars:
+            __u: "{{ item.json | selectattr('userId', 'eq', item.item.id) | list }}"
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/users/{{ item.item.id }}"
+            method: PUT
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              userId: "{{ item.item.id }}"
+              firstName: "{{ __u[0].firstName }}"
+              lastName: "{{ __u[0].lastName }}"
+              emailAddress: "{{ __u[0].emailAddress }}"
+              source: default
+              status: active
+              roles: ["{{ item.item.role }}"]
+            status_code: [200, 204]
+          loop: "{{ __user.results }}"
+          loop_control:
+            label: "{{ item.item.id }}"
+          when: >-
+            (item.json | selectattr('userId', 'eq', item.item.id) | list | length) == 1
+            and ((item.json | selectattr('userId', 'eq', item.item.id) | first).roles != [item.item.role]
+                 or (item.json | selectattr('userId', 'eq', item.item.id) | first).status != 'active')
+          changed_when: true
+          no_log: true
+
+        # A lab-secrets file that changed (or an older account) must not leave
+        # the account on an old password. 401 means the credentials are wrong;
+        # anything else that they work (see the report for the endpoint).
+        # dmz-intake's is checked in tasks/intake_credential.yml (below).
+        - name: Does each service account's password work
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/repositories"
+            url_username: "{{ item.id }}"
+            url_password: "{{ lookup('ansible.builtin.password', item.password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+            force_basic_auth: true
+            status_code: [200, 401, 403]
+          loop: "{{ nexus_users | rejectattr('id', 'eq', 'dmz-intake') | list }}"
+          loop_control:
+            label: "{{ item.id }}"
+          register: __pw
+          no_log: true
+
+        - name: Set the password of the accounts that fail it
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/users/{{ item.item.id }}/change-password"
+            method: PUT
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            headers:
+              Content-Type: text/plain
+            body_format: raw
+            body: "{{ lookup('ansible.builtin.password', item.item.password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+            status_code: 204
+          loop: "{{ __pw.results }}"
+          loop_control:
+            label: "{{ item.item.id }}"
+          when: item.status == 401
+          changed_when: true
+          no_log: true
+
+        # Anonymous access where the design wants it (target A: pilots read with
+        # no login). Nexus's anonymous user starts with the broad nx-anonymous
+        # role, so its roles are replaced with nexus_anonymous.roles first, and
+        # only then is anonymous access switched on. Docker's anonymous pull
+        # also needs the DockerToken realm (nexus_active_realms_add).
+        - name: Read the anonymous user and the active realms
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/{{ item }}"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          loop: ["security/users?userId=anonymous", "security/realms/active"]
+          register: __anon_state
+          when: nexus_anonymous.enabled | bool or (nexus_active_realms_add | default([])) | length > 0
+          no_log: true
+
+        - name: Set the roles of the anonymous user
+          vars:
+            __u: "{{ __anon_state.results[0].json | selectattr('userId', 'eq', 'anonymous') | list }}"
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/users/anonymous"
+            method: PUT
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              userId: anonymous
+              firstName: "{{ __u[0].firstName }}"
+              lastName: "{{ __u[0].lastName }}"
+              emailAddress: "{{ __u[0].emailAddress }}"
+              source: default
+              status: active
+              roles: "{{ nexus_anonymous.roles }}"
+            status_code: [200, 204]
+          when: nexus_anonymous.enabled | bool and (__u | length) == 1 and (__u[0].roles | sort) != (nexus_anonymous.roles | sort)
+          changed_when: true
+          no_log: true
+
+        - name: Switch on the realms the design needs
+          vars:
+            __have: "{{ __anon_state.results[1].json | default([]) }}"
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/realms/active"
+            method: PUT
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body: "{{ __have + (nexus_active_realms_add | difference(__have)) }}"
+            status_code: 204
+          when: (nexus_active_realms_add | default([])) | length > 0 and ((nexus_active_realms_add | difference(__anon_state.results[1].json | default([]))) | length > 0)
+          changed_when: true
+          no_log: true
+
+        - name: Turn anonymous access on
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/anonymous"
+            method: PUT
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              enabled: true
+              userId: anonymous
+              realmName: NexusAuthorizingRealm
+            status_code: 200
+          when: nexus_anonymous.enabled | bool and not (__anon.json.enabled | bool)
+          changed_when: true
+          no_log: true
+
+        # Frees the disk after the intake job deletes drops from intake-raw
+        # (P1-F3-S2). Found by name and created only when missing.
+        # It runs daily at 02:30 UTC. Nexus's own "Cleanup unused raw blobs
+        # from nexus" runs every 30 minutes and marks deleted blobs; compaction
+        # removes only what it marked.
+        - name: Read the scheduled tasks
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/tasks"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          register: __tasks
+          no_log: true
+
+        - name: Create the blob store compact task
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/tasks"
+            method: POST
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              type: blobstore.compact
+              name: Compact blob store default
+              enabled: true
+              alertEmail: null
+              notificationCondition: FAILURE
+              frequency:
+                schedule: cron
+                cronExpression: "0 30 2 * * ?"
+              properties:
+                blobstoreName: default
+            status_code: 201
+          when: "'Compact blob store default' not in (__tasks.json['items'] | map(attribute='name') | list)"
+          changed_when: true
+          no_log: true
+
+        # Frees the layers of a quarantine image after the promote job deletes its component
+        # (P1-F5-S1, #142). "Docker - Delete unused manifests and images". It runs at 02:25 UTC, after
+        # the 01:40 to 02:20 quiet window and before the 02:30 compact. Only hosts that set
+        # nexus_docker_cleanup_type have it (vet-store01). A task of this type with this name is
+        # kept as it is. GET /tasks/types answers 404 on this Nexus, so the type is not looked up:
+        # if the create call refuses it, the play stops and says so.
+        - name: Docker cleanup tasks of the type {{ nexus_docker_cleanup_type | default('(none)') }}
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/tasks?type={{ nexus_docker_cleanup_type }}"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          register: __gc_tasks
+          when: nexus_docker_cleanup_type | default('') | length > 0
+          no_log: true
+
+        - name: Create the docker cleanup task for {{ nexus_docker_cleanup_repository | default('') }}
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/tasks"
+            method: POST
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              type: "{{ nexus_docker_cleanup_type }}"
+              name: "{{ nexus_docker_cleanup_name }}"
+              enabled: true
+              alertEmail: null
+              notificationCondition: FAILURE
+              frequency:
+                schedule: cron
+                cronExpression: "{{ nexus_docker_cleanup_cron }}"
+              properties:
+                repositoryName: "{{ nexus_docker_cleanup_repository }}"
+                deployOffset: "{{ nexus_docker_cleanup_deploy_offset | string }}"
+            status_code: [201, 400, 404, 409, 422]
+          register: __gc_made
+          when:
+            - nexus_docker_cleanup_type | default('') | length > 0
+            - >-
+              nexus_docker_cleanup_name not in
+              (__gc_tasks.json['items'] | selectattr('type', 'equalto', nexus_docker_cleanup_type)
+               | map(attribute='name') | list)
+          changed_when: __gc_made.status | default(0) == 201
+          failed_when: false
+          no_log: true
+
+        - name: The docker cleanup task exists
+          ansible.builtin.assert:
+            that: __gc_made.skipped | default(false) or __gc_made.status | default(-1) == 201
+            fail_msg: >-
+              Nexus refused the task type {{ nexus_docker_cleanup_type }} for {{ nexus_docker_cleanup_repository }}
+              (HTTP {{ __gc_made.status | default('no answer') }}). Find the type's id in
+              Nexus: System, Tasks, Create task, "Docker - Delete unused manifests and images". Set it as
+              nexus_docker_cleanup_type in group_vars/nexus_servers.yml and run this play again.
+            quiet: true
+          when: nexus_docker_cleanup_type | default('') | length > 0
+
+        # Secrets stored under the default key are re-encrypted with the lab
+        # key (#52). Two status checks say whether that is needed, so a re-run
+        # changes nothing. Nexus runs it as a task (202); 409 means one is running.
+        - name: Read the encryption status checks
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/status/check"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          register: __enc
+          no_log: true
+
+        - name: Re-encrypt the stored secrets with the lab key
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/secrets/encryption/re-encrypt"
+            method: PUT
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+            body:
+              secretKeyId: "{{ nexus_secrets_key_id }}"
+            status_code: [202, 409]
+          register: __reenc
+          when: >-
+            not (__enc.json['Default Secret Encryption Key'].healthy | default(false))
+            or not (__enc.json['Re-encryption required'].healthy | default(false))
+          changed_when: true
+          no_log: true
+
+        - name: Wait until both encryption checks pass
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/status/check"
+            url_username: admin
+            url_password: "{{ nexus_admin_password }}"
+            force_basic_auth: true
+          register: __enc_after
+          until: >-
+            (__enc_after.json['Default Secret Encryption Key'].healthy | default(false))
+            and (__enc_after.json['Re-encryption required'].healthy | default(false))
+          retries: 40
+          delay: 15
+          when: __reenc is changed
+          no_log: true
+
+    # dmz-intake's own password: the Nexus half (the Caddy half ran above)
+    - name: dmz-intake password in Nexus
+      ansible.builtin.include_tasks: tasks/intake_credential.yml
+      vars:
+        __part: nexus
+      when: nexus_intake_gateway | default(false) | bool
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ [
+            nexus_url ~ ' (Nexus CE ' ~ bootstrap_images.nexus.tag ~ ', ' ~ bootstrap_images.nexus.digest ~ '); no host port, reached by caddy-nexus at nexus:8081',
+            'caddy-nexus ' ~ bootstrap_images.caddy.tag ~ ' (' ~ bootstrap_images.caddy.digest ~ '): 443 and the docker ports ' ~ (nexus_docker_ports | dict2items | map(attribute='value.caddy') | join(', '))
+          ] + ([
+            'caddy-intake: ' ~ intake_url ~ ', PUT only, max body ' ~ intake_max_body_size
+          ] if nexus_intake_gateway | default(false) | bool else []) + [
+            'anonymous access: ' ~ (('on, roles ' ~ (nexus_anonymous.roles | join(', '))) if nexus_anonymous.enabled | bool else 'off'),
+            'admin password: ' ~ nexus_admin_password_file ~ ' on the provisioning VM',
+            'telemetry proxy (home-lab-only exception, #33): ' ~ (telemetry_proxy_url if lab_telemetry_proxy | bool else 'off')
+          ] }}

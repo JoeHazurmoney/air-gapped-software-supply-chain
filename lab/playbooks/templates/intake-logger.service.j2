@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Intake logger: caddy-intake access log to one summary per drop in Nexus intake-log
+After=network-online.target caddy-nexus.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /var/lib/intake-logger-code/intake_logger.py \
+  --log-dir /var/log/caddy-intake \
+  --state /var/lib/intake-logger/state.json \
+  --nexus-url https://{{ ansible_host }} \
+  --ca /etc/intake-logger/lab-ca.crt \
+  --user intake-logger \
+  --password-file /etc/intake-logger/password
+# Reads the Caddy log and the password; writes only its state file (summaries live in it)
+ProtectSystem=strict
+ReadWritePaths=/var/lib/intake-logger
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes

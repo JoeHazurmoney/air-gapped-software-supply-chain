@@ -1,0 +1,420 @@
+---
+# Checks for the dnf pilot (P1-F8-S1). Run each tag at its step of the live proof:
+#   lab/run-tools.sh ansible-playbook lab/playbooks/pilot_dnf_checks.yml --limit tgta-pilot01 --tags repos,before,modules
+#   ... --tags after      after: sudo dnf upgrade --advisory ALSA-2026:100744
+#   ... --tags runner     after: sudo dnf install gitlab-runner-19.6.1-1
+# Read-only on the pilot and on the store. Two things write: dnf's cache (--refresh), and the
+# `after` tag's download folder /var/tmp/p1-f8-s1/, which it removes.
+# A failed assert names the repo or package. A missing package is fixed in the catalog, never on
+# the pilot.
+- name: Check the dnf pilot
+  hosts: package_mode
+  become: true
+  gather_facts: false
+  # Reads only, so --check should run them too (a command does nothing under --check).
+  check_mode: false
+  vars:
+    __alias_url: "{{ target_store_url }}/repository/{{ pilot_raw_repo }}/{{ pilot_alias_root }}/"
+    __work: /var/tmp/p1-f8-s1
+    __repo_file: /etc/yum.repos.d/target-a.repo
+  tasks:
+    # ---- repos: any time -------------------------------------------------------------------
+    - name: Read the bundle and the repo list
+      ansible.builtin.import_tasks: tasks/pilot_repo_list.yml
+      tags: [repos, modules]
+
+    - name: Repos checks
+      tags: [repos]
+      block:
+        - name: List the enabled repos
+          ansible.builtin.command:
+            argv: [dnf, repolist, --enabled, --refresh, -v]
+          register: __enabled
+          changed_when: false
+
+        - name: Read the repo file
+          ansible.builtin.slurp:
+            src: "{{ __repo_file }}"
+          register: __repo_file_data
+          failed_when: false
+
+        - name: Read the alias file on the target store
+          delegate_to: "{{ __store }}"
+          ansible.builtin.slurp:
+            src: "{{ hostvars[__store].import_alias_file }}"
+          register: __alias_file
+
+        - name: Read the imported gpg keys
+          ansible.builtin.command:
+            argv: [rpm, -q, --queryformat, '%{VERSION}\n', gpg-pubkey]
+          register: __pubkeys
+          changed_when: false
+          failed_when: false
+
+        - name: Ask the store for each repo's repodata through the alias
+          ansible.builtin.uri:
+            url: "{{ item.baseurl }}repodata/repomd.xml"
+            validate_certs: true
+            status_code: [200]
+          loop: "{{ __repos }}"
+          loop_control:
+            label: "{{ item.repo_id }}"
+          register: __repomd
+          failed_when: false
+
+        - name: "Repos check 1: dnf has exactly the four target-a repos enabled"
+          vars:
+            __ids: "{{ __enabled.stdout | regex_findall('(?m)^Repo-id\\s*:\\s*(\\S+)') | sort }}"
+          ansible.builtin.assert:
+            that:
+              - __enabled.rc == 0
+              - __ids == (__repos | map(attribute='repo_id') | sort)
+              - __ids == (pilot_allowed_repos | sort)
+            fail_msg: >-
+              dnf has enabled {{ __ids }}; the manifest gives {{ __repos | map(attribute='repo_id') | sort }};
+              pilot_allowed_repos is {{ pilot_allowed_repos | sort }}.
+              (rc {{ __enabled.rc }}: {{ __enabled.stderr | default('') | truncate(200) }})
+            quiet: true
+
+        - name: "Repos check 2: every enabled baseurl is the store's alias, and nothing uses a mirrorlist or metalink"
+          vars:
+            __urls: "{{ __enabled.stdout | regex_findall('(?m)^Repo-baseurl\\s*:\\s*(\\S+)') }}"
+            __mirrors: "{{ __enabled.stdout | regex_findall('(?m)^Repo-(?:metalink|mirrors)\\s*:\\s*(\\S+)') }}"
+          ansible.builtin.assert:
+            that:
+              - __urls | length == __repos | length
+              - __urls | reject('match', __alias_url | regex_escape) | list | length == 0
+              - __mirrors | length == 0
+            fail_msg: >-
+              enabled baseurls {{ __urls }} (each must start with {{ __alias_url }});
+              mirrorlist or metalink lines: {{ __mirrors }}
+            quiet: true
+
+        - name: "Repos check 3: every repo has gpgcheck=1, no mirrorlist and no metalink in target-a.repo"
+          vars:
+            __text: "{{ __repo_file_data.content | default('') | b64decode }}"
+            __sections: "{{ __text | regex_findall('(?ms)^\\[([^\\]]+)\\]\\n(.*?)(?=^\\[|\\Z)') | map('list') | list }}"
+            __by_id: "{{ dict(__sections) }}"
+          ansible.builtin.assert:
+            that:
+              - __repo_file_data.content is defined
+              - item.repo_id in __by_id
+              - __by_id[item.repo_id] is search('^gpgcheck=1\s*$', multiline=True)
+              - __by_id[item.repo_id] is not search('^(mirrorlist|metalink)\s*=', multiline=True)
+            fail_msg: "{{ item.repo_id }}: {{ __repo_file }} has no section for it, or its gpgcheck is not 1, or it names a mirrorlist or metalink"
+            quiet: true
+          loop: "{{ __repos }}"
+          loop_control:
+            label: "{{ item.repo_id }}"
+
+        - name: "Repos check 4: each key's short ID is in the rpm database"
+          vars:
+            __short: "{{ item.fingerprint[-8:] | lower }}"
+          ansible.builtin.assert:
+            that: __short in (__pubkeys.stdout_lines | map('lower') | list)
+            fail_msg: "{{ item.repo_id }}: key {{ item.fingerprint }} (short ID {{ __short }}) is not in `rpm -q gpg-pubkey`"
+            quiet: true
+          loop: "{{ __repos }}"
+          loop_control:
+            label: "{{ item.repo_id }}"
+
+        # The ids in the alias file are the repos the import served. A repo the seed manifest
+        # lacks would show here as an id with no repo on the pilot.
+        - name: "Repos check 5: the store's alias file serves exactly the four repo ids"
+          vars:
+            __text: "{{ __alias_file.content | b64decode }}"
+            __alias_ids: "{{ __text | regex_findall('(?m)^uri replace /repository/[^/\\s]+/' ~ (pilot_alias_root | regex_escape) ~ '/([^/\\s]+)/') | sort }}"
+          ansible.builtin.assert:
+            that:
+              - __alias_ids == (__repos | map(attribute='product_id') | sort)
+              - __alias_ids == (pilot_allowed_repos | map('regex_replace', '^target-a-', '') | sort)
+            fail_msg: >-
+              the alias file on {{ __store }} serves {{ __alias_ids }}; the manifest gives
+              {{ __repos | map(attribute='product_id') | sort }}; pilot_allowed_repos gives
+              {{ pilot_allowed_repos | map('regex_replace', '^target-a-', '') | sort }}
+            quiet: true
+
+        - name: "Repos check 6: the pilot reads repodata/repomd.xml through the alias (HTTP 200, lab CA trusted)"
+          ansible.builtin.assert:
+            that: item.status | default(0) == 200
+            fail_msg: >-
+              {{ item.item.repo_id }}: GET {{ item.item.baseurl }}repodata/repomd.xml gave
+              {{ item.status | default('no answer') }} {{ item.msg | default('') }}
+            quiet: true
+          loop: "{{ __repomd.results }}"
+          loop_control:
+            label: "{{ item.item.repo_id }}"
+
+        - name: Repos summary
+          ansible.builtin.debug:
+            msg: "repos: {{ __repos | length }} target-a repos from bundle {{ __bundle }}, gpgcheck=1, keys pinned, repomd 200 on {{ inventory_hostname }}"
+
+    # ---- before: before the patch ---------------------------------------------------------
+    - name: Before-patch checks
+      tags: [before]
+      block:
+        - name: Read the advisory pair's installed builds
+          ansible.builtin.command:
+            argv: &nginx_query
+              - rpm
+              - -q
+              - --queryformat
+              - '%{NAME}-%{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\n'
+              - nginx
+              - nginx-core
+              - nginx-filesystem
+          register: __nginx_before
+          changed_when: false
+          failed_when: false
+
+        - name: List the advisories dnf offers
+          ansible.builtin.command:
+            argv: [dnf, updateinfo, list, --refresh]
+          register: __updateinfo_before
+          changed_when: false
+
+        - name: "Before check 1: nginx, nginx-core and nginx-filesystem are the old build"
+          ansible.builtin.assert:
+            that:
+              - __nginx_before.rc == 0
+              - __nginx_before.stdout_lines | sort == pilot_advisory_old | sort
+            fail_msg: "installed {{ __nginx_before.stdout_lines | default([]) }}; expected the old build {{ pilot_advisory_old }}"
+            quiet: true
+
+        # Not "only this advisory": AppStream's updateinfo also holds ALSA-2026:98578 (perl-URI),
+        # and BaseOS holds others. dnf shows the epoch in some versions and not in others.
+        - name: "Before check 2: dnf updateinfo lists the advisory for each new build"
+          vars:
+            __no_epoch: "{{ item | regex_replace('-[0-9]+:', '-') }}"
+          ansible.builtin.assert:
+            that:
+              - >-
+                __updateinfo_before.stdout_lines
+                | select('match', pilot_advisory_id | regex_escape ~ '\s')
+                | select('search', '\s(' ~ (item | regex_escape) ~ '|' ~ (__no_epoch | regex_escape) ~ ')\s*$')
+                | list | length > 0
+            fail_msg: "{{ pilot_advisory_id }} is not listed for {{ item }} in `dnf updateinfo list`"
+            quiet: true
+          loop: "{{ pilot_advisory_new }}"
+
+        - name: Before summary
+          ansible.builtin.debug:
+            msg: "before: {{ pilot_advisory_id }} is listed for {{ pilot_advisory_new | length }} packages on {{ inventory_hostname }}"
+
+    # ---- after: after the patch -----------------------------------------------------------
+    - name: After-patch checks
+      tags: [after]
+      block:
+        - name: Read the advisory pair's installed builds
+          ansible.builtin.command:
+            argv: *nginx_query
+          register: __nginx_after
+          changed_when: false
+          failed_when: false
+
+        - name: List the advisories dnf offers
+          ansible.builtin.command:
+            argv: [dnf, updateinfo, list, --refresh]
+          register: __updateinfo_after
+          changed_when: false
+
+        - name: Ask rpm whether dnf's download plugin is installed
+          ansible.builtin.command:
+            argv: [rpm, -q, dnf-plugins-core]
+          register: __plugins
+          changed_when: false
+          failed_when: false
+
+        - name: "After check 1: nginx, nginx-core and nginx-filesystem are the new build"
+          ansible.builtin.assert:
+            that:
+              - __nginx_after.rc == 0
+              - __nginx_after.stdout_lines | sort == pilot_advisory_new | sort
+            fail_msg: "installed {{ __nginx_after.stdout_lines | default([]) }}; expected the new build {{ pilot_advisory_new }}"
+            quiet: true
+
+        - name: "After check 2: dnf updateinfo no longer lists the advisory"
+          ansible.builtin.assert:
+            that: pilot_advisory_id not in __updateinfo_after.stdout
+            fail_msg: "{{ pilot_advisory_id }} is still listed by `dnf updateinfo list`"
+            quiet: true
+
+        # `dnf download` is in dnf-plugins-core. Stop with a plain message if it is missing.
+        - name: "After check 3a: dnf-plugins-core (dnf download) is installed"
+          ansible.builtin.assert:
+            that: __plugins.rc == 0
+            fail_msg: >-
+              dnf-plugins-core is not installed, so `dnf download` is missing. Don't install it on the pilot.
+              Report it: the fix is in the catalog and the pilot's package list.
+            quiet: true
+
+        # rpm -K needs a package file, and dnf deletes its downloads after installing.
+        - name: Check the new packages' signatures
+          block:
+            - name: Make the work folder
+              ansible.builtin.file:
+                path: "{{ __work }}"
+                state: directory
+                owner: root
+                group: root
+                mode: "0700"
+              changed_when: false  # a temporary folder; the always block removes it
+
+            - name: Download the three new builds
+              ansible.builtin.command:
+                argv: "{{ ['dnf', 'download', '--destdir', __work] + pilot_advisory_new }}"
+              changed_when: false
+
+            - name: Run rpm -K on each file
+              vars:
+                __file: "{{ __work }}/{{ item | regex_replace('-[0-9]+:', '-') }}.rpm"
+              ansible.builtin.command:
+                argv: [rpm, -K, "{{ __file }}"]
+              loop: "{{ pilot_advisory_new }}"
+              register: __rpmk
+              changed_when: false
+              failed_when: false
+
+            - name: "After check 3: rpm -K says digests and signatures are OK for each new package"
+              ansible.builtin.assert:
+                that:
+                  - item.rc == 0
+                  - "'digests signatures OK' in item.stdout"
+                fail_msg: "{{ item.item }}: rpm -K said '{{ item.stdout | default('') | trim }}{{ item.stderr | default('') | trim }}'"
+                quiet: true
+              loop: "{{ __rpmk.results }}"
+              loop_control:
+                label: "{{ item.item }}"
+          always:
+            - name: Remove the work folder
+              ansible.builtin.file:
+                path: "{{ __work }}"
+                state: absent
+              changed_when: false
+
+        - name: After summary
+          ansible.builtin.debug:
+            msg: "after: {{ __nginx_after.stdout_lines | join(', ') }}; {{ pilot_advisory_id }} no longer listed; rpm -K OK on {{ inventory_hostname }}"
+
+    # ---- runner: after the install ---------------------------------------------------------
+    - name: Runner checks
+      tags: [runner]
+      block:
+        - name: Read the installed runner packages
+          ansible.builtin.command:
+            argv:
+              - rpm
+              - -q
+              - --queryformat
+              - '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n'
+              - gitlab-runner
+              - gitlab-runner-helper-images
+          register: __runner_rpms
+          changed_when: false
+          failed_when: false
+
+        - name: Ask the runner for its version
+          ansible.builtin.command:
+            argv: "{{ pilot_dnf_closure.version_cmd.split() }}"
+          register: __runner_version
+          changed_when: false
+          failed_when: false
+
+        # The newest transaction that touched gitlab-runner. dnf lists newest first.
+        - name: Find the install transaction
+          ansible.builtin.command:
+            argv: [dnf, history, list, gitlab-runner]
+          register: __history_list
+          changed_when: false
+          failed_when: false
+
+        - name: Read the install transaction
+          vars:
+            __ids: "{{ __history_list.stdout | regex_findall('(?m)^\\s*([0-9]+)\\s*\\|') }}"
+          ansible.builtin.command:
+            argv: [dnf, history, info, "{{ __ids | first }}"]
+          register: __history_info
+          changed_when: false
+          failed_when: false
+          when: __ids | length > 0
+
+        - name: "Runner check 1: gitlab-runner and its helper images are installed at the expected build"
+          ansible.builtin.assert:
+            that:
+              - __runner_rpms.rc == 0
+              - __runner_rpms.stdout_lines | sort == pilot_dnf_closure.expect | sort
+            fail_msg: "installed {{ __runner_rpms.stdout_lines | default([]) }}; expected {{ pilot_dnf_closure.expect }}. If a package is missing from the store, the fix is in the catalog."
+            quiet: true
+
+        - name: "Runner check 2: gitlab-runner --version prints the expected version"
+          ansible.builtin.assert:
+            that:
+              - __runner_version.rc == 0
+              - pilot_dnf_closure.version_text in __runner_version.stdout
+            fail_msg: "`{{ pilot_dnf_closure.version_cmd }}` gave rc {{ __runner_version.rc }}: '{{ __runner_version.stdout | default('') | trim }}'; expected {{ pilot_dnf_closure.version_text }}"
+            quiet: true
+
+        # dnf history info prints "Install <package> @<repo id>" for each package the transaction
+        # added, dependencies included ("Dep-Install", "Weak-Install").
+        - name: "Runner check 3: every package the install added came from a target-a repo"
+          vars:
+            __added: "{{ (__history_info.stdout | default('')) | regex_findall('(?m)^\\s+(?:Install|Dep-Install|Weak-Install|Upgrade|Obsoleting|Reinstall|Downgrade)\\s+(\\S+)\\s+@(\\S+)\\s*$') }}"
+            __foreign: "{{ __added | rejectattr('1', 'match', 'target-a-') | list }}"
+          ansible.builtin.assert:
+            that:
+              - __history_info is not skipped
+              - __history_info.rc == 0
+              - __added | length >= pilot_dnf_closure.expect | length
+              - __foreign | length == 0
+            fail_msg: >-
+              the install transaction added {{ __added | length }} packages; ones not from a target-a repo:
+              {{ __foreign }}. (Transaction {{ __history_info.cmd | default([]) | last | default('not found') }}.)
+            quiet: true
+
+        - name: Runner summary
+          ansible.builtin.debug:
+            msg: "runner: {{ __runner_rpms.stdout_lines | join(', ') }}; {{ pilot_dnf_closure.version_cmd }} says {{ __runner_version.stdout | trim }} on {{ inventory_hostname }}"
+
+    # ---- modules: any time -----------------------------------------------------------------
+    - name: Module record
+      tags: [modules]
+      block:
+        - name: Ask dnf for its modules
+          ansible.builtin.command:
+            argv: [dnf, module, list]
+          register: __modules
+          changed_when: false
+          failed_when: false
+
+        - name: Read each repo's repomd.xml
+          ansible.builtin.uri:
+            url: "{{ item.baseurl }}repodata/repomd.xml"
+            validate_certs: true
+            return_content: true
+            status_code: [200]
+          loop: "{{ __repos }}"
+          loop_control:
+            label: "{{ item.repo_id }}"
+          register: __repomd_modules
+          failed_when: false
+
+        - name: "Modules check 1: every repomd.xml was read"
+          ansible.builtin.assert:
+            that:
+              - item.status | default(0) == 200
+              - "'<repomd' in item.content"
+            fail_msg: "{{ item.item.repo_id }}: repomd.xml gave {{ item.status | default('no answer') }} {{ item.msg | default('') }}"
+            quiet: true
+          loop: "{{ __repomd_modules.results }}"
+          loop_control:
+            label: "{{ item.item.repo_id }}"
+
+        # AC4: EL10 ships no module streams. This records what is there, and fails on nothing.
+        - name: Record what the modules look like
+          vars:
+            __with_modules: "{{ __repomd_modules.results | selectattr('content', 'defined') | selectattr('content', 'search', 'type=\"modules\"') | map(attribute='item.repo_id') | list }}"
+          ansible.builtin.debug:
+            msg:
+              - "dnf module list: rc {{ __modules.rc }}"
+              - "dnf module list printed: {{ __modules.stdout_lines }}; errors: {{ __modules.stderr_lines }}"
+              - "repos whose repomd.xml lists modules data: {{ __with_modules }}"

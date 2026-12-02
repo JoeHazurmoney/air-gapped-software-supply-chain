@@ -1,0 +1,43 @@
+{
+  "bundle": {
+    "created": "2026-11-30T08:01:21Z",
+    "name": "target-a-2026.11-4",
+    "pipeline_url": "https://10.77.0.130/supply-chain/release/-/pipelines/1190",
+    "target": "target-a"
+  },
+  "entries": [
+    {
+      "catalog": "ocp-operators",
+      "files": [
+        {
+          "bundle_path": "ocp/ocp-operators/mirror_000001.tar",
+          "sha256": "3fc50b0d19b20ab015b300bb311d8fb04dffafe0126b842d386559acda6a6d4e",
+          "size": 5101842432
+        }
+      ],
+      "mode": "pinned",
+      "ocp": {
+        "catalog_digest": "sha256:e977f3357274000aadf0a0ef2d5139095d4a182949934827140ba156c40f65de",
+        "image_count": 4,
+        "namespace": "ocp/5a6192d2c311-r1",
+        "rebuilt_catalog_digest": "sha256:ab60b0eaec341f13a11666bf8b53aebbb96c98f88bedc185910807a77ef64dfc",
+        "records": [
+          "vetting/23d336c19fd636f11c30e3478cafc5e8f9632dfe8ee97cc45182c26c138949c1.json"
+        ],
+        "set_json": {
+          "path": "ocp/5a6192d2c311-r1/set.json",
+          "repo": "approved-raw"
+        }
+      },
+      "state": "current",
+      "version": "sha256:3fe5bd1af7d48416025234ad02f549b0e16e68032aa08d6a631cbbb1ee6662c3"
+    }
+  ],
+  "schema_version": 1,
+  "tools": {
+    "createrepo_c": "1.1.2",
+    "dnf": "4.20.0",
+    "oc_mirror": "4.22.22",
+    "skopeo": "1.24.1"
+  }
+}

@@ -1,0 +1,655 @@
+---
+# The GitLab side of the vetting job (P1-F4-S1), on vet-git01. The job's code is
+# the seed in lab/seed/vetting; this makes what it runs on and with:
+#   host: the vet-tools image pulled by digest, config.toml and the Quadlet of
+#         the job's own runner (gitlab-runner-vetting, rootful beside GitLab)
+#   API:  (admin token, on the control node)
+#         - runner vet-git01-vetting: a project runner on supply-chain/vetting, tag
+#           vet-job, no untagged jobs, protected refs only, locked. The tag is not
+#           `vetting`: the shared podman runner has that tag and is not locked.
+#         - the `vetting` branch of supply-chain/bundles (the verdict records), made
+#           from main and protected: Developers push, Maintainers merge, no force
+#           push. GitLab CE protects by role only, so any Developer can push there.
+#         - the project access token `vetting-bot` (Developer, write_repository,
+#           364 days: exactly 365 can pass GitLab's maximum and give a 400) on bundles.
+#           It is kept in {{ lab_secrets_dir }}/vet-git01-bundles-vetting-bot-token on the
+#           control node, and made again only when GitLab refuses it.
+#         - the project access token `vetting-issue-bot` (Reporter, scope api, 364 days)
+#           on the vetting project itself (P1-F4-S7). The job uses it to open an issue
+#           for each rejected item. It is kept in
+#           {{ lab_secrets_dir }}/vet-git01-vetting-issue-bot-token on the control node,
+#           and made again only when GitLab refuses it.
+#         - the label `vetting-rejected` on the vetting project (P1-F4-S7), made only
+#           if it is missing. The issue bot puts it on each issue it opens.
+#         - the vetting project's CI variables, all protected except VET_TOOLS_IMAGE
+#           (not a secret; merge request pipelines need it). VETTING_JOB_PASSWORD,
+#           BUNDLES_TOKEN and VET_ISSUE_TOKEN are masked, LAB_CA is a file. A variable with an empty
+#           value is never set (VET_FROM gets its default from .gitlab-ci.yml).
+#         - the schedule `vet-drops`, hourly at minute 47, on main
+# Memory (P1-F4-S2, the ClamAV scan): the runner's config.toml caps the job container
+# at vetting_runner_memory_mb (memory and memory_swap, so no swap). The CI variable
+# VET_SCAN_MIN_MB is vetting_scan_min_available_mb: the room the job checks before each
+# clamscan batch. It is below the cap, because inside the cap the room can't reach it.
+# Both values are in group_vars/gitlab_servers.yml, with the measurement behind them.
+# The SBOM and scan pass (P1-F4-S5) adds VET_ANALYSE_MIN_MB (the room before it builds a report
+# page) and VET_EL_DISTRO (the distro assumed for an RPM). It also raises vet-git01's limit on a
+# job's artifacts to vetting_max_artifacts_mb, because the job keeps the gzipped reports.
+# The job image must be pinned first, so the play stops before it touches anything
+# if vet_job_image has no digest.
+# Lab order:
+#   1. lab/run-tools.sh ansible-playbook lab/playbooks/built_images.yml -e built_image=vet_tools
+#      then pin the digest it prints in group_vars/all.yml (bootstrap_built_images.vet_tools.digest)
+#   2. lab/run-tools.sh ansible-playbook lab/playbooks/gitlab.yml --limit vet-git01       # makes the project and the allowlist entry
+#   3. lab/run-tools.sh ansible-playbook lab/playbooks/vetting_job.yml -e vetting_schedule_active=false
+#   4. lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_seed.yml --limit vet-git01 #        -e '{"gitlab_seed_update":["vetting"]}'                  # opens the seed MR; Joe merges it
+#   5. lab/run-tools.sh ansible-playbook lab/playbooks/vetting_job.yml -e vetting_schedule_active=true   # turns the schedule on
+# Step 3 comes before step 4 because the seed's merge request pipeline runs
+# unit-tests, and that needs VET_TOOLS_IMAGE. The schedule stays off until the seed
+# is merged, because the job's code is not on main before that. It is off unless you
+# pass -e vetting_schedule_active=true, so a run with no -e never turns it on.
+# Idempotent: a second run reports changed=0. No task that touches the bot token
+# or a secret variable shows its values (no_log).
+- name: The vetting job on vet-git01
+  hosts: vet-git01
+  become: true
+  gather_facts: false
+  force_handlers: true
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __project_path: "{{ (gitlab_group ~ '/' ~ vetting_project) | replace('/', '%2F') }}"
+    __ledger_path: "{{ (gitlab_group ~ '/' ~ intake_ledger_project) | replace('/', '%2F') }}"
+    # The runner templates (shared with gitlab.yml and acquire_runner.yml)
+    __runner:
+      name: "{{ vetting_runner_name }}"
+      container: "{{ vetting_runner_container }}"
+      zone: vetting enclave
+      registered_to: "the {{ gitlab_group }}/{{ vetting_project }} project"
+      url: "{{ gitlab_external_url }}"
+      image: "{{ vet_job_image }}"
+      config_dir: "{{ vetting_runner_dir }}/config"
+      rootless: false
+      cache: false
+      memory_mb: "{{ vetting_runner_memory_mb }}"
+    # The vetting branch: Developers (30) push, Maintainers (40) merge, no force push
+    __rec_push: 30
+    __rec_merge: 40
+    # The vetting project's CI variables. type: env_var | file.
+    __ci_vars:
+      - {key: NEXUS_URL, value: "{{ intake_nexus_url }}", protected: true, masked: false, type: env_var}
+      - {key: NEXUS_DOCKER, value: "{{ intake_nexus_docker }}", protected: true, masked: false, type: env_var}
+      - {key: LAB_CA, value: "{{ lookup('ansible.builtin.file', __ca) }}", protected: true, masked: false, type: file}
+      - {key: VETTING_JOB_USER, value: "{{ vetting_job_user }}", protected: true, masked: false, type: env_var}
+      - key: VETTING_JOB_PASSWORD
+        value: "{{ lookup('ansible.builtin.password', (hostvars['vet-store01'].nexus_users | selectattr('id', 'equalto', vetting_job_user) | first).password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+        protected: true
+        masked: true
+        type: env_var
+      - {key: BUNDLES_URL, value: "{{ intake_bundles_url }}", protected: true, masked: false, type: env_var}
+      - {key: BUNDLES_TOKEN, value: "{{ __bot_token | default('') }}", protected: true, masked: true, type: env_var}
+      # The issue bot's token (P1-F4-S7). Protected, so merge request pipelines never see it.
+      - {key: VET_ISSUE_TOKEN, value: "{{ __issue_bot_token | default('') }}", protected: true, masked: true, type: env_var}
+      - {key: CATALOG_URL, value: "{{ vetting_catalog_url }}", protected: true, masked: false, type: env_var}
+      # Empty until Task 13 sets vetting_from; an empty value is never sent
+      - {key: VET_FROM, value: "{{ vetting_from }}", protected: true, masked: false, type: env_var}
+      # Not protected: merge request pipelines run unit-tests in this image
+      - {key: VET_TOOLS_IMAGE, value: "{{ vet_job_image }}", protected: false, masked: false, type: env_var}
+      # The room the scan wants before each clamscan batch. Not a secret, and too
+      # short to mask (GitLab masks only 8+ characters).
+      - {key: VET_SCAN_MIN_MB, value: "{{ vetting_scan_min_available_mb }}", protected: true, masked: false, type: env_var}
+      # The SBOM and scan pass (P1-F4-S5): the room before a report page, and the RPM distro.
+      - {key: VET_ANALYSE_MIN_MB, value: "{{ vetting_analyse_min_available_mb }}", protected: true, masked: false, type: env_var}
+      - {key: VET_EL_DISTRO, value: "{{ vetting_el_distro }}", protected: true, masked: false, type: env_var}
+    __schedule:
+      description: vet-drops
+      cron: "{{ vetting_schedule_cron }}"
+      active: "{{ vetting_schedule_active | default(false) | bool }}"
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart the vetting runner
+      ansible.builtin.systemd_service:
+        name: "{{ vetting_runner_container }}"
+        state: restarted
+
+  tasks:
+    - name: The job image is pinned by digest
+      ansible.builtin.assert:
+        that: vet_job_image is match('^.+@sha256:[0-9a-f]{64}$')
+        fail_msg: >-
+          vet_job_image is {{ vet_job_image }}. Build the image with built_images.yml
+          -e built_image=vet_tools, then pin its digest in group_vars/all.yml
+          (bootstrap_built_images.vet_tools.digest).
+        quiet: true
+      delegate_to: localhost
+      become: false
+
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    - name: Runner config directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ vetting_runner_dir }}", mode: "0755"}
+        - {path: "{{ __runner.config_dir }}", mode: "0700"}
+        - {path: "{{ __runner.config_dir }}/certs", mode: "0755"}
+      loop_control:
+        label: "{{ item.path }}"
+
+    # --- The job image, pulled once by digest from the lab registry (rootful, so
+    # the vetting runner and the podman runner both find it)
+    - name: Is the vet-tools image on the host
+      ansible.builtin.command:
+        argv: [podman, image, exists, "{{ vet_job_image }}"]
+      register: __image
+      changed_when: false
+      failed_when: __image.rc not in [0, 1]
+
+    - name: Pull the vet-tools image
+      ansible.builtin.command:
+        argv: [podman, pull, --authfile, /etc/ostree/auth.json, "{{ vet_job_image }}"]
+      when: __image.rc != 0
+      changed_when: true
+
+    # --- The runner, the records branch, the bot token, the variables and the schedule
+    - name: API (control node)
+      delegate_to: localhost
+      become: false
+      module_defaults:
+        ansible.builtin.uri:
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          headers:
+            PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+          body_format: json
+          timeout: 60
+      block:
+        - name: Wait for {{ inventory_hostname }} over HTTPS
+          ansible.builtin.uri:
+            url: "{{ gitlab_external_url }}/users/sign_in"
+            headers: {}
+          register: __up
+          until: __up.status | default(-1) == 200
+          retries: 60
+          delay: 10
+
+        # Made by gitlab.yml. Not made here: that playbook owns the projects.
+        - name: Project {{ gitlab_group }}/{{ vetting_project }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project_path }}"
+          register: __project
+          failed_when: false
+          no_log: true
+
+        - name: Project {{ gitlab_group }}/{{ intake_ledger_project }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}"
+          register: __ledger
+          failed_when: false
+          no_log: true
+
+        - name: Both projects exist
+          ansible.builtin.assert:
+            that:
+              - __project.status | default(-1) == 200
+              - __ledger.status | default(-1) == 200
+            fail_msg: >-
+              GitLab answered {{ __project.status | default('nothing') }} for {{ gitlab_group }}/{{ vetting_project }}
+              and {{ __ledger.status | default('nothing') }} for {{ gitlab_group }}/{{ intake_ledger_project }}.
+              Run gitlab.yml first: it makes the projects.
+            quiet: true
+
+        # --- Runner (project runner on vetting, locked, protected refs only)
+        - name: Runner token (registered through the API)
+          ansible.builtin.include_tasks: tasks/gitlab_runner_token.yml
+          vars:
+            __rr:
+              config_host: "{{ inventory_hostname }}"
+              config_file: "{{ __runner.config_dir }}/config.toml"
+              description: "{{ vetting_runner_name }}"
+              runner_type: project_type
+              scope_id: "{{ __project.json.id }}"
+              settings:
+                tag_list: "{{ vetting_runner_tags }}"
+                run_untagged: false
+                access_level: ref_protected
+                locked: true
+
+        # --- The records branch
+        - name: Look for the {{ vetting_records_branch }} branch
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger.json.id }}/repository/branches/{{ vetting_records_branch }}"
+            status_code: [200, 404]
+          register: __branch
+          failed_when: false
+          no_log: true
+
+        - name: The branch lookup worked
+          ansible.builtin.assert:
+            that: __branch.status | default(-1) in [200, 404]
+            fail_msg: "Looking for {{ vetting_records_branch }}: GitLab answered {{ __branch.status | default('nothing') }}. Run the playbook again."
+            quiet: true
+
+        - name: Create the {{ vetting_records_branch }} branch from main
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger.json.id }}/repository/branches?branch={{ vetting_records_branch }}&ref=main"
+            method: POST
+            status_code: 201
+          register: __branch_made
+          when: __branch.status == 404
+          changed_when: true
+          failed_when: false
+          no_log: true
+
+        - name: The branch was made
+          ansible.builtin.assert:
+            that: __branch_made.skipped | default(false) or __branch_made.status | default(-1) == 201
+            fail_msg: "Making {{ vetting_records_branch }} from main: GitLab answered {{ __branch_made.status | default('nothing') }}. Run the playbook again."
+            quiet: true
+
+        - name: Read the {{ vetting_records_branch }} protection
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger.json.id }}/protected_branches/{{ vetting_records_branch }}"
+            status_code: [200, 404]
+          register: __prot
+          failed_when: false
+          no_log: true
+
+        - name: The protection lookup worked
+          ansible.builtin.assert:
+            that: __prot.status | default(-1) in [200, 404]
+            fail_msg: "Reading the protection of {{ vetting_records_branch }}: GitLab answered {{ __prot.status | default('nothing') }}. Run the playbook again."
+            quiet: true
+
+        - name: Protect {{ vetting_records_branch }} (push developers, merge maintainers)
+          vars:
+            __ok: >-
+              {{ __prot.status == 200
+                 and (__prot.json.push_access_levels | map(attribute='access_level') | list) == [__rec_push | int]
+                 and (__prot.json.merge_access_levels | map(attribute='access_level') | list) == [__rec_merge | int]
+                 and not __prot.json.allow_force_push }}
+          when: not __ok
+          block:
+            - name: Remove the current protection
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger.json.id }}/protected_branches/{{ vetting_records_branch }}"
+                method: DELETE
+                status_code: 204
+              register: __unprot
+              when: __prot.status == 200
+              failed_when: false
+              no_log: true
+
+            - name: The old protection is gone
+              ansible.builtin.assert:
+                that: __unprot.skipped | default(false) or __unprot.status | default(-1) == 204
+                fail_msg: "Removing the protection of {{ vetting_records_branch }}: GitLab answered {{ __unprot.status | default('nothing') }}. Run the playbook again."
+                quiet: true
+
+            - name: Protect the branch
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger.json.id }}/protected_branches"
+                method: POST
+                body:
+                  name: "{{ vetting_records_branch }}"
+                  push_access_level: "{{ __rec_push | int }}"
+                  merge_access_level: "{{ __rec_merge | int }}"
+                  allow_force_push: false
+                status_code: [201, 409]
+              register: __protect
+              changed_when: true
+              failed_when: false
+              no_log: true
+
+            - name: Read the protection again
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger.json.id }}/protected_branches/{{ vetting_records_branch }}"
+              register: __prot2
+              failed_when: false
+              no_log: true
+
+            - name: The branch is protected as intended
+              ansible.builtin.assert:
+                that:
+                  - __protect.status | default(-1) in [201, 409]
+                  - __prot2.status | default(-1) == 200
+                  - (__prot2.json.push_access_levels | map(attribute='access_level') | list) == [__rec_push | int]
+                  - (__prot2.json.merge_access_levels | map(attribute='access_level') | list) == [__rec_merge | int]
+                  - not __prot2.json.allow_force_push
+                fail_msg: "{{ vetting_records_branch }} on {{ intake_ledger_project }}: {{ __prot2.json }}. Run the playbook again."
+                quiet: true
+
+        # --- The bot token: kept on the control node, made again only when refused
+        - name: Read the stored bot token
+          ansible.builtin.slurp:
+            src: "{{ vetting_bot_token_file }}"
+          register: __token_file
+          failed_when: false
+          no_log: true
+
+        - name: Stored bot token
+          ansible.builtin.set_fact:
+            __bot_token: "{{ (__token_file.content | b64decode | trim) if __token_file.content is defined else '' }}"
+          no_log: true
+
+        # 200 = valid. 401 = revoked, expired or unknown.
+        - name: Does GitLab accept the bot token
+          ansible.builtin.uri:
+            url: "{{ __api }}/personal_access_tokens/self"
+            headers:
+              PRIVATE-TOKEN: "{{ __bot_token }}"
+            status_code: [200, 401]
+          register: __token_check
+          when: __bot_token | length > 0
+          no_log: true
+
+        - name: Make the bot token again
+          when: __bot_token | length == 0 or __token_check.status != 200
+          block:
+            - name: The tokens on the bundles project
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger.json.id }}/access_tokens?per_page=100"
+              register: __old_tokens
+              no_log: true
+
+            # So that only one live vetting-bot token exists
+            - name: Revoke the old vetting-bot tokens
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger.json.id }}/access_tokens/{{ item.id }}"
+                method: DELETE
+                status_code: [204]
+              loop: "{{ __old_tokens.json | selectattr('name', 'equalto', 'vetting-bot') | selectattr('active', 'equalto', true) | list }}"
+              loop_control:
+                label: "{{ item.id }}"
+              changed_when: true
+              no_log: true
+
+            - name: Create the bot token (Developer, write_repository, 364 days)
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ledger.json.id }}/access_tokens"
+                method: POST
+                body:
+                  name: vetting-bot
+                  scopes: [write_repository]
+                  access_level: 30
+                  expires_at: "{{ '%Y-%m-%d' | strftime((now(utc=true).timestamp() | int) + 364 * 86400, utc=true) }}"
+                status_code: 201
+              register: __new_token
+              changed_when: true
+              no_log: true
+
+            - name: Keep the bot token on the control node (root only)
+              ansible.builtin.copy:
+                content: "{{ __new_token.json.token }}\n"
+                dest: "{{ vetting_bot_token_file }}"
+                mode: "0600"
+              no_log: true
+
+            - name: Use the new bot token
+              ansible.builtin.set_fact:
+                __bot_token: "{{ __new_token.json.token }}"
+              no_log: true
+
+        # --- The issue bot's token (P1-F4-S7): on the vetting project, kept and made like the bot token
+        - name: Read the stored issue bot token
+          ansible.builtin.slurp:
+            src: "{{ vetting_issue_bot_token_file }}"
+          register: __issue_token_file
+          failed_when: false
+          no_log: true
+
+        - name: Stored issue bot token
+          ansible.builtin.set_fact:
+            __issue_bot_token: "{{ (__issue_token_file.content | b64decode | trim) if __issue_token_file.content is defined else '' }}"
+          no_log: true
+
+        # 200 = valid. 401 = revoked, expired or unknown.
+        - name: Does GitLab accept the issue bot token
+          ansible.builtin.uri:
+            url: "{{ __api }}/personal_access_tokens/self"
+            headers:
+              PRIVATE-TOKEN: "{{ __issue_bot_token }}"
+            status_code: [200, 401]
+          register: __issue_token_check
+          when: __issue_bot_token | length > 0
+          no_log: true
+
+        - name: Make the issue bot token again
+          when: __issue_bot_token | length == 0 or __issue_token_check.status != 200
+          block:
+            - name: The tokens on the vetting project
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/access_tokens?per_page=100"
+              register: __old_issue_tokens
+              no_log: true
+
+            # So that only one live vetting-issue-bot token exists
+            - name: Revoke the old vetting-issue-bot tokens
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/access_tokens/{{ item.id }}"
+                method: DELETE
+                status_code: [204]
+              loop: "{{ __old_issue_tokens.json | selectattr('name', 'equalto', 'vetting-issue-bot') | selectattr('active', 'equalto', true) | list }}"
+              loop_control:
+                label: "{{ item.id }}"
+              changed_when: true
+              no_log: true
+
+            - name: Create the issue bot token (Reporter, api, 364 days)
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/access_tokens"
+                method: POST
+                body:
+                  name: vetting-issue-bot
+                  scopes: [api]
+                  access_level: 20
+                  expires_at: "{{ '%Y-%m-%d' | strftime((now(utc=true).timestamp() | int) + 364 * 86400, utc=true) }}"
+                status_code: 201
+              register: __new_issue_token
+              changed_when: true
+              no_log: true
+
+            - name: Keep the issue bot token on the control node (root only)
+              ansible.builtin.copy:
+                content: "{{ __new_issue_token.json.token }}\n"
+                dest: "{{ vetting_issue_bot_token_file }}"
+                mode: "0600"
+              no_log: true
+
+            - name: Use the new issue bot token
+              ansible.builtin.set_fact:
+                __issue_bot_token: "{{ __new_issue_token.json.token }}"
+              no_log: true
+
+        # --- The label on rejected items' issues (P1-F4-S7). Made once; the bot never makes it.
+        - name: Labels of the vetting project
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/labels?per_page=100"
+          check_mode: false
+          register: __labels
+          failed_when: false
+          no_log: true
+
+        - name: The label list was read
+          ansible.builtin.assert:
+            that: __labels.status | default(-1) == 200
+            fail_msg: "Listing the vetting project's labels: GitLab answered {{ __labels.status | default('nothing') }}. Run the playbook again."
+            quiet: true
+
+        - name: The vetting-rejected label
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/labels"
+            method: POST
+            body:
+              name: vetting-rejected
+              color: "#d9534f"
+              description: The vetting job rejected an item in a drop (P1-F4-S7)
+            status_code: 201
+          when: "'vetting-rejected' not in (__labels.json | map(attribute='name') | list)"
+          changed_when: true
+          no_log: true
+
+        # --- The vetting project's CI variables
+        - name: Read the CI variables
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/variables?per_page=100"
+          register: __ivars
+          no_log: true
+
+        - name: CI variable
+          vars:
+            __have: "{{ __ivars.json | selectattr('key', 'equalto', item.key) | list }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/variables{{ ('/' ~ item.key) if __have else '' }}"
+            method: "{{ 'PUT' if __have else 'POST' }}"
+            body: >-
+              {{ {'key': item.key, 'value': item.value | string, 'protected': item.protected,
+                  'masked': item.masked, 'variable_type': item.type, 'raw': true} }}
+            status_code: [200, 201]
+          loop: "{{ __ci_vars | rejectattr('value', 'equalto', '') | list }}"
+          loop_control:
+            label: "{{ item.key }}"
+          when: >-
+            not __have
+            or (__have[0].value | trim) != (item.value | string | trim)
+            or __have[0].protected != item.protected
+            or __have[0].masked != item.masked
+            or __have[0].variable_type != item.type
+          changed_when: true
+          no_log: true
+
+        # --- The limit on a job's artifacts (instance-wide on vet-git01, so the admin token)
+        # The read runs in check mode too, so --check can say whether a change is due. The write
+        # does not: a check run never changes the limit.
+        - name: Read the application settings
+          ansible.builtin.uri:
+            url: "{{ __api }}/application/settings"
+          check_mode: false
+          register: __app
+          failed_when: false
+          no_log: true
+
+        - name: The application settings were read
+          ansible.builtin.assert:
+            that: __app.status | default(-1) == 200
+            fail_msg: "Reading the application settings: GitLab answered {{ __app.status | default('nothing') }}. Run the playbook again."
+            quiet: true
+
+        - name: Job artifacts up to {{ vetting_max_artifacts_mb }} MB
+          ansible.builtin.uri:
+            url: "{{ __api }}/application/settings"
+            method: PUT
+            body: "{{ {'max_artifacts_size': vetting_max_artifacts_mb | int} }}"
+            status_code: 200
+          when:
+            - not ansible_check_mode
+            - (__app.json.max_artifacts_size | int(-1)) != (vetting_max_artifacts_mb | int)
+          changed_when: true
+          no_log: true
+
+        - name: The limit would change (check mode only)
+          ansible.builtin.debug:
+            msg: "max_artifacts_size is {{ __app.json.max_artifacts_size }} MB; a real run sets {{ vetting_max_artifacts_mb }} MB"
+          when:
+            - ansible_check_mode
+            - (__app.json.max_artifacts_size | int(-1)) != (vetting_max_artifacts_mb | int)
+
+        # --- The schedule (acquire_schedule.yml wants __project and __schedules)
+        - name: Pipeline schedules
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+          register: __schedules
+          failed_when: false
+          no_log: true
+
+        - name: The schedule list was read
+          ansible.builtin.assert:
+            that: __schedules.status | default(-1) == 200
+            fail_msg: "Listing the vetting project's schedules: GitLab answered {{ __schedules.status | default('nothing') }}. Run the playbook again."
+            quiet: true
+
+        # no_log is inherited by the included tasks, which send the admin token
+        - name: The vet-drops schedule on main
+          ansible.builtin.include_tasks: tasks/acquire_schedule.yml
+          vars:
+            __sch: "{{ __schedule }}"
+          no_log: true
+
+    # --- Runner files and the Quadlet
+    - name: The runner trusts the lab CA
+      ansible.builtin.copy:
+        src: "{{ __ca }}"
+        dest: "{{ __runner.config_dir }}/certs/lab-ca.crt"
+        mode: "0644"
+      notify: Restart the vetting runner
+
+    - name: Runner config.toml
+      ansible.builtin.template:
+        src: gitlab-runner-config.toml.j2
+        dest: "{{ __runner.config_dir }}/config.toml"
+        mode: "0600"
+      diff: false   # holds the runner token
+      notify: Restart the vetting runner
+
+    - name: Runner Quadlet
+      ansible.builtin.template:
+        src: gitlab-runner.container.j2
+        dest: /etc/containers/systemd/{{ vetting_runner_container }}.container
+        mode: "0644"
+      notify: [Reload systemd, Restart the vetting runner]
+
+    - name: Apply runner changes now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Runner is running
+      ansible.builtin.systemd_service:
+        name: "{{ vetting_runner_container }}"
+        state: started
+
+    - name: Runner is online
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/{{ __runner_id }}"
+        ca_path: "{{ __ca }}"
+        headers:
+          PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      delegate_to: localhost
+      become: false
+      register: __runner_state
+      until: __runner_state.json.status | default('') == 'online'
+      retries: 20
+      delay: 6
+      failed_when: false
+      no_log: true
+
+    - name: The runner is online
+      ansible.builtin.assert:
+        that: __runner_state.json.status | default('') == 'online'
+        fail_msg: "runner {{ __runner_id }} is {{ __runner_state.json.status | default('not answering (GitLab answered ' ~ (__runner_state.status | default('nothing') | string) ~ ')') }}, not online. Look at journalctl -u {{ vetting_runner_container }} on {{ inventory_hostname }}."
+        quiet: true
+
+    - name: The runner is locked, protected-refs only, tagged vet-job only
+      ansible.builtin.assert:
+        that:
+          - __runner_state.json.locked | bool
+          - __runner_state.json.access_level == 'ref_protected'
+          - not (__runner_state.json.run_untagged | bool)
+          - __runner_state.json.tag_list | sort == ['vet-job']
+        fail_msg: "runner {{ __runner_id }}: {{ __runner_state.json | dict2items | selectattr('key', 'in', ['locked', 'access_level', 'run_untagged', 'tag_list']) | list | items2dict }}"
+        quiet: true
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "runner {{ vetting_runner_name }} (id {{ __runner_id }}) online on {{ gitlab_external_url }}"
+          - "tags {{ __runner_state.json.tag_list | sort | join(',') }}; access {{ __runner_state.json.access_level }}; run_untagged {{ __runner_state.json.run_untagged }}; locked {{ __runner_state.json.locked }}"
+          - "records: {{ gitlab_group }}/{{ intake_ledger_project }} branch {{ vetting_records_branch }}; bot token in {{ vetting_bot_token_file }} on the control node"
+          - "issues: label vetting-rejected on {{ gitlab_group }}/{{ vetting_project }}; issue bot token in {{ vetting_issue_bot_token_file }} on the control node"
+          - "schedule vet-drops {{ vetting_schedule_cron }} UTC, active {{ __schedule.active }}; job image {{ vet_job_image }}"

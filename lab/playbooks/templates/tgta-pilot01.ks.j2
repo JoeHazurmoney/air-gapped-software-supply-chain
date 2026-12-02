@@ -1,0 +1,53 @@
+{#- Rendered by lab/playbooks/package_pilot_media.yml. The package list is lab/files/pilot01-packages.txt. -#}
+{%- set __host = bootc_pxe_hosts | selectattr('name', 'equalto', 'tgta-pilot01') | first -%}
+{%- set __packages = lookup('file', playbook_dir ~ '/../files/pilot01-packages.txt').splitlines() | map('trim') | reject('equalto', '') | reject('match', '#') | list -%}
+# Managed by lab/playbooks/package_pilot_media.yml. Do not edit on the server.
+# tgta-pilot01 (P1-F0-S3): a plain AlmaLinux package install, the way most RHEL
+# hosts are patched today. It installs from one fixed repo on the PXE VM, never
+# from the internet. The repo and this file are deleted after the install
+# (lab/tools/pilot-install-repo.sh remove): this file holds the admin password hash.
+text
+url --url=http://{{ lab_pxe_ip }}/bootc/supply-chain/pilot01-install/
+lang {{ bootc_pxe_ks_lang | default('en_US.UTF-8') }}
+keyboard {{ bootc_pxe_ks_keyboard | default('us') }}
+timezone {{ bootc_pxe_ks_timezone | default('UTC') }} --utc
+timesource --ntp-server={{ lab_pxe_ip }}
+network --bootproto=dhcp --device=link --activate --hostname=tgta-pilot01
+
+# The OS disk is named by its SCSI slot, from the same PXE entry GRUB uses (issue #91).
+ignoredisk --only-use={{ __host.disk }}
+zerombr
+clearpart --all --initlabel --drives={{ __host.disk }}
+reqpart --add-boot
+part / --grow --fstype=xfs
+
+rootpw --lock
+user --name={{ bootc_pxe_admin_user }} --groups=wheel --iscrypted --password={{ bootc_pxe_admin_password_hash }}
+{% for key in bootc_pxe_admin_ssh_keys %}
+sshkey --username={{ bootc_pxe_admin_user }} "{{ key | trim }}"
+{% endfor %}
+
+# A fresh RHEL install has firewalld on with SSH open. P1-F0-S4 replaces this with its zones.
+firewall --enabled --service=ssh
+# kdump would add a package and reserve 256 MB of a 2 GB host.
+%addon com_redhat_kdump --disable
+%end
+reboot
+
+%packages --exclude-weakdeps
+{% for pkg in __packages %}
+{{ pkg }}
+{% endfor %}
+%end
+
+%post --log=/root/ks-post.log
+set -eux
+# The host has no path to any repo. Switch every vendor repo off but keep the files:
+# a deleted %config(noreplace) file comes back, enabled, on the next almalinux-repos update.
+for f in /etc/yum.repos.d/*.repo; do
+    awk '/^enabled[[:space:]]*=/ { next } { print } /^\[.*\]/ { print "enabled=0" }' "$f" > "$f.new"
+    cat "$f.new" > "$f"
+    rm -f "$f.new"
+done
+systemctl disable dnf-makecache.timer
+%end

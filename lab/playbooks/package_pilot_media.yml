@@ -1,0 +1,64 @@
+---
+# Serve the Kickstart for tgta-pilot01, the package-mode pilot (P1-F0-S3).
+# bootc_pxe's GRUB entry for the host (ks_url in pxe_servers.yml) points the
+# installer here. The install repo it reads is built by lab/tools/pilot-install-repo.sh.
+#
+#   lab/run-tools.sh ansible-playbook lab/playbooks/package_pilot_media.yml
+#   lab/run-tools.sh ansible-playbook lab/playbooks/pxe_hosts.yml
+#
+# The Kickstart holds the admin password hash. `pilot-install-repo.sh remove` deletes
+# it after the install; leaving it on the web root would hand the hash to the lab net.
+#
+# To try the render without serving it: -e __http_root=<a scratch dir> --skip-tags served
+- name: Render the package-mode Kickstart for tgta-pilot01
+  hosts: pxe_servers
+  become: true
+  vars:
+    # bootc_pxe's web root (its role default; the role isn't loaded in this play)
+    __http_root: "{{ bootc_pxe_http_root | default('/var/www/bootc') }}"
+    __ks_dir: "{{ __http_root }}/supply-chain"
+  tasks:
+    - name: Directory for the pilot's install files
+      ansible.builtin.file:
+        path: "{{ __ks_dir }}"
+        state: directory
+        mode: "0755"
+
+    # no_log: the file holds the admin password hash, which --diff and errors would print
+    - name: Render the Kickstart
+      ansible.builtin.template:
+        src: templates/tgta-pilot01.ks.j2
+        dest: "{{ __ks_dir }}/tgta-pilot01.ks"
+        mode: "0644"
+      no_log: true
+
+    - name: Validate it with ksvalidator
+      ansible.builtin.command:
+        argv: [ksvalidator, -v, RHEL10, "{{ __ks_dir }}/tgta-pilot01.ks"]
+      register: __ksvalidator
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: ksvalidator must accept it
+      ansible.builtin.assert:
+        that: __ksvalidator.rc == 0
+        fail_msg: >-
+          ksvalidator rejected the Kickstart (rc {{ __ksvalidator.rc }}). Its output is hidden because
+          the file holds a password hash: run `ksvalidator -v RHEL10 {{ __ks_dir }}/tgta-pilot01.ks`
+          on the PXE VM and read it there.
+        success_msg: ksvalidator accepts the Kickstart
+
+    - name: The Kickstart must be served over HTTP
+      ansible.builtin.uri:
+        url: http://{{ lab_pxe_ip }}/bootc/supply-chain/tgta-pilot01.ks
+        method: HEAD
+      tags: [served]
+
+    - name: Next step
+      ansible.builtin.debug:
+        msg: >-
+          Ready. Build the install repo (lab/tools/pilot-install-repo.sh build), run pxe_hosts.yml
+          to render GRUB, then create the VM on Windows:
+          powershell -File lab/hyperv/New-SupplyChainVm.ps1 -Name tgta-pilot01
+      tags: [served]

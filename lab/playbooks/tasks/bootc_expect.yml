@@ -1,0 +1,57 @@
+---
+# Read bootc status once and check it (P1-F8-S3, #175). This is the only place the play runs
+# `bootc status` or bootc_status.py, so every step reads the slots the same way. Read-only.
+# Inputs, all optional. A flag is passed only for an input that is set, and a flag left out is
+# not checked:
+#   __x_spec      the image bootc follows
+#   __x_booted    the booted digest
+#   __x_rollback  the rollback digest, or none
+#   __x_staged    the staged digest, or none
+# Sets __summary: the image, digest and staged commit of each slot, for steps that need more
+# than an exact match.
+# The status is read with the command module on purpose. The script module merges stderr into
+# stdout, and bootc prints a "Waiting for sysroot lock..." spinner on stderr that broke the JSON.
+- name: Read bootc status
+  ansible.builtin.command:
+    argv: [bootc, status, --format=json]
+  register: __bootc_status
+  changed_when: false
+  check_mode: false
+
+# failed_when is off so the next task can show the mismatch lines. The helper exits 1 for them.
+- name: Check the slots against the expected values
+  delegate_to: localhost
+  become: false
+  ansible.builtin.command:
+    argv: >-
+      {{ ['python3', '-I', playbook_dir ~ '/files/bootc_status.py', 'check']
+      + (['--spec', __x_spec] if __x_spec is defined else [])
+      + (['--booted', __x_booted] if __x_booted is defined else [])
+      + (['--rollback', __x_rollback] if __x_rollback is defined else [])
+      + (['--staged', __x_staged] if __x_staged is defined else []) }}
+    stdin: "{{ __bootc_status.stdout }}"
+  register: __expect
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Fail with the mismatch lines
+  ansible.builtin.fail:
+    msg: |-
+      bootc status is not what this step expects:
+      {{ __expect.stdout }}{{ __expect.stderr }}
+  when: __expect.rc != 0
+
+- name: Summarize the slots
+  delegate_to: localhost
+  become: false
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/bootc_status.py", summary]
+    stdin: "{{ __bootc_status.stdout }}"
+  register: __summary_out
+  changed_when: false
+  check_mode: false
+
+- name: Keep the summary
+  ansible.builtin.set_fact:
+    __summary: "{{ __summary_out.stdout | from_json }}"

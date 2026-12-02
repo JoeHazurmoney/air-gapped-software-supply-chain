@@ -1,0 +1,15 @@
+# Cut down from catalog/entries/gitlab-runner-image.yaml (notes left out).
+id: gitlab-runner-image
+description: "GitLab Runner container image"
+ecosystem: oci
+license: MIT
+support_end: 2027-02-18
+owner: supply-chain
+size_bytes: 120520598
+source:
+  images:
+    - docker.io/gitlab/gitlab-runner:v19.6.1@sha256:d10e5671b9ab568128103a52337504e5a20ca1fa7b3978431bb4395590e5e2cf
+  platforms: [linux/amd64]
+verification:
+  method: digest
+  description: "GitLab doesn't sign this image; the digest (an OCI index) is the pin."

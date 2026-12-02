@@ -1,0 +1,386 @@
+---
+# Proves P1-F2-S9's checks S1 to S5 for one whole-repo rpm entry (#82), from the
+# acquire pipelines that took it. It only reads: it starts no pipeline and
+# changes nothing in GitLab. For each pipeline it reads the acquire-rpm job, its
+# log, and its artifacts (records/rpm/, pins-rpm.json and SHA256SUMS), the way
+# acquire_rpm_checks.yml does. Run it after the pipeline has ended.
+#   S1  the acquire-rpm job succeeded, and its log has no ERROR line and ends
+#       with "N of N files acquired and verified"
+#   S2  every package and metadata record of the entry has a repo_metadata with
+#       the signature pinned-key or pinned-metadata-key, and all of them name the
+#       one repomd.xml the job carried (one snapshot). The job's pins with the
+#       prefix rpm-repo:<entry>: match its package records one to one, by NEVRA
+#       and sha256
+#   S3  SHA256SUMS lists every record of the entry: its sha256 and its drop_path
+#   S4  (only with snapshot_pipeline_2) run 2 sent only what run 1 had not.
+#       It carries the repomd, repomd-signature and primary records and the key
+#       evidence again, and has at least one SKIP line. Every key on its SKIP
+#       lines is one of run 1's pins, and none of its package records is one of
+#       them. When run 2's repomd.xml is the same file as run 1's (the same
+#       snapshot), the check is exact: its SKIP keys are exactly run 1's pins
+#       and it sent no package. When the repo changed between the runs, the
+#       artifacts do not list run 2's repo, so the check can only rule out
+#       overlap, and the output says so
+#   S5  prints each job's run time and the drop's size (the sum of size_bytes),
+#       for the notes. It asserts nothing about them
+# Run 1 is the pipeline that took the whole repo; run 2 is a later pipeline,
+# with no RESEND, that should skip what run 1 sent. Both must be real pushing
+# runs (DROP_PUSH=true): a run that pushes nothing seals no SHA256SUMS (S3
+# fails) and writes no ledger entry, so run 2 would send everything again.
+# The pipeline ids are in the GitLab URL of each pipeline (.../pipelines/<id>).
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_snapshot_checks.yml \
+#     -e snapshot_entry=almalinux-10-baseos-snapshot -e snapshot_pipeline=<id> \
+#     [-e snapshot_pipeline_2=<id>]
+# Variables (-e name=value):
+#   snapshot_entry       the catalog entry's id (required)
+#   snapshot_pipeline    the acquire project's pipeline for run 1 (required)
+#   snapshot_pipeline_2  the pipeline for run 2 (optional; it adds S4)
+- name: A whole-repo snapshot meets P1-F2-S9's checks S1 to S5
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    # Job-log noise, stripped before matching (acquire_oci_checks.yml explains)
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    __entry: "{{ snapshot_entry | default('') }}"
+    __prefix: "rpm-repo:{{ __entry }}:"
+    __pipes: "{{ [snapshot_pipeline | default(0) | int] + ([snapshot_pipeline_2 | int] if snapshot_pipeline_2 is defined else []) }}"
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ hostvars[acquire_runner_gitlab].gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: The entry and the pipeline ids were given
+      ansible.builtin.assert:
+        that:
+          - __entry is match('^[a-z0-9][a-z0-9.-]{1,62}[a-z0-9]$')
+          - __pipes | select('equalto', 0) | list | length == 0
+          - __pipes | unique | list | length == __pipes | length
+        fail_msg: >-
+          give -e snapshot_entry=<catalog id> -e snapshot_pipeline=<id> and, for S4, a different
+          -e snapshot_pipeline_2=<id> (got entry '{{ __entry }}', pipelines {{ __pipes }})
+        success_msg: "{{ __entry }}: pipelines {{ __pipes | join(', ') }}"
+
+    - name: Project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_path }}"
+      delegate_to: localhost
+      register: __project
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Project | answered"
+      ansible.builtin.assert:
+        that: __project.status | default(0) in [200]
+        fail_msg: "Project: HTTP {{ __project.status | default('none') }} {{ __project.msg | default('') }}"
+        quiet: true
+
+    # ---- Each pipeline's acquire-rpm job and its log
+    - name: Each pipeline's jobs
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ item }}/jobs?per_page=100"
+      delegate_to: localhost
+      loop: "{{ __pipes }}"
+      loop_control:
+        label: "pipeline {{ item }}"
+      register: __jobs
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Each pipeline's jobs | answered, and each has an acquire-rpm job"
+      vars:
+        __bad: "{{ __jobs.results | rejectattr('status', 'equalto', 200) | map(attribute='item') | list }}"
+      ansible.builtin.assert:
+        that:
+          - __bad | length == 0
+          - __jobs.results | map(attribute='json') | map('selectattr', 'name', 'equalto', 'acquire-rpm') | map('list') | map('length') | unique | list == [1]
+        fail_msg: >-
+          Each pipeline's jobs: HTTP not 200 for pipelines {{ __bad }};
+          or a pipeline has no single acquire-rpm job
+        quiet: true
+
+    - name: The acquire-rpm jobs
+      ansible.builtin.set_fact:
+        __rjobs: "{{ __jobs.results | map(attribute='json') | map('selectattr', 'name', 'equalto', 'acquire-rpm') | map('first') | list }}"
+
+    - name: Their logs
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ item.id }}/trace"
+        return_content: true
+      delegate_to: localhost
+      loop: "{{ __rjobs }}"
+      loop_control:
+        label: "job {{ item.id }}"
+      register: __traces
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Their logs | answered"
+      ansible.builtin.assert:
+        that: __traces.results | selectattr('status', 'equalto', 200) | list | length == __traces.results | length
+        fail_msg: >-
+          Their logs: HTTP not 200 for jobs
+          {{ __traces.results | rejectattr('status', 'equalto', 200) | map(attribute='item.id') | list }}
+        quiet: true
+
+    - name: Logs as plain lines, in pipeline order
+      ansible.builtin.set_fact:
+        __logs: >-
+          {{ __traces.results | map(attribute='content')
+             | map('regex_replace', __ansi_re, '') | map('regex_replace', __stamp_re, '') | list }}
+
+    # ---- The artifacts: the records of the entry, the pins and SHA256SUMS
+    - name: A scratch directory on the controller
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .snapshot-checks
+      delegate_to: localhost
+      register: __scratch
+      changed_when: false
+
+    - name: Read each job's artifacts
+      delegate_to: localhost
+      block:
+        - name: Each acquire-rpm job's artifacts
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ item.id }}/artifacts"
+            dest: "{{ __scratch.path }}/{{ item.id }}.zip"
+          loop: "{{ __rjobs }}"
+          loop_control:
+            label: "job {{ item.id }}"
+          register: __artifacts
+          failed_when: false
+          no_log: true   # the token is in module_defaults; a failure would print it
+          changed_when: false
+
+        - name: "Each acquire-rpm job's artifacts | answered"
+          ansible.builtin.assert:
+            that: __artifacts.results | selectattr('status', 'equalto', 200) | list | length == __artifacts.results | length
+            fail_msg: >-
+              The artifacts: HTTP not 200 for jobs
+              {{ __artifacts.results | rejectattr('status', 'equalto', 200) | map(attribute='item.id') | list }}
+              (a job that failed before it wrote any, or artifacts that expired)
+            quiet: true
+
+        # Only this entry's records and pins come back, and totals for the rest, so the output stays small
+        - name: The entry's records, its pins and SHA256SUMS, from each archive
+          ansible.builtin.command:
+            argv:
+              - python3
+              - -I
+              - -c
+              - |
+                import json, sys, zipfile
+                z = zipfile.ZipFile(sys.argv[1])
+                entry, prefix = sys.argv[2], sys.argv[3]
+                names = z.namelist()
+                allrec = [json.loads(z.read(n)) for n in names if n.startswith("records/rpm/") and n.endswith(".json")]
+                mine = [r for r in allrec if r.get("product_id") == entry]
+                pins = json.loads(z.read("pins-rpm.json")) if "pins-rpm.json" in names else None
+                out = {
+                    "records": mine,
+                    "all_records": len(allrec),
+                    "all_bytes": sum(r.get("size_bytes", 0) for r in allrec),
+                    "pins_file": None if pins is None else {"eco": pins.get("eco"), "total": len(pins.get("pins", []))},
+                    "pins": [] if pins is None else [p for p in pins.get("pins", []) if p.get("key", "").startswith(prefix)],
+                    "sums": z.read("SHA256SUMS").decode() if "SHA256SUMS" in names else "",
+                }
+                print(json.dumps(out))
+              - "{{ __scratch.path }}/{{ item.id }}.zip"
+              - "{{ __entry }}"
+              - "{{ __prefix }}"
+          loop: "{{ __rjobs }}"
+          loop_control:
+            label: "job {{ item.id }}"
+          register: __zip
+          changed_when: false
+      always:
+        - name: Remove the scratch directory
+          ansible.builtin.file:
+            path: "{{ __scratch.path }}"
+            state: absent
+          changed_when: false
+
+    - name: Each run's entry data, in pipeline order
+      ansible.builtin.set_fact:
+        __d: "{{ __zip.results | map(attribute='stdout') | map('from_json') | list }}"
+
+    # ---- S1 to S3, for every pipeline given
+    - name: S1 | The acquire-rpm job succeeded, with no ERROR line, and every file was acquired and verified
+      vars:
+        job: "{{ __rjobs[i] }}"
+        log: "{{ __logs[i] }}"
+        counts: "{{ log | regex_findall('(?m)^(\\d+) of (\\d+) files acquired and verified') | first | default([]) }}"
+      ansible.builtin.assert:
+        that:
+          - job.status == 'success'
+          - log is not search('(?m)^ERROR ')
+          - counts | length == 2
+          - counts[0] == counts[1]
+        fail_msg: >-
+          run {{ i + 1 }}, pipeline {{ __pipes[i] }}, job {{ job.id }} is {{ job.status }};
+          {{ (log | regex_findall('(?m)^ERROR .*$') | join(' | ') if log is search('(?m)^ERROR ') else log) | truncate(2500) }}
+        success_msg: "run {{ i + 1 }}: pipeline {{ __pipes[i] }}, job {{ job.id }} {{ job.status }}; {{ counts[0] }} of {{ counts[1] }} files acquired and verified, no ERROR line"
+      loop: "{{ range(__pipes | length) | list }}"
+      loop_control:
+        loop_var: i
+        label: "run {{ i + 1 }}: pipeline {{ __pipes[i] }}"
+
+    - name: S2 | Every record names the one snapshot, signed with a pinned key; the pins match the package records one to one
+      vars:
+        d: "{{ __d[i] }}"
+        recs: "{{ d.records }}"
+        pkgs: "{{ recs | selectattr('nevra', 'defined') | list }}"
+        meta: "{{ recs | selectattr('metadata_type', 'defined') | list }}"
+        ev: "{{ recs | selectattr('ecosystem', 'equalto', 'evidence') | list }}"
+        repomd: "{{ meta | selectattr('metadata_type', 'equalto', 'repomd') | list }}"
+        snap: "{{ pkgs + meta }}"
+        pins: "{{ d.pins }}"
+        roles: "{{ ev | map(attribute='evidence_role') | sort | list }}"
+        # a metadata key is pinned exactly when the repomd.xml record is labelled with it
+        want_roles: "{{ ['gpg-key', 'gpg-metadata-key'] if repomd | length == 1 and repomd[0].repo_metadata.signature == 'pinned-metadata-key' else ['gpg-key'] }}"
+        pin_pairs: >-
+          {{ pins | map(attribute='key') | map('replace', __prefix, '', 1)
+             | zip(pins | map(attribute='sha256')) | map('join', ' ') | sort | list }}
+        pkg_pairs: >-
+          {{ pkgs | map(attribute='nevra')
+             | zip(pkgs | map(attribute='digest') | map('replace', 'sha256:', '')) | map('join', ' ') | sort | list }}
+      ansible.builtin.assert:
+        that:
+          - recs | length > 0
+          - pkgs | length + meta | length + ev | length == recs | length
+          - recs | map(attribute='ecosystem') | reject('in', ['rpm', 'evidence']) | list | length == 0
+          - i > 0 or pkgs | length > 0
+          - repomd | length == 1
+          - roles == want_roles | sort | list
+          - snap | selectattr('repo_metadata', 'defined') | list | length == snap | length
+          - snap | map(attribute='repo_metadata.signature') | unique | list | difference(['pinned-key', 'pinned-metadata-key']) | length == 0
+          - snap | map(attribute='repo_metadata.repomd_sha256') | unique | list == [repomd[0].digest]
+          - d.pins_file is not none
+          - d.pins_file.eco == 'rpm'
+          - pins | map(attribute='id') | unique | list | difference([__entry]) | length == 0
+          - pin_pairs | unique | list | length == pin_pairs | length
+          - pin_pairs == pkg_pairs
+        fail_msg: >-
+          run {{ i + 1 }}: {{ pkgs | length }} package, {{ meta | length }} metadata and {{ ev | length }} evidence records, {{ pins | length }} pins
+          with the prefix {{ __prefix }} (pins file {{ d.pins_file }});
+          signatures {{ snap | map(attribute='repo_metadata.signature', default='none') | unique | list }};
+          key files {{ roles }} (want {{ want_roles | sort }});
+          repomd digests {{ snap | map(attribute='repo_metadata.repomd_sha256', default='none') | unique | list }} (repomd record {{ repomd | map(attribute='digest') | list }});
+          pins not in records {{ pin_pairs | difference(pkg_pairs) | truncate(600) }};
+          records not in pins {{ pkg_pairs | difference(pin_pairs) | truncate(600) }}
+        success_msg: >-
+          run {{ i + 1 }}: {{ pkgs | length }} packages, {{ meta | length }} metadata files ({{ meta | map(attribute='metadata_type') | sort | join(', ') }}),
+          {{ ev | length }} key files, all {{ snap | map(attribute='repo_metadata.signature') | unique | join(' / ') }}
+          against repomd.xml revision {{ repomd[0].repo_metadata.revision }}; {{ pins | length }} pins equal the package records
+      loop: "{{ range(__pipes | length) | list }}"
+      loop_control:
+        loop_var: i
+        label: "run {{ i + 1 }}: pipeline {{ __pipes[i] }}"
+
+    - name: S3 | SHA256SUMS lists every record's file, by sha256 and drop_path
+      vars:
+        d: "{{ __d[i] }}"
+        recs: "{{ d.records }}"
+        lines: "{{ d.sums.splitlines() }}"
+        want: >-
+          {{ recs | map(attribute='digest') | map('replace', 'sha256:', '')
+             | zip(recs | map(attribute='drop_path', default='(no drop_path)')) | map('join', '  ') | list }}
+      ansible.builtin.assert:
+        that:
+          - d.sums | length > 0
+          - recs | selectattr('drop_path', 'defined') | list | length == recs | length
+          - want | difference(lines) | length == 0
+        fail_msg: >-
+          run {{ i + 1 }}: SHA256SUMS {{ 'is absent (the job sealed no drop)' if d.sums | length == 0 else 'has ' ~ lines | length ~ ' lines' }};
+          not listed: {{ want | difference(lines) | truncate(1200) }}
+        success_msg: "run {{ i + 1 }}: SHA256SUMS ({{ lines | length }} lines) lists all {{ recs | length }} files of {{ __entry }}"
+      loop: "{{ range(__pipes | length) | list }}"
+      loop_control:
+        loop_var: i
+        label: "run {{ i + 1 }}: pipeline {{ __pipes[i] }}"
+
+    # ---- S4: run 2 sent only what run 1 had not
+    - name: S4 | Run 2 carries the metadata and the keys again, skipped only run 1's pins, and sent none of them (exactly, when the repo is unchanged)
+      when: __pipes | length == 2
+      vars:
+        r1: "{{ __d[0] }}"
+        r2: "{{ __d[1] }}"
+        log2: "{{ __logs[1] }}"
+        r1_keys: "{{ r1.pins | map(attribute='key') | list }}"
+        r1_nevras: "{{ r1_keys | map('replace', __prefix, '', 1) | list }}"
+        meta2: "{{ r2.records | selectattr('metadata_type', 'defined') | map(attribute='metadata_type') | list }}"
+        roles2: "{{ r2.records | selectattr('ecosystem', 'equalto', 'evidence') | map(attribute='evidence_role') | list }}"
+        repomd1: "{{ r1.records | selectattr('metadata_type', 'defined') | selectattr('metadata_type', 'equalto', 'repomd') | list }}"
+        repomd2: "{{ r2.records | selectattr('metadata_type', 'defined') | selectattr('metadata_type', 'equalto', 'repomd') | list }}"
+        # the same repomd.xml means the same snapshot: run 2's repo is then run 1's repo
+        same: "{{ repomd2 | length == 1 and repomd1 | length == 1 and repomd2[0].digest == repomd1[0].digest }}"
+        # a metadata key is pinned exactly when run 1's repomd.xml was labelled with it
+        want_roles: "{{ ['gpg-key', 'gpg-metadata-key'] if (repomd1 | length == 1 and repomd1[0].repo_metadata.signature == 'pinned-metadata-key') else ['gpg-key'] }}"
+        skip_lines: "{{ log2 | regex_findall('(?m)^SKIP ' ~ (__entry | regex_escape) ~ ' (\\S+) sent in (\\S+)\\s*$') }}"
+        skip_keys: "{{ skip_lines | map('first') | list }}"
+        skip_nevras: "{{ skip_keys | map('replace', __prefix, '', 1) | list }}"
+        new_nevras: "{{ r2.records | selectattr('nevra', 'defined') | map(attribute='nevra') | list }}"
+      ansible.builtin.assert:
+        that:
+          - repomd1 | length == 1
+          - meta2 | select('equalto', 'repomd') | list | length == 1
+          - meta2 | select('equalto', 'repomd-signature') | list | length == 1
+          - meta2 | select('equalto', 'primary') | list | length == 1
+          - roles2 | sort == want_roles | sort
+          - skip_keys | length > 0
+          - skip_keys | unique | list | length == skip_keys | length
+          - skip_keys | difference(r1_keys) | length == 0
+          - skip_keys | reject('match', '^' ~ (__prefix | regex_escape)) | list | length == 0
+          - new_nevras | intersect(r1_nevras) | length == 0
+          - new_nevras | intersect(skip_nevras) | length == 0
+          - new_nevras | unique | list | length == new_nevras | length
+          - not same or skip_keys | sort == r1_keys | sort
+          - not same or new_nevras | length == 0
+        fail_msg: >-
+          run 2 (pipeline {{ __pipes[1] }}): metadata {{ meta2 | sort }}; key files {{ roles2 | sort }} (want {{ want_roles | sort }});
+          {{ skip_keys | length }} SKIP lines (at least one is needed);
+          same snapshot as run 1: {{ same }}{{ ', so run 2 must skip exactly the pins of run 1 and send nothing; not skipped ' ~ (r1_keys | difference(skip_keys) | truncate(600)) if same else '' }};
+          SKIP keys not in run 1's pins {{ skip_keys | difference(r1_keys) | truncate(600) }};
+          package records that run 1 already sent {{ new_nevras | intersect(r1_nevras) | truncate(600) }};
+          package records that are also skipped {{ new_nevras | intersect(skip_nevras) | truncate(600) }}
+        success_msg: >-
+          run 2 skipped {{ skip_keys | length }} of run 1's {{ r1_keys | length }} pins (sent in {{ skip_lines | map('last') | unique | join(', ') }})
+          and sent {{ new_nevras | length }} new packages; it carried {{ meta2 | sort | join(', ') }} and {{ roles2 | sort | join(', ') }} again
+          ({{ 'same repomd.xml as run 1, so the check is exact' if same else 'NOT exact: the repo changed between the runs, see the next line' }})
+
+    - name: S4 | Say plainly when the repo changed between the runs
+      when: __pipes | length == 2 and repomd1 | length == 1 and repomd2 | length == 1
+      vars:
+        repomd1: "{{ __d[0].records | selectattr('metadata_type', 'defined') | selectattr('metadata_type', 'equalto', 'repomd') | list }}"
+        repomd2: "{{ __d[1].records | selectattr('metadata_type', 'defined') | selectattr('metadata_type', 'equalto', 'repomd') | list }}"
+      ansible.builtin.debug:
+        msg: >-
+          {% if repomd1[0].digest == repomd2[0].digest %}run 2's repomd.xml is run 1's ({{ repomd1[0].digest[:19] }}): same snapshot, S4 is exact.
+          {% else %}The repo changed between the runs (repomd.xml {{ repomd1[0].digest[:19] }} then {{ repomd2[0].digest[:19] }}). S4 is NOT exact:
+          the artifacts do not list run 2's repo, so it only rules out run 1's pins being sent again. Run it again right after run 1 for an exact check.{% endif %}
+
+    # ---- S5: for the notes
+    - name: S5 | Each job's run time and the drop's size (nothing is asserted)
+      vars:
+        job: "{{ __rjobs[i] }}"
+        d: "{{ __d[i] }}"
+        entry_bytes: "{{ d.records | map(attribute='size_bytes') | sum }}"
+        secs: "{{ job.duration | default(0, true) | float | round(0) | int }}"
+      ansible.builtin.debug:
+        msg: >-
+          run {{ i + 1 }} (pipeline {{ __pipes[i] }}, job {{ job.id }}): acquire-rpm ran {{ secs }} s ({{ (secs | int / 60) | round(1) }} min,
+          started {{ job.started_at | default('?') }}, finished {{ job.finished_at | default('?') }});
+          the entry's drop is {{ d.records | length }} files, {{ entry_bytes }} bytes ({{ (entry_bytes | int / 1000000000) | round(2) }} GB);
+          the job's whole drop is {{ d.all_records }} records, {{ d.all_bytes }} bytes
+      loop: "{{ range(__pipes | length) | list }}"
+      loop_control:
+        loop_var: i
+        label: "run {{ i + 1 }}: pipeline {{ __pipes[i] }}"

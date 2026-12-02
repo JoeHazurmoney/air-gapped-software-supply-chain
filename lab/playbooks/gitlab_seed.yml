@@ -1,0 +1,67 @@
+---
+# Seeds each GitLab once, by merge request (what goes where: gitlab_seeds in
+# inventory/host_vars/<host>.yml):
+#   vet-git01 (P1-F1-S4)
+#     supply-chain/catalog    today's catalog/ tree (entries, schemas, validators)
+#                             plus lab/seed/catalog/.gitlab-ci.yml. A preview of
+#                             P1-F1-S5, which replaces it with a git bundle per drop.
+#     supply-chain/manifests  lab/seed/manifests/ (target-a.yaml, .gitlab-ci.yml)
+#   dmz-git01 (P1-F2-S0)
+#     supply-chain/catalog    the same catalog/ tree plus lab/seed/dmz-catalog/.gitlab-ci.yml.
+#                             From then on this is the catalog's working home.
+#
+#   lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_seed.yml                         # opens the MRs
+#   lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_seed.yml -e gitlab_seed_merge=true  # and merges them
+#
+# A seed entry may also list `rendered:` files, each with a path and a Jinja `content`. The
+# play renders them from the inventory and adds them to the files it copies (the vetting
+# seed's promotion.json, with the approvers and the GitLab API address, is one).
+# A project whose main already has the seed's marker file is left alone: after
+# seeding, GitLab is the home of these files, and changes go through MRs there.
+# To carry a change made in this repo into an already-seeded project, list it
+# in gitlab_seed_update. That opens an MR with only the files that differ from
+# main (created or updated; nothing is deleted), for review like any other:
+#   lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_seed.yml --limit dmz-git01 \
+#     -e '{"gitlab_seed_update":["acquire"]}' -e gitlab_seed_update_title="acquire: images by digest (P1-F2-S2)"
+# Run it again after a failed MR: the files that differ from the MR branch are
+# added to it as a new commit (a branch with no open MR is deleted and recreated).
+# Merging waits for the pipeline of the MR's newest commit (projects with CI require it to pass);
+# the merge is done as root, a Maintainer, and stands in for the reviewer.
+- name: Seed each GitLab's projects once
+  hosts: gitlab_servers
+  connection: local        # everything here is API calls from the control node
+  gather_facts: false
+  vars:
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __repo: "{{ playbook_dir }}/../.."
+    gitlab_seed_merge: false
+    gitlab_seed_update: []
+    gitlab_seed_update_title: Update from the GitHub repo
+    # gitlab_seeds with each source dir made absolute
+    __seeds: >-
+      {%- set out = [] -%}
+      {%- for s in gitlab_seeds -%}
+      {%-   set srcs = [] -%}
+      {%-   for src in s.sources -%}
+      {%-     set _ = srcs.append({'dir': __repo ~ '/' ~ src.dir, 'prefix': src.prefix}) -%}
+      {%-   endfor -%}
+      {%-   set _ = out.append(s | combine({'sources': srcs})) -%}
+      {%- endfor -%}
+      {{ out }}
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    # In list order: on vet-git01 the catalog first, because the manifests
+    # pipeline validates against catalog's main
+    - name: Seed each project
+      ansible.builtin.include_tasks: tasks/gitlab_seed_project.yml
+      loop: "{{ __seeds }}"
+      loop_control:
+        loop_var: __seed
+        label: "{{ gitlab_group }}/{{ __seed.project }}"

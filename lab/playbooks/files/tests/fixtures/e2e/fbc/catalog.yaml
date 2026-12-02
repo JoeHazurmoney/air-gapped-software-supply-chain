@@ -1,0 +1,72 @@
+# the same catalog as catalog.json, as YAML documents
+---
+schema: olm.package
+name: file-integrity-operator
+defaultChannel: stable
+---
+schema: olm.channel
+package: file-integrity-operator
+name: stable
+entries:
+- name: file-integrity-operator.v1.4.0
+- name: file-integrity-operator.v1.4.1
+  replaces: file-integrity-operator.v1.4.0
+- name: file-integrity-operator.v1.5.0
+  replaces: file-integrity-operator.v1.4.1
+---
+schema: olm.channel
+package: file-integrity-operator
+name: alpha
+entries:
+- name: file-integrity-operator.v1.4.0
+---
+schema: olm.channel
+package: other-operator
+name: stable
+entries:
+- name: other-operator.v9.0.0
+---
+schema: olm.bundle
+name: file-integrity-operator.v1.4.0
+package: file-integrity-operator
+image: registry.example/file-integrity-operator-bundle@sha256:0000000000000000000000000000000000000000000000000000000000000000
+properties:
+- type: olm.package
+  value:
+    packageName: file-integrity-operator
+    version: 1.4.0
+- type: olm.gvk
+  value:
+    group: fileintegrity.openshift.io
+    kind: FileIntegrity
+    version: v1alpha1
+---
+schema: olm.bundle
+name: file-integrity-operator.v1.4.1
+package: file-integrity-operator
+image: registry.example/file-integrity-operator-bundle@sha256:0000000000000000000000000000000000000000000000000000000000000001
+properties:
+- type: olm.package
+  value:
+    packageName: file-integrity-operator
+    version: 1.4.1
+- type: olm.gvk
+  value:
+    group: fileintegrity.openshift.io
+    kind: FileIntegrity
+    version: v1alpha1
+---
+schema: olm.bundle
+name: file-integrity-operator.v1.5.0
+package: file-integrity-operator
+image: registry.example/file-integrity-operator-bundle@sha256:0000000000000000000000000000000000000000000000000000000000000000
+properties:
+- type: olm.package
+  value:
+    packageName: file-integrity-operator
+    version: 1.5.0
+- type: olm.gvk
+  value:
+    group: fileintegrity.openshift.io
+    kind: FileIntegrity
+    version: v1alpha1

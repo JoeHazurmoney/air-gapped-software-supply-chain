@@ -1,0 +1,117 @@
+---
+# Proves P1-F1-S4's acceptance criteria in the vetting enclave's GitLab
+# (after gitlab.yml and gitlab_seed.yml):
+#   AC1  target-a.yaml on manifests' main has pinned and channel entries
+#   AC2  at least one active catalog entry is left out (principle 5)
+#   AC3  manifests' main pipeline passed; an MR adding an unknown product ID
+#        fails its pipeline (UNKNOWN_ID) and can't be merged
+#   AC4  an MR dropping an entry that another listed entry requires fails
+#        (MISSING_REQUIRES); so does a pinned version the catalog doesn't
+#        carry (PINNED_NOT_IN_CATALOG). REQUIRES in the catalog validator is
+#        proven by its unit tests, which run in the catalog project's pipeline.
+# Leaves main unchanged: each test MR is closed and its branch deleted.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/manifest_checks.yml
+- name: Target A's manifest meets P1-F1-S4
+  hosts: gitlab_servers:&vetting   # manifests live only in the vetting enclave
+  connection: local
+  gather_facts: false
+  vars:
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __m: "{{ (gitlab_group ~ '/manifests') | replace('/', '%2F') }}"
+    __c: "{{ (gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    __cases:
+      - code: UNKNOWN_ID
+        what: adds a product ID that isn't in the catalog
+        entries: "{{ __manifest.entries + [{'catalog': 'not-in-catalog', 'channel': {}}] }}"
+      - code: MISSING_REQUIRES
+        what: drops almalinux-10-appstream, which gitlab-runner-rpm requires
+        entries: "{{ __manifest.entries | rejectattr('catalog', 'equalto', 'almalinux-10-appstream') | list }}"
+      - code: PINNED_NOT_IN_CATALOG
+        what: pins gitlab-runner-image to v19.5.0, which the catalog doesn't carry
+        entries: >-
+          {{ __manifest.entries | rejectattr('catalog', 'equalto', 'gitlab-runner-image') | list
+             + [{'catalog': 'gitlab-runner-image', 'pinned': 'v19.5.0'}] }}
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: Run id for the test branches
+      ansible.builtin.set_fact:
+        __run: "{{ now(utc=true).strftime('%Y%m%d%H%M%S') }}"
+
+    # ---- AC1
+    - name: AC1 | Read target-a.yaml on main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __m }}/repository/files/target-a.yaml/raw?ref=main"
+        return_content: true
+      register: __raw
+
+    - name: AC1 | Parse it
+      ansible.builtin.set_fact:
+        __manifest: "{{ __raw.content | from_yaml }}"
+
+    - name: AC1 | Pinned and channel entries
+      vars:
+        __pinned: "{{ __manifest.entries | selectattr('pinned', 'defined') | map(attribute='catalog') | list }}"
+        __channel: "{{ __manifest.entries | selectattr('channel', 'defined') | map(attribute='catalog') | list }}"
+      ansible.builtin.assert:
+        that:
+          - __manifest.system == 'target-a'
+          - __pinned | length > 0
+          - __channel | length > 0
+        success_msg: "pinned: {{ __pinned | join(', ') }}; channel: {{ __channel | join(', ') }}"
+
+    # ---- AC2
+    - name: AC2 | Catalog entries on the reviewed catalog's main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __c }}/repository/tree?path=catalog/entries&ref=main&per_page=100"
+      register: __tree
+
+    - name: AC2 | Entries the manifest leaves out
+      ansible.builtin.set_fact:
+        __left_out: >-
+          {{ __tree.json | map(attribute='name') | select('search', '\.ya?ml$')
+             | map('regex_replace', '\.ya?ml$', '')
+             | reject('in', __manifest.entries | map(attribute='catalog') | list) | list }}
+
+    - name: AC2 | Read the left-out entries
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __c }}/repository/files/{{ ('catalog/entries/' ~ item ~ '.yaml') | replace('/', '%2F') }}/raw?ref=main"
+        return_content: true
+      loop: "{{ __left_out }}"
+      register: __left_raw
+
+    # A file with only comments isn't an entry; count only active ones
+    - name: AC2 | At least one active catalog entry is left out
+      vars:
+        __active: >-
+          {{ __left_raw.results
+             | selectattr('content', 'search', '(?m)^id:')
+             | map(attribute='item') | list }}
+      ansible.builtin.assert:
+        that: __active | length > 0
+        success_msg: "left out ({{ __active | length }} active): {{ __active | join(', ') }}"
+
+    # ---- AC3: main is green
+    - name: AC3 | Latest pipeline on manifests' main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __m }}/pipelines?ref=main&per_page=1"
+      register: __main_pipe
+
+    - name: AC3 | It passed
+      ansible.builtin.assert:
+        that: __main_pipe.json[0].status == 'success'
+        success_msg: "main pipeline {{ __main_pipe.json[0].id }}: {{ __main_pipe.json[0].status }}"
+
+    # ---- AC3/AC4: bad changes fail and can't merge
+    - name: Bad manifest changes fail validation and can't be merged
+      ansible.builtin.include_tasks: tasks/manifest_bad_change.yml
+      loop: "{{ __cases }}"
+      loop_control:
+        loop_var: __case
+        label: "{{ __case.code }}"

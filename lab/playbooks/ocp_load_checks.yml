@@ -1,0 +1,490 @@
+---
+# Proves that `ocp-load` served the newest imported bundle's OpenShift images from target A's registry
+# (P1-F8-S5, #176). Every check prints PASS or FAIL with a reason. Each play fails once at the end, and the
+# message lists every failure.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/ocp_load_checks.yml --tags setup,negative,loaded
+#   lab/run-tools.sh ansible-playbook lab/playbooks/ocp_load_checks.yml --tags pilot --limit tgta-pilot02
+# Tags, in play 1 (the store) and play 2 (a pilot):
+#   setup     the wrapper is in place (0755), and the oc-mirror in the import image is the release the
+#             bundle was built with. Writes nothing.
+#   negative  a copy of isc.yaml with one changed byte is refused (OCP_HASH_MISMATCH) and the store is exactly
+#             as it was. It skips, with a message, if the bundle already has a loaded marker, because the
+#             refusal has to be proved before the first load. It writes a test folder under /var/tmp and
+#             removes it, also after a failure. The load stops on the small files, so the 5 GB archive is
+#             not fetched. The refusal puts one `refused` line in the journal.
+#   loaded    the newest journal line says `loaded` or `already-loaded`, its fields match the bundle's
+#             manifest, and the published cluster files pass ocp_check.py again, on the control node.
+#             Writes a temporary folder on the control node and removes it.
+#   pilot     (play 2) a pilot reads the published record with no login, then fetches the manifest of
+#             every image in it by digest, with no credentials. The SHA-256 of each equals the digest in
+#             its reference. Writes nothing on the pilot.
+# A task named `Read:` only reads. It carries check_mode: false, so --check still reads the real state,
+# and changed_when: false. The checks assert on what the reads return. Only the `negative` run of the
+# wrapper writes, so --check skips it.
+# Order for a first load: setup, negative, then the load itself, then loaded and pilot.
+# A run that finds no checks fails its verdict, so a skipped run is never a pass.
+# Timing: never run `negative` while an import is loading or committing, because the wrapper shares the
+# import's lock and answers OCP_BUSY. No changes on vet-git01 or vet-store01 during :47 to :58 or :17 to :30
+# UTC, or from 01:40 to 02:35 UTC. These checks touch target A only.
+- name: "ocp-load checks: the store"
+  hosts: target_stores
+  become: true
+  gather_facts: false
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    # The inventory settings of the store, whichever host runs a task. No host name is typed here.
+    __st: "{{ hostvars[groups['target_stores'][0]] }}"
+    __raw: "{{ __st.nexus_url }}/repository/raw-hosted"
+    # Phase 1 has one OpenShift catalog. ocp_load.py fixes the same name.
+    __catalog: ocp-operators
+    __pub_dir: "ocp-cluster/{{ __bundle | default('') }}/{{ __catalog }}"
+    __neg_dir: /var/tmp/sc-ocp-load-negative
+    # The release file the image build writes, which ocp_load.py reads too.
+    __release_file: /usr/local/share/oc-mirror/release
+    # The fields of the record, as ocp_load.py prints it. The journal line has no image_refs.
+    __record_fields: [event, bundle, catalog, result, code, message, images, catalog_pinned, catalog_rebuilt, cluster_files, started, finished, host]
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      timeout: 60
+  tasks:
+    # Sets __store (the store's inventory name) and __bundle. The snapshot task below wants __store as a
+    # map, so the next task replaces it.
+    - name: Find the newest imported bundle
+      ansible.builtin.import_tasks: tasks/pilot_bundle.yml
+      tags: [always]
+
+    - name: Start with no results
+      ansible.builtin.set_fact:
+        __results: []
+        __store:
+          nexus_url: "{{ __st.nexus_url }}"
+          nexus_admin_password: "{{ lookup('ansible.builtin.file', nexus_admin_password_file) | trim }}"
+      no_log: true
+      tags: [always]
+
+    - name: "Read: the bundle's manifest"
+      ansible.builtin.uri:
+        url: "{{ __raw }}/bundles/{{ __bundle }}/bundle-manifest.json"
+        return_content: true
+      delegate_to: localhost
+      become: false
+      register: __man_got
+      changed_when: false
+      check_mode: false
+      tags: [always]
+
+    # The tar's folder tells where the side files are: ocp/<bundle>/<that folder, less its ocp/>.
+    - name: What the manifest says
+      vars:
+        __doc: "{{ __man_got.content | from_json }}"
+        __entry: "{{ __doc.entries | selectattr('catalog', 'eq', __catalog) | list | first }}"
+        __tar: "{{ __entry.files | map(attribute='bundle_path') | select('match', '^.*/mirror_[0-9]+[.]tar$') | list | first }}"
+      ansible.builtin.set_fact:
+        __oc_mirror: "{{ __doc.tools.oc_mirror }}"
+        __image_count: "{{ __entry.ocp.image_count | int }}"
+        __pinned: "{{ __entry.ocp.catalog_digest }}"
+        __rebuilt: "{{ __entry.ocp.rebuilt_catalog_digest }}"
+        __ocp_dir: "ocp/{{ __bundle }}/{{ __tar | dirname | regex_replace('^ocp/', '') }}"
+      tags: [always]
+
+    # ===== setup =====
+    - name: Setup
+      tags: [setup]
+      block:
+        - name: The wrapper
+          ansible.builtin.stat:
+            path: "{{ ocp_load_wrapper_path }}"
+          register: __wrap
+
+        - name: "Read: the release file of oc-mirror in the import image"
+          ansible.builtin.command:
+            argv: [podman, run, --rm, --pull, never, --network, none, "{{ import_tools_image }}", cat, "{{ __release_file }}"]
+          register: __rel
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: Check | The wrapper is in place and the tool matches the bundle
+          vars:
+            __rel_line: "{{ __rel.stdout_lines | default([]) | select('match', '^release=') | list | first | default('') }}"
+            __rel_ver: "{{ __rel_line | regex_replace('^release=', '') }}"
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'the wrapper is root:root 0755', 'ok': __wrap.stat.exists and __wrap.stat.mode == '0755' and __wrap.stat.pw_name == 'root', 'info': ocp_load_wrapper_path ~ ' ' ~ (__wrap.stat.mode | default('missing'))},
+                {'name': 'oc-mirror in the import image is the release the bundle was built with', 'ok': __rel.rc == 0 and __rel_ver | length > 0 and __rel_ver == __oc_mirror, 'info': 'image ' ~ (__rel_ver | default('none')) ~ ', bundle ' ~ __oc_mirror}
+              ] }}
+
+    # ===== negative =====
+    # One byte of isc.yaml is changed in a copy. The load hashes the small files before it fetches the
+    # tar, so the refusal comes before any download.
+    - name: Negative, a changed isc.yaml is refused and nothing is written
+      tags: [negative]
+      block:
+        - name: Does the bundle have a loaded marker
+          ansible.builtin.stat:
+            path: "{{ import_state_dir }}/ocp-loaded/{{ __bundle }}.json"
+          register: __marker
+
+        - name: Skipped, the bundle is already loaded
+          ansible.builtin.debug:
+            msg: "Skipped: {{ __bundle }} already has a loaded marker. The refusal test has to run before the first load."
+          when: __marker.stat.exists
+
+        - name: The refusal run
+          when: not __marker.stat.exists and not ansible_check_mode
+          block:
+            - name: Negative | The store before
+              vars:
+                __snap_key: ocp-negative-before
+              ansible.builtin.include_tasks: tasks/import_station_snapshot.yml
+
+            - name: "Read: isc.yaml of the bundle"
+              ansible.builtin.uri:
+                url: "{{ __raw }}/{{ __ocp_dir }}/isc.yaml"
+                return_content: true
+              delegate_to: localhost
+              become: false
+              register: __isc
+              changed_when: false
+              check_mode: false
+
+            - name: Negative | The test folder
+              ansible.builtin.file:
+                path: "{{ __neg_dir }}"
+                state: directory
+                owner: root
+                group: root
+                mode: "0755"
+
+            # The first byte differs, so the hash differs.
+            - name: Negative | A copy of isc.yaml with one byte changed
+              ansible.builtin.copy:
+                content: "{{ ('Y' if __isc.content[0] == 'X' else 'X') ~ __isc.content[1:] }}"
+                dest: "{{ __neg_dir }}/isc.yaml"
+                owner: root
+                group: root
+                mode: "0644"
+
+            - name: Negative | ocp-load on the changed copy
+              ansible.builtin.command:
+                argv: ["{{ ocp_load_wrapper_path }}", "{{ __bundle }}", --source, "{{ __neg_dir }}"]
+              register: __neg
+              changed_when: true
+              failed_when: false
+
+            # Nexus's search index follows the writes by a few seconds, so a stray write needs this wait to show.
+            - name: Negative | Let the search index catch up
+              ansible.builtin.wait_for:
+                timeout: 15
+
+            - name: Negative | The store after
+              vars:
+                __snap_key: ocp-negative-after
+              ansible.builtin.include_tasks: tasks/import_station_snapshot.yml
+
+            - name: Check | The refusal and an unchanged store
+              vars:
+                __json_lines: "{{ __neg.stdout_lines | default([]) | select('match', '^[{]') | list }}"
+                __rec: "{{ (__json_lines | last) | from_json if __json_lines | length > 0 else {} }}"
+                __same: "{{ __snaps['ocp-negative-before'] == __snaps['ocp-negative-after'] }}"
+              ansible.builtin.set_fact:
+                __results: >-
+                  {{ __results + [
+                    {'name': 'a changed isc.yaml is refused with OCP_HASH_MISMATCH', 'ok': __rec.result | default('') == 'refused' and __rec.code | default('') == 'OCP_HASH_MISMATCH', 'info': 'result ' ~ (__rec.result | default('none') | string) ~ ', code ' ~ (__rec.code | default('none') | string) ~ ', message ' ~ (__rec.message | default('') | string)},
+                    {'name': 'the wrapper exited with an error', 'ok': __neg.rc | default(0) | int != 0, 'info': 'rc ' ~ (__neg.rc | default('none') | string)},
+                    {'name': 'the store is exactly as it was (' ~ (__snaps['ocp-negative-before'] | length | string) ~ ' assets before, ' ~ (__snaps['ocp-negative-after'] | length | string) ~ ' after)', 'ok': __same | bool, 'info': 'added ' ~ (__snaps['ocp-negative-after'] | difference(__snaps['ocp-negative-before']) | join('; ')) ~ ' removed ' ~ (__snaps['ocp-negative-before'] | difference(__snaps['ocp-negative-after']) | join('; '))}
+                  ] }}
+          always:
+            - name: Negative | Delete the test folder
+              ansible.builtin.file:
+                path: "{{ __neg_dir }}"
+                state: absent
+
+    # ===== loaded =====
+    - name: Loaded, the record and the published cluster files
+      tags: [loaded]
+      block:
+        - name: "Read: the newest result line in the journal"
+          ansible.builtin.command:
+            argv: [journalctl, --identifier, "{{ ocp_load_log_tag }}", --lines, "1", --output, cat, --no-pager]
+          register: __journal
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: Check | The journal line has every field and fits the manifest
+          vars:
+            __line: "{{ __journal.stdout | default('') | trim }}"
+            __ok_json: "{{ __line is match('^[{]') }}"
+            __doc: "{{ __line | from_json if __ok_json | bool else {} }}"
+            __missing: "{{ __record_fields | difference(__doc.keys() | list) }}"
+          ansible.builtin.set_fact:
+            __jrec: "{{ __doc }}"
+            __jrec_ok: "{{ __ok_json | bool and __missing | length == 0 and __doc.result | default('') in ['loaded', 'already-loaded'] }}"
+            __results: >-
+              {{ __results + [
+                {'name': 'the newest ' ~ ocp_load_log_tag ~ ' line is a JSON record', 'ok': __ok_json | bool, 'info': __line[:160]},
+                {'name': 'the record has every field', 'ok': __ok_json | bool and __missing | length == 0, 'info': 'missing: ' ~ (__missing | join(', '))},
+                {'name': 'the record is for the newest imported bundle ' ~ __bundle, 'ok': __doc.bundle | default('') == __bundle, 'info': 'bundle ' ~ (__doc.bundle | default('none') | string)},
+                {'name': 'the result is loaded or already-loaded', 'ok': __doc.result | default('') in ['loaded', 'already-loaded'], 'info': 'result ' ~ (__doc.result | default('none') | string) ~ ', code ' ~ (__doc.code | default('none') | string)},
+                {'name': 'images equals ocp.image_count in the bundle manifest (' ~ (__image_count | string) ~ ')', 'ok': __doc.images is number and __doc.images == __image_count | int, 'info': 'images ' ~ (__doc.images | default('none') | string)},
+                {'name': 'the record names both catalog digests, as the manifest does', 'ok': __doc.catalog_pinned | default('') == __pinned and __doc.catalog_rebuilt | default('') == __rebuilt, 'info': 'pinned ' ~ (__doc.catalog_pinned | default('none') | string) ~ ', rebuilt ' ~ (__doc.catalog_rebuilt | default('none') | string)}
+              ] }}
+
+        # Everything below needs a good record, so a bad one costs one failure, not a stack of errors.
+        - name: The published files are fetched and checked again
+          when: __jrec_ok | bool
+          block:
+            - name: The folder for the published files
+              ansible.builtin.tempfile:
+                state: directory
+                suffix: .ocp-checks
+              delegate_to: localhost
+              become: false
+              check_mode: false
+              register: __tmp
+
+            - name: The folder for the cluster files
+              ansible.builtin.file:
+                path: "{{ __tmp.path }}/cluster"
+                state: directory
+                mode: "0755"
+              delegate_to: localhost
+              become: false
+              check_mode: false
+
+            - name: "Read: load-record.json, as published"
+              ansible.builtin.uri:
+                url: "{{ __raw }}/{{ __pub_dir }}/load-record.json"
+                return_content: true
+              delegate_to: localhost
+              become: false
+              register: __pub_got
+              failed_when: false
+              changed_when: false
+              check_mode: false
+
+            - name: Keep the published record
+              ansible.builtin.set_fact:
+                __pub: "{{ __pub_got.content | from_json if __pub_got.status | default(0) == 200 else {} }}"
+
+            # A name that is not plain is never used as a path on the control node.
+            - name: Keep the file names that are safe
+              ansible.builtin.set_fact:
+                __names: "{{ __pub.cluster_files | default([]) | select('match', '^[A-Za-z0-9][A-Za-z0-9._-]*$') | list }}"
+
+            - name: "Read: each published cluster file"
+              ansible.builtin.uri:
+                url: "{{ __raw }}/{{ __pub_dir }}/{{ item }}"
+                dest: "{{ __tmp.path }}/cluster/{{ item }}"
+              delegate_to: localhost
+              become: false
+              loop: "{{ __names }}"
+              register: __files_got
+              failed_when: false
+              changed_when: false
+              check_mode: false
+
+            - name: "Read: images.txt of the bundle"
+              ansible.builtin.uri:
+                url: "{{ __raw }}/{{ __ocp_dir }}/images.txt"
+                dest: "{{ __tmp.path }}/images.txt"
+              delegate_to: localhost
+              become: false
+              register: __images_got
+              failed_when: false
+              changed_when: false
+              check_mode: false
+
+            - name: Check | Everything was fetched
+              vars:
+                __bad_files: "{{ __files_got.results | default([]) | rejectattr('status', 'defined') | list + __files_got.results | default([]) | selectattr('status', 'defined') | rejectattr('status', 'eq', 200) | list }}"
+                __fetched: >-
+                  {{ __pub_got.status | default(0) == 200 and __pub | length > 0
+                     and __names | length > 0 and __names | length == __pub.cluster_files | default([]) | length
+                     and __bad_files | length == 0 and __images_got.status | default(0) == 200 }}
+              ansible.builtin.set_fact:
+                __fetched_ok: "{{ __fetched | bool }}"
+                __results: >-
+                  {{ __results + [
+                    {'name': 'the published record and cluster files and images.txt can be read from raw-hosted', 'ok': __fetched | bool, 'info': 'record HTTP ' ~ (__pub_got.status | default('none') | string) ~ ', ' ~ (__names | length | string) ~ ' file names, ' ~ (__bad_files | length | string) ~ ' files failed, images.txt HTTP ' ~ (__images_got.status | default('none') | string)},
+                    {'name': 'the published record matches the journal line', 'ok': __pub.bundle | default('') == __jrec.bundle and __pub.cluster_files | default([]) == __jrec.cluster_files and __pub.images | default(none) == __jrec.images and __pub.catalog_rebuilt | default('') == __jrec.catalog_rebuilt, 'info': 'published result ' ~ (__pub.result | default('none') | string)}
+                  ] }}
+
+            # On the control node, so it proves the files as a cluster admin's machine would hold them.
+            # The digests come from the record, and the registry from the store's inventory.
+            - name: "Read: the cluster files, checked by ocp_check.py"
+              ansible.builtin.command:
+                argv:
+                  - python3
+                  - -I
+                  - "{{ playbook_dir }}/../import-station/ocp_check.py"
+                  - cluster-files
+                  - "{{ __tmp.path }}/cluster"
+                  - "{{ __st.import_registry }}"
+                  - "{{ __tmp.path }}/images.txt"
+                  - "{{ __jrec.catalog_pinned }}"
+                  - "{{ __jrec.catalog_rebuilt }}"
+              delegate_to: localhost
+              become: false
+              register: __check
+              failed_when: false
+              changed_when: false
+              check_mode: false
+              when: __fetched_ok | bool
+
+            - name: Check | The cluster files name only the target registry
+              ansible.builtin.set_fact:
+                __results: >-
+                  {{ __results + [
+                    {'name': 'the published cluster files pass the cluster-file rules (only ' ~ __st.import_registry ~ ' is named)', 'ok': __check.stdout | default('') is match('^OK '), 'info': (__check.stdout | default('not run') | trim)[:200]}
+                  ] }}
+          always:
+            - name: Delete the folder of published files
+              ansible.builtin.file:
+                path: "{{ __tmp.path }}"
+                state: absent
+              delegate_to: localhost
+              become: false
+              check_mode: false
+              when: __tmp.path is defined
+
+    - name: Show the results
+      ansible.builtin.debug:
+        msg: |-
+          {% for r in __results %}
+          {{ 'PASS' if r.ok else 'FAIL' }} {{ r.name }}{{ ' (' ~ r.info ~ ')' if r.info else '' }}
+          {% endfor %}
+      tags: [always]
+
+    - name: The verdict
+      vars:
+        __failed: "{{ __results | rejectattr('ok') | map(attribute='name') | list }}"
+      ansible.builtin.assert:
+        that: __failed | length == 0 and __results | length > 0
+        fail_msg: "{{ __failed | length }} check(s) failed: {{ __failed | join('; ') }}"
+        success_msg: "all {{ __results | length }} checks passed"
+      tags: [always]
+
+# A pilot reads what the store serves, as a service owner would: no login, and the pilot's own trust of the
+# store's certificate. The store's settings come through hostvars, because the pilot has its own.
+- name: "ocp-load checks: a pilot"
+  hosts: podman_pilots
+  become: true
+  gather_facts: false
+  tags: [pilot]
+  vars:
+    __catalog: ocp-operators
+  tasks:
+    - name: Start with no results
+      ansible.builtin.set_fact:
+        __results: []
+
+    - name: Find the newest imported bundle
+      ansible.builtin.import_tasks: tasks/pilot_bundle.yml
+      check_mode: false
+
+    - name: Name the registry
+      ansible.builtin.set_fact:
+        __registry: "{{ hostvars[__store].import_registry }}"
+
+    - name: "Read: the bundle's manifest"
+      ansible.builtin.uri:
+        url: "{{ target_store_url }}/repository/{{ pilot_raw_repo }}/bundles/{{ __bundle }}/bundle-manifest.json"
+        return_content: true
+        validate_certs: true
+      register: __man_got
+      changed_when: false
+      check_mode: false
+
+    - name: What the manifest says
+      vars:
+        __doc: "{{ __man_got.content | from_json }}"
+        __entry: "{{ __doc.entries | selectattr('catalog', 'eq', __catalog) | list | first }}"
+      ansible.builtin.set_fact:
+        __image_count: "{{ __entry.ocp.image_count | int }}"
+
+    - name: "Read: load-record.json, with no login"
+      ansible.builtin.uri:
+        url: "{{ target_store_url }}/repository/{{ pilot_raw_repo }}/ocp-cluster/{{ __bundle }}/{{ __catalog }}/load-record.json"
+        return_content: true
+        validate_certs: true
+      register: __rec_got
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Keep the image references
+      ansible.builtin.set_fact:
+        __refs: "{{ (__rec_got.content | from_json).image_refs | default([]) if __rec_got.status | default(0) == 200 else [] }}"
+
+    # skopeo prints the manifest bytes as they are. strip_empty_ends keeps the trailing newline that the
+    # digest may cover.
+    - name: "Read: the raw manifest of each image, by digest"
+      ansible.builtin.command:
+        argv: [skopeo, inspect, --raw, --no-creds, "docker://{{ item }}"]
+        strip_empty_ends: false
+      loop: "{{ __refs }}"
+      loop_control:
+        label: "{{ item | regex_replace('^[^/]*/', '') }}"
+      register: __raws
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Check | The record can be read, and counts every image
+      ansible.builtin.set_fact:
+        __results: >-
+          {{ __results + [
+            {'name': 'the pilot reads load-record.json with no login', 'ok': __rec_got.status | default(0) == 200, 'info': 'HTTP ' ~ (__rec_got.status | default('none') | string)},
+            {'name': 'the record lists as many images as ocp.image_count (' ~ (__image_count | string) ~ ')', 'ok': __refs | length == __image_count | int, 'info': (__refs | length | string) ~ ' references'},
+            {'name': 'every reference is on the registry ' ~ __registry, 'ok': __refs | reject('match', '^' ~ (__registry | regex_escape) ~ '/') | list | length == 0, 'info': __refs | reject('match', '^' ~ (__registry | regex_escape) ~ '/') | join('; ')}
+          ] }}
+
+    # The digest in the reference is the hash of the manifest bytes, so a store that serves other bytes fails here.
+    - name: Check | Each image's manifest hashes to the digest in its reference
+      vars:
+        __want: "{{ item.item.split('@')[1] }}"
+        __got: "sha256:{{ item.stdout | default('') | hash('sha256') }}"
+      ansible.builtin.set_fact:
+        __results: >-
+          {{ __results + [
+            {'name': 'the manifest of ' ~ (item.item | regex_replace('^[^/]*/', '')) ~ ' hashes to its digest', 'ok': item.rc | default(1) == 0 and __got == __want, 'info': 'rc ' ~ (item.rc | default('none') | string) ~ ', got ' ~ (__got if item.rc | default(1) == 0 else (item.stderr | default('') | trim)[:160])}
+          ] }}
+      loop: "{{ __raws.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item | regex_replace('^[^/]*/', '') }}"
+
+    # For the screenshot. It is not a check, so a failure here shows in its output only.
+    - name: "Read: the bundle image, as a service owner would inspect it"
+      vars:
+        __bundle_ref: "{{ __refs | select('search', '-bundle@') | list | first | default('') }}"
+      ansible.builtin.command:
+        argv: [skopeo, inspect, --no-creds, "docker://{{ __bundle_ref }}"]
+      register: __plain
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: __refs | select('search', '-bundle@') | list | length > 0
+
+    - name: Show the bundle image
+      ansible.builtin.debug:
+        msg: "{{ __plain.stdout | default('no image with -bundle in its name') }}"
+
+    - name: Show the results
+      ansible.builtin.debug:
+        msg: |-
+          {% for r in __results %}
+          {{ 'PASS' if r.ok else 'FAIL' }} {{ r.name }}{{ ' (' ~ r.info ~ ')' if r.info else '' }}
+          {% endfor %}
+
+    - name: The verdict
+      vars:
+        __failed: "{{ __results | rejectattr('ok') | map(attribute='name') | list }}"
+      ansible.builtin.assert:
+        that: __failed | length == 0 and __results | length > 0
+        fail_msg: "{{ __failed | length }} check(s) failed: {{ __failed | join('; ') }}"
+        success_msg: "all {{ __results | length }} checks passed"

@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+# caddy-intake: the upload-only gateway for the DMZ (PUT to intake-raw with the
+# dmz-intake login, nothing else). Image pinned by digest (group_vars/all.yml).
+[Unit]
+Description=caddy-intake (upload-only gateway to Nexus)
+Wants=network-online.target nexus.service
+After=network-online.target nexus.service
+
+[Container]
+ContainerName=caddy-intake
+Image={{ caddy_image }}
+Pull=never
+Network=nexus.network
+PublishPort={{ intake_port }}:{{ intake_port }}
+Volume=/etc/caddy-intake/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+Volume=/etc/caddy-intake/tls:/etc/caddy/tls:ro,Z
+Volume=/etc/caddy-intake/dmz-intake.hash:/etc/caddy/dmz-intake.hash:ro,Z
+Volume=/var/log/caddy-intake:/var/log/caddy:rw,Z
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,40 @@
+---
+# The dnf repos target A serves for the newest imported bundle (P1-F8-S1). Shared by
+# pilot_dnf.yml and pilot_dnf_checks.yml so the two can't disagree about the list.
+# Imports pilot_bundle.yml, which sets __store and __bundle, then sets __repos (the helper's
+# list: product_id, repo_id, name, baseurl, key_url, keyfile, fingerprint).
+# Read-only on the store. The helper runs on the control node, so the command carries
+# check_mode: false: a command does nothing under --check, and the next task needs its answer.
+- name: Read the newest imported bundle
+  ansible.builtin.import_tasks: pilot_bundle.yml
+
+- name: Read the repo list from the manifest and the catalog
+  delegate_to: localhost
+  run_once: true
+  become: false
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -I
+      - "{{ playbook_dir }}/files/pilot_repos.py"
+      - repos
+      - --manifest
+      - "{{ playbook_dir }}/../seed/manifests/target-a.yaml"
+      - --entries
+      - "{{ playbook_dir }}/../../catalog/entries"
+      - --store-url
+      - "{{ target_store_url }}"
+      - --raw-repo
+      - "{{ pilot_raw_repo }}"
+      - --alias-root
+      - "{{ pilot_alias_root }}"
+      - --bundle
+      - "{{ __bundle }}"
+  register: __repos_out
+  changed_when: false
+  check_mode: false
+
+- name: Keep the repo list
+  run_once: true
+  ansible.builtin.set_fact:
+    __repos: "{{ __repos_out.stdout | from_json }}"

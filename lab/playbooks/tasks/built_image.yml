@@ -1,0 +1,75 @@
+---
+# One built bootstrap image (built_images.yml, loop_var __img: a
+# bootstrap_built_images item). Runs on the provisioning VM; __authfile holds
+# the lab registry credentials.
+# Its own task: a fact outranks a task var, so a task var named __ctx would
+# keep the previous image's value
+- name: "{{ __img.key }} | Build context"
+  ansible.builtin.set_fact:
+    __ctx: "{{ playbook_dir }}/../../{{ __img.value.context }}"
+
+- name: "{{ __img.key }} | Hash of the build inputs"
+  ansible.builtin.set_fact:
+    __inputs: >-
+      {{ query('ansible.builtin.file', *(__img.value.inputs | map('regex_replace', '^', __ctx ~ '/') | list), rstrip=false)
+         | join('') | hash('sha256') }}
+
+- name: "{{ __img.key }} | Reference"
+  ansible.builtin.set_fact:
+    __ref: "{{ lab_registry }}/{{ bootstrap_registry_namespace }}/{{ __img.value.repo }}:inputs-{{ __inputs[:12] }}"
+    __build: /var/tmp/{{ __img.value.repo }}-build
+
+- name: "{{ __img.key }} | Is {{ __ref }} in the lab registry"
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      skopeo inspect --raw --authfile {{ __authfile.path | quote }} docker://{{ __ref }}
+      | sha256sum | cut -d' ' -f1
+    executable: /bin/bash
+  register: __have
+  changed_when: false
+  failed_when: false
+
+- name: "{{ __img.key }} | Build and push"
+  when: __have.rc != 0
+  block:
+    - name: "{{ __img.key }} | Build context"
+      ansible.builtin.file:
+        path: "{{ __build }}"
+        state: directory
+        mode: "0755"
+
+    - name: "{{ __img.key }} | Copy the build inputs"
+      ansible.builtin.copy:
+        src: "{{ __ctx }}/{{ item }}"
+        dest: "{{ __build }}/{{ item }}"
+        mode: "0644"
+      loop: "{{ __img.value.inputs }}"
+
+    - name: "{{ __img.key }} | podman build"
+      ansible.builtin.command:
+        argv: [podman, build, --tag, "{{ __ref }}", "{{ __build }}"]
+      changed_when: true
+
+    - name: "{{ __img.key }} | podman push"
+      ansible.builtin.command:
+        argv: [podman, push, --authfile, "{{ __authfile.path }}", --digestfile, "{{ __build }}/digest", "{{ __ref }}"]
+      changed_when: true
+
+    - name: "{{ __img.key }} | Read the pushed digest"
+      ansible.builtin.slurp:
+        src: "{{ __build }}/digest"
+      register: __pushed
+
+- name: "{{ __img.key }} | The image's digest"
+  ansible.builtin.set_fact:
+    __digest: >-
+      {{ ('sha256:' ~ __have.stdout) if __have.rc == 0 else (__pushed.content | b64decode | trim) }}
+
+- name: "{{ __img.key }} | The digest is pinned in group_vars/all.yml"
+  ansible.builtin.assert:
+    that: __digest == __img.value.digest | default('')
+    fail_msg: >-
+      {{ __ref }} is {{ __digest }}, pinned {{ __img.value.digest | default('nothing') }}.
+      Pin it: bootstrap_built_images.{{ __img.key }}.digest: {{ __digest }}
+    success_msg: "{{ lab_registry }}/{{ bootstrap_registry_namespace }}/{{ __img.value.repo }}@{{ __digest }} ({{ __ref | regex_replace('^.*:', '') }})"

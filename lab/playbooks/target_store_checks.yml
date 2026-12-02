@@ -1,0 +1,744 @@
+---
+# Proves P1-F7-S1's acceptance criteria on tgta-import01, after nexus.yml.
+# Every check prints PASS or FAIL with a reason. The play fails once at the end,
+# listing every failure, so one run shows everything that is wrong.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/target_store_checks.yml
+#   --tags setup      AC1, AC2: both services on the pinned digests, exactly two
+#                     repositories with the design's settings, no yum repository,
+#                     the roles and the `import` user, anonymous access on with
+#                     only tgt-read, no caddy-intake, nothing on 8443
+#   --tags access     AC3: `import` can write a raw file and an image; anonymous
+#                     and a test user with only tgt-read can't; the test files
+#                     and the image are deleted afterwards
+#   --tags reach      AC4, AC5: a pilot (tgta-pilot02) reads the test file and
+#                     the test image with no login; vet-git01 gets 403 on 443 and 5000 (or, with the
+#                     enclave zones on, no HTTP answer at all: the firewall refuses it first)
+#   --tags telemetry  AC7: the JVM flags, Nexus's proxy settings and the proxy
+#                     client list match target_store_telemetry
+#   --tags memory     AC8: MemAvailable is at least the floor with Nexus running
+# `access` and `reach` share one block, because the reads need the writes. It
+# runs the sections that --tags names, and it cleans up even when a check fails.
+# With no --tags, everything runs.
+#
+# Writes, then deletes: smoke/<timestamp>.txt in raw-hosted, smoke/hello in
+# docker-hosted (a copy of the smallest bootstrap image, caddy, by digest from
+# the lab registry), and a test user `tgt-read-probe`. Nothing else changes.
+# The reach checks use vet-git01 as the outsider: run them outside :17 to :30
+# and :47 to :58 UTC, when the vetting pipelines run.
+
+- name: "Target store: tgta-import01"
+  hosts: target_stores
+  become: true
+  gather_facts: false
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __min_available_mb: 800
+    __pilot: tgta-pilot02
+    __outsider: vet-git01
+    # With the enclave zones on (P1-F0-S4) the firewall refuses vet-git01 before Caddy sees it,
+    # so curl gets no HTTP answer (000). With them off, Caddy's allow list answers 403.
+    __outsider_code: "{{ '000' if (lab_enclave_firewall | bool and not (enclave_firewall_exempt | default(false) | bool)) else '403' }}"
+    __all_tags: "{{ 'all' in ansible_run_tags }}"
+    __do_access: "{{ __all_tags or 'access' in ansible_run_tags }}"
+    __do_reach: "{{ __all_tags or 'reach' in ansible_run_tags }}"
+    __docker_name: smoke/hello
+    __docker_tag: check
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      timeout: 60
+  tasks:
+    - name: Start with no results, and fix the values every section shares
+      vars:
+        __import: "{{ nexus_users | selectattr('id', 'eq', 'import') | first }}"
+      ansible.builtin.set_fact:
+        __results: []
+        # Read here, before any task is delegated: a delegated task sees the other host's vars
+        __ip: "{{ ansible_host }}"
+        __ts: "{{ now(utc=true, fmt='%Y%m%d%H%M%S') }}"
+        __admin_pw: "{{ lookup('ansible.builtin.file', nexus_admin_password_file) | trim }}"
+        __import_pw: "{{ lookup('ansible.builtin.file', __import.password_file) | trim }}"
+      no_log: true
+      tags: [always]
+
+    # ===== setup: the host =====
+    - name: Setup, on the host
+      tags: [setup]
+      block:
+        - name: Read the services and the digests of their containers
+          ansible.builtin.shell:
+            cmd: >-
+              set -o pipefail;
+              for s in nexus caddy-nexus; do
+              echo "$s $(systemctl is-active $s) $(podman inspect --format '{{ '{{' }}.ImageDigest{{ '}}' }}' $s)";
+              done
+            executable: /bin/bash
+          register: __svc
+          changed_when: false
+          failed_when: false
+
+        - name: Look for any caddy-intake unit, Quadlet or container
+          ansible.builtin.shell:
+            cmd: >-
+              echo "units=$(systemctl list-unit-files 'caddy-intake*' --no-legend | wc -l)";
+              echo "quadlet=$(ls /etc/containers/systemd/ | grep -c '^caddy-intake')";
+              echo "containers=$(podman ps -a --format '{{ '{{' }}.Names{{ '}}' }}' | grep -c '^caddy-intake')"
+            executable: /bin/bash
+          register: __intake
+          changed_when: false
+          failed_when: false
+
+        - name: Read the TCP listeners
+          ansible.builtin.command:
+            argv: [ss, -tlnH]
+          register: __ss
+          changed_when: false
+
+        - name: Read the firewall ports
+          ansible.builtin.command:
+            argv: [firewall-cmd, --permanent, --list-ports]
+          register: __fwports
+          changed_when: false
+          failed_when: false
+
+        # With the enclave zones on (P1-F0-S4), nexus.yml opens no port in `public`: the
+        # zones own the ports. So the check reads the zones, not the port list.
+        - name: Read every zone in firewalld's permanent config
+          ansible.builtin.command:
+            argv: [firewall-cmd, --permanent, --list-all-zones]
+          register: __fwzones
+          changed_when: false
+          failed_when: false
+
+        - name: Which disk holds the Nexus data
+          ansible.builtin.command:
+            argv: [findmnt, -n, -o, LABEL, -T, "{{ nexus_data_dir }}"]
+          register: __mnt
+          changed_when: false
+          failed_when: false
+
+        - name: Check | The host
+          vars:
+            __want: ["nexus active {{ bootstrap_images.nexus.digest }}", "caddy-nexus active {{ bootstrap_images.caddy.digest }}"]
+            __seen: "{{ __svc.stdout_lines | map('regex_replace', '\\s+', ' ') | map('trim') | list }}"
+            __ports: "{{ __ss.stdout_lines | map('split') | map(attribute=3) | map('regex_replace', '^.*:', '') | list }}"
+            __caddy_ports: "{{ ['443'] + (nexus_docker_ports.values() | map(attribute='caddy') | map('string') | list) }}"
+            __open: "{{ __fwports.stdout.split() }}"
+            __nofw: "{{ __fwports.rc | default(1) != 0 }}"
+            __zones_on: "{{ lab_enclave_firewall | bool and not (enclave_firewall_exempt | default(false) | bool) }}"
+            __zone_text: "{{ __fwzones.stdout | default('') }}"
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'nexus and caddy-nexus are active, on the pinned digests', 'ok': __seen == __want, 'info': 'got ' ~ (__seen | to_json)},
+                {'name': 'no caddy-intake unit, Quadlet or container exists', 'ok': (__intake.stdout_lines | default([])) == ['units=0', 'quadlet=0', 'containers=0'], 'info': (__intake.stdout_lines | default([])) | join(' ')},
+                {'name': 'caddy-nexus listens on ' ~ (__caddy_ports | join(', ')), 'ok': __caddy_ports | difference(__ports) | length == 0, 'info': 'listening: ' ~ (__ports | unique | sort | join(' '))},
+                {'name': 'nothing listens on 8443 or on the Nexus ports 8081 and 8082', 'ok': ['8443', '8081', '8082'] | intersect(__ports) | length == 0, 'info': 'listening: ' ~ (__ports | unique | sort | join(' '))},
+                {'name': ('the enclave zones are in place and none opens 8443' if __zones_on | bool else 'the firewall opens ' ~ (__caddy_ports | join(', ')) ~ ' and not 8443'), 'ok': ((__fwzones.rc | default(1) == 0) and ('sc-lab' in __zone_text) and ('8443' not in __zone_text)) if __zones_on | bool else (__nofw or ((__caddy_ports | map('regex_replace', '$', '/tcp') | difference(__open) | length == 0) and ('8443/tcp' not in __open))), 'info': ('zones sc-lab, sc-peers, sc-containers; 8443 appears in no zone. The reach checks prove 443 and ' ~ (__caddy_ports | last) ~ ' from a pilot and the refusal from outside' if __zones_on | bool else ('no firewalld on this host, so there are no firewall rules to check; the 8443 listener check above still holds' if __nofw else 'permanent ports: ' ~ (__open | join(' '))))},
+                {'name': 'the Nexus data is on the data disk', 'ok': (__mnt.stdout | trim) == data_disk.label, 'info': 'label ' ~ (__mnt.stdout | trim)}
+              ] }}
+
+    # ===== setup: Nexus itself =====
+    - name: Setup, through the Nexus API
+      tags: [setup]
+      delegate_to: localhost
+      become: false
+      block:
+        - name: Read the repositories, users, anonymous setting and active realms
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/{{ item }}"
+            url_username: admin
+            url_password: "{{ __admin_pw }}"
+            force_basic_auth: true
+            return_content: true
+            status_code: [200, 404]
+          loop:
+            - repositories
+            - security/users
+            - security/anonymous
+            - security/realms/active
+          register: __api
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Read each repository
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/repositories/{{ item.format }}/hosted/{{ item.name }}"
+            url_username: admin
+            url_password: "{{ __admin_pw }}"
+            force_basic_auth: true
+            return_content: true
+            status_code: [200, 404]
+          loop: "{{ nexus_repositories }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: __repo
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Read each role
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/roles/{{ item.id }}"
+            url_username: admin
+            url_password: "{{ __admin_pw }}"
+            force_basic_auth: true
+            return_content: true
+            status_code: [200, 404]
+          loop: "{{ nexus_roles }}"
+          loop_control:
+            label: "{{ item.id }}"
+          register: __role
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Check | The repository list
+          vars:
+            __list: "{{ __api.results[0].json | default([]) }}"
+            __names: "{{ __list | map(attribute='name') | sort | list }}"
+            __want_names: "{{ nexus_repositories | map(attribute='name') | sort | list }}"
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'exactly the repositories ' ~ (__want_names | join(' and ')), 'ok': __names == __want_names, 'info': 'got ' ~ (__names | join(', '))},
+                {'name': 'no yum repository', 'ok': __list | selectattr('format', 'eq', 'yum') | list | length == 0, 'info': ''}
+              ] }}
+
+        - name: Check | Each repository's settings
+          vars:
+            __j: "{{ item.json | default({}) }}"
+            __d: "{{ __j.docker | default({}) }}"
+            __fba: "{{ item.item.force_basic_auth | default(true) | bool }}"
+            __is_docker: "{{ item.item.format == 'docker' }}"
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [{
+                'name': item.item.name ~ ' is ' ~ item.item.format ~ ', write policy ' ~ item.item.write_policy ~ ', strict ' ~ (item.item.strict | string | lower) ~ (', connector ' ~ item.item.docker_port ~ ', anonymous pull ' ~ ('off' if __fba else 'on') if __is_docker else ''),
+                'ok': item.status | default(0) == 200
+                      and __j.storage.writePolicy == item.item.write_policy
+                      and __j.storage.strictContentTypeValidation == item.item.strict
+                      and __j.storage.blobStoreName == 'default'
+                      and (__j.online | default(false) | bool)
+                      and (not __is_docker or ((__d.httpPort | default(0) | int) == (item.item.docker_port | int)
+                                               and (__d.forceBasicAuth | default(true) | bool) == __fba
+                                               and not (__d.v1Enabled | default(false) | bool))),
+                'info': ('missing' if item.status | default(0) != 200 else 'got write policy ' ~ __j.storage.writePolicy ~ ', strict ' ~ (__j.storage.strictContentTypeValidation | string | lower) ~ (', connector ' ~ (__d.httpPort | default('none') | string) ~ ', forceBasicAuth ' ~ (__d.forceBasicAuth | default('?') | string | lower) if __is_docker else ''))
+              }] }}
+          loop: "{{ __repo.results }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+
+        - name: Check | Each role
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [{
+                'name': 'role ' ~ item.item.id ~ ' has exactly: ' ~ (item.item.privileges | join(', ')),
+                'ok': item.status | default(0) == 200
+                      and (item.json.privileges | default([]) | sort) == (item.item.privileges | map('regex_replace', '^', 'nx-repository-view-') | sort)
+                      and (item.json.roles | default([])) == [],
+                'info': 'got ' ~ (item.json.privileges | default([]) | sort | join(', '))
+              }] }}
+          loop: "{{ __role.results }}"
+          loop_control:
+            label: "{{ item.item.id }}"
+
+        - name: Check | The accounts, anonymous access and the realms
+          vars:
+            __users: "{{ __api.results[1].json | default([]) }}"
+            __ids: "{{ __users | map(attribute='userId') | sort | list }}"
+            __want_ids: "{{ (['admin', 'anonymous'] + (nexus_users | map(attribute='id') | list)) | sort }}"
+            __anon_user: "{{ __users | selectattr('userId', 'eq', 'anonymous') | list }}"
+            __anon_cfg: "{{ __api.results[2].json | default({}) }}"
+            __realms: "{{ __api.results[3].json | default([]) }}"
+            __want_realms: "{{ nexus_active_realms_add | default([]) }}"
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'the only accounts are ' ~ (__want_ids | join(', ')), 'ok': __ids == __want_ids, 'info': 'got ' ~ (__ids | join(', '))},
+                {'name': 'anonymous access is ' ~ ('on' if nexus_anonymous.enabled else 'off'), 'ok': (__anon_cfg.enabled | default(none)) == nexus_anonymous.enabled, 'info': 'got ' ~ (__anon_cfg.enabled | default('nothing') | string | lower)},
+                {'name': 'the anonymous user has only the roles: ' ~ (nexus_anonymous.roles | join(', ')), 'ok': (__anon_user | length == 1) and (__anon_user[0].roles | sort) == (nexus_anonymous.roles | sort), 'info': 'got ' ~ ((__anon_user[0].roles | default([])) | join(', '))},
+                {'name': 'the active realms include: ' ~ (__want_realms | join(', ') or 'nothing extra'), 'ok': __want_realms | difference(__realms) | length == 0, 'info': 'active: ' ~ (__realms | join(', '))}
+              ] }}
+
+        - name: Check | Each service account has its role
+          vars:
+            __u: "{{ (__api.results[1].json | default([])) | selectattr('userId', 'eq', item.id) | list }}"
+          ansible.builtin.set_fact:
+            __results: "{{ __results + [{'name': 'account ' ~ item.id ~ ' is active with only the role ' ~ item.role, 'ok': (__u | length == 1) and __u[0].roles == [item.role] and __u[0].status == 'active', 'info': 'got ' ~ ((__u[0].roles | default([])) | join(', '))}] }}"
+          loop: "{{ nexus_users }}"
+          loop_control:
+            label: "{{ item.id }}"
+
+    # ===== memory =====
+    - name: Memory
+      tags: [memory]
+      block:
+        - name: Read the available memory
+          ansible.builtin.shell:
+            cmd: >-
+              set -o pipefail;
+              echo "$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo) $(systemctl is-active nexus) $(free -m | awk '/^Mem:/ {print "total " $2 ", used " $3}')"
+            executable: /bin/bash
+          register: __mem
+          changed_when: false
+          failed_when: false
+
+        - name: Check | Enough memory is left with Nexus running
+          vars:
+            __parts: "{{ (__mem.stdout | default('') | trim | split(' ', 2)) + ['', '', ''] }}"
+          ansible.builtin.set_fact:
+            __results: "{{ __results + [{'name': 'MemAvailable is at least ' ~ __min_available_mb ~ ' MB with Nexus running and idle', 'ok': __parts[1] == 'active' and (__parts[0] | int) >= __min_available_mb, 'info': 'MemAvailable ' ~ __parts[0] ~ ' MB (nexus ' ~ __parts[1] ~ '; ' ~ __parts[2] ~ ' MB)'}] }}"
+
+    # ===== telemetry =====
+    - name: Telemetry
+      tags: [telemetry]
+      vars:
+        __on: "{{ lab_telemetry_proxy | bool }}"
+      block:
+        - name: Read the Java command line
+          ansible.builtin.command:
+            argv: [ps, -o, args=, -C, java]
+          register: __java
+          changed_when: false
+          failed_when: false
+
+        - name: Try CONNECT through the proxy, from inside the Nexus container
+          ansible.builtin.command:
+            argv: [podman, exec, nexus, curl, -sS, -o, /dev/null, -m, "15", -x, "{{ telemetry_proxy_url }}", -w, "%{http_connect}", "https://{{ item }}/"]
+          loop: "{{ [telemetry_proxy_hosts[0], 'example.com'] }}"
+          register: __connect
+          changed_when: false
+          failed_when: false
+          when: __on
+
+        - name: Read Nexus's HTTP proxy settings and telemetry acknowledgement
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/{{ item }}"
+            url_username: admin
+            url_password: "{{ __admin_pw }}"
+            force_basic_auth: true
+            return_content: true
+            status_code: [200, 404]
+          loop: [http, system/mandatory-telemetry-acknowledgement]
+          register: __tel
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Check | Telemetry is as target_store_telemetry says
+          vars:
+            __cmd: "{{ __java.stdout | default('') }}"
+            __s: "{{ __tel.results[0].json | default({}) }}"
+            __https: "{{ __s.httpsProxy | default({}) }}"
+            __ack: "{{ __tel.results[1].json | default({}) }}"
+            __flags: "{{ ['-Dhttps.proxyHost=' ~ lab_pxe_ip, '-Dhttps.proxyPort=' ~ telemetry_proxy_port] }}"
+            __seen: "https {{ __https.enabled | default('?') }} {{ __https.host | default('') }}:{{ __https.port | default('') }}"
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'telemetry is ' ~ ('on' if __on else 'off') ~ ' for this host, as target_store_telemetry says', 'ok': __on == (target_store_telemetry | bool), 'info': ''},
+                {'name': 'the Java command line can be read and has the memory flags', 'ok': __java.rc == 0 and ('-Xms2g' in __cmd) and ('-Xmx2g' in __cmd) and ('-XX:MaxDirectMemorySize=1g' in __cmd), 'info': 'ps rc ' ~ __java.rc},
+                {'name': 'the Java command line ' ~ ('has' if __on else 'does not have') ~ ' the proxy flags', 'ok': __java.rc == 0 and ((__flags | select('in', __cmd) | list | length == 2) if __on else ('-Dhttps.proxyHost' not in __cmd)), 'info': ''},
+                {'name': 'Nexus HTTPS proxy is ' ~ ((lab_pxe_ip ~ ':' ~ telemetry_proxy_port ~ ' and enabled') if __on else 'disabled'), 'ok': (__https.enabled | default(false) | bool and __https.host | default('') == lab_pxe_ip and (__https.port | default(0) | int) == (telemetry_proxy_port | int)) if __on else (__s | length > 0 and not (__https.enabled | default(false) | bool)), 'info': __seen},
+                {'name': 'the proxy client list ' ~ ('has' if __on else 'does not have') ~ ' ' ~ __ip, 'ok': (__ip in telemetry_proxy_clients) == __on, 'info': 'clients: ' ~ (telemetry_proxy_clients | join(', '))}
+              ] + ([
+                {'name': 'the mandatory-telemetry notice is acknowledged', 'ok': __ack.acknowledgement | default(false) | bool, 'info': ''}
+              ] if __on else []) }}
+
+        - name: Check | CONNECT through the proxy
+          ansible.builtin.set_fact:
+            __results: "{{ __results + [{'name': 'CONNECT to ' ~ item.item ~ ' through the proxy gives ' ~ ('403' if item.item == 'example.com' else '200'), 'ok': (item.stdout | default('') | trim) == ('403' if item.item == 'example.com' else '200'), 'info': 'got ' ~ (item.stdout | default('') | trim or 'nothing')}] }}"
+          loop: "{{ __connect.results | default([]) }}"
+          loop_control:
+            label: "{{ item.item }}"
+          when: __on
+
+    # ===== access and reach =====
+    # One block: the reads need the writes, and the cleanup must run whatever fails.
+    - name: Writes and reads, then clean up
+      tags: [access, reach]
+      when: __do_access | bool or __do_reach | bool
+      vars:
+        __raw_path: "smoke/{{ __ts }}.txt"
+        __raw_url: "https://{{ __ip }}/repository/raw-hosted/{{ __raw_path }}"
+        __registry: "{{ __ip }}:{{ nexus_docker_ports['docker-hosted'].caddy }}"
+        __smoke_digest: "{{ bootstrap_images.caddy.digest }}"
+        __probe_user: tgt-read-probe
+        __body: "target store smoke test {{ __ts }}"
+      block:
+        # Made once: a lookup would give a new password at every use
+        - name: A password for the test user, kept nowhere
+          ansible.builtin.set_fact:
+            __probe_pw: "{{ lookup('ansible.builtin.password', '/dev/null', length=24, chars=['ascii_letters', 'digits']) }}"
+          no_log: true
+
+        - name: A private directory with the registry auth file and the CA (control node)
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: .smoke107
+          register: __tmp
+          delegate_to: localhost
+          become: false
+          changed_when: false
+
+        - name: Registry credentials (the lab registry to read, import to write) and the CA
+          ansible.builtin.copy:
+            content: "{{ item.content }}"
+            dest: "{{ __tmp.path }}/{{ item.name }}"
+            mode: "0600"
+          loop:
+            - name: auth.json
+              content: "{{ {'auths': lab_registry_auth.auths | combine({__registry: {'auth': ('import:' ~ __import_pw) | b64encode}})} | to_json }}"
+            - name: ca.crt
+              content: "{{ lookup('ansible.builtin.file', __ca) }}"
+          loop_control:
+            label: "{{ item.name }}"
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          no_log: true
+
+        - name: "AC3 | import writes a raw file"
+          ansible.builtin.uri:
+            url: "{{ __raw_url }}"
+            method: PUT
+            url_username: import
+            url_password: "{{ __import_pw }}"
+            force_basic_auth: true
+            body_format: raw
+            body: "{{ __body }}"
+            headers: {Content-Type: text/plain}
+            status_code: [200, 201, 400, 401, 403, 409]
+          register: __put_import
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: "AC3 | import pushes an image (smoke/hello is a copy of the bootstrap caddy image, by digest)"
+          ansible.builtin.command:
+            argv:
+              - skopeo
+              - copy
+              - --preserve-digests
+              - --authfile
+              - "{{ __tmp.path }}/auth.json"
+              - --src-cert-dir
+              - "{{ __tmp.path }}"
+              - --dest-cert-dir
+              - "{{ __tmp.path }}"
+              - "docker://{{ bootstrap_ref_base }}/{{ bootstrap_images.caddy.repo }}@{{ __smoke_digest }}"
+              - "docker://{{ __registry }}/{{ __docker_name }}:{{ __docker_tag }}"
+          register: __push
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Read the pushed image back from Nexus (the digest of its manifest)
+          ansible.builtin.shell:
+            cmd: >-
+              set -o pipefail;
+              skopeo inspect --raw --authfile {{ (__tmp.path ~ '/auth.json') | quote }} --cert-dir {{ __tmp.path | quote }}
+              docker://{{ __registry }}/{{ __docker_name }}:{{ __docker_tag }} | sha256sum | cut -d' ' -f1
+            executable: /bin/bash
+          register: __pushed_digest
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+          when: __push.rc | default(1) == 0
+
+        - name: Check | The writes by import
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'import PUTs /' ~ __raw_path ~ ' to raw-hosted and gets 201', 'ok': __put_import.status | default(0) == 201, 'info': 'got ' ~ (__put_import.status | default('nothing') | string)},
+                {'name': 'import pushes ' ~ __docker_name ~ ' to docker-hosted, and Nexus holds the same manifest digest', 'ok': __push.rc | default(1) == 0 and ('sha256:' ~ (__pushed_digest.stdout | default('') | trim)) == __smoke_digest, 'info': ((__push.stderr | default('') | trim | truncate(700)) if __push.rc | default(1) != 0 else 'digest ' ~ (__pushed_digest.stdout | default('') | trim))}
+              ] }}
+          when: __do_access | bool
+
+        # A user with only tgt-read proves that read-only is read-only
+        - name: Create a test user with only tgt-read
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/users"
+            method: POST
+            url_username: admin
+            url_password: "{{ __admin_pw }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              userId: "{{ __probe_user }}"
+              firstName: probe
+              lastName: test account
+              emailAddress: "probe@{{ inventory_hostname }}.lab"
+              password: "{{ __probe_pw }}"
+              status: active
+              roles: [tgt-read]
+            status_code: [200, 201, 400]
+          register: __probe_made
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+          when: __do_access | bool
+
+        - name: Try the writes that must be refused
+          ansible.builtin.uri:
+            url: "{{ item.url }}"
+            method: "{{ item.method }}"
+            url_username: "{{ item.user | default(omit) }}"
+            url_password: "{{ item.password | default(omit) }}"
+            force_basic_auth: "{{ item.user is defined }}"
+            body_format: raw
+            body: "{{ item.body | default(omit) }}"
+            headers: {Content-Type: text/plain}
+            status_code: [200, 201, 202, 204, 400, 401, 403, 404, 405, 409]
+          loop:
+            - {name: 'anonymous PUT to raw-hosted', url: "{{ __raw_url }}-anon", method: PUT, body: x, want: [401, 403]}
+            - {name: 'anonymous upload to docker-hosted', url: "https://{{ __registry }}/v2/{{ __docker_name }}/blobs/uploads/", method: POST, want: [401, 403]}
+            - {name: 'the tgt-read user PUT to raw-hosted', url: "{{ __raw_url }}-probe", method: PUT, body: x, user: "{{ __probe_user }}", password: "{{ __probe_pw }}", want: [403]}
+            - {name: 'the tgt-read user upload to docker-hosted', url: "https://{{ __registry }}/v2/{{ __docker_name }}/blobs/uploads/", method: POST, user: "{{ __probe_user }}", password: "{{ __probe_pw }}", want: [401, 403]}
+          loop_control:
+            label: "{{ item.name }}"
+          register: __refused
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+          when: (__do_access | bool) and (__probe_made.status | default(0) in [200, 201])
+
+        - name: Read the raw file with no login (control node)
+          ansible.builtin.uri:
+            url: "{{ __raw_url }}"
+            return_content: true
+            status_code: [200, 401, 403, 404]
+          register: __anon_get
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          when: __do_access | bool
+
+        - name: Check | The test user, the anonymous read and each refused write
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'the test user (only tgt-read) could be created', 'ok': __probe_made.status | default(0) in [200, 201], 'info': 'got ' ~ (__probe_made.status | default('nothing') | string)},
+                {'name': 'an anonymous GET of the raw file gives 200 and the right content', 'ok': __anon_get.status | default(0) == 200 and (__anon_get.content | default('') | trim) == __body, 'info': 'got ' ~ (__anon_get.status | default('nothing') | string)}
+              ] }}
+          when: __do_access | bool
+
+        - name: Check | Each refused write
+          ansible.builtin.set_fact:
+            __results: "{{ __results + [{'name': item.item.name ~ ' is refused (' ~ (item.item.want | join(' or ')) ~ ')', 'ok': item.status | default(0) in item.item.want, 'info': 'got ' ~ (item.status | default('nothing') | string)}] }}"
+          loop: "{{ __refused.results | default([]) }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+          when: __do_access | bool
+
+        # ----- reach: from a pilot and from outside target A -----
+        - name: Reads from the pilot
+          when: __do_reach | bool
+          block:
+            - name: "AC4 | From the pilot: GET the raw file with no login"
+              ansible.builtin.command:
+                argv: [curl, -sS, -m, "20", -w, "\n%{http_code}", "{{ __raw_url }}"]
+              register: __pilot_get
+              delegate_to: "{{ __pilot }}"
+              become: false
+              changed_when: false
+              failed_when: false
+
+            - name: "AC4 | From the pilot: skopeo inspect the image by digest with no login"
+              ansible.builtin.shell:
+                cmd: >-
+                  set -o pipefail;
+                  skopeo inspect --raw --no-creds docker://{{ __registry }}/{{ __docker_name }}@{{ __smoke_digest }} | sha256sum | cut -d' ' -f1
+                executable: /bin/bash
+              register: __pilot_img
+              delegate_to: "{{ __pilot }}"
+              become: false
+              changed_when: false
+              failed_when: false
+
+            - name: Check | The pilot reads
+              vars:
+                __lines: "{{ __pilot_get.stdout | default('') | split('\n') }}"
+              ansible.builtin.set_fact:
+                __results: >-
+                  {{ __results + [
+                    {'name': __pilot ~ ' GETs the raw file with no login: 200 and the right content', 'ok': (__lines | last) == '200' and (__lines | first) == __body, 'info': 'got ' ~ (__lines | last) ~ (', ' ~ __pilot_get.stderr if __pilot_get.stderr | default('') else '')},
+                    {'name': __pilot ~ ' skopeo inspects ' ~ __docker_name ~ ' by digest with no login', 'ok': __pilot_img.rc | default(1) == 0 and ('sha256:' ~ (__pilot_img.stdout | trim)) == __smoke_digest, 'info': ((__pilot_img.stderr | default('') | trim | truncate(700)) if __pilot_img.rc | default(1) != 0 else 'digest matches')}
+                  ] }}
+          rescue:
+            - name: Check | The pilot could not be reached
+              ansible.builtin.set_fact:
+                __results: "{{ __results + [{'name': __pilot ~ ' reads the store with no login', 'ok': false, 'info': ansible_failed_result.msg | default('failed') | string | truncate(700)}] }}"
+
+        - name: A client outside target A and the PXE VM is refused
+          when: __do_reach | bool
+          block:
+            - name: "AC5 | From outside: GET / on 443 and /v2/ on the registry port"
+              ansible.builtin.command:
+                argv: [curl, -sS, -o, /dev/null, -m, "20", -w, "%{http_code}", "{{ item }}"]
+              loop:
+                - "https://{{ __ip }}/"
+                - "https://{{ __registry }}/v2/"
+              register: __outside
+              delegate_to: "{{ __outsider }}"
+              become: false
+              changed_when: false
+              failed_when: false
+
+            - name: Check | The outsider is refused
+              ansible.builtin.set_fact:
+                __results: "{{ __results + [{'name': __outsider ~ ' gets ' ~ ('no answer' if __outsider_code == '000' else '403') ~ ' from ' ~ item.item, 'ok': (item.stdout | default('') | trim) == __outsider_code, 'info': 'got ' ~ (item.stdout | default('') | trim or 'nothing') ~ (', ' ~ item.stderr if item.stderr | default('') else '')}] }}"
+              loop: "{{ __outside.results }}"
+              loop_control:
+                label: "{{ item.item }}"
+          rescue:
+            - name: Check | The outsider could not be reached
+              ansible.builtin.set_fact:
+                __results: "{{ __results + [{'name': __outsider ~ ' is refused by ' ~ __ip, 'ok': false, 'info': ansible_failed_result.msg | default('failed') | string | truncate(700)}] }}"
+
+      always:
+        # Admin deletes what the test wrote. Raw files go by path. Nexus finds
+        # the image by name. The blobs go with the daily compact task.
+        - name: Cleanup | Delete the raw test files
+          ansible.builtin.uri:
+            url: "https://{{ __ip }}/repository/raw-hosted/{{ __raw_path }}{{ item }}"
+            method: DELETE
+            url_username: admin
+            url_password: "{{ __admin_pw }}"
+            force_basic_auth: true
+            status_code: [204, 404]
+          loop: ["", "-anon", "-probe"]
+          loop_control:
+            label: "{{ __raw_path }}{{ item }}"
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Cleanup | Find the test image
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/search?repository=docker-hosted&name={{ __docker_name | urlencode }}"
+            url_username: admin
+            url_password: "{{ __admin_pw }}"
+            force_basic_auth: true
+            return_content: true
+          register: __found
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Cleanup | Delete the test image
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/components/{{ item.id }}"
+            method: DELETE
+            url_username: admin
+            url_password: "{{ __admin_pw }}"
+            force_basic_auth: true
+            status_code: [204, 404]
+          loop: "{{ __found.json['items'] | default([]) }}"
+          loop_control:
+            label: "{{ item.name }}:{{ item.version }}"
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Cleanup | Delete the test user
+          ansible.builtin.uri:
+            url: "{{ nexus_api }}/security/users/{{ __probe_user }}"
+            method: DELETE
+            url_username: admin
+            url_password: "{{ __admin_pw }}"
+            force_basic_auth: true
+            status_code: [204, 404]
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Cleanup | Check that the test content is gone
+          ansible.builtin.uri:
+            url: "{{ item }}"
+            return_content: true
+            status_code: [200, 401, 403, 404]
+          loop:
+            - "{{ __raw_url }}"
+          register: __gone
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+
+        # Asked of the registry itself, not of the search the cleanup used: if
+        # that search missed the image, this still finds it.
+        - name: Cleanup | Ask the registry for the test image's manifest
+          ansible.builtin.uri:
+            url: "https://{{ __registry }}/v2/{{ __docker_name }}/manifests/{{ __docker_tag }}"
+            url_username: admin
+            url_password: "{{ __admin_pw }}"
+            force_basic_auth: true
+            headers:
+              Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json
+            status_code: [200, 401, 403, 404]
+          register: __gone_img
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Check | The test content was deleted
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'the raw test file is deleted', 'ok': __gone.results[0].status | default(0) == 404, 'info': 'got ' ~ (__gone.results[0].status | default('nothing') | string)},
+                {'name': 'the test image is deleted from docker-hosted (a manifest GET for ' ~ __docker_name ~ ':' ~ __docker_tag ~ ' gives 404)', 'ok': __gone_img.status | default(0) == 404, 'info': 'got ' ~ (__gone_img.status | default('nothing') | string)}
+              ] }}
+
+        - name: Cleanup | Remove the private directory
+          ansible.builtin.file:
+            path: "{{ __tmp.path }}"
+            state: absent
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          failed_when: false
+          when: __tmp.path is defined
+
+    - name: Show the results
+      ansible.builtin.debug:
+        msg: |-
+          {% for r in __results %}
+          {{ 'PASS' if r.ok else 'FAIL' }} {{ r.name }}{{ ' (' ~ r.info ~ ')' if r.info else '' }}
+          {% endfor %}
+      tags: [always]
+
+    - name: The verdict
+      vars:
+        __failed: "{{ __results | rejectattr('ok') | map(attribute='name') | list }}"
+      ansible.builtin.assert:
+        that: __failed | length == 0 and __results | length > 0
+        fail_msg: "{{ __failed | length }} check(s) failed: {{ __failed | join('; ') }}"
+        success_msg: "all {{ __results | length }} checks passed"
+      tags: [always]

@@ -1,0 +1,501 @@
+---
+# Enclave firewall (P1-F0-S4, plan P.11): firewalld zones and forward policies
+# on every supply-chain host. Host firewalld stands in for the firewall the
+# design draws between the DMZ, the vetting enclave and target A.
+#
+# What each host gets (data: group_vars/all.yml, lab_enclaves and friends):
+#   sc-peers       its own enclave's CIDRs plus management. Target ACCEPT.
+#                  (A lab_fw_mgmt_only host, dmz-git01, gets management only.)
+#   sc-containers  this host's podman subnets, read at run time. Target ACCEPT.
+#   sc-lab         the lab NIC. Target REJECT, logged. One rich rule per named
+#                  flow in lab_fw_exceptions that ends at this host.
+#   sc-*-fwd       the same three answers for forwarded traffic, because
+#                  podman publishes ports with DNAT (a packet for a container
+#                  goes through forward, not input).
+#   sc_enclave     a second table of ours, loaded by sc-enclave-nft.service. firewalld
+#                  accepts every DNAT'd packet (`ct status dnat accept`) BEFORE its
+#                  forward policies, so sc-*-fwd never sees a published port. This table
+#                  runs first and refuses what the zones refuse (live finding, #108).
+#
+#   lab/run-tools.sh ansible-playbook lab/playbooks/enclave_firewall.yml --check --diff
+#   lab/run-tools.sh ansible-playbook lab/playbooks/enclave_firewall.yml --limit vet-store01
+#   Off switch, one host:  ... -e lab_enclave_firewall=false --limit tgta-pilot02
+#
+# One host at a time, and any failure stops the run: a bad rule must never
+# reach a second host. Management (10.77.0.10) is written into sc-peers and
+# loaded before the NIC moves to sc-lab, so Ansible is never cut off.
+# Idempotent: a second run reports changed=0.
+# Needs firewalld on the host (the bootc/server image carries it from the
+# firewalld PR in bootc-airgap). The PXE VM is not in supply_chain and is not touched.
+# A host with enclave_firewall_exempt: true is skipped and named.
+- name: Enclave zones and forward policies
+  hosts: supply_chain
+  serial: 1
+  any_errors_fatal: true
+  gather_facts: false
+  become: true
+  vars:
+    __zone_dir: /etc/firewalld/zones
+    __nft_file: /etc/nftables/sc-enclave.nft
+    __nft_unit_file: /etc/systemd/system/sc-enclave-nft.service
+    __policy_dir: /etc/firewalld/policies
+    __sc_files:
+      - "{{ __zone_dir }}/sc-lab.xml"
+      - "{{ __zone_dir }}/sc-peers.xml"
+      - "{{ __zone_dir }}/sc-containers.xml"
+      - "{{ __policy_dir }}/sc-lab-fwd.xml"
+      - "{{ __policy_dir }}/sc-peers-fwd.xml"
+      - "{{ __policy_dir }}/sc-containers-fwd.xml"
+    # The enclave this host sits in, by its inventory groups
+    __enclave: >-
+      {%- for __k, __v in lab_enclaves.items() if (__v.groups | intersect(group_names)) | length > 0 -%}{{ __k }}{%- endfor -%}
+    # Its own enclave and management. A management-only host gets management only.
+    __own_cidrs: >-
+      {{ [] if inventory_hostname in lab_fw_mgmt_only else lab_enclaves[__enclave | trim].cidrs }}
+    __mgmt_sources: "{{ lab_mgmt_sources }}"
+    __peer_sources: "{{ __own_cidrs + __mgmt_sources }}"
+    # The named flows that end at this host, with the source resolved to its address
+    __exceptions: >-
+      {%- set __out = [] -%}
+      {%- for __r in lab_fw_exceptions if __r.to == inventory_hostname -%}
+      {%- set _ = __out.append({'from': hostvars[__r['from']].ansible_host, 'port': __r.port, 'why': __r.why}) -%}
+      {%- endfor -%}
+      {{ __out }}
+    # The lab NIC's MAC, from the provisioning list
+    __mac: >-
+      {{ (hostvars[groups['pxe_servers'][0]].bootc_pxe_hosts | selectattr('name', 'equalto', inventory_hostname) | map(attribute='mac') | list)[0] }}
+  tasks:
+    - name: Exempt host is named and skipped
+      ansible.builtin.debug:
+        msg: "EXEMPT {{ inventory_hostname }}"
+      when: enclave_firewall_exempt | bool
+
+    - name: Exempt host takes no further part
+      ansible.builtin.meta: end_host
+      when: enclave_firewall_exempt | bool
+
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    # The server image installs firewalld but leaves it off (bootc-airgap #8), so a host
+    # that does not use it keeps its published ports. This play turns it on, for both
+    # forms: the off form leaves it running, in `public`.
+    - name: firewalld is enabled and started
+      ansible.builtin.systemd_service:
+        name: firewalld
+        enabled: true
+        state: started
+
+    - name: Is firewalld running
+      ansible.builtin.command:
+        argv: [firewall-cmd, --state]
+      register: __fw
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # Check mode does not start firewalld, so a host whose firewalld is still off could
+    # never be diffed. The assert waits for a real run (live finding 5, #108).
+    - name: firewalld runs here
+      when: not ansible_check_mode
+      ansible.builtin.assert:
+        that: __fw.rc == 0
+        quiet: true
+        fail_msg: >-
+          firewalld is not running on {{ inventory_hostname }} ({{ __fw.stderr | default('') }}{{ __fw.stdout | default('') }}).
+          The play starts it, so a failure here means the package is missing. Upgrade the host to a
+          bootc/server image that carries it, then run this again.
+
+    - name: The enclave is known
+      ansible.builtin.assert:
+        that: (__enclave | trim) in lab_enclaves
+        quiet: true
+        fail_msg: "{{ inventory_hostname }} is in none of the lab_enclaves groups ({{ group_names }})"
+
+    # --- Find the lab NIC by MAC, and the NetworkManager profile that holds it
+    - name: All links
+      ansible.builtin.command:
+        argv: [ip, -j, link, show]
+      register: __links
+      changed_when: false
+      check_mode: false
+
+    - name: The lab NIC is exactly one link
+      ansible.builtin.assert:
+        that: (__links.stdout | from_json | selectattr('address', 'defined') | selectattr('address', 'equalto', __mac | trim) | list | length) == 1
+        quiet: true
+        fail_msg: "no single link with MAC {{ __mac | trim }} on {{ inventory_hostname }}"
+
+    - name: The lab NIC and its profile
+      ansible.builtin.set_fact:
+        __lab_nic: "{{ (__links.stdout | from_json | selectattr('address', 'defined') | selectattr('address', 'equalto', __mac | trim) | map(attribute='ifname') | list)[0] }}"
+
+    - name: Its NetworkManager profile
+      ansible.builtin.command:
+        argv: [nmcli, -g, GENERAL.CONNECTION, device, show, "{{ __lab_nic }}"]
+      register: __profile
+      changed_when: false
+      check_mode: false
+
+    - name: Which zone the profile holds now
+      ansible.builtin.command:
+        argv: [nmcli, -g, connection.zone, connection, show, "{{ __profile.stdout | trim }}"]
+      register: __cur_zone
+      changed_when: false
+      check_mode: false
+      when: (__profile.stdout | trim) | length > 0
+
+    - name: The NIC has a profile
+      ansible.builtin.assert:
+        that: (__profile.stdout | trim) | length > 0
+        quiet: true
+        fail_msg: "{{ __lab_nic }} on {{ inventory_hostname }} has no NetworkManager profile, so a zone can't be saved for it"
+
+    # ===== On: write the zones, then move the NIC =====
+    - name: Zones and policies are written
+      when: lab_enclave_firewall | bool
+      block:
+        # Podman's published ports are DNAT'd, and a job container reaches its
+        # own host by the host's address. Both come from the host's own subnets.
+        - name: Podman network names
+          ansible.builtin.command:
+            argv: [podman, network, ls, --quiet]
+          register: __pn
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: Podman network details
+          ansible.builtin.command:
+            argv: "{{ ['podman', 'network', 'inspect'] + __pn.stdout_lines }}"
+          register: __pi
+          changed_when: false
+          check_mode: false
+          when: __pn.rc == 0 and (__pn.stdout_lines | length) > 0
+
+        - name: This host's container subnets
+          ansible.builtin.set_fact:
+            __container_subnets: >-
+              {{ __pi.stdout | default('[]') | from_json | map(attribute='subnets', default=[]) | select('iterable') | flatten
+                 | map(attribute='subnet') | sort | unique | list }}
+
+        # `firewall-cmd --permanent --change-interface` (below) can write the NIC into
+        # sc-lab.xml. The template lists it again once it is there, in the order
+        # firewalld writes it, so a second run changes nothing. Where NetworkManager
+        # holds the NIC, firewalld stores the zone in the NM profile instead and leaves
+        # the XML alone: `--query-interface` says "no" for ever, but `--list-interfaces`
+        # shows the NIC. So the move is skipped if either one has it (live, vet-store01).
+        - name: Is the NIC already in sc-lab for good
+          ansible.builtin.command:
+            argv: [firewall-cmd, --permanent, --zone=sc-lab, "--query-interface={{ __lab_nic }}"]
+          register: __perm
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: Which interfaces the permanent sc-lab lists (the zone is not there on a first run)
+          ansible.builtin.command:
+            argv: [firewall-cmd, --permanent, --zone=sc-lab, --list-interfaces]
+          register: __perm_list
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: Remember it
+          ansible.builtin.set_fact:
+            __nic_in_lab: "{{ __perm.rc == 0 }}"
+            __nic_in_perm: "{{ __lab_nic in (__perm_list.stdout | default('')).split() }}"
+
+        - name: Firewalld directories exist
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: directory
+          loop: ["{{ __zone_dir }}", "{{ __policy_dir }}"]
+
+        # Each refusal leaves a kernel log line with SRC= and DPT=
+        - name: Log refused packets (LogDenied=unicast)
+          ansible.builtin.lineinfile:
+            path: /etc/firewalld/firewalld.conf
+            regexp: '^#?\s*LogDenied='
+            line: LogDenied=unicast
+          notify: Reload firewalld
+
+        # sc-peers first: management and the enclave are accepted before any
+        # reject exists. The NIC moves to sc-lab only after the reload below.
+        - name: Zone sc-peers
+          ansible.builtin.template:
+            src: firewalld/sc-peers.xml.j2
+            dest: "{{ __zone_dir }}/sc-peers.xml"
+            mode: "0644"
+          notify: Reload firewalld
+
+        - name: Zone sc-containers
+          ansible.builtin.template:
+            src: firewalld/sc-containers.xml.j2
+            dest: "{{ __zone_dir }}/sc-containers.xml"
+            mode: "0644"
+          notify: Reload firewalld
+
+        - name: Policies for forwarded traffic
+          ansible.builtin.template:
+            src: "firewalld/{{ item }}.xml.j2"
+            dest: "{{ __policy_dir }}/{{ item }}.xml"
+            mode: "0644"
+          loop: [sc-peers-fwd, sc-containers-fwd, sc-lab-fwd]
+          notify: Reload firewalld
+
+        - name: Zone sc-lab
+          ansible.builtin.template:
+            src: firewalld/sc-lab.xml.j2
+            dest: "{{ __zone_dir }}/sc-lab.xml"
+            mode: "0644"
+          notify: Reload firewalld
+
+        # A bad file stops the play here, before anything is loaded or the NIC moves
+        - name: The firewalld configuration is valid
+          ansible.builtin.command:
+            argv: [firewall-cmd, --check-config]
+          changed_when: false
+          check_mode: false
+          when: __fw.rc == 0
+
+        - name: Load the zones before the NIC moves
+          ansible.builtin.meta: flush_handlers
+
+        - name: Wait for SSH after the reload
+          ansible.builtin.wait_for_connection:
+            delay: 2
+            timeout: 120
+
+        # Two places hold the zone. firewalld's permanent config keeps it across a
+        # firewalld restart; the NetworkManager profile keeps it across a reboot and
+        # a link change. `device reapply` applies the profile without a reconnect.
+        - name: Move the lab NIC into sc-lab in firewalld's permanent config
+          ansible.builtin.command:
+            argv: [firewall-cmd, --zone=sc-lab, "--change-interface={{ __lab_nic }}", --permanent]
+          register: __moved
+          changed_when: true
+          when: not (__nic_in_lab | bool or __nic_in_perm | bool)
+
+        - name: Move the lab NIC's profile into sc-lab
+          ansible.builtin.command:
+            argv: [nmcli, connection, modify, "{{ __profile.stdout | trim }}", connection.zone, sc-lab]
+          when: (__cur_zone.stdout | default('') | trim) != 'sc-lab'
+
+        - name: Apply the profile to the running NIC
+          ansible.builtin.command:
+            argv: [nmcli, device, reapply, "{{ __lab_nic }}"]
+          when: (__cur_zone.stdout | default('') | trim) != 'sc-lab' or __moved is changed
+
+        - name: Wait for SSH after the NIC moved
+          ansible.builtin.wait_for_connection:
+            delay: 2
+            timeout: 120
+
+        # When a container starts while firewalld runs, netavark puts the container
+        # subnet in `trusted` at run time (live, dmz-git01, #108). Both zones accept,
+        # so no port opens, but the zones stop matching the data. The permanent config
+        # is right, so only the running state is moved back. A re-run changes nothing.
+        - name: Which zone holds each container subnet now
+          when: not ansible_check_mode
+          ansible.builtin.command:
+            argv: [firewall-cmd, "--get-zone-of-source={{ item }}"]
+          loop: "{{ __container_subnets }}"
+          register: __subnet_zone
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: A subnet that a container start moved goes back to sc-containers
+          when: not ansible_check_mode and (item.stdout | default('') | trim) != 'sc-containers'
+          ansible.builtin.command:
+            argv: [firewall-cmd, --zone=sc-containers, "--change-source={{ item.item }}"]
+          loop: "{{ __subnet_zone.results | default([]) }}"
+          loop_control:
+            label: "{{ item.item }} (was {{ item.stdout | default('') | trim }})"
+
+        - name: Read the result back
+          when: not ansible_check_mode
+          block:
+            - name: Active zones
+              ansible.builtin.command:
+                argv: [firewall-cmd, --get-active-zones]
+              register: __active
+              changed_when: false
+
+            - name: Sources of sc-peers and sc-containers
+              ansible.builtin.command:
+                argv: [firewall-cmd, "--zone={{ item }}", --list-sources]
+              loop: [sc-peers, sc-containers]
+              register: __sources
+              changed_when: false
+
+            - name: Interfaces of sc-lab
+              ansible.builtin.command:
+                argv: [firewall-cmd, --zone=sc-lab, --list-interfaces]
+              register: __ifaces
+              changed_when: false
+
+            - name: Rich rules of sc-lab
+              ansible.builtin.command:
+                argv: [firewall-cmd, --zone=sc-lab, --list-rich-rules]
+              register: __rich
+              changed_when: false
+
+            - name: The zones hold what the data says
+              ansible.builtin.assert:
+                that:
+                  - __active.stdout_lines | select('equalto', 'sc-lab') | list | length == 1
+                  - __ifaces.stdout.split() == [__lab_nic]
+                  - __sources.results[0].stdout.split() | sort == __peer_sources | sort
+                  - __sources.results[1].stdout.split() | sort == __container_subnets | sort
+                  - __rich.stdout_lines | length == __exceptions | length
+                quiet: true
+                fail_msg: >-
+                  {{ inventory_hostname }} did not end up as designed. Active zones: {{ __active.stdout_lines }}.
+                  sc-peers: {{ __sources.results[0].stdout }}. sc-containers: {{ __sources.results[1].stdout }}.
+                  sc-lab rich rules: {{ __rich.stdout_lines }}.
+                success_msg: "{{ inventory_hostname }}: {{ __lab_nic }} in sc-lab; sc-peers {{ __peer_sources | join(' ') }}; {{ __exceptions | length }} named flow(s)"
+
+        # --- Published container ports. The NIC is in sc-lab now, so the table's
+        # `iifname` is the lab NIC. nft -c checks the file before it lands, so a bad
+        # table never replaces a good one. A re-run changes nothing; the table is
+        # reloaded only when the file changed and the unit was already running.
+        - name: nftables directory exists
+          ansible.builtin.file:
+            path: "{{ __nft_file | dirname }}"
+            state: directory
+
+        - name: Rules for published container ports
+          ansible.builtin.template:
+            src: nft/sc-enclave.nft.j2
+            dest: "{{ __nft_file }}"
+            mode: "0644"
+            validate: /usr/sbin/nft -c -f %s
+          register: __nft_written
+
+        - name: Unit that loads them
+          ansible.builtin.template:
+            src: nft/sc-enclave-nft.service.j2
+            dest: "{{ __nft_unit_file }}"
+            mode: "0644"
+          register: __nft_unit_file_written
+
+        - name: systemd reads the unit
+          ansible.builtin.systemd_service:
+            daemon_reload: true
+          when: __nft_unit_file_written is changed
+
+        - name: The rules are loaded now and at every boot
+          ansible.builtin.systemd_service:
+            name: sc-enclave-nft
+            enabled: true
+            state: started
+          register: __nft_unit
+          # Check mode does not write the unit, so systemd has nothing to start yet
+          when: not (ansible_check_mode and __nft_unit_file_written is changed)
+
+        - name: Replace the loaded table when the file changed
+          ansible.builtin.systemd_service:
+            name: sc-enclave-nft
+            state: reloaded
+          when: __nft_written is changed and __nft_unit is not changed and not ansible_check_mode
+
+        - name: The table is in the kernel
+          when: not ansible_check_mode
+          block:
+            - name: Read the table back
+              ansible.builtin.command:
+                argv: [nft, list, table, inet, sc_enclave]
+              register: __nft_live
+              changed_when: false
+
+            - name: The table holds what the data says
+              ansible.builtin.assert:
+                that:
+                  - "'hook forward priority filter - 10' in __nft_live.stdout"
+                  - __nft_live.stdout.count('ct original proto-dst') == (__exceptions | length)
+                  - "'sc-enclave-dnat-reject' in __nft_live.stdout"
+                quiet: true
+                fail_msg: "{{ inventory_hostname }}: table sc_enclave is not as designed: {{ __nft_live.stdout }}"
+
+    # ===== Off: the NIC goes back to the default zone first, then the files go =====
+    - name: Zones and policies are removed
+      when: not (lab_enclave_firewall | bool)
+      block:
+        - name: Move the lab NIC's profile back to the default zone
+          ansible.builtin.command:
+            argv: [nmcli, connection, modify, "{{ __profile.stdout | trim }}", connection.zone, ""]
+          when: (__cur_zone.stdout | default('') | trim) != ''
+
+        - name: Apply the profile to the running NIC
+          ansible.builtin.command:
+            argv: [nmcli, device, reapply, "{{ __lab_nic }}"]
+          when: (__cur_zone.stdout | default('') | trim) != ''
+
+        - name: Wait for SSH after the NIC moved
+          ansible.builtin.wait_for_connection:
+            delay: 2
+            timeout: 120
+
+        # Only sc-* files. firewalld keeps running, so the host falls back to
+        # `public`; gitlab.yml and nexus.yml open their ports again on their next run.
+        - name: Remove the sc-* zone and policy files
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop: "{{ __sc_files }}"
+          notify: Reload firewalld
+
+        - name: Load the change
+          ansible.builtin.meta: flush_handlers
+
+        - name: Wait for SSH after the reload
+          ansible.builtin.wait_for_connection:
+            delay: 2
+            timeout: 120
+
+        # The published-port table goes too: stop the unit, drop the table, delete the files.
+        # Each step checks first, so a second off run changes nothing.
+        - name: Is the unit there
+          ansible.builtin.stat:
+            path: "{{ __nft_unit_file }}"
+          register: __nft_unit_stat
+
+        - name: The unit is stopped and disabled
+          ansible.builtin.systemd_service:
+            name: sc-enclave-nft
+            enabled: false
+            state: stopped
+          when: __nft_unit_stat.stat.exists
+
+        - name: Is the table loaded
+          ansible.builtin.command:
+            argv: [nft, list, table, inet, sc_enclave]
+          register: __nft_table
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: The table is deleted
+          ansible.builtin.command:
+            argv: [nft, delete, table, inet, sc_enclave]
+          when: __nft_table.rc == 0
+
+        - name: Remove the table file and the unit
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop: ["{{ __nft_file }}", "{{ __nft_unit_file }}"]
+          register: __nft_removed
+
+        - name: systemd forgets the unit
+          ansible.builtin.systemd_service:
+            daemon_reload: true
+          when: __nft_removed is changed
+
+  handlers:
+    - name: Reload firewalld
+      ansible.builtin.command:
+        argv: [firewall-cmd, --reload]

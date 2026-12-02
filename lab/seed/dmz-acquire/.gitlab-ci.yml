@@ -1,0 +1,324 @@
+# Secret scope (#50). The two secrets are project variables with an environment
+# scope, so GitLab gives each only to the jobs that name a matching environment:
+#   INTAKE_TOKEN        scope drop/*    (every acquire job; #56's drop/catalog job too)
+#   RH_PULL_SECRET_B64  scope drop/ocp  (acquire-ocp only)
+# Each acquire job names its own drop/<kind> environment with action: prepare. That
+# only unlocks the scoped variables; it creates no deployment. unit-tests and
+# fresh-container name no environment, so they get neither secret. The first line of
+# each job prints which secrets it holds (SECRET_SCOPE ... set/unset), never a value.
+# #56's drop/catalog job needs `environment: {name: drop/catalog, action: prepare}`.
+#
+# The acquire pipeline, in the DMZ GitLab (dmz-git01; P1-F2-S1 onwards).
+# Seed copy: lab/playbooks/gitlab_seed.yml puts it at the project's root once.
+#
+# It runs only from the protected main: on its schedule, by hand ("Run
+# pipeline"), or when the catalog's main changes (the catalog's trigger-acquire
+# job starts a pipeline here, source "pipeline"). These rules say so, and
+# acquire01's runner enforces it: it takes jobs from protected branches only,
+# so a branch that drops the rules still can't use it. (Such a branch can still
+# run untagged jobs on dmz-git01's own runner, which sees no protected
+# variables.)
+#
+# Every job runs on acquire01's runner (tags dmz, acquire), in a fresh rootless
+# container from the acquire-tools image, the only image the runner allows.
+# There is no cache and nothing shared between jobs.
+workflow:
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+        || $CI_PIPELINE_SOURCE == "pipeline")
+
+default:
+  tags: [dmz, acquire]
+
+stages: [preflight, acquire]
+
+# DROP_PUSH=false runs the acquire jobs but uploads, seals and records nothing,
+# and reads no ledger (the check schedule sets it). ACQUIRE_ONLY_<ECO> limits that
+# job to the named catalog entries (ACQUIRE_ONLY_RAW is the URL entries of
+# acquire-raw, ACQUIRE_ONLY_FEED the vendor feeds of acquire-feed). A schedule's
+# variables override these.
+# RESEND is "all", or a comma-separated list of catalog entry IDs, to send again even though
+# the ledger says they were sent (P1-F2-S8). An ID the ledger doesn't know fails
+# every job with ERROR RESEND_UNKNOWN, before any download.
+# ACQUIRE_OCP is "true" for a run by hand. With "false" acquire-ocp
+# skips OpenShift (any other value fails with BAD_ACQUIRE_OCP): no pull secret,
+# no oc-mirror, no drop and no ledger write.
+variables:
+  DROP_PUSH: "true"
+  RESEND: ""
+  ACQUIRE_OCP: "true"
+  ACQUIRE_ONLY_OCP: ""
+  ACQUIRE_ONLY_OCI: ""
+  ACQUIRE_ONLY_RPM: ""
+  ACQUIRE_ONLY_RAW: ""
+  ACQUIRE_ONLY_FEED: ""
+  CATALOG_PROJECT: supply-chain/catalog
+  # How deep the catalog clone is. Most jobs only read the newest files, so 1 is enough.
+  # acquire-catalog sets "" for a full clone: the enclave checks ancestry.
+  CATALOG_DEPTH: "1"
+
+# Every run first proves it is in a fresh container (P1-F2-S1, AC6): it fails if
+# a marker from an earlier job is anywhere it could have survived, then leaves
+# its own markers for the next job to look for.
+fresh-container:
+  stage: preflight
+  script:
+    - grep PRETTY_NAME /etc/os-release
+    - cid=$(grep -o 'overlay-containers/[0-9a-f]\{64\}' /proc/self/mountinfo | head -n 1 | cut -d/ -f2)
+    - test -n "$cid"
+    - echo "CONTAINER_ID=$cid"
+    - markers="/tmp/acquire-marker /root/acquire-marker $CI_BUILDS_DIR/acquire-marker"
+    - for m in $markers; do if [ -e "$m" ]; then echo "LEFTOVER $m from $(cat "$m")"; exit 1; fi; done
+    - echo "NO_MARKER_FROM_AN_EARLIER_JOB"
+    - for m in $markers; do echo "job $CI_JOB_ID container $cid" > "$m"; done
+    - echo "MARKERS_WRITTEN=$markers"
+
+# The acquire code's own tests, in the job image (P1-F2-S2 AC3, S3 AC2, S4):
+# every way a digest can be wrong (index, stored manifest, config, layer, missing
+# blob; an RPM file, the repo metadata; a raw file, its checksums line, a
+# database listing) and every way a signature can be wrong (cosign bundle, gpg,
+# sigtool) must fail with its code.
+unit-tests:
+  stage: preflight
+  script:
+    - for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
+    - python3 -m unittest discover -s tests -v
+
+# The shared steps of the six acquire jobs (P1-F2-S8). Each job below merges this
+# in and sets: ECO (the drop's kind), ACQUIRE_PY (its script in bin/), ACQUIRE_ONLY
+# (its ACQUIRE_ONLY_<ECO> variable), and in its before_script any tool checks and
+# ACQUIRE_EXTRA (more flags for the script). before_script and script run as one
+# shell script, so a before_script that does `exit 0` ends the whole job.
+#
+# Every job makes its own drop, drop-<date>-<pipeline>-<eco>, seals it, and records
+# what it sent. The steps, in order:
+#   1. Clone the catalog's main (depth CATALOG_DEPTH) with the job token (host_vars/dmz-git01.yml allows it).
+#   2. ledger.py read: the pins already sent, from the ledger (the sent branch of
+#      this project), minus the RESEND entries. With DROP_PUSH not "true" it reads
+#      nothing (--ignore), so a check run acquires everything.
+#   3. The acquire script gets that list (--sent) and skips what was sent. It
+#      verifies what is new, moves it to /tmp/drop and writes the pins it moved
+#      (--pins-out). The acquisition records, validated against the catalog's
+#      schema, stay as artifacts.
+#   4. drop.py part lists the files. drop.py empty exits 0 when there are none: the
+#      job prints NOTHING NEW and ends, with no upload, no seal and no ledger entry
+#      (an empty SHA256SUMS would make an empty drop). Exit 1 means files to send.
+#      Any other code (2 is a bad list) fails the job.
+#   5. push, then seal (SHA256SUMS goes up last, so the intake sees a finished
+#      drop only when this file is there), then ledger.py write.
+# The ledger is read first and written only after the seal. If the write fails
+# after the seal, the drop is already at the intake and the pins just aren't
+# recorded, so the next run sends them again. That is a resend, never a loss. The
+# other order could record pins for a drop that never arrived.
+# A retry of one job in the same pipeline usually fails on its first upload (409,
+# the paths already exist in the intake). If the catalog changed between the runs,
+# the retry can add new files to a sealed drop, which the intake job ignores or
+# rejects because SHA256SUMS does not list them. The fix is a new pipeline.
+# resource_group keeps two pipelines from running the same kind at once.
+.acquire: &acquire
+  stage: acquire
+  script:
+    - >-
+      git -c http.sslCAInfo="$CI_SERVER_TLS_CA_FILE" clone --quiet ${CATALOG_DEPTH:+--depth $CATALOG_DEPTH} --branch main
+      "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CATALOG_PROJECT}.git" /tmp/catalog
+    - CATALOG_COMMIT=$(git -C /tmp/catalog rev-parse HEAD)
+    - echo "CATALOG_COMMIT=$CATALOG_COMMIT ($CATALOG_PROJECT main)"
+    - |
+      IGNORE=""
+      if [ "$DROP_PUSH" != "true" ]; then IGNORE="--ignore"; fi
+      python3 bin/ledger.py read --catalog /tmp/catalog/catalog/entries --resend "$RESEND" --out sent.json $IGNORE
+    - >-
+      python3 bin/$ACQUIRE_PY --catalog /tmp/catalog/catalog/entries --catalog-commit "$CATALOG_COMMIT"
+      --schema /tmp/catalog/catalog/schema/acquisition-record.schema.json
+      --records records/$ECO --work /tmp/work-$ECO --drop /tmp/drop
+      --sent sent.json --pins-out pins-$ECO.json
+      $ACQUIRE_EXTRA ${ACQUIRE_ONLY:+--only "$ACQUIRE_ONLY"}
+    - >-
+      python3 bin/drop.py part --dir /tmp/drop --eco $ECO
+      --candidates /tmp/catalog/catalog/sizing/candidates.yaml --out part-$ECO.json
+    - |
+      rc=0
+      python3 bin/drop.py empty --list part-$ECO.json || rc=$?
+      if [ "$rc" = "0" ]; then exit 0; fi
+      if [ "$rc" != "1" ]; then echo "ERROR EMPTY_CHECK_FAILED drop.py empty exited $rc"; exit 1; fi
+    - |
+      if [ "$DROP_PUSH" = "true" ]; then
+        python3 bin/drop.py push --dir /tmp/drop --list part-$ECO.json
+        python3 bin/drop.py seal --list part-$ECO.json --candidates /tmp/catalog/catalog/sizing/candidates.yaml --out SHA256SUMS --root /tmp/drop
+        python3 bin/ledger.py write --part part-$ECO.json --pins pins-$ECO.json --resend "$RESEND" --catalog-commit "$CATALOG_COMMIT"
+      fi
+  # The records are the trail from a file back to its vendor. Production should
+  # keep them 1 year; the lab keeps 60 days.
+  artifacts:
+    when: always
+    paths: [records/, "part-$ECO.json", "pins-$ECO.json", SHA256SUMS]
+    expire_in: 60 days
+
+# Container images by digest (P1-F2-S2). For each oci entry: the vendor's
+# signature (where it signs), the pinned index's bytes, each listed platform copied
+# by digest, then every blob re-hashed. An image whose key the ledger lists is skipped.
+acquire-oci:
+  <<: *acquire
+  resource_group: acquire-oci
+  environment:
+    name: drop/oci
+    action: prepare
+  variables:
+    ECO: oci
+    ACQUIRE_PY: acquire_oci.py
+    ACQUIRE_ONLY: $ACQUIRE_ONLY_OCI
+  before_script:
+    - for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
+    - skopeo --version
+    - cosign version 2>&1 | grep GitVersion
+
+# The RPM subset (P1-F2-S3). For each rpm entry, from its own repo_url only:
+# the pinned key (fingerprint checked), the repo's repomd.xml (its signature
+# checked with that key where the vendor signs it so), the primary metadata,
+# then `dnf download` of the pinned builds. Every package must match the repo's
+# sha256 and its pinned NEVRA, and pass `rpmkeys -K` with only the pinned key.
+# The vendor's repomd.xml and updateinfo are carried as-is, and each advisory
+# the entry lists must be in updateinfo with its fixed and an older build.
+# A whole-repo entry (source.whole_repo) is a snapshot each run: only new NEVRAs are sent,
+# the metadata every time, so the first run can move many GB and the job gets 3 hours.
+acquire-rpm:
+  <<: *acquire
+  resource_group: acquire-rpm
+  timeout: 3h
+  environment:
+    name: drop/rpm
+    action: prepare
+  variables:
+    ECO: rpm
+    ACQUIRE_PY: acquire_rpm.py
+    ACQUIRE_ONLY: $ACQUIRE_ONLY_RPM
+  before_script:
+    - for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
+    - dnf --version | head -n 1
+    - rpm --version
+
+# Raw files at versioned URLs (P1-F2-S4). Each is downloaded and must match the
+# catalog's sha256 and, where the vendor publishes a checksums file, its line
+# there; that file's signature is checked first (a Sigstore bundle with cosign, or
+# an inline gpg signature against the pinned key). An entry whose key (url and
+# sha256) the ledger lists is skipped.
+acquire-raw:
+  <<: *acquire
+  resource_group: acquire-raw
+  environment:
+    name: drop/raw
+    action: prepare
+  variables:
+    ECO: raw
+    ACQUIRE_PY: acquire_raw.py
+    ACQUIRE_ONLY: $ACQUIRE_ONLY_RAW
+  before_script:
+    - for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
+    - cosign version 2>&1 | grep GitVersion
+    - gpg --version | head -n 1
+    - ACQUIRE_EXTRA="--kind raw"
+
+# Vendor feeds (P1-F2-S4): the ClamAV databases come from cvdupdate and each .cvd
+# must pass sigtool's signature check. The grype database comes from Anchore's
+# listing, which is unsigned: its records say so (https-only). A feed has no pin,
+# so it is fetched every run and its drop goes to quarantine every run. The
+# files and records go under content/feed/ and records/feed/.
+acquire-feed:
+  <<: *acquire
+  resource_group: acquire-feed
+  environment:
+    name: drop/feed
+    action: prepare
+  variables:
+    ECO: feed
+    ACQUIRE_PY: acquire_raw.py
+    ACQUIRE_ONLY: $ACQUIRE_ONLY_FEED
+  before_script:
+    - for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
+    - sigtool --version
+    - ACQUIRE_EXTRA="--kind feed"
+
+# OpenShift operator content (P1-F2-S6). For each ocp entry, oc-mirror v2 mirrors
+# the catalog's pinned operator catalog and its listed packages to disk
+# (mirror_000001.tar and its companions). The Red Hat registries need the pull
+# secret, so this is the only acquire job that decodes RH_PULL_SECRET_B64 (a
+# protected, masked variable of supply-chain/acquire, base64 so it can be masked).
+# The secret goes only into a throwaway $HOME made for this job, in files with
+# mode 600: ~/.docker/config.json for --authfile, and $XDG_RUNTIME_DIR/containers/
+# auth.json as well, because OCPBUGS-36953: some oc-mirror paths ignored --authfile
+# and read the default location instead. The job never exports REGISTRY_AUTH_FILE
+# (oc-mirror's built-in registry reads REGISTRY_* as its own config and panics),
+# never echoes the variable, never runs `set -x`, and drops the variable from its
+# environment once decoded. Nothing of the secret lands in /tmp/drop, records/ or
+# the project folder, so it can't reach the drop or an artifact.
+# A missing secret fails with ERROR NO_PULL_SECRET. With ACQUIRE_OCP not "true"
+# the job prints OK ocp skipped and ends successfully: no drop, no ledger write.
+# oc-mirror's tar changes bytes every run, but the ledger's key for an ocp entry
+# is a hash of its catalog source and verification, so an unchanged entry is
+# skipped before oc-mirror runs.
+acquire-ocp:
+  <<: *acquire
+  resource_group: acquire-ocp
+  environment:
+    name: drop/ocp
+    action: prepare
+  variables:
+    ECO: ocp
+    ACQUIRE_PY: acquire_ocp.py
+    ACQUIRE_ONLY: $ACQUIRE_ONLY_OCP
+  before_script:
+    - for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
+    - |
+      if [ "$ACQUIRE_OCP" != "true" ] && [ "$ACQUIRE_OCP" != "false" ]; then
+        echo "ERROR BAD_ACQUIRE_OCP ACQUIRE_OCP must be true or false"
+        exit 1
+      fi
+      if [ "$ACQUIRE_OCP" = "false" ]; then
+        echo "OK ocp skipped (ACQUIRE_OCP=false)"
+        exit 0
+      fi
+      oc-mirror --v2 version || exit 1
+      if [ -z "$RH_PULL_SECRET_B64" ]; then
+        echo "ERROR NO_PULL_SECRET RH_PULL_SECRET_B64 is empty or not set (a protected, masked variable of supply-chain/acquire)"
+        exit 1
+      fi
+      umask 077
+      export HOME=$(mktemp -d)
+      export XDG_RUNTIME_DIR="$HOME/run"
+      mkdir -p "$HOME/.docker" "$XDG_RUNTIME_DIR/containers"
+      if ! printf '%s' "$RH_PULL_SECRET_B64" | base64 -d > "$HOME/.docker/config.json" || [ ! -s "$HOME/.docker/config.json" ]; then
+        echo "ERROR NO_PULL_SECRET RH_PULL_SECRET_B64 is not base64 of a pull secret"
+        exit 1
+      fi
+      unset RH_PULL_SECRET_B64
+      cp "$HOME/.docker/config.json" "$XDG_RUNTIME_DIR/containers/auth.json"
+      ACQUIRE_EXTRA="--authfile $HOME/.docker/config.json"
+
+# The DMZ catalog, sent inward as a git bundle (P1-F1-S5). The DMZ catalog decides what
+# is acquired; the enclave's own catalog decides what may be promoted. This job sends each
+# new DMZ catalog commit as one bundle of refs/heads/main, in its own drop
+# (drop-<date>-<pipeline>-catalog), with one acquisition record. A person in the enclave
+# reviews the result before it counts.
+# It clones in full (CATALOG_DEPTH is ""), because the enclave checks that each new commit
+# descends from the one it already has. Its pin is the tree id of the catalog/ folder, so a
+# commit that changes only the CI file or the README sends nothing (SKIP).
+# RESEND=dmz-catalog sends it again; so does "all". acquire_catalog.py removes its --work
+# folder, so the template keeps that apart from the clone (/tmp/work-$ECO, not /tmp/catalog).
+# The source URL has no credential: the job token is only in the clone's command line.
+acquire-catalog:
+  <<: *acquire
+  resource_group: acquire-catalog
+  environment:
+    name: drop/catalog
+    action: prepare
+  variables:
+    ECO: catalog
+    ACQUIRE_PY: acquire_catalog.py
+    ACQUIRE_ONLY: ""
+    CATALOG_DEPTH: ""
+  before_script:
+    - for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
+    - git --version
+    - ACQUIRE_EXTRA="--repo /tmp/catalog --source-url https://${CI_SERVER_HOST}/${CATALOG_PROJECT}.git"

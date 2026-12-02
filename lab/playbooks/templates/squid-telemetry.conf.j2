@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+# Home-lab-only exception (#33): Nexus CE must upload telemetry to Sonatype or
+# it goes read-only, and its host has no internet. This proxy lets Nexus reach
+# two Sonatype hosts over CONNECT on 443, and nothing else.
+# Back out: set lab_telemetry_proxy to false, run telemetry_proxy.yml, then nexus.yml.
+
+# Listen on the lab address only, never on the uplink.
+http_port {{ lab_pxe_ip }}:{{ telemetry_proxy_port }}
+
+acl clients src {{ telemetry_proxy_clients | join(' ') }}
+acl SSL_ports port 443
+acl CONNECT method CONNECT
+# -n: match names only. Without it, Squid looks up the name of an IP address,
+# and an attacker's IP could carry a Sonatype name and pass.
+acl telemetry dstdomain -n {{ telemetry_proxy_hosts | join(' ') }}
+
+http_access deny !clients
+http_access deny !CONNECT
+http_access deny !SSL_ports
+http_access allow CONNECT telemetry
+http_access deny all
+
+cache deny all
+access_log daemon:/var/log/squid/access.log squid

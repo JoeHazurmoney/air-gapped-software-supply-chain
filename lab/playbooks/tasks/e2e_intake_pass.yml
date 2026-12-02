@@ -1,0 +1,41 @@
+---
+# One pass of e2e_intake_run.yml: play the intake-drop schedule on vet-git01, wait for its
+# pipeline, then read each drop's status up to three times, a minute apart (the poll waits
+# a minute when a drop is not final). The schedule is already inactive, and a play works on
+# an inactive one.
+# Input: __ir_label, __ir_try (0 for the first pass), __s6_drops, __s6_final, and from the
+# play the vet-git01 facts. Sets: __ir_pipe, __ir_passes, __s6_status, __s6_done.
+# The play's module_defaults carry the DMZ token; the inner block gives the calls vet-git01's.
+# A loop of includes is expanded at once, so a later pass stops itself: the whole file sits in
+# a block with a `when` that is read when the block is reached, after the earlier passes.
+- name: "{{ __ir_label }} | Pass {{ __ir_try | int + 1 }}"
+  when: not (__s6_done | bool)
+  block:
+    - name: "{{ __ir_label }} | Pass {{ __ir_try | int + 1 }} | Play the intake on vet-git01"
+      module_defaults:
+        ansible.builtin.uri:
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          headers: "{{ __hdr_vet }}"
+          body_format: json
+          timeout: 60
+      block:
+        - name: "{{ __ir_label }} | Pass {{ __ir_try | int + 1 }} | Play the intake-drop schedule and wait for its pipeline"
+          vars:
+            __run: "{{ __ir_label }} (intake pass {{ __ir_try | int + 1 }})"
+            __run_vars: {}
+            __api: "{{ __vapi }}"
+            __project: "{{ __iproject }}"
+            acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __vgl.intake_schedule_cron }}", active: false}
+          ansible.builtin.include_tasks: acquire_drop_run.yml
+
+        - name: "{{ __ir_label }} | Pass {{ __ir_try | int + 1 }} | Keep the intake pipeline's end"
+          ansible.builtin.set_fact:
+            __ir_pipe: "{{ {'iid': __pipe.iid, 'status': __pipe.status, 'jobs': dict(__jobs | map(attribute='name') | zip(__jobs | map(attribute='status')))} }}"
+            __ir_passes: "{{ __ir_try | int + 1 }}"
+
+    - name: "{{ __ir_label }} | Pass {{ __ir_try | int + 1 }} | Read the statuses"
+      ansible.builtin.include_tasks: e2e_intake_read.yml
+      loop: "{{ range(0, 3) | list }}"
+      loop_control:
+        loop_var: __poll

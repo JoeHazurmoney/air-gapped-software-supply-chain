@@ -1,0 +1,405 @@
+---
+# Guest steps of one move of the transfer media (P1-F0-S5). Move-TransferMedia.ps1 runs one
+# tag at a time on the PXE VM, never from Windows:
+#   lab/run-tools.sh ansible-playbook lab/playbooks/transfer_media_guest.yml --tags <step> -l <host>
+#   release  before Hyper-V detaches the media: no half-written bundle, hash the manifest,
+#            unmount, and let the kernel drop the disk
+#   arrive   after Hyper-V attaches it: wait for the disk; check the label; mount it on vetting
+#   format   vetting only, after a wipe: make the empty XFS drive
+# Each tag ends with one MEDIA_RESULT {json} line, also when it refuses. A refusal starts with
+# a code from transfer_media_error_codes, then the play fails. Every task is under a tag, so an
+# untagged run does nothing.
+- name: Transfer media, guest side
+  hosts: transfer_media
+  gather_facts: false
+  become: true
+  vars:
+    __size_bytes: "{{ (transfer_media_size_gib | int) * 1073741824 }}"
+    # Where the media's ID file can be read once it is mounted
+    __id_file: "{{ transfer_media_where }}/MEDIA-ID"
+  tasks:
+    # ---- release ----------------------------------------------------------------------
+    - name: Release the media
+      tags: [release]
+      block:
+        - name: Find the media disk
+          ansible.builtin.command:
+            argv: [readlink, --canonicalize-existing, "{{ transfer_media_device }}"]
+          register: __real
+          changed_when: false
+          failed_when: false
+          check_mode: false   # read-only, and the next tasks need its answer
+
+        - name: The disk is there
+          ansible.builtin.assert:
+            that: __real.rc == 0
+            fail_msg: "NO_DEVICE: {{ transfer_media_device }} does not exist on {{ inventory_hostname }}."
+            quiet: true
+
+        - name: The disk is a plain sdX disk (its sysfs folder is named after it)
+          ansible.builtin.assert:
+            that: __real.stdout is match('^/dev/sd[a-z]+$')
+            fail_msg: "WRONG_DEVICE: {{ transfer_media_device }} is {{ __real.stdout }}, not a disk."
+            quiet: true
+
+        - name: The size of the disk
+          ansible.builtin.command:
+            argv: [blockdev, --getsize64, "{{ __real.stdout }}"]
+          register: __size
+          changed_when: false
+          check_mode: false
+
+        - name: The disk is exactly the media size
+          ansible.builtin.assert:
+            that: (__size.stdout | trim | int) == (__size_bytes | int)
+            fail_msg: "WRONG_SIZE: {{ __real.stdout }} is {{ __size.stdout | trim }} bytes; the media is {{ transfer_media_size_gib }} GiB."
+            quiet: true
+
+        - name: The label of the disk
+          ansible.builtin.command:
+            argv: [blkid, --output, value, --match-tag, LABEL, "{{ __real.stdout }}"]
+          register: __label
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: The disk is the transfer media
+          ansible.builtin.assert:
+            that: __label.stdout | trim == transfer_media_label
+            fail_msg: "WRONG_LABEL: {{ __real.stdout }} has label '{{ __label.stdout | trim }}', not {{ transfer_media_label }}."
+            quiet: true
+
+        - name: Is the media mounted now
+          ansible.builtin.command:
+            argv: [systemctl, is-active, --quiet, "{{ transfer_media_unit }}"]
+          register: __active
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: Remember how the mount was found
+          ansible.builtin.set_fact:
+            __was_active: "{{ __active.rc == 0 }}"
+
+        # A target keeps the media unmounted until the import job asks, so mount it for a look.
+        - name: Mount it to look inside
+          ansible.builtin.command:
+            argv: [systemctl, start, "{{ transfer_media_unit }}"]
+          when: not __was_active
+          changed_when: true
+
+        # A bundle is written as <name>.partial and renamed when it is checked. A partial
+        # folder means the writer was not finished, so nothing may leave.
+        - name: No .partial entry on the media
+          ansible.builtin.command:
+            argv: [find, "{{ transfer_media_where }}", -mindepth, "1", -maxdepth, "1", -name, "*.partial"]
+          register: __partial
+          changed_when: false
+          check_mode: false
+
+        - name: The media holds no half-written bundle
+          ansible.builtin.assert:
+            that: __partial.stdout_lines | length == 0
+            fail_msg: "PARTIAL: half-written bundle on the media ({{ __partial.stdout_lines | map('basename') | join(', ') }}). Finish or remove it, then move again."
+            quiet: true
+
+        - name: List the bundle folders
+          ansible.builtin.command:
+            argv: [find, "{{ transfer_media_where }}", -mindepth, "1", -maxdepth, "1", -type, d]
+          register: __bundles
+          changed_when: false
+          check_mode: false
+
+        - name: The media holds at most one bundle
+          ansible.builtin.assert:
+            that: __bundles.stdout_lines | length <= 1
+            fail_msg: "MANY_BUNDLES: {{ __bundles.stdout_lines | length }} bundle folders on the media ({{ __bundles.stdout_lines | map('basename') | join(', ') }}). One bundle per trip."
+            quiet: true
+
+        - name: Hash the bundle manifest, if there is one
+          ansible.builtin.stat:
+            path: "{{ __bundles.stdout_lines[0] }}/BUNDLE-MANIFEST"
+            checksum_algorithm: sha256
+          register: __manifest
+          when: __bundles.stdout_lines | length == 1
+
+        - name: Write everything out to the disk
+          ansible.builtin.command:
+            argv: [sync]
+          changed_when: false
+
+        - name: Stop the mount
+          ansible.builtin.command:
+            argv: [systemctl, stop, "{{ transfer_media_unit }}"]
+          register: __stop
+          changed_when: true
+          failed_when: false
+
+        - name: Note that the mount was stopped
+          ansible.builtin.set_fact:
+            __stopped: true
+
+        - name: Is it still mounted
+          ansible.builtin.command:
+            argv: [findmnt, --noheadings, --output, SOURCE, "{{ transfer_media_where }}"]
+          register: __still
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: Nothing holds the media
+          ansible.builtin.assert:
+            that: __still.rc != 0
+            fail_msg: "BUSY: {{ transfer_media_where }} is still mounted: {{ __stop.stderr | default('') | trim }}. Something is using the media."
+            quiet: true
+
+        # Without this the kernel would still hold the disk when Hyper-V pulls it, and an
+        # XFS hot-remove can hang the guest.
+        - name: Let the kernel drop the disk
+          ansible.builtin.shell: "echo 1 > /sys/block/{{ __real.stdout | basename }}/device/delete"
+          changed_when: true
+
+        - name: The release result
+          ansible.builtin.set_fact:
+            __result:
+              ok: true
+              step: release
+              host: "{{ inventory_hostname }}"
+              bundle: "{{ (__bundles.stdout_lines[0] | basename) if (__bundles.stdout_lines | length == 1) else None }}"
+              manifest_sha256: "{{ (__manifest.stat.checksum | default(None)) if (__bundles.stdout_lines | length == 1) else None }}"
+
+        - name: Print the result line
+          ansible.builtin.debug:
+            msg: "MEDIA_RESULT {{ __result | to_json }}"
+      rescue:
+        # The media stays where it was, so leave the mount as it was found.
+        - name: Put the mount back as it was
+          ansible.builtin.command:
+            argv: [systemctl, "{{ 'start' if __was_active else 'stop' }}", "{{ transfer_media_unit }}"]
+          when: __was_active is defined and (__stopped | default(false) or not __was_active)
+          changed_when: true
+          failed_when: false
+
+        - name: Refuse
+          ansible.builtin.include_tasks: tasks/transfer_media_refuse.yml
+          vars:
+            __step: release
+
+    # ---- arrive -----------------------------------------------------------------------
+    - name: Check the media after Hyper-V attached it
+      tags: [arrive]
+      block:
+        - name: Wait for the disk to show up
+          ansible.builtin.stat:
+            path: "{{ transfer_media_device }}"
+          register: __dev
+          until: __dev.stat.exists
+          retries: 30
+          delay: 1
+          check_mode: false
+
+        - name: The disk showed up
+          ansible.builtin.assert:
+            that: __dev.stat.exists
+            fail_msg: "NO_DEVICE: {{ transfer_media_device }} did not appear on {{ inventory_hostname }} within 30 seconds."
+            quiet: true
+
+        - name: Find the media disk
+          ansible.builtin.command:
+            argv: [readlink, --canonicalize-existing, "{{ transfer_media_device }}"]
+          register: __real
+          changed_when: false
+          check_mode: false
+
+        - name: The size of the disk
+          ansible.builtin.command:
+            argv: [blockdev, --getsize64, "{{ __real.stdout }}"]
+          register: __size
+          changed_when: false
+          check_mode: false
+
+        - name: The disk is exactly the media size
+          ansible.builtin.assert:
+            that: (__size.stdout | trim | int) == (__size_bytes | int)
+            fail_msg: "WRONG_SIZE: {{ __real.stdout }} is {{ __size.stdout | trim }} bytes; the media is {{ transfer_media_size_gib }} GiB."
+            quiet: true
+
+        # A new or wiped drive has no filesystem yet; blkid then prints nothing.
+        - name: The label of the disk
+          ansible.builtin.command:
+            argv: [blkid, --output, value, --match-tag, LABEL, "{{ __real.stdout }}"]
+          register: __label
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: The label is right (a target needs one, vetting may have none yet)
+          ansible.builtin.assert:
+            that: >-
+              (__label.stdout | trim == transfer_media_label) or
+              (transfer_media_role == 'writer' and (__label.stdout | trim) == '')
+            fail_msg: "WRONG_LABEL: {{ __real.stdout }} has label '{{ __label.stdout | trim }}', not {{ transfer_media_label }}."
+            quiet: true
+
+        # The target's import job mounts the drive itself. Vetting mounts a formatted drive here.
+        - name: Mount a formatted drive on the writer
+          ansible.builtin.command:
+            argv: [systemctl, start, "{{ transfer_media_unit }}"]
+          when: transfer_media_role == 'writer' and (__label.stdout | trim) != ''
+          changed_when: true
+
+        - name: Read the ID file on the writer
+          ansible.builtin.command:
+            argv: [cat, "{{ __id_file }}"]
+          register: __id
+          when: transfer_media_role == 'writer' and (__label.stdout | trim) != ''
+          changed_when: false
+          check_mode: false
+
+        - name: The ID file names this media
+          ansible.builtin.assert:
+            that: __id.stdout | trim == transfer_media_id
+            fail_msg: "WRONG_LABEL: {{ __id_file }} says '{{ __id.stdout | trim }}', not {{ transfer_media_id }}."
+            quiet: true
+          when: __id is not skipped
+
+        - name: The arrive result
+          ansible.builtin.set_fact:
+            __result:
+              ok: true
+              step: arrive
+              host: "{{ inventory_hostname }}"
+              formatted: "{{ (__label.stdout | trim) != '' }}"
+
+        - name: Print the result line
+          ansible.builtin.debug:
+            msg: "MEDIA_RESULT {{ __result | to_json }}"
+      rescue:
+        - name: Refuse
+          ansible.builtin.include_tasks: tasks/transfer_media_refuse.yml
+          vars:
+            __step: arrive
+
+    # ---- format -----------------------------------------------------------------------
+    # The one step that destroys data. Guards come first: the writer role, the slot-2 disk,
+    # exactly the media size, nothing mounted, and no signature on the disk. A new VHDX
+    # is blank, so a signature (a filesystem or a partition table) means it is the wrong disk.
+    # They are the whole defence against the wrong disk.
+    - name: Format the media after a wipe
+      tags: [format]
+      block:
+        - name: Only the writer may format
+          ansible.builtin.assert:
+            that: transfer_media_role == 'writer'
+            fail_msg: "NOT_WRITER: {{ inventory_hostname }} is a {{ transfer_media_role }}. Only the vetting host formats the media."
+            quiet: true
+
+        - name: Find the media disk
+          ansible.builtin.command:
+            argv: [readlink, --canonicalize-existing, "{{ transfer_media_device }}"]
+          register: __real
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: The disk is there
+          ansible.builtin.assert:
+            that:
+              - __real.rc == 0
+              - __real.stdout is match('^/dev/sd[a-z]+$')
+            fail_msg: "NO_DEVICE: {{ transfer_media_device }} is missing or not a disk ({{ __real.stdout }})."
+            quiet: true
+
+        - name: The size of the disk
+          ansible.builtin.command:
+            argv: [blockdev, --getsize64, "{{ __real.stdout }}"]
+          register: __size
+          changed_when: false
+          check_mode: false
+
+        - name: The disk is exactly the media size
+          ansible.builtin.assert:
+            that: (__size.stdout | trim | int) == (__size_bytes | int)
+            fail_msg: "WRONG_SIZE: {{ __real.stdout }} is {{ __size.stdout | trim }} bytes; the media is {{ transfer_media_size_gib }} GiB. Not formatting."
+            quiet: true
+
+        - name: Is the disk or the mount point in use
+          ansible.builtin.command:
+            argv: [findmnt, --noheadings, --output, TARGET, --source, "{{ __real.stdout }}"]
+          register: __used
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: Nothing is using the disk
+          ansible.builtin.assert:
+            that: __used.rc != 0
+            fail_msg: "BUSY: {{ __real.stdout }} is mounted at {{ __used.stdout | trim }}. Not formatting."
+            quiet: true
+
+        # blkid --probe reads the disk itself, not a cache, and sees partition tables too, so an
+        # OS or data disk is refused. A blank disk prints nothing (exit 2).
+        - name: Look for any signature on the disk
+          ansible.builtin.command:
+            argv: [blkid, --probe, --output, export, "{{ __real.stdout }}"]
+          register: __probe
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: The disk has no signature
+          ansible.builtin.assert:
+            that: (__probe.stdout | trim) == ''
+            fail_msg: "WRONG_DEVICE: {{ __real.stdout }} already has a signature ({{ __probe.stdout_lines | select('match', '^(PT)?TYPE=') | join(', ') }}). A new media disk is blank, so it is not formatted."
+            quiet: true
+
+        - name: Wipe old signatures
+          ansible.builtin.command:
+            argv: [wipefs, --all, "{{ __real.stdout }}"]
+          changed_when: true
+
+        - name: Make the XFS drive
+          ansible.builtin.command:
+            argv: [mkfs.xfs, -f, -L, "{{ transfer_media_label }}", "{{ __real.stdout }}"]
+          changed_when: true
+
+        # The by-label link comes from udev; the mount unit looks the disk up by it.
+        - name: Let udev see the new label
+          ansible.builtin.command:
+            argv: [udevadm, settle]
+          changed_when: false
+
+        - name: Mount the drive
+          ansible.builtin.command:
+            argv: [systemctl, start, "{{ transfer_media_unit }}"]
+          changed_when: true
+
+        # A shell redirect, not the copy module: the drive is mounted with a fixed SELinux
+        # context, and copy would try to relabel the file.
+        - name: Write the ID file
+          ansible.builtin.shell: "printf '%s\\n' {{ transfer_media_id | quote }} > {{ __id_file | quote }} && sync"
+          changed_when: true
+
+        - name: The drive is mounted read-write
+          ansible.builtin.command:
+            argv: [findmnt, --noheadings, --output, OPTIONS, "{{ transfer_media_where }}"]
+          register: __mnt
+          changed_when: false
+          failed_when: __mnt.rc != 0 or (__mnt.stdout | trim).split(',')[0] != 'rw'
+          check_mode: false
+
+        - name: The format result
+          ansible.builtin.set_fact:
+            __result:
+              ok: true
+              step: format
+              host: "{{ inventory_hostname }}"
+
+        - name: Print the result line
+          ansible.builtin.debug:
+            msg: "MEDIA_RESULT {{ __result | to_json }}"
+      rescue:
+        - name: Refuse
+          ansible.builtin.include_tasks: tasks/transfer_media_refuse.yml
+          vars:
+            __step: format

@@ -1,0 +1,108 @@
+---
+# A runner's authentication token (runner-token workflow), for gitlab.yml (each
+# GitLab's own group runner) and acquire_runner.yml (acquire01's project runner
+# on dmz-git01). The admin API token stays on the control node: the API makes
+# the runner and returns its glrt- token once, and only the runner's
+# config.toml keeps it. A glrt- token can only pick up jobs.
+#
+# Runs on the control node inside the caller's block (delegate_to localhost,
+# uri defaults with the admin token and the lab CA; __api is the API base).
+# Input __rr:
+#   config_host  inventory host that holds config.toml
+#   config_file  its path there
+#   description  the runner's name in GitLab
+#   runner_type  group_type | project_type
+#   scope_id     the group's or project's id
+#   settings     what to enforce: tag_list, run_untagged, access_level, locked
+# Output: __runner_token, __runner_id.
+- name: Read the runner's config.toml
+  ansible.builtin.slurp:
+    src: "{{ __rr.config_file }}"
+  delegate_to: "{{ __rr.config_host }}"
+  become: true
+  register: __runner_cfg
+  failed_when: false
+  no_log: true
+
+- name: Token in config.toml
+  ansible.builtin.set_fact:
+    __runner_token: >-
+      {{ (__runner_cfg.content | b64decode
+          | regex_search('token = "(glrt-[^"]+)"', '\1') | default([''], true) | first)
+         if __runner_cfg.content is defined else '' }}
+  no_log: true
+
+# A live token is kept whatever its scope; the checks playbooks assert the
+# runner's group or project, so a token from elsewhere fails loudly there
+- name: Is that token a live runner
+  ansible.builtin.uri:
+    url: "{{ __api }}/runners/verify"
+    method: POST
+    body: {token: "{{ __runner_token }}"}
+    headers: {}
+    status_code: [200, 403]
+  register: __verify
+  when: __runner_token | length > 0
+  no_log: true
+
+- name: Runner id
+  ansible.builtin.set_fact:
+    __runner_id: "{{ __verify.json.id if (__runner_token | length > 0 and __verify.status == 200) else '' }}"
+
+- name: Register a new runner
+  when: not __runner_id
+  block:
+    # Only this group's or project's own runners
+    - name: Find stale runners with this name
+      ansible.builtin.uri:
+        url: >-
+          {{ __api }}/{{ 'groups' if __rr.runner_type == 'group_type' else 'projects' }}/{{ __rr.scope_id }}/runners?type={{ __rr.runner_type }}&per_page=100
+      register: __stale
+
+    - name: Remove stale runners
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/{{ item.id }}"
+        method: DELETE
+        status_code: 204
+      loop: "{{ __stale.json | selectattr('description', 'equalto', __rr.description) | list }}"
+      loop_control:
+        label: "{{ item.id }}"
+
+    - name: Create the runner
+      ansible.builtin.uri:
+        url: "{{ __api }}/user/runners"
+        method: POST
+        body: >-
+          {{ {'runner_type': __rr.runner_type,
+              ('group_id' if __rr.runner_type == 'group_type' else 'project_id'): __rr.scope_id | int,
+              'description': __rr.description}
+             | combine(__rr.settings | combine({'tag_list': __rr.settings.tag_list | join(',')})) }}
+        status_code: 201
+      register: __new_runner
+      changed_when: true
+      no_log: true
+
+    - name: Use the new token
+      ansible.builtin.set_fact:
+        __runner_token: "{{ __new_runner.json.token }}"
+        __runner_id: "{{ __new_runner.json.id }}"
+      no_log: true
+
+# Converge an existing runner too: tags, untagged jobs, protected-only
+- name: Read the runner's settings
+  ansible.builtin.uri:
+    url: "{{ __api }}/runners/{{ __runner_id }}"
+  register: __runner_now
+
+- name: Runner settings
+  vars:
+    __have: >-
+      {{ __runner_now.json | dict2items | selectattr('key', 'in', __rr.settings.keys() | list)
+         | items2dict | combine({'tag_list': __runner_now.json.tag_list | sort}) }}
+    __want: "{{ __rr.settings | combine({'tag_list': __rr.settings.tag_list | sort}) }}"
+  ansible.builtin.uri:
+    url: "{{ __api }}/runners/{{ __runner_id }}"
+    method: PUT
+    body: "{{ __want }}"
+  when: __have != __want
+  changed_when: true

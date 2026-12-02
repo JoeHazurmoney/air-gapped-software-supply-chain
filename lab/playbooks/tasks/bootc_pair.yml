@@ -1,0 +1,58 @@
+---
+# The bundle and the older and newer vendor image, read from the bundle's resolved list
+# (P1-F8-S3, #175). Sets __store, __bundle, __older and __newer, where the last two are
+# {ref, version, digest}. The play and the checks share this file, so they can't disagree
+# about which image is which. Nothing here writes. Every task runs under --check and carries
+# the always tag, so any --tags choice still has the pair.
+- name: Read the newest imported bundle
+  ansible.builtin.import_tasks: pilot_bundle.yml
+  check_mode: false
+  tags: [always]
+
+# The vendor image has no system trust for the lab CA until the post step, and the switched
+# check and post itself still need the bundle. So use the CA that prep puts in certs.d, once
+# it exists. Before prep, system trust on the lab image does the job.
+- name: Is the registry CA in place for the pilot's container tools
+  ansible.builtin.stat:
+    path: "/etc/containers/certs.d/{{ bootc_pilot_registry }}/ca.crt"
+  register: __pair_ca
+  check_mode: false
+  tags: [always]
+
+# This runs on the pilot, so it uses the pilot's own trust of the store and the anonymous read.
+- name: Fetch the bundle's resolved list
+  ansible.builtin.uri:
+    url: "{{ target_store_url }}/repository/{{ pilot_raw_repo }}/bundles/{{ __bundle }}/resolved.yaml"
+    return_content: true
+    validate_certs: true
+    ca_path: "{{ ('/etc/containers/certs.d/' ~ bootc_pilot_registry ~ '/ca.crt') if __pair_ca.stat.exists else omit }}"
+  register: __pair_resolved
+  changed_when: false
+  check_mode: false
+  tags: [always]
+
+- name: Pick the older and newer image
+  delegate_to: localhost
+  become: false
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -I
+      - "{{ playbook_dir }}/files/pilot_images.py"
+      - bootc-pair
+      - --catalog
+      - "{{ bootc_pilot_catalog }}"
+      - --platform
+      - "{{ bootc_pilot_platform }}"
+    stdin: "{{ __pair_resolved.content }}"
+  register: __pair_out
+  changed_when: false
+  check_mode: false
+  tags: [always]
+
+- name: Keep the older and newer image
+  ansible.builtin.set_fact:
+    __older: "{{ (__pair_out.stdout | from_json).older }}"
+    __newer: "{{ (__pair_out.stdout | from_json).newer }}"
+  check_mode: false
+  tags: [always]

@@ -1,0 +1,10 @@
+# fixture entry
+id: app-rpm
+ecosystem: rpm
+source:
+  repo_url: https://rpm.example.com/el/10/
+  packages:
+  - foo-1-1.el10.x86_64
+  - 1:bar-2-1.el10.noarch
+verification:
+  method: gpg

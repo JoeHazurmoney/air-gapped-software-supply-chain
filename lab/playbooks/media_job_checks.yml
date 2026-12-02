@@ -1,0 +1,269 @@
+---
+# Checks for the write-media runner, branch and token (P1-F6-S3, #162) on the live lab. Run from the PXE VM
+# after media_job.yml. Each check has a tag, so you can run one. Every check only reads.
+#   runner     the runner vet-git01-media is online, locked, protected-refs only, tagged media-write only,
+#              no untagged jobs, and belongs to the release project
+#   branch     `transfers` is protected: push Developers (30), merge no one (0), no force push
+#   token      GitLab accepts the media-bot token (personal_access_tokens/self). Only the HTTP status is shown.
+#   variable   MEDIA_BOT_TOKEN exists once, at the scope media/*, protected and masked, with no copy at any
+#              other scope (a copy at * would go to every job of the release project)
+#   shapes     (A28) three runner shapes on vet-git01, read from the runners' config.toml files:
+#              - the media runner has exactly its two volumes: the staging folder read-only (label z), and the media
+#              - the bundle runner has exactly its one: the staging folder read-write (label z)
+#              - every other config.toml under /var/lib/gitlab-runner* and /etc/gitlab-runner has `volumes = []`,
+#                except the group runner of gitlab.yml, whose cache is the one anonymous volume `/cache`
+#              - only the media runner's file names the media path
+#              These files hold runner tokens. The tasks that read them hide their output and show only the
+#              volume lines and the file names.
+# The checks need no quiet window, because they read only. They do call the GitLab API a few times.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/media_job_checks.yml
+#   lab/run-tools.sh ansible-playbook lab/playbooks/media_job_checks.yml --tags shapes
+- name: The write-media runner, branch and token meet P1-F6-S3's checks
+  hosts: vet-git01
+  connection: local          # everything is API calls, from the control node
+  gather_facts: false
+  # vet-git01's admin token and the lab CA. The token check replaces `headers` and sends the bot's token alone.
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  vars:
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __release_path: "{{ (gitlab_group ~ '/' ~ release_project) | replace('/', '%2F') }}"
+  tasks:
+    - name: The release project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __release_path }}"
+      register: __release
+      no_log: true
+      tags: [always]
+
+    # ================= runner
+    - name: Runner | The media runner
+      tags: [runner]
+      block:
+        - name: Runner | Runners, as admin
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/runners/all?type=project_type&per_page=100"
+          register: __runners
+
+        - name: Runner | Exactly one runner is named {{ media_runner_name }}
+          vars:
+            __mine: "{{ __runners.json | selectattr('description', 'equalto', media_runner_name) | list }}"
+          ansible.builtin.assert:
+            that: __mine | length == 1
+            fail_msg: "expected one runner named {{ media_runner_name }}, found {{ __mine | length }} (run media_job.yml)"
+            quiet: true
+
+        - name: Runner | That runner's settings
+          vars:
+            __mine: "{{ __runners.json | selectattr('description', 'equalto', media_runner_name) | list }}"
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/runners/{{ (__mine | first).id }}"
+          register: __runner
+
+        # Proves: a write job runs only on this runner, only from a protected branch, only when it names the tag
+        - name: Runner | Online, locked, protected refs only, tagged media-write only, no untagged jobs
+          ansible.builtin.assert:
+            that:
+              - __runner.json.status == 'online'
+              - __runner.json.locked | bool
+              - __runner.json.access_level == 'ref_protected'
+              - not (__runner.json.run_untagged | bool)
+              - __runner.json.tag_list | sort == media_runner_tags | sort
+              - __release.json.id | int in (__runner.json.projects | map(attribute='id') | map('int') | list)
+            fail_msg: "runner {{ __runner.json.id }}: status {{ __runner.json.status }}, locked {{ __runner.json.locked }}, access {{ __runner.json.access_level }}, run_untagged {{ __runner.json.run_untagged }}, tags {{ __runner.json.tag_list }}, projects {{ __runner.json.projects | map(attribute='id') | list }}"
+            success_msg: "runner {{ __runner.json.id }} is online, locked, protected-only, tagged {{ media_runner_tags | join(',') }}, and belongs to the release project"
+
+    # ================= branch
+    - name: Branch | The transfers branch
+      tags: [branch]
+      block:
+        - name: Branch | The branch exists
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __release.json.id }}/repository/branches/{{ media_transfers_branch }}"
+          register: __branch
+
+        - name: Branch | Its protection
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __release.json.id }}/protected_branches/{{ media_transfers_branch }}"
+            status_code: [200, 404]
+          register: __prot
+
+        # Proves: the job's token (a Developer) can push the record, and no one can merge or force-push over it
+        - name: Branch | Push Developers, merge no one, no force push
+          ansible.builtin.assert:
+            that:
+              - __prot.status == 200
+              - (__prot.json.push_access_levels | map(attribute='access_level') | list) == [30]
+              - (__prot.json.merge_access_levels | map(attribute='access_level') | list) == [0]
+              - not __prot.json.allow_force_push
+            fail_msg: "{{ media_transfers_branch }}: GitLab answered {{ __prot.status }}; push {{ __prot.json.push_access_levels | default([]) | map(attribute='access_level') | list }}, merge {{ __prot.json.merge_access_levels | default([]) | map(attribute='access_level') | list }}, force push {{ __prot.json.allow_force_push | default('unknown') }} (run media_job.yml)"
+            success_msg: "{{ media_transfers_branch }} is protected: push 30, merge 0, no force push"
+
+    # ================= token
+    - name: Token | The media-bot token
+      tags: [token]
+      block:
+        - name: Token | The stored token
+          no_log: true
+          ansible.builtin.slurp:
+            src: "{{ media_bot_token_file }}"
+          register: __tokfile
+          failed_when: false
+
+        - name: Token | The token file was read
+          ansible.builtin.assert:
+            that: __tokfile.content is defined
+            fail_msg: "{{ media_bot_token_file }} is missing or unreadable on the control node (run media_job.yml)"
+            quiet: true
+
+        # The token is sent in a header and never shown. 200 = valid. 401 = revoked, expired or unknown.
+        - name: Token | Ask GitLab who the token is
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/personal_access_tokens/self"
+            headers:
+              PRIVATE-TOKEN: "{{ __tokfile.content | b64decode | trim }}"
+            status_code: [200, 401, 403]
+          register: __self
+          failed_when: false
+
+        # Proves: the token is live, so the job can push. Only the HTTP status is shown.
+        - name: Token | GitLab accepts it
+          ansible.builtin.assert:
+            that: __self.status | default(-1) == 200
+            fail_msg: "GitLab answered {{ __self.status | default('nothing') }} for the {{ media_bot }} token (200 is a valid token). Run media_job.yml."
+            success_msg: "GitLab answered {{ __self.status }} for the {{ media_bot }} token"
+
+    # ================= variable
+    - name: Variable | MEDIA_BOT_TOKEN
+      tags: [variable]
+      block:
+        - name: Variable | The release project's variables
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __release.json.id }}/variables?per_page=100"
+          register: __vars
+
+        # Proves: only a job with the environment media/write gets the token, and only as a protected, masked value
+        - name: Variable | One copy, at the scope {{ media_env_scope }}, protected, masked, an env var
+          vars:
+            __all: "{{ __vars.json | selectattr('key', 'equalto', 'MEDIA_BOT_TOKEN') | list }}"
+            __at: "{{ __all | selectattr('environment_scope', 'equalto', media_env_scope) | list }}"
+          ansible.builtin.assert:
+            that:
+              - __all | length == 1
+              - __at | length == 1
+              - __at[0].protected | bool
+              - __at[0].masked | bool
+              - __at[0].variable_type == 'env_var'
+            fail_msg: "MEDIA_BOT_TOKEN: {{ __all | length }} copies, at the scopes {{ __all | map(attribute='environment_scope') | list }}; want one, at {{ media_env_scope }}, protected, masked, an env var (run media_job.yml; a copy at another scope is removed by a person)"
+            success_msg: "MEDIA_BOT_TOKEN: one copy, scope {{ media_env_scope }}, protected, masked, env_var"
+
+# ================= shapes
+# The runners' config.toml files, on the host. This play changes nothing.
+- name: The runners' volumes are the three shapes (A28)
+  hosts: vet-git01
+  become: true
+  gather_facts: false
+  tags: [shapes]
+  vars:
+    # The play above is `connection: local`. That leaks the control node's tools-container Python
+    # (/usr/local/bin/python3.14) onto vet-git01, which doesn't have it. So pin the host's own
+    # python3 here, as promotion_checks.yml and vetting_checks.yml do.
+    ansible_python_interpreter: /usr/bin/python3
+    __media_cfg: "{{ media_runner_dir }}/config/config.toml"
+    __bundle_cfg: "{{ bundle_runner_dir }}/config/config.toml"
+    __group_cfg: "{{ gitlab_runner_dir }}/config/config.toml"
+    # Built from the inventory, the same pieces as the two runner plays: staging, then the label z
+    __media_vols:
+      - "{{ bundle_staging_dir }}:{{ bundle_mount_dir }}:ro,z"
+      - "{{ transfer_media_mount }}:{{ transfer_media_mount }}:rw"
+    __bundle_vols:
+      - "{{ bundle_staging_dir }}:{{ bundle_mount_dir }}:rw,z"
+  tasks:
+    - name: Shapes | The runner folders
+      ansible.builtin.find:
+        paths: "{{ item.path }}"
+        patterns: "{{ item.pattern }}"
+        file_type: directory
+        recurse: false
+      loop:
+        - {path: /var/lib, pattern: "gitlab-runner*"}
+        - {path: /etc, pattern: "gitlab-runner"}
+      register: __dirs
+
+    - name: Shapes | Every config.toml under them
+      ansible.builtin.find:
+        paths: "{{ __dirs.results | map(attribute='files') | flatten | map(attribute='path') | list }}"
+        patterns: config.toml
+        file_type: file
+        recurse: true
+      register: __cfgs
+
+    - name: Shapes | The media and bundle runners' files are among them
+      vars:
+        __paths: "{{ __cfgs.files | map(attribute='path') | list }}"
+      ansible.builtin.assert:
+        that:
+          - __media_cfg in __paths
+          - __bundle_cfg in __paths
+        fail_msg: "found {{ __paths }}; want {{ __media_cfg }} and {{ __bundle_cfg }} among them (run media_job.yml and bundle_job.yml)"
+        quiet: true
+
+    # grep shows only the volumes line, never the runner token. no_log hides the loop as well.
+    - name: Shapes | The volumes line of each file
+      ansible.builtin.command:
+        argv: [grep, -E, "^ *volumes *=", "{{ item }}"]
+      loop: "{{ __cfgs.files | map(attribute='path') | list }}"
+      register: __volumes
+      changed_when: false
+      failed_when: __volumes.rc | default(0) not in [0, 1]
+      no_log: true
+
+    - name: Shapes | Which files name the media path (file names only)
+      ansible.builtin.command:
+        argv: [grep, -l, -F, -e, "{{ transfer_media_mount }}", "{{ item }}"]
+      loop: "{{ __cfgs.files | map(attribute='path') | list }}"
+      register: __media_mentions
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    # Proves: the media runner mounts the staging folder read-only and the media. The bundle runner mounts the
+    # staging folder read-write, and nothing else. No other runner mounts a host folder.
+    - name: Shapes | Each runner's volumes are as designed
+      vars:
+        __lines: "{{ item.stdout_lines | default([]) }}"
+        __have: "{{ __lines | map('regex_replace', '^ *volumes *= *', '') | map('from_json') | list }}"
+        __want: >-
+          {{ __media_vols if item.item == __media_cfg
+             else __bundle_vols if item.item == __bundle_cfg
+             else [] }}
+        # gitlab.yml's group runner keeps a cache, which is the anonymous volume /cache and no host folder
+        __also_ok: "{{ [['/cache']] if item.item == __group_cfg else [] }}"
+      ansible.builtin.assert:
+        that:
+          - __lines | length == 1
+          - __have[0] == __want or __have[0] in __also_ok
+        fail_msg: "{{ item.item }}: {{ __lines | length }} volumes line(s): {{ __lines }}; want {{ __want }}"
+        success_msg: "{{ item.item }}: {{ __lines | first }}"
+      loop: "{{ __volumes.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Shapes | Only the media runner's file names the media path
+      vars:
+        __named: "{{ __media_mentions.results | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+      ansible.builtin.assert:
+        that: __named == [__media_cfg]
+        fail_msg: "files that name {{ transfer_media_mount }}: {{ __named }}; want only {{ __media_cfg }}"
+        success_msg: "only {{ __media_cfg }} names {{ transfer_media_mount }}"

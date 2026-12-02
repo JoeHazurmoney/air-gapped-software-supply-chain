@@ -1,0 +1,678 @@
+---
+# Proves P1-F2-S1's acceptance criteria on the running acquire runner (after
+# acquire_runner.yml and the acquire seed):
+#   AC1  a rootless user Quadlet on the pinned runner digest; a project runner
+#        on dmz-git01's acquire project: tags dmz,acquire, no untagged jobs,
+#        protected refs only, locked
+#   AC2  config.toml: the acquire-tools image is the default and the only one
+#        allowed, pulled never, no cache, no volumes, not privileged; a job on
+#        a (temporarily) protected branch that names another image is refused
+#   AC3  only a glrt- runner token on acquire01, and it can't act as a user;
+#        no PAT or other GitLab token anywhere on the host
+#   AC4  the only secret CI/CD variables an acquire job could see are the
+#        allowed ones, protected and masked; no signing keys on acquire01 or
+#        dmz-git01 (second play)
+#   AC5  a branch that drops the pipeline's rules still can't use the runner;
+#        a push to a branch with the seeded rules makes no pipeline
+#   AC6  two scheduled runs: different containers, no marker from the earlier
+#        job, and nothing left behind (podman ps -a, podman volume ls). Each
+#        run's pipeline is cancelled once fresh-container is done: the
+#        acquire jobs after it (P1-F2-S2 on) are acquire_oci_checks.yml's.
+# Leaves no test branches. The runs' pipeline records remain.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_runner_checks.yml
+#
+# Secret scope (#50), two more AC4 checks:
+#   - each acquire secret has exactly one project copy, with the scope in
+#     acquire_secret_scopes (always run);
+#   - which jobs held each secret, read from the SECRET_SCOPE lines in a pipeline's
+#     job logs (runs only when you give a pipeline). After the deploy, start a pipeline
+#     on main (Run pipeline), wait for it to finish, then add its id:
+#       lab/run-tools.sh ansible-playbook lab/playbooks/acquire_runner_checks.yml -e scope_pipeline=<id>
+#     Expect unit-tests: both unset; acquire-oci, -rpm, -raw, -feed: INTAKE_TOKEN set,
+#     RH_PULL_SECRET_B64 unset; acquire-ocp: both set.
+# Do not run these checks between the two copies of a secret that the migration
+# creates on purpose (the old unscoped copy and the new scoped one). Run them
+# once the old copy is removed, or the one-copy check fails by design.
+- name: The acquire runner meets P1-F2-S1's acceptance criteria
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    __as_user_sh: runuser -u {{ acquire_runner_user }} -- env XDG_RUNTIME_DIR=/run/user/{{ __uid }}
+    __cfg: "{{ __runner_cfg.content | b64decode }}"
+    # What each job's log must say about the secrets (#50): the drop jobs hold
+    # INTAKE_TOKEN (scope drop/*); only acquire-ocp holds the pull secret (drop/ocp).
+    __scope_expected:
+      - {job: unit-tests, intake: unset, pull: unset}
+      - {job: acquire-oci, intake: set, pull: unset}
+      - {job: acquire-rpm, intake: set, pull: unset}
+      - {job: acquire-raw, intake: set, pull: unset}
+      - {job: acquire-feed, intake: set, pull: unset}
+      - {job: acquire-catalog, intake: set, pull: unset}
+      - {job: acquire-ocp, intake: set, pull: set}
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ hostvars[acquire_runner_gitlab].gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: Names of this run's test branches
+      ansible.builtin.set_fact:
+        __unprotected_branch: check-unprotected-{{ now(utc=true).strftime('%Y%m%d%H%M%S') }}
+        __rules_branch: check-rules-{{ now(utc=true).strftime('%Y%m%d%H%M%S') }}
+        __image_branch: check-image-{{ now(utc=true).strftime('%Y%m%d%H%M%S') }}
+        __cids: []
+
+    - name: The runner user's uid
+      ansible.builtin.command:
+        argv: [id, -u, "{{ acquire_runner_user }}"]
+      register: __id
+      changed_when: false
+
+    - name: Uid
+      ansible.builtin.set_fact:
+        __uid: "{{ __id.stdout | trim }}"
+
+    # ---- AC1
+    - name: AC1 | Read the runner service, its container and the process owner
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          echo "service $({{ __as_user_sh }} systemctl --user is-active gitlab-runner)";
+          echo "unit $({{ __as_user_sh }} systemctl --user show -P SourcePath gitlab-runner)";
+          echo "digest $({{ __as_user_sh }} podman inspect --format '{{ '{{' }}.ImageDigest{{ '}}' }}' gitlab-runner)";
+          echo "rootless $({{ __as_user_sh }} podman info --format '{{ '{{' }}.Host.Security.Rootless{{ '}}' }}')";
+          echo "process $(ps -C gitlab-runner -o user= | sort -u | xargs)";
+          echo "rootful $(podman ps -a --format '{{ '{{' }}.Names{{ '}}' }}' | xargs)"
+        executable: /bin/bash
+        chdir: /
+      register: __svc
+      changed_when: false
+
+    - name: AC1 | A rootless user Quadlet on the pinned runner digest; nothing runs rootful
+      vars:
+        __want:
+          - service active
+          - unit /etc/containers/systemd/users/{{ __uid }}/gitlab-runner.container
+          - digest {{ bootstrap_images.gitlab_runner.digest }}
+          - rootless true
+          - process {{ acquire_runner_user }}
+          - rootful
+      ansible.builtin.assert:
+        that: __svc.stdout_lines | map('trim') | list == __want
+        fail_msg: "{{ __svc.stdout_lines | to_json }}"
+        success_msg: "{{ __want }}"
+
+    - name: AC1 | Read config.toml
+      become: true
+      ansible.builtin.slurp:
+        src: /home/{{ acquire_runner_user }}/runner/config.toml
+      register: __runner_cfg
+      no_log: true
+
+    - name: AC1 | The runner's token
+      ansible.builtin.set_fact:
+        __token: "{{ __cfg | regex_search('token = \"([^\"]+)\"', '\\1') | first }}"
+      no_log: true
+
+    - name: AC1 | The token is a live runner
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/verify"
+        method: POST
+        body: {token: "{{ __token }}"}
+        headers: {}
+      delegate_to: localhost
+      register: __verify
+      no_log: true
+
+    - name: AC1 | The runner in GitLab
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/{{ __verify.json.id }}"
+      delegate_to: localhost
+      register: __runner
+
+    - name: AC1 | A locked project runner on acquire, tags dmz,acquire, protected refs only, no untagged jobs
+      ansible.builtin.assert:
+        that:
+          - __runner.json.description == acquire_runner_name
+          - __runner.json.runner_type == 'project_type'
+          - __runner.json.projects | map(attribute='path_with_namespace') | list == [__gl.gitlab_group ~ '/' ~ acquire_runner_project]
+          - __runner.json.tag_list | sort == acquire_runner_tags | sort
+          - not __runner.json.run_untagged
+          - __runner.json.access_level == 'ref_protected'
+          - __runner.json.locked
+          - __runner.json.status == 'online'
+        fail_msg: "{{ __runner.json | to_json }}"
+        success_msg: >-
+          {{ __runner.json.description }} ({{ __runner.json.runner_type }},
+          {{ __runner.json.projects | map(attribute='path_with_namespace') | join(',') }}):
+          tags {{ __runner.json.tag_list | sort | join(',') }}, access_level {{ __runner.json.access_level }},
+          run_untagged {{ __runner.json.run_untagged }}, locked {{ __runner.json.locked }}, {{ __runner.json.status }}
+
+    # ---- AC2
+    - name: AC2 | The job image is in the user's storage at its pinned digest
+      become: true
+      ansible.builtin.shell:
+        cmd: "{{ __as_user_sh }} podman image exists {{ acquire_job_image | quote }}"
+        chdir: /
+      changed_when: false
+
+    - name: AC2 | config.toml - one image, pulled never, no cache, no volumes, not privileged
+      vars:
+        __lines: "{{ __cfg | regex_replace('token = \"[^\"]+\"', 'token = <redacted>') | split('\n') | map('trim') | list }}"
+      ansible.builtin.assert:
+        that:
+          - ('image = "' ~ acquire_job_image ~ '"') in __lines
+          - ('allowed_images = ["' ~ acquire_job_image ~ '"]') in __lines
+          - ('allowed_services = ["' ~ acquire_job_image ~ '"]') in __lines
+          - ('pull_policy = ["never"]') in __lines
+          - ('allowed_pull_policies = ["never"]') in __lines
+          - ('disable_cache = true') in __lines
+          - ('volumes = []') in __lines
+          - ('privileged = false') in __lines
+          - ('host = "unix:///var/run/docker.sock"') in __lines
+          - ('concurrent = 1') in __lines
+        fail_msg: "{{ __lines | select | reject('match', '#') | list }}"
+        success_msg: "{{ __lines | select('match', '(image|allowed_|pull_policy|disable_cache|volumes|privileged)') | list }}"
+
+    # The runner, not the pipeline file, decides the image. Jobs on a protected
+    # ref (so the runner takes them) ask for the helper image, which is in the
+    # user's storage, as their image and as a service: only allowed_images and
+    # allowed_services can refuse them. The branch is protected before it
+    # exists, so its push pipeline is the test and nothing is left pending.
+    - name: AC2 | Jobs that name another image are refused
+      vars:
+        __ci: |
+          # check: jobs ask for an image other than acquire-tools (must be refused)
+          other-image:
+            image: {{ gitlab_runner_helper_image }}
+            tags: [dmz, acquire]
+            script: [echo "must never run"]
+          other-service:
+            services: ["{{ gitlab_runner_helper_image }}"]
+            tags: [dmz, acquire]
+            script: [echo "must never run"]
+      block:
+        - name: AC2 | Project
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project_path }}"
+          delegate_to: localhost
+          register: __project
+
+        - name: AC2 | Protect the test branch's name, so the runner takes its jobs
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/protected_branches"
+            method: POST
+            body: {name: "{{ __image_branch }}", push_access_level: 40, merge_access_level: 40}
+            status_code: 201
+          delegate_to: localhost
+          changed_when: false
+
+        - name: AC2 | Push the branch, whose jobs name another image
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/repository/commits"
+            method: POST
+            body:
+              branch: "{{ __image_branch }}"
+              start_branch: main
+              commit_message: "check: jobs name another image"
+              actions: [{action: update, file_path: .gitlab-ci.yml, content: "{{ __ci }}"}]
+            status_code: 201
+          delegate_to: localhost
+          changed_when: false
+
+        - name: AC2 | Its pipeline
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?ref={{ __image_branch }}"
+          delegate_to: localhost
+          register: __ipipe
+          until: __ipipe.json | length > 0
+          retries: 10
+          delay: 3
+
+        - name: AC2 | Wait for its jobs
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __ipipe.json[0].id }}/jobs"
+          delegate_to: localhost
+          register: __ijobs
+          until: >-
+            __ijobs.json | length == 2 and __ijobs.json | map(attribute='status')
+            | reject('in', ['success', 'failed', 'canceled']) | list | length == 0
+          retries: 40
+          delay: 4
+
+        - name: AC2 | Their logs
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ item.id }}/trace"
+            return_content: true
+          delegate_to: localhost
+          loop: "{{ __ijobs.json }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: __itrace
+
+        - name: AC2 | The runner refused both
+          ansible.builtin.assert:
+            that:
+              - item.item.status == 'failed'
+              - item.item.runner.description == acquire_runner_name
+              - "'Preparation failed: disallowed image' in item.content"
+            fail_msg: "{{ item.item.name }} {{ item.item.status }}: {{ item.content | default('') | truncate(3000) }}"
+            success_msg: "{{ item.item.name }}: {{ item.content | regex_search('ERROR: The .* is not present on list of allowed [a-z]+') }}"
+          loop: "{{ __itrace.results }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+      always:
+        - name: AC2 | Cancel the test pipeline if anything is left
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __ipipe.json[0].id }}/cancel"
+            method: POST
+            status_code: [200, 404]
+          delegate_to: localhost
+          when: __ipipe.json is defined and __ipipe.json | length > 0
+          changed_when: false
+
+        - name: AC2 | Unprotect the test branch
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/protected_branches/{{ __image_branch }}"
+            method: DELETE
+            status_code: [204, 404]
+          delegate_to: localhost
+          when: __project.json is defined
+          changed_when: false
+
+        - name: AC2 | Delete the test branch
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/repository/branches/{{ __image_branch }}"
+            method: DELETE
+            status_code: [204, 404]
+          delegate_to: localhost
+          when: __project.json is defined
+          changed_when: false
+
+    # ---- AC3
+    - name: AC3 | The runner token can't act as a user
+      ansible.builtin.uri:
+        url: "{{ __api }}/user"
+        headers:
+          PRIVATE-TOKEN: "{{ __token }}"
+        status_code: 401
+      delegate_to: localhost
+      no_log: true
+
+    # GitLab token prefixes: personal/impersonation (glpat-), deploy (gldt-),
+    # trigger (glptt-), legacy registration (GR1348941), runner (glrt-).
+    # Container image layers are skipped: they hold the runner's own binary.
+    - name: AC3 | Find GitLab tokens on the host
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          find /etc /var -xdev
+          \( -path /var/lib/containers/storage -o -path '/var/home/*/.local/share/containers' \) -prune
+          -o -type f -size -4M -print0
+          | xargs -0 -r grep -lIE -- 'glpat-|gldt-|glptt-|GR1348941|glrt-' || true
+        executable: /bin/bash
+      register: __tokens
+      changed_when: false
+
+    - name: AC3 | Only the runner's config.toml holds a token, and it is a glrt- runner token
+      ansible.builtin.assert:
+        that:
+          - __tokens.stdout_lines == ['/var/home/' ~ acquire_runner_user ~ '/runner/config.toml']
+          - __token is match('glrt-')
+        fail_msg: "files with a GitLab token: {{ __tokens.stdout_lines }}"
+        success_msg: "only {{ __tokens.stdout_lines | join(', ') }} (a glrt- runner token; GET /user with it is 401)"
+
+    # ---- AC4 and S8: the CI/CD variables, the job-token setting, the secrets and `sent`
+    # (tasks/acquire_ledger_setup_checks.yml, shared with acquire_changed_checks.yml)
+    - name: AC4 and S8 | The variables, the job-token setting, the secrets, the ledger branch
+      ansible.builtin.include_tasks: tasks/acquire_ledger_setup_checks.yml
+
+
+    # The pull secret is created by acquire_pull_secret.yml; without it the
+    # OpenShift job can't read Red Hat's registries. Only flags are kept here,
+    # never the value.
+    - name: AC4 | RH_PULL_SECRET_B64 exists on the project, protected and masked
+      vars:
+        __pull: "{{ __vars.results[2].json | selectattr('key', 'equalto', 'RH_PULL_SECRET_B64') | list }}"
+        __pull_protected: "{{ __pull | map(attribute='protected') | list }}"
+        __pull_masked: "{{ __pull | map(attribute='masked') | list }}"
+      ansible.builtin.assert:
+        that:
+          - __pull_protected == [true]
+          - __pull_masked == [true]
+        fail_msg: >-
+          RH_PULL_SECRET_B64 is {{ 'missing from the project' if (__pull_protected | length) == 0
+          else 'not protected and masked' }} (run lab/playbooks/acquire_pull_secret.yml)
+        success_msg: "RH_PULL_SECRET_B64 is on the project, protected and masked"
+
+    # One copy per secret, in the designed scope. A second copy (for example the old
+    # unscoped `*` one) would be visible to every job, unit-tests included. The
+    # messages name keys and scopes only, never a value.
+    - name: AC4 | Each secret has one copy, scoped as designed
+      vars:
+        __copies: "{{ __vars.results[2].json | selectattr('key', 'equalto', item.key) | list }}"
+        __found: "{{ __copies | map(attribute='environment_scope') | list }}"
+      ansible.builtin.assert:
+        that:
+          - __found == [item.value]
+        fail_msg: >-
+          {{ item.key }} has {{ __found | length }} copies, with scopes {{ __found }};
+          expected exactly one, scoped {{ item.value }}
+          (run lab/playbooks/acquire_pull_secret.yml or intake_credential.yml)
+        success_msg: "{{ item.key }} has one copy, scoped {{ item.value }}"
+      loop: "{{ acquire_secret_scopes | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    # Live report check: reads the SECRET_SCOPE lines each job printed (never a
+    # value) from a pipeline you name with -e scope_pipeline=<id>.
+    - name: AC4 | Live report check is skipped without scope_pipeline
+      ansible.builtin.debug:
+        msg: "skipped: add -e scope_pipeline=<pipeline id> to check which jobs held each secret"
+      when: scope_pipeline is not defined
+
+    - name: AC4 | The pipeline's jobs
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_path }}/pipelines/{{ scope_pipeline }}/jobs?per_page=100"
+      delegate_to: localhost
+      register: __scope_jobs
+      when: scope_pipeline is defined
+
+    # Visible on purpose: the trace fetch below is no_log, so a missing or repeated
+    # job name must fail here, where the message shows.
+    - name: AC4 | The pipeline has exactly one job for each name checked
+      vars:
+        __n: "{{ __scope_jobs.json | selectattr('name', 'equalto', item.job) | list | length }}"
+      ansible.builtin.assert:
+        that:
+          - (__n | int) == 1
+        fail_msg: >-
+          pipeline {{ scope_pipeline }} has {{ __n }} jobs named {{ item.job }}; expected 1
+          (is the pipeline finished, and did it run on main?)
+        success_msg: "{{ item.job }}: one job in pipeline {{ scope_pipeline }}"
+      loop: "{{ __scope_expected }}"
+      loop_control:
+        label: "{{ item.job }}"
+      when: scope_pipeline is defined
+
+    - name: AC4 | Each job's log
+      vars:
+        __ids: "{{ __scope_jobs.json | selectattr('name', 'equalto', item.job) | map(attribute='id') | list }}"
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_path }}/jobs/{{ __ids | first }}/trace"
+        return_content: true
+      delegate_to: localhost
+      loop: "{{ __scope_expected }}"
+      loop_control:
+        label: "{{ item.job }}"
+      register: __scope_traces
+      no_log: true
+      when: scope_pipeline is defined
+      failed_when: (__ids | length) != 1
+
+    - name: AC4 | Each job held exactly the secrets it should
+      vars:
+        __trace: "{{ __scope_traces.results | selectattr('item.job', 'equalto', item.job) | map(attribute='content') | first | default('') }}"
+      ansible.builtin.assert:
+        that:
+          - ('SECRET_SCOPE ' ~ item.job ~ ' INTAKE_TOKEN=' ~ item.intake) in __trace
+          - ('SECRET_SCOPE ' ~ item.job ~ ' RH_PULL_SECRET_B64=' ~ item.pull) in __trace
+        fail_msg: >-
+          {{ item.job }} should report INTAKE_TOKEN={{ item.intake }} and
+          RH_PULL_SECRET_B64={{ item.pull }}; a report line is missing or says the other state
+        success_msg: "{{ item.job }}: INTAKE_TOKEN={{ item.intake }}, RH_PULL_SECRET_B64={{ item.pull }}"
+      loop: "{{ __scope_expected }}"
+      loop_control:
+        label: "{{ item.job }}"
+      when: scope_pipeline is defined
+
+    # The job token acts as the pipeline's user: the schedule's owner. If the
+    # owner is below Maintainer, the ledger push is refused and a run fails.
+    - name: S8 | Each schedule's owner
+      ansible.builtin.uri:
+        url: "{{ __api }}/users/{{ item.owner.id }}"
+      delegate_to: localhost
+      loop: "{{ __sched_list.json }}"
+      loop_control:
+        label: "{{ item.description }} (owner {{ item.owner.username }})"
+      register: __s8_owners
+
+    - name: S8 | Each owner's access level on the project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/members/all/{{ item.item.owner.id }}"
+        status_code: [200, 404]
+      delegate_to: localhost
+      loop: "{{ __s8_owners.results }}"
+      loop_control:
+        label: "{{ item.item.owner.username }}"
+      register: __s8_members
+
+    - name: S8 | Every schedule's owner is an admin or a Maintainer, so the token can push to the ledger
+      vars:
+        __weak: >-
+          {% set out = [] %}{% for o in __s8_owners.results %}{% set m = __s8_members.results[loop.index0] %}
+          {%- if not (o.json.is_admin | default(false)) and not (m.status == 200 and m.json.access_level >= 40) %}
+          {%- set _ = out.append(o.item.description ~ ' (owner ' ~ o.item.owner.username ~ ')') %}{% endif %}{% endfor %}{{ out }}
+      ansible.builtin.assert:
+        that:
+          - __sched_list.json | length > 0
+          - __weak | from_yaml | length == 0
+        fail_msg: "owner is neither an admin nor a Maintainer of {{ acquire_runner_project }}: {{ __weak }}"
+        success_msg: >-
+          schedule owners: {{ __s8_owners.results | map(attribute='item') | map(attribute='owner') | map(attribute='username') | unique | join(', ') }}
+          (admin or Maintainer or higher)
+
+    # ---- AC5
+    - name: AC5 | A branch that drops the rules can't use the runner
+      vars:
+        __ci: |
+          # check: an unprotected branch asks for the acquire runner (must stay pending)
+          probe:
+            tags: [dmz, acquire]
+            script: [echo "must never run"]
+      block:
+        - name: AC5 | Push an unprotected branch whose job asks for the runner
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/repository/commits"
+            method: POST
+            body:
+              branch: "{{ __unprotected_branch }}"
+              start_branch: main
+              commit_message: "check: an unprotected branch asks for the acquire runner"
+              actions: [{action: update, file_path: .gitlab-ci.yml, content: "{{ __ci }}"}]
+            status_code: 201
+          delegate_to: localhost
+          changed_when: false
+
+        - name: AC5 | Its pipeline
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?ref={{ __unprotected_branch }}"
+          delegate_to: localhost
+          register: __upipe
+          until: __upipe.json | length > 0
+          retries: 10
+          delay: 3
+
+        # The runner polls every few seconds; a minute is plenty
+        - name: AC5 | Give the runner a minute
+          ansible.builtin.wait_for:
+            timeout: 60
+          delegate_to: localhost
+
+        - name: AC5 | Its job
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __upipe.json[0].id }}/jobs"
+          delegate_to: localhost
+          register: __ujobs
+
+        - name: AC5 | Still pending, never picked up
+          ansible.builtin.assert:
+            that:
+              - __ujobs.json | length == 1
+              - __ujobs.json[0].status == 'pending'
+              - __ujobs.json[0].runner is none
+            fail_msg: "{{ __ujobs.json | map(attribute='status') | list }} {{ __ujobs.json | map(attribute='runner') | list }}"
+            success_msg: "pipeline {{ __upipe.json[0].id }} on {{ __unprotected_branch }}: job {{ __ujobs.json[0].status }} after 60 s, no runner"
+
+        - name: AC5 | A branch with the seeded rules
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/repository/branches?branch={{ __rules_branch }}&ref=main"
+            method: POST
+            status_code: 201
+          delegate_to: localhost
+          changed_when: false
+
+        - name: AC5 | Wait for any pipeline it would start
+          ansible.builtin.wait_for:
+            timeout: 15
+          delegate_to: localhost
+
+        - name: AC5 | Pipelines on it
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?ref={{ __rules_branch }}"
+          delegate_to: localhost
+          register: __rpipe
+
+        - name: AC5 | A push makes no pipeline (rules - schedule or web, protected main only)
+          ansible.builtin.assert:
+            that: __rpipe.json | length == 0
+            fail_msg: "{{ __rpipe.json | to_json }}"
+            success_msg: "no pipeline for a push to {{ __rules_branch }}"
+      always:
+        - name: AC5 | Cancel the unprotected branch's pipeline
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __upipe.json[0].id }}/cancel"
+            method: POST
+            status_code: [200, 404]
+          delegate_to: localhost
+          when: __upipe.json is defined and __upipe.json | length > 0
+          changed_when: false
+
+        - name: AC5 | Delete the test branches
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/repository/branches/{{ item }}"
+            method: DELETE
+            status_code: [204, 404]
+          delegate_to: localhost
+          loop: ["{{ __unprotected_branch }}", "{{ __rules_branch }}"]
+          changed_when: false
+
+    # ---- AC6
+    - name: AC6 | The acquire schedule
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+      delegate_to: localhost
+      register: __schedules
+
+    - name: AC6 | Schedule {{ acquire_check_schedule.description }}
+      ansible.builtin.set_fact:
+        __schedule: "{{ __schedules.json | selectattr('description', 'equalto', acquire_check_schedule.description) | first }}"
+        __pid: "{{ __project.json.id }}"
+
+    - name: AC6 | Before the runs, the user has only the runner's container and its volumes
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          {{ __as_user_sh }} podman ps -a --format '{{ '{{' }}.Names{{ '}}' }}' | sort;
+          echo ---;
+          {{ __as_user_sh }} podman volume ls --format '{{ '{{' }}.Name{{ '}}' }}' | sort;
+          echo ===;
+          {{ __as_user_sh }} podman inspect --format '{{ '{{' }}range .Mounts{{ '}}' }}{{ '{{' }}if .Name{{ '}}' }}{{ '{{' }}.Name{{ '}}' }}{{ '{{' }}println{{ '}}' }}{{ '{{' }}end{{ '}}' }}{{ '{{' }}end{{ '}}' }}' gitlab-runner | sed '/^$/d' | sort
+        executable: /bin/bash
+        chdir: /
+      register: __before_runs
+      changed_when: false
+
+    - name: AC6 | Baseline
+      ansible.builtin.set_fact:
+        __baseline:
+          stdout: "{{ __before_runs.stdout.split('\n===')[0] }}"
+          stdout_lines: "{{ __before_runs.stdout.split('\n===')[0].split('\n') }}"
+        __runner_vols: "{{ __before_runs.stdout.split('===\n')[1:] | join('') | split('\n') | select | list }}"
+
+    - name: AC6 | The baseline is the runner and its own volumes only
+      ansible.builtin.assert:
+        that:
+          - __baseline.stdout_lines[0] == 'gitlab-runner'
+          - __baseline.stdout_lines[1] == '---'
+          - __baseline.stdout_lines[2:] | select | list == __runner_vols
+        fail_msg: "{{ __before_runs.stdout_lines }}"
+        success_msg: "containers: gitlab-runner; volumes: {{ __runner_vols }} (the runner's own)"
+
+    - name: AC6 | Two scheduled runs
+      ansible.builtin.include_tasks: tasks/acquire_check_run.yml
+      loop: [1, 2]
+      loop_control:
+        loop_var: __run
+
+    - name: AC6 | The two jobs ran in different containers
+      ansible.builtin.assert:
+        that:
+          - __cids | length == 2
+          - __cids[0] != __cids[1]
+        success_msg: "job containers {{ __cids[0][:12] }} and {{ __cids[1][:12] }}; job 2 found none of job 1's markers"
+
+# ---- AC4: no signing keys in the DMZ
+- name: No signing keys on acquire hosts or the DMZ GitLab
+  hosts: acquire:dmz_internal
+  gather_facts: false
+  become: true
+  vars:
+    # Private keys that may exist, and why none of them signs content. Nothing
+    # in the chain trusts a signature or token made by a DMZ host.
+    __key_allow:
+      - {re: '^/etc/ssh/ssh_host_(rsa|ecdsa|ed25519)_key$', why: "sshd host keys"}
+      - {re: '^/var/lib/fwupd/pki/secret\.key$', why: "fwupd's per-host key for its own firmware reports (base image)"}
+      - {re: '^/var/lib/gitlab/config/ssl/gitlab\.key$', why: "GitLab's TLS key"}
+      - {re: '^/var/lib/gitlab/config/ssh_host_(rsa|ecdsa|ed25519)_key$', why: "GitLab's Git-over-SSH host keys"}
+      - {re: '^/var/lib/gitlab/data/postgresql/data/server\.key$', why: "the bundled PostgreSQL's TLS key"}
+      # GitLab's own token keys (sessions, OIDC, CI ID tokens): gitlab-secrets.json,
+      # the copy reconfigure renders, and the copy gitlab_backup.yml keeps
+      - {re: '^/var/lib/gitlab/config/gitlab-secrets\.json$', why: "GitLab's own token-signing keys"}
+      - {re: '^/var/lib/gitlab/data/gitlab-rails/etc/secrets\.yml$', why: "GitLab's own token-signing keys (rendered)"}
+      - {re: '^/var/lib/gitlab/data/backups/[^/]+_gitlab-secrets\.json$', why: "GitLab's own token-signing keys (backup copy)"}
+  tasks:
+    # A heuristic: armoured PGP, cosign/sigstore, PEM and OpenSSH private keys
+    # in text files, plus GnuPG keyrings and PKCS#12 or Java keystores by name.
+    # Container image layers are skipped: their content is upstream's, pinned by digest.
+    - name: Find private keys
+      ansible.builtin.shell:
+        cmd: >-
+          find /etc /var -xdev
+          \( -path /var/lib/containers/storage -o -path '/var/home/*/.local/share/containers' \) -prune
+          -o -type f -size -4M -print0
+          | xargs -0 -r grep -lIE -- '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY( BLOCK)?-----' || true
+        executable: /bin/bash
+      register: __keys
+      changed_when: false
+
+    - name: Find GnuPG secret keyrings and binary keystores
+      ansible.builtin.shell:
+        cmd: >-
+          find /etc /var -xdev
+          \( -path /var/lib/containers/storage -o -path '/var/home/*/.local/share/containers' \) -prune
+          -o -type f \( -path '*/private-keys-v1.d/*' -o -name secring.gpg -size +0
+          -o -iname '*.p12' -o -iname '*.pfx' -o -iname '*.jks' -o -iname '*.keystore' \) -print
+        executable: /bin/bash
+      register: __gpg
+      changed_when: false
+
+    - name: Only the allowed keys, and no GnuPG secret keys
+      vars:
+        __unexpected: >-
+          {{ __keys.stdout_lines | reject('match', __key_allow | map(attribute='re') | join('|')) | list }}
+      ansible.builtin.assert:
+        that:
+          - __unexpected | length == 0
+          - __gpg.stdout_lines | length == 0
+        fail_msg: "unexpected private keys: {{ __unexpected }}; GnuPG secret keys or keystores: {{ __gpg.stdout_lines }}"
+        success_msg: "no signing keys; private keys present: {{ __keys.stdout_lines | default(['none'], true) }}"

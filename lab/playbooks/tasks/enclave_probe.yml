@@ -1,0 +1,65 @@
+---
+# Probe every other checked host on every enclave_probe_ports port from this
+# host, print the table, and compare it with __expect (set by the first play of
+# enclave_checks.yml). Imported by each source play there.
+- name: Probe table inputs
+  ansible.builtin.set_fact:
+    __probe_dsts: "{{ groups['enclave_checked'] | difference([inventory_hostname]) }}"
+    __probe_ips: "{{ groups['enclave_checked'] | difference([inventory_hostname]) | map('extract', hostvars, 'ansible_host') | list }}"
+
+- name: Probe from {{ inventory_hostname }}
+  ansible.builtin.shell:
+    cmd: >-
+      for h in {{ __probe_ips | join(' ') }}; do for p in {{ enclave_probe_ports | join(' ') }}; do
+      out=$(timeout 3 bash -c "</dev/tcp/$h/$p" 2>&1); rc=$?;
+      if [ $rc -eq 0 ]; then r=open; elif echo "$out" | grep -qi refused; then r=refused;
+      elif [ $rc -eq 124 ]; then r="blocked (timeout)"; else r="blocked ($(echo "$out" | sed 's/.*: //' | head -1))"; fi;
+      echo "$h $p $r"; done; done
+    executable: /bin/bash
+  register: __probe
+  changed_when: false
+  check_mode: false   # read-only, and the next tasks need its answer under --check
+
+# Each row is "<ip> <port> <open|refused|blocked (why)>"
+- name: Rows
+  ansible.builtin.set_fact:
+    __ip_name: "{{ dict(__probe_ips | zip(__probe_dsts)) }}"
+    __rows: "{{ __probe.stdout_lines | map('split', ' ') | list }}"
+
+- name: Probe table
+  ansible.builtin.debug:
+    msg: |-
+      src {{ inventory_hostname }}: dst, port, result (the firewall should let it through: yes/no)
+      {% for __r in __rows %}
+      {{ inventory_hostname }} -> {{ '%-14s' | format(__ip_name[__r[0]]) }} port {{ '%-5s' | format(__r[1]) }} {{ '%-26s' | format(__r[2:] | join(' ')) }} {{ 'yes' if __expect[__ip_name[__r[0]] ~ ':' ~ __r[1]] else 'no' }}
+      {% endfor %}
+
+- name: The table matches the rules
+  vars:
+    # A row is wrong when it passes the firewall but should not, or the reverse
+    __wrong: >-
+      {%- set __b = [] -%}
+      {%- for __r in __rows -%}
+      {%- set __key = __ip_name[__r[0]] ~ ':' ~ __r[1] -%}
+      {%- set __through = __r[2] in ['open', 'refused'] -%}
+      {%- if __through != __expect[__key] -%}{%- set _ = __b.append(__key ~ ' ' ~ (__r[2:] | join(' '))) -%}{%- endif -%}
+      {%- endfor -%}
+      {{ __b }}
+    # A named flow must really connect: a service listens there
+    __not_open: >-
+      {%- set __b = [] -%}
+      {%- for __f in __named_flows -%}
+      {%- set __ip = hostvars[__f.split(':')[0]].ansible_host -%}
+      {%- if (__rows | selectattr(0, 'equalto', __ip) | selectattr(1, 'equalto', __f.split(':')[1]) | selectattr(2, 'equalto', 'open') | list | length) != 1 -%}{%- set _ = __b.append(__f) -%}{%- endif -%}
+      {%- endfor -%}
+      {{ __b }}
+  ansible.builtin.assert:
+    that:
+      - __rows | length == (__probe_dsts | length) * (enclave_probe_ports | length)
+      - __wrong | length == 0
+      - __not_open | length == 0
+    quiet: true
+    fail_msg: >-
+      {{ inventory_hostname }}: the firewall does not match the data. Wrong: {{ __wrong | join('; ') }}.
+      Named flows that did not connect: {{ __not_open | join(', ') }}.
+    success_msg: "{{ inventory_hostname }}: {{ __rows | length }} probes match the rules ({{ __named_flows | length }} named flow(s) open)"

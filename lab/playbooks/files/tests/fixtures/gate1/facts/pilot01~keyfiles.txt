@@ -1,0 +1,1 @@
+de57c3c0a2dcde88ff5b894e74335f55a0ec074815f36d472270d937c16f077b  /etc/pki/rpm-gpg/RPM-GPG-KEY-target-a-almalinux-10-appstream

@@ -1,0 +1,657 @@
+---
+# The GitLab side of the manifest bot (P1-F1-S8, #146), on vet-git01. The job's code is the seed
+# in lab/seed/release; this makes what it runs on and with:
+#   host: the release-tools image pulled by digest, config.toml and the Quadlet of the job's own
+#         runner (gitlab-runner-release, rootful beside GitLab)
+#   API:  (admin token, on the control node)
+#         - runner vet-git01-release: a project runner on supply-chain/release, tag release,
+#           no untagged jobs, protected refs only, locked, one job at a time (concurrent = 1).
+#           The job container is capped at release_runner_memory_mb (memory and memory_swap).
+#         - the regular user manifest-bot (Ruling E). It is Developer on manifests, so main stays
+#           protected for it (nobody pushes main, only Maintainers merge), and Reporter on catalog,
+#           promotions, bundles and release. A project token belongs to one project, so it could
+#           not read the others. Its personal access token (scope api only, 364
+#           days: exactly 365 can pass GitLab's maximum and give a 400) is kept in
+#           release_bot_token_file on the control node, and made again only when GitLab refuses it.
+#         - the same Reporter reads for release_target_owners, so a merge request pipeline of
+#           theirs can clone the four projects with its job token. Only where they lack them.
+#         - the project access token release-bot (P1-F6-S2): Developer on release, scope write_repository only.
+#           The full bundle build pushes its record to the `builds` branch with it. It is a second secret,
+#           kept in release_record_bot_token_file on the control node and made again only when GitLab
+#           refuses it. `builds` is created from main if missing, and protected: Developers push, no one
+#           merges, no force push. bundle_job.yml makes the build's own runner.
+#         - the release project's CI variables, all protected and masked: MANIFEST_BOT_TOKEN,
+#           NEXUS_PASSWORD and RELEASE_BOT_TOKEN. Nothing else is a variable. Where the bot goes (GitLab and Nexus addresses,
+#           the Nexus user, the registry host, the CA file and the four project paths) is in bot.json on
+#           release main, which gitlab_seed.yml renders from the inventory (Ruling AK): a pipeline
+#           variable outranks a project variable, so a variable could not be trusted with those.
+#           The Nexus user is `bundle` (role sc-bundle), which only reads. The registry is the
+#           approved-docker registry, port 5003. RELEASE_TOOLS_IMAGE is a group variable, set by
+#           gitlab.yml, and is not protected, so merge request pipelines can use it.
+#         - the job-token allowlist entries of `promotions`: release and manifests may read it.
+#           They are here, not in gitlab.yml: that playbook knows only the projects of
+#           gitlab_projects, and promotion_job.yml makes `promotions`. This play only reads that
+#           project and changes none of its settings (main stays open to Maintainers' push only).
+#         - the schedule `propose-locks daily` on main, at release_schedule_cron (10 6 * * * UTC)
+# The job image must be built and pinned first, so the play stops before it touches anything if
+# gitlab_release_tools_image has no digest.
+# Lab order:
+#   1. lab/run-tools.sh ansible-playbook lab/playbooks/built_images.yml -e built_image=release_tools
+#      then pin the digest it prints in group_vars/all.yml (bootstrap_built_images.release_tools.digest)
+#   2. lab/run-tools.sh ansible-playbook lab/playbooks/gitlab.yml --limit vet-git01       # makes the project, the allowlist entries and RELEASE_TOOLS_IMAGE
+#   3. lab/run-tools.sh ansible-playbook lab/playbooks/release_job.yml -e release_schedule_active=false
+#   4. lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_seed.yml --limit vet-git01 \
+#        -e '{"gitlab_seed_update":["release","manifests"]}'                               # opens the seed MRs
+#   5. lab/run-tools.sh ansible-playbook lab/playbooks/release_job.yml -e release_schedule_active=true    # turns the schedule on
+# Step 3 comes before step 4 because the seed's merge request pipeline runs unit-tests, and that
+# needs RELEASE_TOOLS_IMAGE (step 2) and the project's variables. The schedule stays off until the
+# seed is merged, because the job's code is not on main before that. It is off unless you pass
+# -e release_schedule_active=true, so a run with no -e never turns it on. Run promotion_job.yml
+# first if the promotions project does not exist yet.
+# Idempotent: a second run reports changed=0. No task that touches the bot token or a secret
+# shows its values (no_log).
+- name: The manifest bot on vet-git01
+  hosts: vet-git01
+  become: true
+  gather_facts: false
+  force_handlers: true
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    # The runner templates (shared with gitlab.yml, vetting_job.yml and promotion_job.yml)
+    __runner:
+      name: "{{ release_runner_name }}"
+      container: "{{ release_runner_container }}"
+      zone: vetting enclave
+      registered_to: "the {{ gitlab_group }}/{{ release_project }} project"
+      url: "{{ gitlab_external_url }}"
+      image: "{{ gitlab_release_tools_image }}"
+      config_dir: "{{ release_runner_dir }}/config"
+      rootless: false
+      cache: false
+      memory_mb: "{{ release_runner_memory_mb }}"
+    # The projects this play reads, by name. The bot's role on each: Developer (30) or Reporter (20).
+    __project_names: [manifests, catalog, promotions, bundles, "{{ release_project }}"]
+    __bot_roles:
+      - {project: manifests, level: 30}
+      - {project: catalog, level: 20}
+      - {project: promotions, level: 20}
+      - {project: bundles, level: 20}
+      - {project: "{{ release_project }}", level: 20}
+    # The owners get Reporter on these four, the projects the manifests pipeline clones.
+    __owner_projects: [catalog, promotions, bundles, "{{ release_project }}"]
+    # Allowlist entries for `promotions` (promotion_job.yml makes it): the release job and the
+    # manifests pipeline read it with their job tokens.
+    __promotions_allow:
+      - {project: promotions, allow: release}
+      - {project: promotions, allow: manifests}
+    # The `builds` branch of the release project holds the build records (P1-F6-S2)
+    __builds_branch: builds
+    # The release project's CI variables: the secrets. type: env_var | file. All are protected:
+    # only the protected default branch runs the jobs. A masked value needs 8 or more characters.
+    # The rest of the settings are in bot.json (see the header).
+    __ci_vars:
+      - key: MANIFEST_BOT_TOKEN
+        value: "{{ __bot_token | default('') }}"
+        protected: true
+        masked: true
+        type: env_var
+      - key: NEXUS_PASSWORD
+        value: "{{ lookup('ansible.builtin.password', (hostvars['vet-store01'].nexus_users | selectattr('id', 'equalto', release_nexus_user) | first).password_file, length=24, chars=['ascii_letters', 'digits']) }}"
+        protected: true
+        masked: true
+        type: env_var
+      - key: RELEASE_BOT_TOKEN
+        value: "{{ __record_token | default('') }}"
+        protected: true
+        masked: true
+        type: env_var
+    __schedule:
+      description: propose-locks daily
+      cron: "{{ release_schedule_cron }}"
+      active: "{{ release_schedule_active | default(false) | bool }}"
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart the release runner
+      ansible.builtin.systemd_service:
+        name: "{{ release_runner_container }}"
+        state: restarted
+
+  tasks:
+    - name: The job image is pinned by digest
+      ansible.builtin.assert:
+        that: gitlab_release_tools_image is match('^.+@sha256:[0-9a-f]{64}$')
+        fail_msg: >-
+          gitlab_release_tools_image is {{ gitlab_release_tools_image }}. Build the image with
+          built_images.yml -e built_image=release_tools, then pin its digest in group_vars/all.yml
+          (bootstrap_built_images.release_tools.digest).
+        quiet: true
+      delegate_to: localhost
+      become: false
+
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    - name: Runner config directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ release_runner_dir }}", mode: "0755"}
+        - {path: "{{ __runner.config_dir }}", mode: "0700"}
+        - {path: "{{ __runner.config_dir }}/certs", mode: "0755"}
+      loop_control:
+        label: "{{ item.path }}"
+
+    # --- The job image, pulled once by digest from the lab registry (rootful, so the release
+    # runner and the podman runner both find it). gitlab.yml pulls it too.
+    - name: Is the release-tools image on the host
+      ansible.builtin.command:
+        argv: [podman, image, exists, "{{ gitlab_release_tools_image }}"]
+      register: __image
+      changed_when: false
+      failed_when: __image.rc not in [0, 1]
+
+    - name: Pull the release-tools image
+      ansible.builtin.command:
+        argv: [podman, pull, --authfile, /etc/ostree/auth.json, "{{ gitlab_release_tools_image }}"]
+      when: __image.rc != 0
+      changed_when: true
+
+    # --- The runner, the bot, the variables and the schedule
+    - name: API (control node)
+      delegate_to: localhost
+      become: false
+      module_defaults:
+        ansible.builtin.uri:
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          headers:
+            PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+          body_format: json
+          timeout: 60
+      block:
+        - name: Wait for {{ inventory_hostname }} over HTTPS
+          ansible.builtin.uri:
+            url: "{{ __api }}/users/sign_in"
+            headers: {}
+          register: __up
+          until: __up.status | default(-1) == 200
+          retries: 60
+          delay: 10
+          # sign_in is not under /api/v4
+          vars:
+            __api: "{{ gitlab_external_url }}"
+
+        # Made by gitlab.yml (release, manifests, catalog, bundles) and promotion_job.yml (promotions).
+        # Not made here: those playbooks own the projects.
+        - name: Look up the projects
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ (gitlab_group ~ '/' ~ item) | replace('/', '%2F') }}"
+          loop: "{{ __project_names }}"
+          register: __lookups
+          failed_when: false
+          no_log: true
+
+        - name: All five projects exist
+          ansible.builtin.assert:
+            that: __lookups.results | map(attribute='status') | map('default', -1) | unique | list == [200]
+            fail_msg: >-
+              GitLab did not find every one of {{ __project_names | join(', ') }} in {{ gitlab_group }}.
+              Run gitlab.yml first for the first four, and promotion_job.yml for promotions.
+            quiet: true
+
+        - name: The projects' ids
+          ansible.builtin.set_fact:
+            __ids: "{{ dict(__project_names | zip(__lookups.results | map(attribute='json.id'))) }}"
+            # acquire_schedule.yml wants the release project as __project
+            __project: "{{ {'json': (__lookups.results | selectattr('item', 'equalto', release_project) | first).json} }}"
+
+        # --- Runner (project runner on release, locked, protected refs only)
+        - name: Runner token (registered through the API)
+          ansible.builtin.include_tasks: tasks/gitlab_runner_token.yml
+          vars:
+            __rr:
+              config_host: "{{ inventory_hostname }}"
+              config_file: "{{ __runner.config_dir }}/config.toml"
+              description: "{{ release_runner_name }}"
+              runner_type: project_type
+              scope_id: "{{ __ids[release_project] }}"
+              settings:
+                tag_list: "{{ release_runner_tags }}"
+                run_untagged: false
+                access_level: ref_protected
+                locked: true
+
+        # --- The regular user manifest-bot. No password: it signs in nowhere, and uses its token.
+        - name: Account {{ release_bot }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/users?username={{ release_bot }}"
+          register: __bot_user
+          no_log: true
+
+        - name: Create {{ release_bot }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/users"
+            method: POST
+            body:
+              username: "{{ release_bot }}"
+              name: "{{ gitlab_zone }} manifest bot (proposes lock merge requests, P1-F1-S8)"
+              email: "{{ release_bot }}@{{ inventory_hostname }}.lab.invalid"
+              force_random_password: true
+              skip_confirmation: true
+            status_code: 201
+          register: __bot_new
+          when: __bot_user.json | length == 0
+          changed_when: true
+          no_log: true
+
+        - name: The id of {{ release_bot }}
+          ansible.builtin.set_fact:
+            __bot_id: "{{ (__bot_new.json.id if __bot_user.json | length == 0 else __bot_user.json[0].id) | int }}"
+
+        # A regular user may make personal projects. The bot never should, so a stolen token cannot (M5).
+        - name: Read {{ release_bot }}'s project limit
+          ansible.builtin.uri:
+            url: "{{ __api }}/users/{{ __bot_id }}"
+          register: __bot_detail
+          no_log: true
+
+        - name: No personal projects for {{ release_bot }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/users/{{ __bot_id }}"
+            method: PUT
+            body: {projects_limit: 0}
+            status_code: 200
+          when: (__bot_detail.json.projects_limit | default(-1) | int) != 0
+          changed_when: true
+          no_log: true
+
+        - name: The bot's own membership of each project
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[item.project] }}/members/{{ __bot_id }}"
+            status_code: [200, 404]
+          loop: "{{ __bot_roles }}"
+          loop_control:
+            label: "{{ item.project }}"
+          register: __bot_members
+          no_log: true
+
+        - name: Developer on manifests, Reporter on the rest
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[item.item.project] }}/members{{ ('/' ~ __bot_id) if item.status == 200 else '' }}"
+            method: "{{ 'PUT' if item.status == 200 else 'POST' }}"
+            body: "{{ {'access_level': item.item.level} if item.status == 200 else {'user_id': __bot_id | int, 'access_level': item.item.level} }}"
+            status_code: [200, 201]
+          loop: "{{ __bot_members.results }}"
+          loop_control:
+            label: "{{ item.item.project }}"
+          when: item.status == 404 or (item.json.access_level | int) != item.item.level
+          changed_when: true
+          no_log: true
+
+        # --- The same Reporter reads for the target owners, only where they lack them
+        - name: Target owner accounts
+          ansible.builtin.uri:
+            url: "{{ __api }}/users?username={{ item }}"
+          loop: "{{ release_target_owners }}"
+          register: __owner_users
+          no_log: true
+
+        - name: The owners that have an account
+          ansible.builtin.set_fact:
+            __owner_ids: "{{ __owner_users.results | map(attribute='json') | select | map('first') | map(attribute='id') | list }}"
+
+        - name: What each owner can do on each project, with group access counted
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[item.1] }}/members/all/{{ item.0 }}"
+            status_code: [200, 404]
+          loop: "{{ __owner_ids | product(__owner_projects) | list }}"
+          loop_control:
+            label: "user {{ item.0 }} on {{ item.1 }}"
+          register: __owner_access
+          no_log: true
+
+        - name: Reporter (20) for an owner who has no access
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[item.item.1] }}/members"
+            method: POST
+            body: "{{ {'user_id': item.item.0 | int, 'access_level': 20} }}"
+            status_code: 201
+          loop: "{{ __owner_access.results }}"
+          loop_control:
+            label: "user {{ item.item.0 }} on {{ item.item.1 }}"
+          when: item.status == 404
+          changed_when: true
+          no_log: true
+
+        - name: Reporter (20) for an owner whose access is lower
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[item.item.1] }}/members/{{ item.item.0 }}"
+            method: PUT
+            body: {access_level: 20}
+            status_code: 200
+          loop: "{{ __owner_access.results }}"
+          loop_control:
+            label: "user {{ item.item.0 }} on {{ item.item.1 }}"
+          when: item.status == 200 and (item.json.access_level | int) < 20
+          changed_when: true
+          no_log: true
+
+        # --- The bot's token: kept on the control node, made again only when refused
+        - name: Read the stored bot token
+          ansible.builtin.slurp:
+            src: "{{ release_bot_token_file }}"
+          register: __token_file
+          failed_when: false
+          no_log: true
+
+        - name: Stored bot token
+          ansible.builtin.set_fact:
+            __bot_token: "{{ (__token_file.content | b64decode | trim) if __token_file.content is defined else '' }}"
+          no_log: true
+
+        # 200 = valid. 401 = revoked, expired or unknown.
+        - name: Does GitLab accept the bot token
+          ansible.builtin.uri:
+            url: "{{ __api }}/personal_access_tokens/self"
+            headers:
+              PRIVATE-TOKEN: "{{ __bot_token }}"
+            status_code: [200, 401]
+          register: __token_check
+          when: __bot_token | length > 0
+          no_log: true
+
+        - name: Make the bot token again
+          # Also when the token still has more than the api scope: the one made before M5 had write_repository too.
+          when: >-
+            __bot_token | length == 0 or __token_check.status != 200
+            or (__token_check.json.scopes | default([]) | sort | list) != ['api']
+          block:
+            - name: The bot's tokens
+              ansible.builtin.uri:
+                url: "{{ __api }}/personal_access_tokens?user_id={{ __bot_id }}&per_page=100"
+              register: __old_tokens
+              no_log: true
+
+            # So that only one live manifest-bot token exists
+            - name: Revoke the old manifest-bot tokens
+              ansible.builtin.uri:
+                url: "{{ __api }}/personal_access_tokens/{{ item.id }}"
+                method: DELETE
+                status_code: [204]
+              loop: "{{ __old_tokens.json | selectattr('name', 'equalto', release_bot) | selectattr('active', 'equalto', true) | list }}"
+              loop_control:
+                label: "{{ item.id }}"
+              changed_when: true
+              no_log: true
+
+            - name: Create the bot token (api, 364 days)
+              ansible.builtin.uri:
+                url: "{{ __api }}/users/{{ __bot_id }}/personal_access_tokens"
+                method: POST
+                body:
+                  name: "{{ release_bot }}"
+                  scopes: [api]
+                  expires_at: "{{ '%Y-%m-%d' | strftime((now(utc=true).timestamp() | int) + 364 * 86400, utc=true) }}"
+                status_code: 201
+              register: __new_token
+              changed_when: true
+              no_log: true
+
+            - name: Keep the bot token on the control node (root only)
+              ansible.builtin.copy:
+                content: "{{ __new_token.json.token }}\n"
+                dest: "{{ release_bot_token_file }}"
+                mode: "0600"
+              no_log: true
+
+            - name: Use the new bot token
+              ansible.builtin.set_fact:
+                __bot_token: "{{ __new_token.json.token }}"
+              no_log: true
+
+        # --- The build record's bot (P1-F6-S2): a project access token, and the branch it pushes to
+        - name: The release-bot token (release project)
+          ansible.builtin.include_tasks: tasks/gitlab_bot_token.yml
+          vars:
+            __bt:
+              project_id: "{{ __ids[release_project] }}"
+              name: "{{ release_record_bot }}"
+              scopes: [write_repository]
+              access_level: 30
+              file: "{{ release_record_bot_token_file }}"
+
+        - name: Keep the release-bot token
+          ansible.builtin.set_fact:
+            __record_token: "{{ __bot_token_value }}"
+          no_log: true
+
+        - name: Look for the {{ __builds_branch }} branch
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[release_project] }}/repository/branches/{{ __builds_branch }}"
+            status_code: [200, 404]
+          register: __builds
+
+        - name: Create the {{ __builds_branch }} branch from main
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[release_project] }}/repository/branches?branch={{ __builds_branch }}&ref=main"
+            method: POST
+            status_code: 201
+          when: __builds.status == 404
+          changed_when: true
+
+        - name: Read the {{ __builds_branch }} protection
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[release_project] }}/protected_branches/{{ __builds_branch }}"
+            status_code: [200, 404]
+          register: __builds_prot
+
+        # Developers (30) push, no one (0) merges, no force push. The release-bot token is a Developer.
+        - name: Protect {{ __builds_branch }} (push developers, merge no one)
+          vars:
+            __ok: >-
+              {{ __builds_prot.status == 200
+                 and (__builds_prot.json.push_access_levels | map(attribute='access_level') | list) == [30]
+                 and (__builds_prot.json.merge_access_levels | map(attribute='access_level') | list) == [0]
+                 and not __builds_prot.json.allow_force_push }}
+          when: not __ok
+          block:
+            - name: Remove the current protection
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ids[release_project] }}/protected_branches/{{ __builds_branch }}"
+                method: DELETE
+                status_code: 204
+              when: __builds_prot.status == 200
+
+            - name: Protect the branch
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ids[release_project] }}/protected_branches"
+                method: POST
+                body:
+                  name: "{{ __builds_branch }}"
+                  push_access_level: 30
+                  merge_access_level: 0
+                  allow_force_push: false
+                status_code: [201, 409]
+              changed_when: true
+
+            - name: Read the protection again
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __ids[release_project] }}/protected_branches/{{ __builds_branch }}"
+              register: __builds_prot2
+
+            - name: The branch is protected as intended
+              ansible.builtin.assert:
+                that:
+                  - (__builds_prot2.json.push_access_levels | map(attribute='access_level') | list) == [30]
+                  - (__builds_prot2.json.merge_access_levels | map(attribute='access_level') | list) == [0]
+                  - not __builds_prot2.json.allow_force_push
+                fail_msg: "{{ __builds_branch }} on {{ release_project }}: {{ __builds_prot2.json }}. Run the playbook again."
+                quiet: true
+
+        # --- The job-token allowlist of `promotions` (P3-6). The loop is gitlab.yml's, over this
+        # play's own list, because gitlab.yml reads only the ids of gitlab_projects.
+        - name: Read the allowlists of promotions
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[item.project] }}/job_token_scope/allowlist"
+          loop: "{{ __promotions_allow }}"
+          loop_control:
+            label: "{{ item.project }}"
+          register: __allow
+          no_log: true
+
+        - name: Let the release job and the manifests pipeline read promotions
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[item.item.project] }}/job_token_scope/allowlist"
+            method: POST
+            body:
+              target_project_id: "{{ __ids[item.item.allow] | int }}"
+            status_code: 201
+          loop: "{{ __allow.results }}"
+          loop_control:
+            label: "{{ gitlab_group }}/{{ item.item.allow }} reads {{ gitlab_group }}/{{ item.item.project }}"
+          when: __ids[item.item.allow] | int not in (item.json | map(attribute='id') | list)
+          changed_when: true
+          no_log: true
+
+        # --- The release project's CI variables
+        - name: The token was made
+          ansible.builtin.assert:
+            that: __bot_token | length > 0
+            fail_msg: "The bot made no token. Run the playbook again."
+            quiet: true
+
+        - name: The release-bot token was made
+          ansible.builtin.assert:
+            that: __record_token | default('') | length > 0
+            fail_msg: "The release-bot made no token. Run the playbook again."
+            quiet: true
+
+        - name: Read the CI variables
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[release_project] }}/variables?per_page=100"
+          register: __ivars
+          no_log: true
+
+        - name: CI variable
+          vars:
+            __have: "{{ __ivars.json | selectattr('key', 'equalto', item.key) | list }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[release_project] }}/variables{{ ('/' ~ item.key) if __have else '' }}"
+            method: "{{ 'PUT' if __have else 'POST' }}"
+            body: >-
+              {{ {'key': item.key, 'value': item.value | string, 'protected': item.protected,
+                  'masked': item.masked, 'variable_type': item.type, 'raw': true} }}
+            status_code: [200, 201]
+          loop: "{{ __ci_vars | rejectattr('value', 'equalto', '') | list }}"
+          loop_control:
+            label: "{{ item.key }}"
+          when: >-
+            not __have
+            or (__have[0].value | trim) != (item.value | string | trim)
+            or __have[0].protected != item.protected
+            or __have[0].masked != item.masked
+            or __have[0].variable_type != item.type
+          changed_when: true
+          no_log: true
+
+        # --- The schedule (acquire_schedule.yml wants __project and __schedules)
+        - name: Pipeline schedules
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ids[release_project] }}/pipeline_schedules?per_page=100"
+          register: __schedules
+          failed_when: false
+          no_log: true
+
+        - name: The schedule list was read
+          ansible.builtin.assert:
+            that: __schedules.status | default(-1) == 200
+            fail_msg: "Listing the release project's schedules: GitLab answered {{ __schedules.status | default('nothing') }}. Run the playbook again."
+            quiet: true
+
+        # no_log is inherited by the included tasks, which send the admin token
+        - name: The propose-locks daily schedule on main
+          ansible.builtin.include_tasks: tasks/acquire_schedule.yml
+          vars:
+            __sch: "{{ __schedule }}"
+          no_log: true
+
+    # --- Runner files and the Quadlet
+    - name: The runner trusts the lab CA
+      ansible.builtin.copy:
+        src: "{{ __ca }}"
+        dest: "{{ __runner.config_dir }}/certs/lab-ca.crt"
+        mode: "0644"
+      notify: Restart the release runner
+
+    - name: Runner config.toml
+      ansible.builtin.template:
+        src: gitlab-runner-config.toml.j2
+        dest: "{{ __runner.config_dir }}/config.toml"
+        mode: "0600"
+      diff: false   # holds the runner token
+      notify: Restart the release runner
+
+    - name: Runner Quadlet
+      ansible.builtin.template:
+        src: gitlab-runner.container.j2
+        dest: /etc/containers/systemd/{{ release_runner_container }}.container
+        mode: "0644"
+      notify: [Reload systemd, Restart the release runner]
+
+    - name: Apply runner changes now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Runner is running
+      ansible.builtin.systemd_service:
+        name: "{{ release_runner_container }}"
+        state: started
+
+    - name: Runner is online
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/{{ __runner_id }}"
+        ca_path: "{{ __ca }}"
+        headers:
+          PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      delegate_to: localhost
+      become: false
+      register: __runner_state
+      until: __runner_state.json.status | default('') == 'online'
+      retries: 20
+      delay: 6
+      failed_when: false
+      no_log: true
+
+    - name: The runner is online
+      ansible.builtin.assert:
+        that: __runner_state.json.status | default('') == 'online'
+        fail_msg: "runner {{ __runner_id }} is {{ __runner_state.json.status | default('not answering (GitLab answered ' ~ (__runner_state.status | default('nothing') | string) ~ ')') }}, not online. Look at journalctl -u {{ release_runner_container }} on {{ inventory_hostname }}."
+        quiet: true
+
+    - name: The runner is locked, protected-refs only, tagged release only
+      ansible.builtin.assert:
+        that:
+          - __runner_state.json.locked | bool
+          - __runner_state.json.access_level == 'ref_protected'
+          - not (__runner_state.json.run_untagged | bool)
+          - __runner_state.json.tag_list | sort == release_runner_tags | sort
+        fail_msg: "runner {{ __runner_id }}: {{ __runner_state.json | dict2items | selectattr('key', 'in', ['locked', 'access_level', 'run_untagged', 'tag_list']) | list | items2dict }}"
+        quiet: true
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "runner {{ release_runner_name }} (id {{ __runner_id }}) online on {{ gitlab_external_url }}"
+          - "tags {{ __runner_state.json.tag_list | sort | join(',') }}; access {{ __runner_state.json.access_level }}; run_untagged {{ __runner_state.json.run_untagged }}; locked {{ __runner_state.json.locked }}; job memory cap {{ release_runner_memory_mb }} MB"
+          - "bot: {{ release_bot }} (Developer on manifests, Reporter on the rest); token in {{ release_bot_token_file }} on the control node"
+          - "build record bot: {{ release_record_bot }} (Developer on {{ release_project }}, push only); token in {{ release_record_bot_token_file }}; branch {{ __builds_branch }} protected"
+          - "variables on {{ gitlab_group }}/{{ release_project }}: {{ __ci_vars | map(attribute='key') | join(', ') }}"
+          - "schedule propose-locks daily {{ release_schedule_cron }} UTC, active {{ __schedule.active }}; job image {{ gitlab_release_tools_image }}"

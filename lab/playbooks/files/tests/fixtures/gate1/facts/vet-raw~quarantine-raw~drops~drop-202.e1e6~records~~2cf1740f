@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "product_id": "almalinux-10-appstream",
+  "ecosystem": "rpm",
+  "source_url": "https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/Packages/nginx-core-1.26.3-16.el10_3.3.alma.1.x86_64.rpm",
+  "nevra": "nginx-core-2:1.26.3-16.el10_3.3.alma.1.x86_64",
+  "acquired_at": "2026-11-26T20:05:37Z",
+  "digest": "sha256:54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352",
+  "size_bytes": 678019,
+  "verification": {
+    "method": "gpg",
+    "result": "verified",
+    "tool": {
+      "name": "rpm",
+      "version": "4.19.1.1"
+    },
+    "key_url": "https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-10",
+    "key_fingerprint": "EE6DB7B98F5BF5EDD9DA0DE5DEE5C11CC2A1E572",
+    "key_id": "c2a1e572",
+    "checked_against": "repodata/repomd.xml revision 1795617143, signed with the pinned key"
+  },
+  "repo_metadata": {
+    "revision": "1795617143",
+    "repomd_sha256": "sha256:ef0f15060a61dcd48bb53ff44c463439f30f4a33bac0b8252d6a274e1c37b757",
+    "signature": "pinned-key"
+  },
+  "tool": {
+    "name": "dnf",
+    "version": "4.20.0"
+  },
+  "catalog_commit": "0a2000970e2be5d71246c55b725c826495e4a464",
+  "job": {
+    "pipeline_id": 229,
+    "job_id": 870,
+    "job_url": "https://10.77.0.121/supply-chain/acquire/-/jobs/870",
+    "runner": "acquire01-acquire"
+  },
+  "drop_path": "content/rpm/almalinux-10-appstream/packages/nginx-core-1.26.3-16.el10_3.3.alma.1.x86_64.rpm"
+}

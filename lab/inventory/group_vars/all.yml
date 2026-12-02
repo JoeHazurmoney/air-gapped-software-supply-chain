@@ -1,0 +1,185 @@
+---
+# The bootc-airgap lab derives this from its own inventory_dir; hosts that only
+# this inventory declares would get the wrong path, so pin it to that checkout.
+lab_secrets_dir: /bootc/lab/.lab-secrets
+
+# How a lab host is installed and patched (P1-F0-S3): `image` is a bootc image,
+# `package` is plain AlmaLinux packages with dnf. Shared checks branch on it.
+# group_vars/package_mode.yml overrides this for the package_mode group.
+lab_host_mode: image
+
+# Telemetry proxy: a home-lab-only exception (#33). Nexus CE must upload
+# telemetry to Sonatype or it goes read-only, and its host has no internet.
+# A Squid proxy on the PXE VM lets it send only to those hosts.
+# Back out: set lab_telemetry_proxy to false, run telemetry_proxy.yml, then nexus.yml.
+# Always read the switch as `| bool`; -e passes it as a string.
+lab_telemetry_proxy: true
+telemetry_proxy_port: 3128
+telemetry_proxy_hosts: [nxrm.telemetry.sonatype.com, license.telemetry.sonatype.com]
+# Target A's Nexus (tgta-import01) has the same need and the same exception (#33,
+# P1-F7-S1). False keeps its Nexus off the proxy; it then goes read-only when
+# the telemetry upload fails.
+target_store_telemetry: true
+# The only clients the proxy serves: the Nexus hosts' lab addresses, taken from
+# the inventory. Adding a host to nexus_servers widens the proxy to that host.
+# target_stores joins only while target_store_telemetry is on.
+telemetry_proxy_clients: "{{ (groups['nexus_servers'] + (groups['target_stores'] if target_store_telemetry | bool else [])) | map('extract', hostvars, 'ansible_host') | list }}"
+# lab_pxe_ip comes from the bootc-airgap inventory. Not the PXE VM's ansible_host:
+# that is its uplink address, which changes.
+telemetry_proxy_url: "http://{{ lab_pxe_ip }}:{{ telemetry_proxy_port }}"
+
+# Enclave firewall (P1-F0-S4, plan P.11). Host firewalld on every supply-chain
+# host stands in for the firewall the design draws between the enclaves
+# (lab/playbooks/enclave_firewall.yml). A host accepts its own enclave and
+# management, plus the named flows below; every other source is refused and logged.
+#
+# The enclaves: which inventory groups form each one, and the CIDRs that cover
+# its address range exactly. The ranges don't fall on CIDR edges, so each is a
+# short list. lab/tests/test_enclaves.py proves the lists are exact.
+lab_enclaves:
+  dmz:
+    groups: [acquire, dmz_internal]   # .120 to .129
+    cidrs: [10.77.0.120/29, 10.77.0.128/31]
+  vetting:
+    groups: [vetting]                 # .130 to .139
+    cidrs: [10.77.0.130/31, 10.77.0.132/30, 10.77.0.136/30]
+  target_a:
+    groups: [target_a]                # .140 to .149
+    cidrs: [10.77.0.140/30, 10.77.0.144/30, 10.77.0.148/31]
+# Management (the PXE VM, where Ansible runs) is accepted on every host first,
+# so a bad rule can never lock Ansible out.
+lab_mgmt_sources: [10.77.0.10/32]
+# Hosts that accept only management and their named flows, not their own
+# enclave. The DMZ GitLab serves only acquire01's runner (P.12), so a
+# compromised acquire01 gets nothing else from it, and nothing else in the DMZ reaches it.
+lab_fw_mgmt_only: [dmz-git01]
+# The off switch. false removes the sc-* zone files and puts the NIC back in `public`.
+# firewalld keeps running, so `public` allows SSH only until gitlab.yml or nexus.yml
+# opens its ports again (they do that when this is false).
+# Read it as `| bool`; -e passes it as a string.
+lab_enclave_firewall: true
+# Per host: true skips the host and its checks, and both print `EXEMPT <host>`.
+# For a host whose vendor image may lack firewalld. P1-F8-S3 sets it for
+# tgta-pilot02, the bootc pilot (Joe, 2026-11-27).
+enclave_firewall_exempt: false
+# The only flows that cross a zone. A new one is one row here plus one row in
+# docs/policy/dmz-to-vetting-firewall.md, in the same PR (a unit test keeps them equal).
+lab_fw_exceptions:
+  # The one allowed DMZ-to-vetting flow: the intake gateway (P.9)
+  - {to: vet-store01, from: acquire01, port: 8443, why: "P.9 intake"}
+  # The runner on acquire01 talks to the DMZ GitLab (P.12)
+  - {to: dmz-git01, from: acquire01, port: 443, why: "P.12 runner"}
+# Every port a lab service uses, plus two nothing uses (9090, 60999): they show a
+# refusal comes from default deny, not from a service being down (P.11).
+enclave_probe_ports: [22, 80, 443, 2222, 3128, 5000, 5002, 5003, 8081, 8443, 9090, 60999]
+
+# Bootstrap exception (P1-F1-S3). The vetting enclave needs GitLab and a
+# runner before the chain exists to deliver them, so these images are copied
+# once from upstream into the lab registry (playbooks/bootstrap_images.yml)
+# and pulled from there by digest. They are not catalog entries: the catalog
+# carries GitLab EE, which the chain acquires and vets; the lab runs CE at the
+# same version (19.6.1). Nothing updates them; replacing one is a deliberate
+# commit that changes both digests here.
+#   src:    upstream reference, pinned by its index (multi-arch) digest
+#   digest: the linux/amd64 manifest inside it; the single-arch copy keeps it,
+#           so it is also the digest in the lab registry
+bootstrap_registry_namespace: bootstrap
+bootstrap_images:
+  gitlab_ce:
+    repo: gitlab-ce
+    tag: 19.6.1-ce.0
+    src: docker.io/gitlab/gitlab-ce:19.6.1-ce.0@sha256:d3727f8b1a1ee6de44916bb9113f3dc40339dba2d6a6ad6ef331d0f239004056
+    digest: sha256:961f98f0ba6deb93da18fa6693770d1306a2211fc05d494f65070166a46360e6
+  # Same pin as the catalog's gitlab-runner-image entry
+  gitlab_runner:
+    repo: gitlab-runner
+    tag: v19.6.0
+    src: docker.io/gitlab/gitlab-runner:v19.6.0@sha256:fb454a097fd26ea329b0234d6d82b53ae25f672bd625c278eaaee683a00f2507
+    digest: sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+  # The runner clones and handles artifacts in this; offline it can't fetch its own
+  gitlab_runner_helper:
+    repo: gitlab-runner-helper
+    tag: x86_64-v19.6.0
+    src: registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0@sha256:41cd8d2b71d8bd25bb4e3ecd05d866da987cd2c969107a18b48538d697e6356a
+    digest: sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+  # Default job image for the runner. Its index also has an amd64/v2 variant
+  # (for x86-64-v2 CPUs); this is the plain amd64 one, which skopeo selects.
+  job_almalinux:
+    repo: almalinux-10-minimal
+    tag: "10.3"
+    src: quay.io/almalinuxorg/10-minimal:10.3@sha256:37494fde965664316a6ce8579baec3bd9830ce150278ac1d39a94a06fbd35243
+    digest: sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968
+  # The vetting store (P1-F3-S1): Nexus Community Edition (CE), the default
+  # (unsuffixed) image
+  nexus:
+    repo: nexus3
+    tag: 3.98.3
+    src: docker.io/sonatype/nexus3:3.98.3@sha256:53ca1dc9580a3b616814694a28801bbf59c5e5423ad2d9b41e88cf93962c26b0
+    digest: sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d
+  # The intake gateway and the vetting-side TLS proxy (P1-F3-S1, decision F3S1.2)
+  caddy:
+    repo: caddy
+    tag: 2.11.9
+    src: docker.io/library/caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    digest: sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+  # The import station's closure base (P1-F7-S2, #159): the same AlmaLinux 10.3 image the tool images are
+  # built from. The station checks that a bundle's RPMs leave nothing missing, in a container with
+  # nothing else installed. The src is the index digest; the digest is the amd64 manifest inside it.
+  almalinux:
+    repo: almalinux
+    tag: "10.3-20261116"
+    src: quay.io/almalinuxorg/almalinux:10.3-20261116@sha256:498b0b31dab82c3be22ac50efb8bf865adce85576495da20de8cedc48b29eec6
+    digest: sha256:f1846ccee6d9fc8d4a544ac29e5c4a3d8d0c00a8d5c1b6ea23ebe2e6898aa578
+
+# Built bootstrap items (P1-F1-S4): images built on the provisioning VM from a
+# Containerfile in this repo, pushed to <lab registry>/bootstrap/<repo>, and
+# pulled by digest. Builds aren't reproducible, so the digest is pinned here
+# after the first build (playbooks/built_images.yml says what to pin).
+#   context: the build context, relative to the repo root
+#   inputs:  the files in it whose contents name the tag (inputs-<hash>), in order
+bootstrap_built_images:
+  # Python 3.15.2 + the catalog validators' pinned requirements + git
+  catalog_tools:
+    repo: catalog-tools
+    context: catalog/tools
+    inputs: [Containerfile, requirements.txt]
+    digest: sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859  # inputs-3e3dcd363442 (was inputs-2faf56666812; a comment changed, same image)
+  # The acquire jobs' only image (P1-F2-S1): AlmaLinux 10.3 (the UBI stand-in)
+  # with the vendor tools (skopeo; cosign from P1-F2-S2; python3-zstandard from S3; sigtool and cvdupdate from S4; oc-mirror from S6). acquire01's runner runs every job in a fresh one.
+  acquire_tools:
+    repo: acquire-tools
+    context: lab/images/acquire-tools
+    inputs: [Containerfile, cvdupdate-requirements.txt]
+    digest: sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0  # inputs-6a3a00ab0cde (P1-F2-S6: oc-mirror 4.22.22)
+  # The intake job's only image (P1-F3-S2): AlmaLinux 10.3 with skopeo, python3 and git. The intake runner runs every intake job in a fresh one.
+  intake_tools:
+    repo: intake-tools
+    context: lab/images/intake-tools
+    inputs: [Containerfile]
+    digest: sha256:8214d1f50ad2324ec4227c1233606aa0d106d83877caee1e07c6ff3f3dbe5297  # inputs-12f8f77992c0 (P1-F3-S2: jq dropped)
+  # The vetting job's only image (P1-F4-S1): the vetting tools and PyYAML. Built by built_images.yml -e built_image=vet_tools.
+  vet_tools:
+    repo: vet-tools
+    context: lab/images/vet-tools
+    inputs: [Containerfile]
+    digest: sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201  # inputs-a342a2097b5a (P1-F5-S2: oc-mirror 4.22.22; before: P1-F4-S5 syft, grype, trivy, util-linux; S2 zstd, S4 python3-jsonschema)
+  # The manifest bot's image (P1-F1-S8, #146): AlmaLinux 10.3 with python3, PyYAML, git and skopeo. It runs the
+  # release project's propose-locks job and the manifests pipeline's check-lock job. Built by built_images.yml -e built_image=release_tools.
+  # The digest was pinned after the build, in its own commit.
+  release_tools:
+    repo: release-tools
+    context: lab/images/release-tools
+    inputs: [Containerfile]
+    digest: sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614  # inputs-48b8d4cabfa0 (P1-F6-S4: oc-mirror 4.22.22, image 314 -> 632 MB; before: P1-F6-S2 createrepo_c; P1-F1-S8)
+  # The import station's image on target A (P1-F7-S2, #159): AlmaLinux 10.3 with python3, PyYAML, skopeo and coreutils-single,
+  # and the station's code. Built by built_images.yml -e built_image=import_tools.
+  import_tools:
+    repo: import-tools
+    context: lab/import-station
+    inputs: [Containerfile, import_bundle.py, store.py, archive.py, closure_check.py, layers.py, oci.py, make_test_bundle.py, ocp_check.py, ocp_load.py]
+    digest: sha256:5e8cc40006b699c3e84d14ebbdfb450436d436c254106f892c147e28daa62807  # inputs-497338cc6d96 (P1-F8-S5: oc-mirror 4.22.22 and ocp-load; before: inputs-5d1f184ecb8c P1-F7-S2: the closure resolves against the bundle's bootc baselines; inputs-c9508416e862)
+
+# Pull references for the bootstrap images (by digest), for every host that runs them
+bootstrap_ref_base: "{{ lab_registry }}/{{ bootstrap_registry_namespace }}"
+gitlab_runner_image: "{{ bootstrap_ref_base }}/{{ bootstrap_images.gitlab_runner.repo }}@{{ bootstrap_images.gitlab_runner.digest }}"
+gitlab_runner_helper_image: "{{ bootstrap_ref_base }}/{{ bootstrap_images.gitlab_runner_helper.repo }}@{{ bootstrap_images.gitlab_runner_helper.digest }}"

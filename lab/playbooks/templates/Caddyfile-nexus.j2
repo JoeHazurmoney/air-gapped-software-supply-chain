@@ -1,0 +1,45 @@
+# {{ ansible_managed }}
+# caddy-nexus: TLS (lab CA certificate) in front of Nexus. Request bodies
+# are not size-limited (Caddy's default). Requests from the DMZ hosts
+# (nexus_refused_sources, from the inventory) get 403 on every site before any
+# proxying: the DMZ reaches Nexus only through caddy-intake. remote_ip is the
+# TCP peer, which request headers can't change.
+{# Target A (P1-F7-S1) uses nexus_allowed_sources instead: only its own hosts and
+   the PXE VM (the control node) get past; every other client gets 403 on every
+   site. The zone firewall (P1-F0-S4) comes later. The refuse list stays vetting-only. #}
+{
+	admin off
+}
+
+:443 {
+	tls /etc/caddy/tls/caddy-nexus.crt /etc/caddy/tls/caddy-nexus.key
+{% if nexus_allowed_sources is defined %}
+	@other not remote_ip {{ nexus_allowed_sources | join(' ') }}
+	respond @other "Forbidden" 403
+{% endif %}
+{% if nexus_refused_sources is defined %}
+	@dmz remote_ip {{ nexus_refused_sources | join(' ') }}
+	respond @dmz "Forbidden" 403
+{% endif %}
+	reverse_proxy nexus:8081
+{% if nexus_alias_include | default(false) | bool %}
+	# The stable-alias rewrites (P1-F7-S2). Empty until the first import.
+	import /etc/caddy/alias.caddy
+{% endif %}
+}
+{% for __n, __r in nexus_docker_ports.items() %}
+
+# {{ __n }}
+:{{ __r.caddy }} {
+	tls /etc/caddy/tls/caddy-nexus.crt /etc/caddy/tls/caddy-nexus.key
+{% if nexus_allowed_sources is defined %}
+	@other not remote_ip {{ nexus_allowed_sources | join(' ') }}
+	respond @other "Forbidden" 403
+{% endif %}
+{% if nexus_refused_sources is defined %}
+	@dmz remote_ip {{ nexus_refused_sources | join(' ') }}
+	respond @dmz "Forbidden" 403
+{% endif %}
+	reverse_proxy nexus:{{ __r.nexus }}
+}
+{% endfor %}

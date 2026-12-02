@@ -1,0 +1,10 @@
+{
+  "matches": [
+    {"vulnerability": {"id": "CVE-2026-0001", "severity": "High", "fix": {"state": "fixed", "versions": ["8.5.0-3"]}},
+     "artifact": {"name": "curl", "version": "8.5.0-2", "type": "deb"}},
+    {"vulnerability": {"id": "CVE-2026-0002", "severity": "Critical", "fix": {"state": "not-fixed", "versions": []}},
+     "artifact": {"name": "<script>alert(1)</script>", "version": "1.0\"><img src=x onerror=alert(2)>", "type": "deb"}}
+  ],
+  "distro": {"name": "ubuntu", "version": "24.04"},
+  "descriptor": {"name": "grype"}
+}

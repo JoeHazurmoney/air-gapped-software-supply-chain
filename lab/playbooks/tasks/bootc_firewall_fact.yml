@@ -1,0 +1,16 @@
+---
+# Is there a firewall on the running host? (P1-F8-S3, #175) Sets __booted_fw.
+# The answer comes from the host's package list and is never typed into the inventory, so it
+# can't go stale. The staged checks and the vendor checks share this file.
+- name: Ask the package list for firewalld and nftables
+  ansible.builtin.command:
+    argv: [rpm, -q, firewalld, nftables]
+  register: __fw_rpm
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# rpm -q exits 0 only when every named package is installed.
+- name: Keep the answer
+  ansible.builtin.set_fact:
+    __booted_fw: "{{ __fw_rpm.rc == 0 }}"

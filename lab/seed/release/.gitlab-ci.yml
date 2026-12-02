@@ -1,0 +1,139 @@
+# The release project, in the vetting GitLab (vet-git01; P1-F1-S8, #146).
+# Seed copy: lab/playbooks/gitlab_seed.yml puts it at the project's root once.
+#
+# This project holds the manifest bot (bin/propose_locks.py). The bot reads the reviewed catalog,
+# the approved index and the vetting records, and opens a merge request on `manifests` for each
+# target whose lock should change. It never merges and never writes main.
+#
+# propose-locks runs only from the protected default branch. Three things start it: the daily
+# schedule, a person ("Run pipeline"), and a trigger from the manifests project. That trigger
+# arrives with source "pipeline" (a promotion bridge, or the relock button on a bot MR). The job's
+# own runner (vet-git01-release) takes jobs from protected branches only, and only jobs tagged
+# release. Merge request pipelines run unit-tests and nothing else.
+#
+# build-bundle (P1-F6-S2) builds a full bundle from a merged lock. A person starts it with the manual
+# job `build-bundle:<target>` on manifests main, which triggers this project with BUNDLE_TARGET and
+# LOCK_COMMIT. It runs on its own runner (vet-git01-bundle, tag bundle), the only one that can write
+# the bundle folder. A build trigger never runs the bot, and a bot trigger never runs the build.
+#
+# write-media (P1-F6-S3) copies one sealed bundle onto transfer media m2 and checks it there. A person
+# plays it by hand. It runs on its own runner (vet-git01-media, tag media-write), the only one that can
+# reach the media. write-media is the only job with `environment: media/write`, so only it gets
+# MEDIA_BOT_TOKEN: that variable is scoped to media/*, and propose-locks and build-bundle never see it.
+#
+# Why unit-tests runs in merge requests only: GitLab gives every protected variable
+# (MANIFEST_BOT_TOKEN, NEXUS_PASSWORD) to any job on a protected ref. The shared runner
+# must never run a job on main. On main, propose-locks runs the tests itself, on its own runner.
+# build-bundle does the same.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "pipeline" || $CI_PIPELINE_SOURCE == "schedule"
+            || $CI_PIPELINE_SOURCE == "web")
+
+stages: [test, propose, bundle]
+
+# The tests for merge requests, on the vet-git01 podman runner. RELEASE_TOOLS_IMAGE is a group
+# variable that is not protected, so merge request pipelines can use it.
+unit-tests:
+  stage: test
+  tags: [podman]
+  image: $RELEASE_TOOLS_IMAGE
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - python3 -m unittest discover -s tests -v
+
+# Propose a lock for every target on manifests main, or for one (MANIFEST_BOT_TARGET).
+# Runs are frequent and most do nothing (D3): a run that finds nothing to change pushes nothing.
+# The resource group keeps two runs from overlapping, so two runs never push the same branch.
+#
+# The job gets its secrets as protected, masked project variables: MANIFEST_BOT_TOKEN and
+# NEXUS_PASSWORD. Where the bot sends them is in bot.json on this branch, not in variables: a
+# pipeline variable outranks a project variable, so it could aim the secrets elsewhere. The bot
+# stops if CI_SERVER_URL differs from bot.json. This file must not set any variable the bot reads.
+# PROMOTION_PIPELINE_URL and MANIFEST_BOT_TARGET come from the trigger, when there is one.
+#
+# The tests run first, on this locked runner, and the job stops if they fail. They run under
+# `env -u`, so the secrets are not in their environment. The bot's own line gets the two it uses and
+# drops RELEASE_BOT_TOKEN, which is the build job's token.
+propose-locks:
+  stage: propose
+  tags: [release]
+  image: $RELEASE_TOOLS_IMAGE
+  resource_group: propose-locks
+  timeout: 30m
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "pipeline" || $CI_PIPELINE_SOURCE == "schedule"
+            || $CI_PIPELINE_SOURCE == "web")
+        && $BUNDLE_TARGET == null
+  script:
+    - env -u MANIFEST_BOT_TOKEN -u NEXUS_PASSWORD -u RELEASE_BOT_TOKEN python3 -m unittest discover -s tests
+    - env -u RELEASE_BOT_TOKEN python3 bin/propose_locks.py
+
+# Build the full bundle for one target, from the lock that merged on manifests main (BUNDLE_TARGET and
+# LOCK_COMMIT come from the trigger). The rule is propose-locks's, minus the schedule: a build starts
+# only when a person asks. propose-locks skips any run that has BUNDLE_TARGET.
+#
+# The job has three secrets: NEXUS_PASSWORD (reads the approved store), RELEASE_BOT_TOKEN (pushes the
+# build record to the protected `builds` branch) and CI_JOB_TOKEN (clones the four projects). The
+# bundle folder is /bundles, a read-write mount that only this runner has. bin/build_bundle.py gives git
+# the user name `gitlab-ci-token` for the job token itself, so this file sets no variable.
+#
+# The tests run first, under `env -u`, so the secrets are not in their environment. The build's own line
+# gets the three it uses and drops MANIFEST_BOT_TOKEN, which is the bot's token. A job runs about
+# 15 to 30 minutes, and the resource group allows one at a time.
+build-bundle:
+  stage: bundle
+  tags: [bundle]
+  image: $RELEASE_TOOLS_IMAGE
+  resource_group: build-bundle
+  timeout: 90m
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "pipeline" || $CI_PIPELINE_SOURCE == "web")
+        && $BUNDLE_TARGET != null
+  script:
+    - env -u MANIFEST_BOT_TOKEN -u NEXUS_PASSWORD -u RELEASE_BOT_TOKEN python3 -m unittest discover -s tests
+    - env -u MANIFEST_BOT_TOKEN python3 bin/build_bundle.py
+
+# Copy one sealed bundle to media m2 and check it there. A person plays the job and fills in BUNDLE,
+# for example target-a-2026.12-1. It never blocks a pipeline (allow_failure), and the resource group
+# allows one write at a time. A run takes about a minute for target A (job 912). Start it by :36 or by :05
+# anyway, so a slow run still ends before a window.
+#
+# The job has two secrets: MEDIA_BOT_TOKEN (pushes the record to the protected `transfers` branch) and
+# CI_JOB_TOKEN (reads the build record on `builds`). `environment: media/write` is what unlocks MEDIA_BOT_TOKEN.
+# With `action: prepare` it makes no deployment. The staging folder is mounted
+# read-only and the media read-write, on the media runner only. bin/write_media.py takes the GitLab address,
+# the CA file and the staging folder from bot.json, and the media path from a constant. The job sets one
+# variable, BUNDLE, which the person fills in. This file must not set any other variable the job reads.
+#
+# The tests run first, under `env -u`, so no secret is in their environment. The program's own line gets
+# MEDIA_BOT_TOKEN and drops the three older secrets, which belong to the other jobs.
+write-media:
+  stage: bundle
+  tags: [media-write]
+  image: $RELEASE_TOOLS_IMAGE
+  resource_group: write-media
+  timeout: 30m
+  environment:
+    name: media/write
+    action: prepare
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "pipeline" || $CI_PIPELINE_SOURCE == "schedule"
+            || $CI_PIPELINE_SOURCE == "web")
+      when: manual
+      allow_failure: true
+  variables:
+    BUNDLE: ""
+  script:
+    - env -u MANIFEST_BOT_TOKEN -u NEXUS_PASSWORD -u RELEASE_BOT_TOKEN -u MEDIA_BOT_TOKEN python3 -m unittest discover -s tests
+    - env -u MANIFEST_BOT_TOKEN -u NEXUS_PASSWORD -u RELEASE_BOT_TOKEN python3 bin/write_media.py

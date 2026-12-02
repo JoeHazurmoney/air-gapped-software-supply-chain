@@ -1,0 +1,123 @@
+---
+# One run of the acquire pipeline from its schedule (acquire_runner_checks.yml,
+# AC6), then what it left behind. Appends the fresh-container job's container
+# ID to __cids.
+#
+# Only fresh-container matters here. From P1-F2-S2 the pipeline goes on to
+# download several GB of images (acquire_oci_checks.yml proves those jobs), so
+# once fresh-container has finished the rest of the pipeline is cancelled.
+# A cancelled job must leave nothing behind either.
+- name: Run {{ __run }} | Latest pipeline before it
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __pid }}/pipelines?per_page=1&order_by=id&sort=desc"
+  delegate_to: localhost
+  register: __before
+
+# GitLab allows one play per schedule a minute (429 until then)
+- name: Run {{ __run }} | Run the schedule
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __pid }}/pipeline_schedules/{{ __schedule.id }}/play"
+    method: POST
+    status_code: [201, 429]
+  delegate_to: localhost
+  register: __play
+  until: __play.status == 201
+  retries: 10
+  delay: 10
+  changed_when: false
+
+- name: Run {{ __run }} | Its pipeline
+  vars:
+    __last: "{{ (__before.json | first).id if __before.json else 0 }}"
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __pid }}/pipelines?per_page=1&order_by=id&sort=desc"
+  delegate_to: localhost
+  register: __pipe
+  until: __pipe.json | length > 0 and __pipe.json[0].id > __last | int
+  retries: 20
+  delay: 3
+
+- name: Run {{ __run }} | Wait for its fresh-container job
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __pid }}/pipelines/{{ __pipe.json[0].id }}/jobs?per_page=100"
+  delegate_to: localhost
+  register: __jobs
+  # The newest fresh-container job (a retry adds another; jobs come newest first)
+  until: >-
+    (__jobs.json | selectattr('name', 'equalto', 'fresh-container') | list | length > 0)
+    and (__jobs.json | selectattr('name', 'equalto', 'fresh-container') | first).status in ['success', 'failed', 'canceled']
+  retries: 40
+  delay: 6
+
+- name: Run {{ __run }} | The job
+  ansible.builtin.set_fact:
+    __job: "{{ __jobs.json | selectattr('name', 'equalto', 'fresh-container') | first }}"
+
+- name: Run {{ __run }} | Cancel the rest of the pipeline (the acquire jobs aren't needed here)
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __pid }}/pipelines/{{ __pipe.json[0].id }}/cancel"
+    method: POST
+    status_code: [200, 404]
+  delegate_to: localhost
+  changed_when: false
+
+- name: Run {{ __run }} | Job log
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __pid }}/jobs/{{ __job.id }}/trace"
+    return_content: true
+  delegate_to: localhost
+  register: __trace
+
+- name: Run {{ __run }} | A scheduled run on {{ acquire_runner_name }}, fresh, in the pinned job image
+  vars:
+    __cid: "{{ __trace.content | regex_search('CONTAINER_ID=([0-9a-f]{64})', '\\1') | default([''], true) | first }}"
+  ansible.builtin.assert:
+    that:
+      - __pipe.json[0].source == 'schedule'
+      - __job.status == 'success'
+      - __job.runner.description == acquire_runner_name
+      - ('Using docker image sha256:') in __trace.content
+      - (' for ' ~ acquire_job_image) in __trace.content
+      - "'NO_MARKER_FROM_AN_EARLIER_JOB' in __trace.content"
+      - "'MARKERS_WRITTEN=' in __trace.content"
+      - __cid | length == 64
+    fail_msg: "pipeline {{ __pipe.json[0].id }}, fresh-container {{ __job.status }}: {{ __trace.content | default('') | truncate(3000) }}"
+    success_msg: >-
+      pipeline {{ __pipe.json[0].id }} ({{ __pipe.json[0].source }}): fresh-container {{ __job.status }} on
+      {{ __job.runner.description }}; container {{ __cid }}; no marker from an earlier job
+
+- name: Run {{ __run }} | Record the container ID
+  ansible.builtin.set_fact:
+    __cids: "{{ __cids + [__trace.content | regex_search('CONTAINER_ID=([0-9a-f]{64})', '\\1') | first] }}"
+
+- name: Run {{ __run }} | Wait for the pipeline to finish cancelling
+  ansible.builtin.uri:
+    url: "{{ __api }}/projects/{{ __pid }}/pipelines/{{ __pipe.json[0].id }}"
+  delegate_to: localhost
+  register: __done
+  until: __done.json.status in ['success', 'failed', 'canceled']
+  retries: 40
+  delay: 3
+
+# The runner removes the job's containers and volumes as the job ends
+- name: Run {{ __run }} | Nothing left behind (podman ps -a, podman volume ls)
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      {{ __as_user_sh }} podman ps -a --format '{{ '{{' }}.Names{{ '}}' }}' | sort;
+      echo ---;
+      {{ __as_user_sh }} podman volume ls --format '{{ '{{' }}.Name{{ '}}' }}' | sort
+    executable: /bin/bash
+    chdir: /
+  become: true
+  register: __left
+  until: __left.stdout == __baseline.stdout
+  retries: 20
+  delay: 3
+  changed_when: false
+
+- name: Run {{ __run }} | Same containers and volumes as before the job
+  ansible.builtin.assert:
+    that: __left.stdout == __baseline.stdout
+    fail_msg: "before: {{ __baseline.stdout_lines }}; after: {{ __left.stdout_lines }}"
+    success_msg: "after the pipeline ({{ __done.json.status }}), as before it: {{ __left.stdout_lines }}"

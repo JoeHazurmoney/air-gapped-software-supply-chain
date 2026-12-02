@@ -1,0 +1,75 @@
+---
+# One check of Phase C (tasks/e2e_phase_c.yml): wait if the check needs an idle hour after
+# the last upload, check the clock, run the playbook, and add a row to __c_rows.
+# Input: __chk ({name, playbook, args, minutes, cross_rule, after_upload_minutes}), __run_dir,
+# __a_done_at and __b_done_at (when set), and from the play playbook_dir.
+# Sets: __c_rows (one more row).
+# The playbook runs as a child of this one, in the same tools container. ANSIBLE_CONFIG
+# already lists both inventories, so the child gets no -i. Its output goes to a file, so a
+# long run doesn't sit in memory. Its exit code is the result.
+- name: "Check {{ __chk.name }} | Seconds to wait for the idle time after the last upload"
+  vars:
+    __fmt: "%Y-%m-%dT%H:%M:%SZ"
+    __ups: "{{ [__a_done_at | default(''), __b_done_at | default('')] | select | list }}"
+  ansible.builtin.set_fact:
+    # A var that holds a date would turn into text, so the dates stay inside this one template
+    __c_wait_s: >-
+      {%- set ns = namespace(last=0) -%}
+      {%- set epoch0 = '1970-01-01T00:00:00Z' | to_datetime(__fmt) -%}
+      {%- for u in __ups -%}
+      {%- set t = ((u | regex_replace('[.][0-9]+Z$', 'Z') | to_datetime(__fmt)) - epoch0).total_seconds() -%}
+      {%- if t > ns.last -%}{%- set ns.last = t -%}{%- endif -%}
+      {%- endfor -%}
+      {{ (ns.last + (__chk.after_upload_minutes | default(0) | int) * 60 - (lookup('ansible.builtin.pipe', 'date +%s') | int)) | int if ns.last > 0 else 0 }}
+
+- name: "Check {{ __chk.name }} | Wait for {{ __chk.after_upload_minutes | default(0) }} minutes after the last upload ({{ __c_wait_s }} s more)"
+  ansible.builtin.wait_for:
+    timeout: "{{ __c_wait_s | int }}"
+  delegate_to: localhost
+  check_mode: false
+  when: (__chk.after_upload_minutes | default(0) | int) > 0 and (__c_wait_s | int) > 0
+
+- name: "Check {{ __chk.name }} | The clock"
+  vars:
+    __phase_label: "Check {{ __chk.name }}"
+    __phase_minutes: "{{ __chk.minutes }}"
+    __cross_rule: "{{ __chk.cross_rule | default(false) }}"
+  ansible.builtin.include_tasks: e2e_window.yml
+
+- name: "Check {{ __chk.name }} | When it starts"
+  ansible.builtin.set_fact:
+    __c_t0: "{{ (lookup('ansible.builtin.pipe', 'date +%s') | int) }}"
+
+- name: "Check {{ __chk.name }} | Run {{ __chk.playbook }}"
+  ansible.builtin.shell:
+    cmd: "ansible-playbook {{ (playbook_dir ~ '/' ~ __chk.playbook) | quote }} {{ __chk.args | default('') }} > {{ (__run_dir ~ '/checks/' ~ __chk.name ~ '.log') | quote }} 2>&1"
+  environment:
+    ANSIBLE_NOCOLOR: "1"
+    ANSIBLE_FORCE_COLOR: "0"
+  delegate_to: localhost
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  register: __c_run
+
+- name: "Check {{ __chk.name }} | The last lines of its log, for the summary"
+  ansible.builtin.command:
+    argv: [tail, -n, "12", "{{ __run_dir }}/checks/{{ __chk.name }}.log"]
+  delegate_to: localhost
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  register: __c_tail
+
+- name: "Check {{ __chk.name }} | Add its row"
+  ansible.builtin.set_fact:
+    __c_rows: >-
+      {{ __c_rows + [{'name': __chk.name, 'playbook': __chk.playbook,
+                      'result': ('passed' if __c_run.rc == 0 else 'failed'), 'rc': __c_run.rc,
+                      'minutes': (((lookup('ansible.builtin.pipe', 'date +%s') | int) - __c_t0 | float) / 60) | round(1),
+                      'log': 'checks/' ~ __chk.name ~ '.log',
+                      'tail': (__c_tail.stdout_lines | default([])) if __c_run.rc != 0 else []}] }}
+
+- name: "Check {{ __chk.name }} | What happened"
+  ansible.builtin.debug:
+    msg: "{{ __c_rows | last | combine({'tail': []}) }}"

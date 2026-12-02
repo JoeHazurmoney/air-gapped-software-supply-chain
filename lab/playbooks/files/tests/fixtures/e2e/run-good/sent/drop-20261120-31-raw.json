@@ -1,0 +1,14 @@
+{
+  "catalog_commit": "0000000000000000000000000000000000000001",
+  "drop": "drop-20261120-31-raw",
+  "eco": "raw",
+  "pins": [
+    {
+      "id": "old-tool",
+      "key": "raw:https://example.com/old-tool-3.tgz:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "pipeline_iid": 31,
+  "resend": false,
+  "sealed_at": "2026-11-20T10:20:00Z"
+}

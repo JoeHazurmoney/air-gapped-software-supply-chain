@@ -1,0 +1,517 @@
+---
+# Proves P1-F2-S2's acceptance criteria on the running acquire pipeline. Run it
+# after built_images.yml (acquire-tools with cosign), acquire_runner.yml (the
+# new image), gitlab.yml (the job-token allowlist) and gitlab_seed.yml's
+# update of dmz-git01's catalog and acquire projects (lab/README.md).
+#   AC1  one scheduled pipeline: for every image of every oci entry in the DMZ
+#        catalog's main, a record with the pinned digest, the pinned source,
+#        and the entry's platforms (default linux/amd64) copied by digest
+#   AC2  cosign-key entries verified with the pinned key, the signature
+#        covering the pinned digest; digest entries unsigned-digest-pinned
+#   AC3  the unit-tests job passed in the job image, including every
+#        digest-mismatch and signature test; acquire-oci reported no ERROR
+#   AC4  one record per image, from that job, reading that catalog commit
+#        (the job validated each against the catalog's schema before keeping it)
+#   AC5  (#57) evidence: each image has an evidence record for each role it
+#        should (index-manifest for all; cosign-key and cosign-signature for
+#        cosign-key entries), each under evidence/oci/<image folder>/, with the
+#        digest and size the job's own SHA256SUMS lists, when the job sealed one
+#   and nothing left behind on acquire01 afterwards.
+# The full pipeline downloads each image's platforms (about 4 GB today) and
+# discards them; allow up to an hour.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/acquire_oci_checks.yml
+- name: The acquire pipeline meets P1-F2-S2's acceptance criteria
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    __catalog_path: "{{ (__gl.gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    __as_user_sh: runuser -u {{ acquire_runner_user }} -- env XDG_RUNTIME_DIR=/run/user/{{ __uid }}
+    # Job-log noise, stripped before matching (see "Logs by job name"). Kept
+    # free of Jinja backslashes: the double-quoted YAML turns \x1b into ESC.
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    # AC3: the unit tests that must have run and passed in the pipeline
+    __must_fail_tests:
+      - test_index_bytes_differ_from_pin
+      - test_index_served_for_pin_is_another_index
+      - test_stored_manifest_is_not_the_one_the_index_names
+      - test_stored_manifest_bytes_altered
+      - test_stored_config_altered
+      - test_stored_layer_altered
+      - test_layer_missing
+      - test_key_does_not_match_its_pin
+      - test_cosign_refuses
+      - test_signature_for_another_digest
+      - test_signature_from_another_repo
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ hostvars[acquire_runner_gitlab].gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: The runner user's uid
+      ansible.builtin.command:
+        argv: [id, -u, "{{ acquire_runner_user }}"]
+      register: __id
+      changed_when: false
+
+    - name: Uid
+      ansible.builtin.set_fact:
+        __uid: "{{ __id.stdout | trim }}"
+
+    # ---- What the job should acquire: the DMZ catalog's main, as the job reads it
+    - name: The DMZ catalog's main
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/branches/main"
+      delegate_to: localhost
+      register: __catalog_main
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "The DMZ catalog's main | answered"
+      ansible.builtin.assert:
+        that: __catalog_main.status | default(0) in [200]
+        fail_msg: "The DMZ catalog's main: HTTP {{ __catalog_main.status | default('none') }} {{ __catalog_main.msg | default('') }}"
+        quiet: true
+
+    - name: Its entries
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/tree?path=catalog/entries&ref={{ __catalog_main.json.commit.id }}&per_page=100"
+      delegate_to: localhost
+      register: __tree
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Its entries | answered"
+      ansible.builtin.assert:
+        that: __tree.status | default(0) in [200]
+        fail_msg: "Its entries: HTTP {{ __tree.status | default('none') }} {{ __tree.msg | default('') }}"
+        quiet: true
+
+    - name: Each entry at that commit
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __catalog_path }}/repository/files/{{ item.path | replace('/', '%2F') }}/raw?ref={{ __catalog_main.json.commit.id }}"
+        return_content: true
+      delegate_to: localhost
+      loop: "{{ __tree.json | selectattr('type', 'equalto', 'blob') | selectattr('name', 'match', '.*\\.ya?ml$') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __raw
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Each entry at that commit | answered"
+      ansible.builtin.assert:
+        that: __raw.results | selectattr('status', 'equalto', 200) | list | length == __raw.results | length
+        fail_msg: >-
+          Each entry at that commit: HTTP not 200 for
+          {{ __raw.results | rejectattr('status', 'equalto', 200) | map(attribute='item.name') | list }}
+          (statuses {{ __raw.results | rejectattr('status', 'equalto', 200) | map(attribute='status', default='none') | list }})
+        quiet: true
+
+    # A comment-only file parses to None and is skipped, as the job skips it
+    - name: Every image of every oci entry
+      ansible.builtin.set_fact:
+        __catalog_commit: "{{ __catalog_main.json.commit.id }}"
+        __expected: >-
+          {%- set out = [] -%}
+          {%- for f in __raw.results -%}
+          {%-   set e = f.content | from_yaml -%}
+          {%-   if e is mapping and e.ecosystem == 'oci' -%}
+          {%-     for ref in e.source.images -%}
+          {%-       set pin = ref.split('@')[1] -%}
+          {%-       set _ = out.append({'id': e.id, 'ref': ref, 'pin': pin,
+                       'repo': ref.split('@')[0] | regex_replace(':[A-Za-z0-9._-]+$', ''),
+                       'file': e.id ~ '--' ~ pin.split(':')[1][:16] ~ '.json',
+                       'platforms': (e.source.platforms | default(['linux/amd64'], true)) | unique | list,
+                       'method': e.verification.method,
+                       'key_sha256': e.verification.cosign_key_sha256 | default(''),
+                       'roles': ['index-manifest'] + (['cosign-key', 'cosign-signature'] if e.verification.method == 'cosign-key' else [])}) -%}
+          {%-     endfor -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: The catalog has images to acquire
+      ansible.builtin.assert:
+        that: __expected | length > 0
+        success_msg: >-
+          catalog {{ __catalog_commit[:12] }}: {{ __expected | length }} images in
+          {{ __expected | map(attribute='id') | unique | join(', ') }}
+
+    # ---- One scheduled run of the whole pipeline
+    - name: Project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_path }}"
+      delegate_to: localhost
+      register: __project
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Project | answered"
+      ansible.builtin.assert:
+        that: __project.status | default(0) in [200]
+        fail_msg: "Project: HTTP {{ __project.status | default('none') }} {{ __project.msg | default('') }}"
+        quiet: true
+
+    - name: The acquire schedule
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+      delegate_to: localhost
+      register: __schedules
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "The acquire schedule | answered"
+      ansible.builtin.assert:
+        that: __schedules.status | default(0) in [200]
+        fail_msg: "The acquire schedule: HTTP {{ __schedules.status | default('none') }} {{ __schedules.msg | default('') }}"
+        quiet: true
+
+    - name: Before the run, the runner user's containers and volumes
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          {{ __as_user_sh }} podman ps -a --format '{{ '{{' }}.Names{{ '}}' }}' | sort;
+          echo ---;
+          {{ __as_user_sh }} podman volume ls --format '{{ '{{' }}.Name{{ '}}' }}' | sort
+        executable: /bin/bash
+        chdir: /
+      register: __baseline
+      changed_when: false
+
+    - name: Latest pipeline before the run
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=1&order_by=id&sort=desc"
+      delegate_to: localhost
+      register: __before
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Latest pipeline before the run | answered"
+      ansible.builtin.assert:
+        that: __before.status | default(0) in [200]
+        fail_msg: "Latest pipeline before the run: HTTP {{ __before.status | default('none') }} {{ __before.msg | default('') }}"
+        quiet: true
+
+    - name: The schedule to play exists
+      ansible.builtin.assert:
+        that: __schedules.json | selectattr('description', 'equalto', acquire_check_schedule.description) | list | length == 1
+        fail_msg: "no single pipeline schedule named '{{ acquire_check_schedule.description }}' in the acquire project"
+        quiet: true
+
+    - name: The schedule to play
+      ansible.builtin.set_fact:
+        __schedule: "{{ __schedules.json | selectattr('description', 'equalto', acquire_check_schedule.description) | first }}"
+
+    # GitLab allows one play per schedule a minute (429 until then). The token is in
+    # module_defaults, so the uri is no_log; the rescue says what failed from status and msg only.
+    - name: Run the schedule
+      block:
+        - name: Play the schedule
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __schedule.id }}/play"
+            method: POST
+            status_code: [201, 429]
+          delegate_to: localhost
+          register: __play
+          until: __play.status == 201
+          retries: 10
+          delay: 10
+          changed_when: false
+          no_log: true   # the token is in module_defaults; a failure would print it
+      rescue:
+        - name: The schedule could not be played
+          ansible.builtin.fail:
+            msg: "Run the schedule: HTTP {{ __play.status | default('none') }} {{ __play.msg | default('') }}"
+
+    - name: Wait for the pipeline (up to an hour)
+      block:
+        - name: Poll the project's newest pipeline
+          vars:
+            __last: "{{ (__before.json | first).id if __before.json else 0 }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=1&order_by=id&sort=desc"
+          delegate_to: localhost
+          register: __pipe
+          until: >-
+            __pipe.status | default(200) != 200
+            or (__pipe.json | length > 0 and __pipe.json[0].id > __last | int
+                and __pipe.json[0].status in ['success', 'failed', 'canceled', 'skipped'])
+          retries: 180
+          delay: 20
+          no_log: true   # the token is in module_defaults; a failure would print it
+      rescue:
+        - name: The pipeline wait failed
+          ansible.builtin.fail:
+            msg: "Wait for the pipeline: HTTP {{ __pipe.status | default('none') }} {{ __pipe.msg | default('') }}"
+
+    - name: Its jobs
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines/{{ __pipe.json[0].id }}/jobs?per_page=100"
+      delegate_to: localhost
+      register: __jobs
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Its jobs | answered"
+      ansible.builtin.assert:
+        that: __jobs.status | default(0) in [200]
+        fail_msg: "Its jobs: HTTP {{ __jobs.status | default('none') }} {{ __jobs.msg | default('') }}"
+        quiet: true
+
+    - name: Their logs
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ item.id }}/trace"
+        return_content: true
+      delegate_to: localhost
+      loop: "{{ __jobs.json }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __traces
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "Their logs | answered"
+      ansible.builtin.assert:
+        that: __traces.results | selectattr('status', 'equalto', 200) | list | length == __traces.results | length
+        fail_msg: >-
+          Their logs: HTTP not 200 for
+          {{ __traces.results | rejectattr('status', 'equalto', 200) | map(attribute='item.name') | list }}
+          (statuses {{ __traces.results | rejectattr('status', 'equalto', 200) | map(attribute='status', default='none') | list }})
+        quiet: true
+
+    # GitLab 19 starts every log line with a timestamp and stream marker
+    # ("2026-11-22T18:04:47.022957Z 01O "), and colours some of it. Both are
+    # stripped, so the checks below can match whole lines (^OK, ^ERROR).
+    - name: Logs by job name, as plain lines
+      ansible.builtin.set_fact:
+        __log: >-
+          {{ dict(__traces.results | map(attribute='item.name')
+               | zip(__traces.results | map(attribute='content')
+                     | map('regex_replace', __ansi_re, '') | map('regex_replace', __stamp_re, ''))) }}
+        __job: "{{ dict(__jobs.json | map(attribute='name') | zip(__jobs.json)) }}"
+
+    # Later stories add jobs (acquire-rpm from P1-F2-S3); these three must be there
+    - name: A scheduled pipeline whose jobs all passed on {{ acquire_runner_name }}
+      ansible.builtin.assert:
+        that:
+          - __pipe.json[0].source == 'schedule'
+          - __pipe.json[0].status == 'success'
+          - "['acquire-oci', 'fresh-container', 'unit-tests'] | difference(__job.keys() | list) | length == 0"
+          - __jobs.json | rejectattr('status', 'equalto', 'success') | list | length == 0
+          # DROP_PUSH=false in this schedule: no job pushes, seals or writes the ledger.
+          # There is no seal-drop job; each acquire job seals its own drop when it pushes.
+          - "'seal-drop' not in __job"
+          - __log.values() | select('search', '(?m)^OK sealed ') | list | length == 0
+          - __jobs.json | map(attribute='runner.description') | unique | list == [acquire_runner_name]
+        fail_msg: >-
+          pipeline {{ __pipe.json[0].id }} {{ __pipe.json[0].status }}:
+          {{ __jobs.json | map(attribute='name') | zip(__jobs.json | map(attribute='status')) | list }};
+          acquire-oci: {{ __log['acquire-oci'] | default('') | truncate(3000) }}
+        success_msg: >-
+          pipeline {{ __pipe.json[0].id }} ({{ __pipe.json[0].source }}) success:
+          {{ __jobs.json | map(attribute='name') | join(', ') }} on {{ acquire_runner_name }}
+
+    # ---- AC3
+    - name: AC3 | Every digest-mismatch and signature test ran and passed in the job image
+      vars:
+        __missing: >-
+          {{ __must_fail_tests | reject('in', __log['unit-tests'] | regex_findall('(test_[a-z_]+) \(.*\) \.\.\. ok')) | list }}
+      ansible.builtin.assert:
+        that:
+          - __missing | length == 0
+          - __log['unit-tests'] is search('(?m)^OK( \(skipped=\d+\))?\s*$')
+        fail_msg: "not passed: {{ __missing }}; {{ __log['unit-tests'] | truncate(3000) }}"
+        success_msg: >-
+          {{ __log['unit-tests'] | regex_search('Ran \d+ tests in [0-9.]+s') }}, OK; including
+          {{ __must_fail_tests | length }} that feed in a wrong digest or signature and expect the code to refuse it
+
+    # drop.py's own OK lines (P1-F2-S5) and the sent ledger's (P1-F2-S8) are not images,
+    # so the count skips them.
+    - name: AC3 | acquire-oci reported no error, and every image acquired and verified
+      ansible.builtin.assert:
+        that:
+          - __log['acquire-oci'] is not search('(?m)^ERROR ')
+          - __log['acquire-oci'] | regex_findall('(?m)^OK (?!part |pushed |sealed |ledger[ :])') | length == __expected | length
+          - (__expected | length ~ ' of ' ~ __expected | length ~ ' images acquired and verified') in __log['acquire-oci']
+          - ('CATALOG_COMMIT=' ~ __catalog_commit) in __log['acquire-oci']
+        fail_msg: "{{ __log['acquire-oci'] | truncate(3000) }}"
+        success_msg: "{{ __log['acquire-oci'] | regex_findall('(?m)^OK (?!part |pushed |sealed |ledger[ :]).*$') + [__log['acquire-oci'] | regex_search('\\d+ of \\d+ images[^\\r\\n]*')] }}"
+
+    # ---- AC1, AC2, AC4: the records the job kept
+    - name: The job's record for each image
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __job['acquire-oci'].id }}/artifacts/records/oci/{{ item.file }}"
+        return_content: true
+      delegate_to: localhost
+      loop: "{{ __expected }}"
+      loop_control:
+        label: "{{ item.file }}"
+      register: __records
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "The job's record for each image | answered"
+      ansible.builtin.assert:
+        that: __records.results | selectattr('status', 'equalto', 200) | list | length == __records.results | length
+        fail_msg: >-
+          The job's record for each image: HTTP not 200 for
+          {{ __records.results | rejectattr('status', 'equalto', 200) | map(attribute='item.file') | list }}
+          (statuses {{ __records.results | rejectattr('status', 'equalto', 200) | map(attribute='status', default='none') | list }})
+        quiet: true
+
+    # The asserts below loop over these rows: names, statuses and the record's text, never a whole uri result
+    - name: The records as plain rows
+      ansible.builtin.set_fact:
+        __record_rows: >-
+          {%- set out = [] -%}
+          {%- for x in __records.results -%}
+          {%-   set _ = out.append({'e': x.item, 'content': x.content | default('')}) -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: AC1, AC2, AC4 | Each record - pinned digest and source, listed platforms, verification, this job, this catalog commit
+      vars:
+        e: "{{ item.e }}"
+        r: "{{ item.content | from_json }}"
+      ansible.builtin.assert:
+        that:
+          - r.schema_version == 1
+          - r.product_id == e.id
+          - r.ecosystem == 'oci'
+          - r.digest == e.pin
+          - r.source_url == 'docker://' ~ e.repo ~ '@' ~ e.pin
+          - r.content | map(attribute='platform') | list == e.platforms
+          - r.content | map(attribute='digest') | select('match', '^sha256:[0-9a-f]{64}$') | list | length == e.platforms | length
+          - r.verification.method == e.method
+          - r.verification.result == ('unsigned-digest-pinned' if e.method == 'digest' else 'verified')
+          - e.method != 'cosign-key' or (r.verification.key_sha256 == e.key_sha256 and r.verification.signed_digest == e.pin
+                                         and r.verification.tool.name == 'cosign')
+          - r.tool.name == 'skopeo'
+          - r.catalog_commit == __catalog_commit
+          - r.job.job_id == __job['acquire-oci'].id
+          - r.job.runner == acquire_runner_name
+        fail_msg: "{{ e.ref }}: {{ item.content | default('') | truncate(2000) }}"
+        success_msg: >-
+          {{ e.id }} {{ r.digest[:19] }}: {{ r.content | map(attribute='platform') | join(',') }}
+          {{ r.content | map(attribute='digest') | map('truncate', 19, True, '') | join(',') }};
+          {{ r.verification.method }} {{ r.verification.result }}{{ (' (' ~ r.verification.tool.name ~ ' ' ~ r.verification.tool.version ~ ')') if r.verification.tool is defined else '' }};
+          {{ r.size_bytes }} bytes; {{ r.tool.name }} {{ r.tool.version }}; job {{ r.job.job_id }}
+      loop: "{{ __record_rows }}"
+      loop_control:
+        label: "{{ item.e.file }}"
+
+    # ---- AC5: the evidence the job kept beside each image (#57). Records live in
+    # records/oci/, as the images' own do. The file name is <image folder>--<role>.json.
+    - name: AC5 | The job's evidence record for each role of each image
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __job['acquire-oci'].id }}/artifacts/records/oci/{{ item.0.file | regex_replace('[.]json$', '') }}--{{ item.1 }}.json"
+        return_content: true
+        status_code: [200, 404]
+      delegate_to: localhost
+      loop: "{{ __expected | subelements('roles') }}"
+      loop_control:
+        label: "{{ item.0.id }} {{ item.1 }}"
+      register: __evidence
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "AC5 | The job's evidence record for each role of each image | answered"
+      ansible.builtin.assert:
+        that: __evidence.results | selectattr('status', 'equalto', 200) | list | length == __evidence.results | length
+        fail_msg: >-
+          AC5 | The job's evidence record for each role of each image: HTTP not 200 for
+          {{ __evidence.results | rejectattr('status', 'equalto', 200) | map(attribute='item.0.id') | list }}
+          roles {{ __evidence.results | rejectattr('status', 'equalto', 200) | map(attribute='item.1') | list }}
+          (statuses {{ __evidence.results | rejectattr('status', 'equalto', 200) | map(attribute='status', default='none') | list }})
+        quiet: true
+
+    # DROP_PUSH=false in this schedule seals nothing, so the SHA256SUMS artifact is
+    # absent. A pipeline that pushed (acquire_drop_checks.yml) has it, and then it must list the files.
+    - name: AC5 | The job's SHA256SUMS, if it sealed a drop
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project.json.id }}/jobs/{{ __job['acquire-oci'].id }}/artifacts/SHA256SUMS"
+        return_content: true
+        status_code: [200, 404]
+      delegate_to: localhost
+      register: __sums
+      failed_when: false
+      no_log: true   # the token is in module_defaults; a failure would print it
+
+    - name: "AC5 | The job's SHA256SUMS, if it sealed a drop | answered"
+      ansible.builtin.assert:
+        that: __sums.status | default(0) in [200, 404]
+        fail_msg: "AC5 | The job's SHA256SUMS, if it sealed a drop: HTTP {{ __sums.status | default('none') }} {{ __sums.msg | default('') }}"
+        quiet: true
+
+    - name: The evidence records as plain rows
+      ansible.builtin.set_fact:
+        __evidence_rows: >-
+          {%- set out = [] -%}
+          {%- for x in __evidence.results -%}
+          {%-   set _ = out.append({'e': x.item.0, 'role': x.item.1, 'content': x.content | default('')}) -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: AC5 | Each evidence record - role, file in evidence/oci/<image folder>/, digest, this job, and listed in SHA256SUMS
+      vars:
+        e: "{{ item.e }}"
+        role: "{{ item.role }}"
+        r: "{{ item.content | from_json }}"
+        folder: "{{ e.file | regex_replace('[.]json$', '') }}"
+        names: {index-manifest: index-manifest.json, cosign-key: cosign.pub, cosign-signature: cosign-signature.json}
+        sums: "{{ __sums.content | default('') if __sums.status == 200 else '' }}"
+      ansible.builtin.assert:
+        that:
+          - r.schema_version == 1
+          - r.ecosystem == 'evidence'
+          - r.evidence_for == 'oci'
+          - r.evidence_role == role
+          - r.product_id == e.id
+          - r.drop_path == 'evidence/oci/' ~ folder ~ '/' ~ names[role]
+          - r.drop_path is match('^evidence/oci/[^/]+/[^/]+$')
+          - r.digest is match('^sha256:[0-9a-f]{64}$')
+          - r.size_bytes > 0
+          - role != 'index-manifest' or r.digest == e.pin
+          - role != 'cosign-key' or r.digest == 'sha256:' ~ e.key_sha256
+          - r.catalog_commit == __catalog_commit
+          - r.job.job_id == __job['acquire-oci'].id
+          - sums == '' or (r.digest[7:] ~ '  ' ~ r.drop_path) in sums
+        fail_msg: "{{ e.id }} {{ role }}: {{ item.content | default('') | truncate(1500) }}; SHA256SUMS {{ 'absent' if sums == '' else 'present' }}"
+        success_msg: >-
+          {{ e.id }} {{ role }}: {{ r.drop_path }} {{ r.digest[:19] }}, {{ r.size_bytes }} bytes;
+          SHA256SUMS {{ 'lists it' if sums != '' else 'absent (nothing sealed in this run)' }}
+      loop: "{{ __evidence_rows }}"
+      loop_control:
+        label: "{{ item.e.id }} {{ item.role }}"
+
+    # ---- The images were discarded with the job's container
+    - name: After the pipeline, the runner user's containers and volumes
+      become: true
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          {{ __as_user_sh }} podman ps -a --format '{{ '{{' }}.Names{{ '}}' }}' | sort;
+          echo ---;
+          {{ __as_user_sh }} podman volume ls --format '{{ '{{' }}.Name{{ '}}' }}' | sort
+        executable: /bin/bash
+        chdir: /
+      register: __left
+      until: __left.stdout == __baseline.stdout
+      retries: 20
+      delay: 3
+      changed_when: false
+
+    - name: Nothing left behind
+      ansible.builtin.assert:
+        that: __left.stdout == __baseline.stdout
+        fail_msg: "before: {{ __baseline.stdout_lines }}; after: {{ __left.stdout_lines }}"
+        success_msg: "as before the pipeline: {{ __left.stdout_lines }}"

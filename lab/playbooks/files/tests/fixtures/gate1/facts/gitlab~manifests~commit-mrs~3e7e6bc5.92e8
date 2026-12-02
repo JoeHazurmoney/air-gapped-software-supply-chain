@@ -1,0 +1,22 @@
+[
+ {
+  "iid": 15,
+  "title": "target-a: lock update",
+  "state": "merged",
+  "created_at": "2026-11-29T20:13:16.123Z",
+  "merged_at": "2026-11-29T21:04:16.499Z",
+  "source_branch": "manifest-bot/target-a",
+  "target_branch": "main",
+  "sha": "3e7e6bc5e5870b663784a66092f3a1e835e53d95",
+  "merge_commit_sha": "03f1adec860a438ce74985b5775c61824448d59e",
+  "squash_commit_sha": null,
+  "squash": false,
+  "web_url": "https://10.77.0.130/supply-chain/manifests/-/merge_requests/15",
+  "author": {
+   "username": "manifest-bot"
+  },
+  "merged_by": {
+   "username": "root"
+  }
+ }
+]

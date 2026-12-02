@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<updates>
+  <update from="packager@almalinux.org" status="final" type="security" version="3">
+    <id>ALSA-2026:100482</id>
+    <title>Moderate: gstreamer1-plugins-bad-free security update</title>
+    <issued date="2026-11-19 00:00:00"/>
+    <updated date="2026-11-21 18:14:44"/>
+    <rights>Copyright 2026 AlmaLinux OS</rights>
+    <release>0</release>
+    <pushcount>1</pushcount>
+    <severity>Moderate</severity>
+    <summary>gstreamer1-plugins-bad-free security update</summary>
+    <description>GStreamer is a streaming media framework based on graphs of filters which operate on media data. The gstreamer1-plugins-bad-free package contains a collection of plug-ins for GStreamer.  
+
+Security Fix(es):  
+
+  * gst-plugins-bad: gst-plugins-bad: off-by-one write in MXF demuxer temporal offset table (CVE-2026-125707)
+
+
+For more details about the security issue(s), including the impact, a CVSS score, acknowledgments, and other related information, refer to the CVE page(s) listed in the References section.
+</description>
+    <solution>For details on how to apply this update, which includes the changes described in this advisory, refer to:
+
+https://access.redhat.com/articles/11258</solution>
+    <references>
+      <reference href="https://access.redhat.com/errata/RHSA-2026:100482" id="RHSA-2026:100482" type="rhsa" title="RHSA-2026:100482"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-125707" id="CVE-2026-125707" type="cve" title="CVE-2026-125707"/>
+      <reference href="https://bugzilla.redhat.com/2569127" id="2569127" type="bugzilla" title=""/>
+      <reference href="https://errata.almalinux.org/10/ALSA-2026-100482.html" id="ALSA-2026:100482" type="self" title="ALSA-2026:100482"/>
+    </references>
+    <pkglist>
+      <collection short="almalinux-10-for-x86_64-appstream-rpms__10_0_default">
+        <name>almalinux-10-for-x86_64-appstream-rpms__10_0_default</name>
+        <package name="gstreamer1-plugins-bad-free" version="1.26.7" release="9.el10_3.2" epoch="0" arch="x86_64" src="gstreamer1-plugins-bad-free-1.26.7-9.el10_3.2.src.rpm">
+          <filename>gstreamer1-plugins-bad-free-1.26.7-9.el10_3.2.x86_64.rpm</filename>
+          <sum type="sha256">d297e8be10dcfb31780fa27d7984d9066dc29d2255f19178e75b0e8555eea9a7</sum>
+        </package>
+        <package name="gstreamer1-plugins-bad-free-libs" version="1.26.7" release="9.el10_3.2" epoch="0" arch="x86_64" src="gstreamer1-plugins-bad-free-1.26.7-9.el10_3.2.src.rpm">
+          <filename>gstreamer1-plugins-bad-free-libs-1.26.7-9.el10_3.2.x86_64.rpm</filename>
+          <sum type="sha256">f8914c2c63c6720a8b443c3d7de84ad1554f76375b571e5119c7c54266d88d3a</sum>
+        </package>
+      </collection>
+    </pkglist>
+  </update>
+  <update from="packager@almalinux.org" status="final" type="security" version="3">
+    <id>ALSA-2026:100696</id>
+    <title>Important: qt6-qt3d security update</title>
+    <issued date="2026-11-19 00:00:00"/>
+    <updated date="2026-11-25 09:14:13"/>
+    <rights>Copyright 2026 AlmaLinux OS</rights>
+    <release>0</release>
+    <pushcount>1</pushcount>
+    <severity>Important</severity>
+    <summary>qt6-qt3d security update</summary>
+    <description>Qt 3D provides functionality for near-realtime simulation systems with support for 2D and 3D rendering in both Qt C++ and Qt Quick applications).  
+
+Security Fix(es):  
+
+  * qt3d: qt: arbitrary code execution via out-of-bounds write in Qt3D assimp plugin (CVE-2026-111487)
+
+
+For more details about the security issue(s), including the impact, a CVSS score, acknowledgments, and other related information, refer to the CVE page(s) listed in the References section.
+</description>
+    <solution>For details on how to apply this update, which includes the changes described in this advisory, refer to:
+
+https://access.redhat.com/articles/11258</solution>
+    <references>
+      <reference href="https://access.redhat.com/errata/RHSA-2026:100696" id="RHSA-2026:100696" type="rhsa" title="RHSA-2026:100696"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-111487" id="CVE-2026-111487" type="cve" title="CVE-2026-111487"/>
+      <reference href="https://bugzilla.redhat.com/2564104" id="2564104" type="bugzilla" title=""/>
+      <reference href="https://errata.almalinux.org/10/ALSA-2026-100696.html" id="ALSA-2026:100696" type="self" title="ALSA-2026:100696"/>
+    </references>
+    <pkglist>
+      <collection short="almalinux-10-for-x86_64-appstream-rpms__10_0_default">
+        <name>almalinux-10-for-x86_64-appstream-rpms__10_0_default</name>
+        <package name="qt6-qt3d" version="6.10.1" release="1.el10_3.1" epoch="0" arch="x86_64" src="qt6-qt3d-6.10.1-1.el10_3.1.src.rpm">
+          <filename>qt6-qt3d-6.10.1-1.el10_3.1.x86_64.rpm</filename>
+          <sum type="sha256">31136671d1eb1fe285f513be35279d0c6b167293942c5e2b24671c845ce89395</sum>
+        </package>
+        <package name="qt6-qt3d-devel" version="6.10.1" release="1.el10_3.1" epoch="0" arch="x86_64" src="qt6-qt3d-6.10.1-1.el10_3.1.src.rpm">
+          <filename>qt6-qt3d-devel-6.10.1-1.el10_3.1.x86_64.rpm</filename>
+          <sum type="sha256">9382d85a5dceb2f3e087919ca50ea1eb5d41f73aeab6364a8c30828a5d9c46a9</sum>
+        </package>
+      </collection>
+    </pkglist>
+  </update>
+  <update from="packager@almalinux.org" status="final" type="security" version="3">
+    <id>ALSA-2026:100744</id>
+    <title>Critical: nginx security update</title>
+    <issued date="2026-11-20 00:00:00"/>
+    <updated date="2026-11-20 11:53:43"/>
+    <rights>Copyright 2026 AlmaLinux OS</rights>
+    <release>0</release>
+    <pushcount>1</pushcount>
+    <severity>Critical</severity>
+    <summary>nginx security update</summary>
+    <description>nginx is a web and proxy server supporting HTTP and other protocols, with a focus on high concurrency, performance, and low memory usage.   
+
+Security Fix(es):  
+
+  * nginx: NGINX flow control window overflow in HTTP/2 (CVE-2026-123007)
+  * nginx: NGINX use-after-free condition in the resolver (CVE-2026-123634)
+  * nginx: NGINX use-after-free in worker process when using HTTP/3 (CVE-2026-121810)
+  * nginx: NGINX use-after-free in worker process when using HTTP/2 (CVE-2026-123633)
+  * nginx: NGINX use-after-free in worker process in the mail proxy server (CVE-2026-113425)
+  * nginx: nginx: Denial of Service via crafted TLS connection (CVE-2026-118899)
+
+
+For more details about the security issue(s), including the impact, a CVSS score, acknowledgments, and other related information, refer to the CVE page(s) listed in the References section.
+</description>
+    <solution>For details on how to apply this update, which includes the changes described in this advisory, refer to:
+
+https://access.redhat.com/articles/11258</solution>
+    <references>
+      <reference href="https://access.redhat.com/errata/RHSA-2026:100744" id="RHSA-2026:100744" type="rhsa" title="RHSA-2026:100744"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-113425" id="CVE-2026-113425" type="cve" title="CVE-2026-113425"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-118899" id="CVE-2026-118899" type="cve" title="CVE-2026-118899"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-121810" id="CVE-2026-121810" type="cve" title="CVE-2026-121810"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-123007" id="CVE-2026-123007" type="cve" title="CVE-2026-123007"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-123633" id="CVE-2026-123633" type="cve" title="CVE-2026-123633"/>
+      <reference href="https://access.redhat.com/security/cve/CVE-2026-123634" id="CVE-2026-123634" type="cve" title="CVE-2026-123634"/>
+      <reference href="https://bugzilla.redhat.com/2575895" id="2575895" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2575981" id="2575981" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2575995" id="2575995" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2576209" id="2576209" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2576214" id="2576214" type="bugzilla" title=""/>
+      <reference href="https://bugzilla.redhat.com/2576220" id="2576220" type="bugzilla" title=""/>
+      <reference href="https://errata.almalinux.org/10/ALSA-2026-100744.html" id="ALSA-2026:100744" type="self" title="ALSA-2026:100744"/>
+    </references>
+    <pkglist>
+      <collection short="almalinux-10-for-x86_64-appstream-rpms__10_0_default">
+        <name>almalinux-10-for-x86_64-appstream-rpms__10_0_default</name>
+        <package name="nginx-mod-stream" version="1.26.3" release="16.el10_3.3.alma.1" epoch="2" arch="x86_64" src="nginx-1.26.3-16.el10_3.3.alma.1.src.rpm">
+          <filename>nginx-mod-stream-1.26.3-16.el10_3.3.alma.1.x86_64.rpm</filename>
+          <sum type="sha256">10470a171dd8208fd19d70eca1777f70766bf19b1297cf828c8e74dc9b2544cc</sum>
+        </package>
+        <package name="nginx-filesystem" version="1.26.3" release="16.el10_3.3.alma.1" epoch="2" arch="noarch" src="nginx-1.26.3-16.el10_3.3.alma.1.src.rpm">
+          <filename>nginx-filesystem-1.26.3-16.el10_3.3.alma.1.noarch.rpm</filename>
+          <sum type="sha256">13317073fc7533534e8af003c2ff8df2caef8623244a4f7d4668a5503e07a11d</sum>
+        </package>
+        <package name="nginx-mod-mail" version="1.26.3" release="16.el10_3.3.alma.1" epoch="2" arch="x86_64" src="nginx-1.26.3-16.el10_3.3.alma.1.src.rpm">
+          <filename>nginx-mod-mail-1.26.3-16.el10_3.3.alma.1.x86_64.rpm</filename>
+          <sum type="sha256">2aa5e8f627777c06d1793db09de8f32c69d14398124f5d130c09e6680898becf</sum>
+        </package>
+        <package name="nginx-core" version="1.26.3" release="16.el10_3.3.alma.1" epoch="2" arch="x86_64" src="nginx-1.26.3-16.el10_3.3.alma.1.src.rpm">
+          <filename>nginx-core-1.26.3-16.el10_3.3.alma.1.x86_64.rpm</filename>
+          <sum type="sha256">54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352</sum>
+        </package>
+        <package name="nginx-mod-http-image-filter" version="1.26.3" release="16.el10_3.3.alma.1" epoch="2" arch="x86_64" src="nginx-1.26.3-16.el10_3.3.alma.1.src.rpm">
+          <filename>nginx-mod-http-image-filter-1.26.3-16.el10_3.3.alma.1.x86_64.rpm</filename>
+          <sum type="sha256">c38ae425c486de35803349368f5eb9e3057107fe0197f43825c1b3e3996ccc13</sum>
+        </package>
+        <package name="nginx-mod-http-perl" version="1.26.3" release="16.el10_3.3.alma.1" epoch="2" arch="x86_64" src="nginx-1.26.3-16.el10_3.3.alma.1.src.rpm">
+          <filename>nginx-mod-http-perl-1.26.3-16.el10_3.3.alma.1.x86_64.rpm</filename>
+          <sum type="sha256">cccb0712036d339f830da0257e26eba78a65fb3c9ac500c75147d7b290f8f01a</sum>
+        </package>
+        <package name="nginx" version="1.26.3" release="16.el10_3.3.alma.1" epoch="2" arch="x86_64" src="nginx-1.26.3-16.el10_3.3.alma.1.src.rpm">
+          <filename>nginx-1.26.3-16.el10_3.3.alma.1.x86_64.rpm</filename>
+          <sum type="sha256">d920b1612bfbf6466501413748f1ce2c03dbeb6ebb3a6dbc44d93752603bcc27</sum>
+        </package>
+        <package name="nginx-mod-http-xslt-filter" version="1.26.3" release="16.el10_3.3.alma.1" epoch="2" arch="x86_64" src="nginx-1.26.3-16.el10_3.3.alma.1.src.rpm">
+          <filename>nginx-mod-http-xslt-filter-1.26.3-16.el10_3.3.alma.1.x86_64.rpm</filename>
+          <sum type="sha256">d986c1b4545dc98001079996bc5c5f676518a8c8d44f70546353e724664b2bb9</sum>
+        </package>
+        <package name="nginx-all-modules" version="1.26.3" release="16.el10_3.3.alma.1" epoch="2" arch="noarch" src="nginx-1.26.3-16.el10_3.3.alma.1.src.rpm">
+          <filename>nginx-all-modules-1.26.3-16.el10_3.3.alma.1.noarch.rpm</filename>
+          <sum type="sha256">dae02c5184a18b94261964f084d3624ac563b91b33a2330149f037b11b4e7295</sum>
+        </package>
+      </collection>
+    </pkglist>
+  </update>
+</updates>

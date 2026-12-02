@@ -1,0 +1,289 @@
+---
+# Proves the enclave walls from every zone (P1-F0-S4, after enclave_firewall.yml).
+# Read-only, except one temporary route on acquire01 (tag route), which is
+# removed in an `always:` block.
+#
+# Each probe is `timeout 3 bash -c "</dev/tcp/$ip/$port"` from the source host, so the
+# source address is real. Every port in enclave_probe_ports is tried. A result is:
+#   open                 it connected
+#   refused              the host answered with a reset: the firewall let it through, no service
+#   blocked (<why>)      the firewall refused it, or nothing answered
+# What each source may reach comes from one var, __expect, built from the data
+# (lab_enclaves, lab_fw_mgmt_only, lab_fw_exceptions); nothing is hand-listed.
+#   a pair passes the firewall   -> open or refused
+#   a pair crosses a zone        -> must be blocked
+#   a named flow                 -> must be open, because a service listens there
+#
+#   lab/run-tools.sh ansible-playbook lab/playbooks/enclave_checks.yml
+#   ... --tags acquire01,route     (one source)
+# Tags: acquire01, route, dmz-git01, vetting, target_a, mgmt, log
+# A host with enclave_firewall_exempt: true is named and left out, as a source and as a target.
+
+# ---------------------------------------------------------------- Expectations
+- name: What the firewall should let through
+  hosts: supply_chain
+  gather_facts: false
+  tags: [always]
+  vars:
+    # The enclave of every host, by inventory groups
+    __enclave_of: >-
+      {%- set __m = {} -%}
+      {%- for __k, __v in lab_enclaves.items() -%}
+      {%- for __h in groups['supply_chain'] if (hostvars[__h].group_names | intersect(__v.groups)) | length > 0 -%}
+      {%- set _ = __m.update({__h: __k}) -%}
+      {%- endfor -%}
+      {%- endfor -%}
+      {{ __m }}
+  tasks:
+    - name: Exempt host is named and left out
+      ansible.builtin.debug:
+        msg: "EXEMPT {{ inventory_hostname }}"
+      when: enclave_firewall_exempt | bool
+
+    - name: Checked hosts
+      ansible.builtin.group_by:
+        key: enclave_checked
+      when: not (enclave_firewall_exempt | bool)
+
+    # key "<target>:<port>": true when the firewall should let this host's packet through
+    - name: __expect for this source
+      ansible.builtin.set_fact:
+        __expect: >-
+          {%- set __out = {} -%}
+          {%- for __d in groups['enclave_checked'] if __d != inventory_hostname -%}
+          {%- set __same = (__enclave_of[__d] == __enclave_of[inventory_hostname]) and (__d not in lab_fw_mgmt_only) -%}
+          {%- for __p in enclave_probe_ports -%}
+          {%- set __named = (lab_fw_exceptions | selectattr('to', 'equalto', __d) | selectattr('from', 'equalto', inventory_hostname) | selectattr('port', 'equalto', __p) | list | length) > 0 -%}
+          {%- set _ = __out.update({__d ~ ':' ~ __p: (__same or __named)}) -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {{ __out }}
+        __named_flows: >-
+          {%- set __n = [] -%}
+          {%- for __r in lab_fw_exceptions if __r['from'] == inventory_hostname and __r.to in groups['enclave_checked'] -%}
+          {%- set _ = __n.append(__r.to ~ ':' ~ __r.port) -%}
+          {%- endfor -%}
+          {{ __n }}
+        __log_since: "{{ (lookup('ansible.builtin.pipe', 'date +%s') | int) - 5 }}"
+      when: not (enclave_firewall_exempt | bool)
+
+# ---------------------------------------------------------------- Probes from each zone
+- name: From acquire01 (the DMZ uplink host)
+  hosts: enclave_checked:&acquire
+  gather_facts: false
+  tags: [acquire01]
+  tasks:
+    - ansible.builtin.import_tasks: tasks/enclave_probe.yml
+
+# The route probe: a DMZ attacker with root could add this route, so the test does too.
+# A packet to a container address on vet-store01 is forwarded, not delivered to the
+# host, so it meets the forward policy instead of the zone.
+- name: From acquire01, routed through vet-store01 to the nexus network
+  hosts: enclave_checked:&acquire
+  gather_facts: false
+  become: true
+  tags: [route]
+  vars:
+    __store: vet-store01
+    __store_ip: "{{ hostvars[__store].ansible_host }}"
+    __probe_script: >-
+      for h in {{ __route_ips | join(' ') }}; do for p in {{ enclave_probe_ports | join(' ') }}; do
+      out=$(timeout 3 bash -c "</dev/tcp/$h/$p" 2>&1); rc=$?;
+      if [ $rc -eq 0 ]; then r=open; elif echo "$out" | grep -qi refused; then r=refused;
+      elif [ $rc -eq 124 ]; then r="blocked (timeout)"; else r="blocked ($(echo "$out" | sed 's/.*: //' | head -1))"; fi;
+      echo "$h $p $r"; done; done
+  tasks:
+    - name: The route probe needs vet-store01 in the checks
+      ansible.builtin.assert:
+        that: __store in groups['enclave_checked']
+        quiet: true
+        fail_msg: "{{ __store }} is exempt or missing, so there is nothing to route through"
+
+    # Read on vet-store01 first (podman as root). The nexus network is the one
+    # nexus.yml creates; its subnet is picked by podman, so it is read, not assumed.
+    - name: The nexus network's subnet on vet-store01
+      ansible.builtin.command:
+        argv: [podman, network, inspect, "{{ hostvars[__store].nexus_network }}"]
+      delegate_to: "{{ __store }}"
+      register: __net
+      changed_when: false
+      check_mode: false
+
+    - name: The nexus and caddy-nexus container addresses on vet-store01
+      ansible.builtin.command:
+        argv:
+          - podman
+          - inspect
+          - -f
+          - "{% raw %}{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}{% endraw %}"
+          - "{{ item }}"
+      delegate_to: "{{ __store }}"
+      loop: [nexus, caddy-nexus]
+      register: __cips
+      changed_when: false
+      check_mode: false
+
+    - name: Addresses to probe
+      ansible.builtin.set_fact:
+        __nexus_subnet: "{{ (__net.stdout | from_json)[0].subnets[0].subnet }}"
+        __route_ips: "{{ __cips.results | map(attribute='stdout') | map('trim') | list }}"
+
+    # Adding the route changes the host, so a --check run skips the probe
+    - name: Route probe
+      when: not ansible_check_mode
+      block:
+        - name: Route to the nexus network through vet-store01
+          ansible.builtin.command:
+            argv: [ip, route, add, "{{ __nexus_subnet }}", via, "{{ __store_ip }}"]
+          changed_when: true
+
+        - name: Probe the container addresses
+          ansible.builtin.shell:
+            cmd: "{{ __probe_script }}"
+            executable: /bin/bash
+          register: __probe
+          changed_when: false
+
+        # The named flow's port on the forward path is the same rule as the one to the
+        # host (the forward policy matches source and port, not the DNAT target), so
+        # a packet to it is let through. Nothing listens on it at these two containers,
+        # so it must not answer `open`. Every other port must be blocked.
+        - name: Nothing answers, and nothing but the named flow's port gets past the firewall
+          vars:
+            __named_ports: "{{ lab_fw_exceptions | selectattr('to', 'equalto', __store) | selectattr('from', 'equalto', inventory_hostname) | map(attribute='port') | list }}"
+            __route_rows: "{{ __probe.stdout_lines | map('split', ' ') | list }}"
+            __route_bad: >-
+              {{ __route_rows | rejectattr(2, 'match', 'blocked') | rejectattr(1, 'in', __named_ports | map('string') | list) | map('join', ' ') | list
+                 + (__route_rows | selectattr(2, 'equalto', 'open') | map('join', ' ') | list) }}
+          ansible.builtin.assert:
+            that:
+              - __route_rows | length == (__route_ips | length) * (enclave_probe_ports | length)
+              - __route_bad | length == 0
+            quiet: true
+            fail_msg: "routed through {{ __store }}, these were not blocked: {{ __route_bad | unique | join('; ') }}"
+            success_msg: "routed via {{ __store_ip }} to {{ __route_ips | join(', ') }} ({{ __nexus_subnet }}): {{ __route_rows | length }} probes, none open"
+
+        - name: Route probe table
+          ansible.builtin.debug:
+            msg: |-
+              from {{ inventory_hostname }} via {{ __store_ip }} to the nexus network ({{ __nexus_subnet }})
+              {% for __r in __probe.stdout_lines %}
+              {{ inventory_hostname }} -> {{ __r.split(' ')[0] }} port {{ '%-5s' | format(__r.split(' ')[1]) }} {{ __r.split(' ', 2)[2] }}
+              {% endfor %}
+
+      always:
+        - name: Remove the route
+          ansible.builtin.command:
+            argv: [ip, route, del, "{{ __nexus_subnet | default('10.89.0.0/24') }}", via, "{{ __store_ip }}"]
+          register: __del
+          changed_when: __del.rc == 0
+          failed_when: false
+          when: not ansible_check_mode
+
+- name: From dmz-git01
+  hosts: enclave_checked:&dmz_internal
+  gather_facts: false
+  tags: [dmz-git01]
+  tasks:
+    - ansible.builtin.import_tasks: tasks/enclave_probe.yml
+
+- name: From the vetting enclave
+  hosts: enclave_checked:&vetting
+  gather_facts: false
+  tags: [vetting]
+  tasks:
+    - ansible.builtin.import_tasks: tasks/enclave_probe.yml
+
+- name: From target A
+  hosts: enclave_checked:&target_a
+  gather_facts: false
+  tags: [target_a]
+  tasks:
+    - ansible.builtin.import_tasks: tasks/enclave_probe.yml
+
+# ---------------------------------------------------------------- Management
+# The provisioning VM runs Ansible, so the probe runs here; its source is 10.77.0.10.
+- name: From management (the provisioning VM)
+  hosts: localhost
+  gather_facts: false
+  tags: [mgmt]
+  vars:
+    __targets: "{{ groups['enclave_checked'] | default([]) }}"
+    __ips: "{{ __targets | map('extract', hostvars, 'ansible_host') | list }}"
+  tasks:
+    - name: SSH to every checked host, and every other port to see it is not refused by the firewall
+      ansible.builtin.shell:
+        cmd: >-
+          for h in {{ __ips | join(' ') }}; do for p in {{ enclave_probe_ports | join(' ') }}; do
+          out=$(timeout 3 bash -c "</dev/tcp/$h/$p" 2>&1); rc=$?;
+          if [ $rc -eq 0 ]; then r=open; elif echo "$out" | grep -qi refused; then r=refused;
+          elif [ $rc -eq 124 ]; then r="blocked (timeout)"; else r="blocked ($(echo "$out" | sed 's/.*: //' | head -1))"; fi;
+          echo "$h $p $r"; done; done
+        executable: /bin/bash
+      register: __probe
+      changed_when: false
+      check_mode: false
+
+    - name: Management gets through everywhere, and SSH answers on every host
+      vars:
+        __rows: "{{ __probe.stdout_lines | map('split', ' ') | list }}"
+        __bad: "{{ __rows | rejectattr(2, 'in', ['open', 'refused']) | map('join', ' ') | list }}"
+        __ssh: "{{ __rows | selectattr(1, 'equalto', '22') | selectattr(2, 'equalto', 'open') | map(attribute=0) | list }}"
+      ansible.builtin.assert:
+        that:
+          - __rows | length == (__ips | length) * (enclave_probe_ports | length)
+          - __bad | length == 0
+          - __ssh | sort == __ips | sort
+        quiet: true
+        fail_msg: "management was blocked: {{ __bad | join('; ') }}; SSH answered on {{ __ssh }}"
+        success_msg: "{{ __ips | length }} hosts: management is never blocked, SSH answers on all"
+
+    - name: Management probe table
+      ansible.builtin.debug:
+        msg: |-
+          from bootc-lab-pxe (10.77.0.10)
+          {% for __r in __probe.stdout_lines %}
+          bootc-lab-pxe -> {{ __r.split(' ')[0] }} port {{ '%-5s' | format(__r.split(' ')[1]) }} {{ __r.split(' ', 2)[2] }}
+          {% endfor %}
+
+# ---------------------------------------------------------------- The deny log
+# The probes above leave refusals in the kernel log of the hosts they crossed
+# to. LogDenied=unicast writes SRC= and DPT=; an exact count would be brittle
+# (the journal rate-limits), so at least one line from acquire01 is enough.
+- name: The refusals were logged
+  hosts: enclave_checked:&vetting
+  gather_facts: false
+  become: true
+  tags: [log]
+  tasks:
+    - name: LogDenied is on
+      ansible.builtin.command:
+        argv: [firewall-cmd, --get-log-denied]
+      register: __ld
+      changed_when: false
+      check_mode: false
+
+    - name: Kernel log lines from acquire01 since the start of this run
+      ansible.builtin.shell:
+        cmd: >-
+          journalctl -k --no-pager --since @{{ __log_since }} |
+          grep 'SRC={{ hostvars['acquire01'].ansible_host }} ' | grep 'DPT='
+        executable: /bin/bash
+      register: __lines
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Each host logged refusals from the DMZ
+      vars:
+        __dpts: "{{ __lines.stdout_lines | map('regex_search', 'DPT=([0-9]+)', '\\1') | map('first') | map('int') | unique | sort | list }}"
+      ansible.builtin.assert:
+        that:
+          - __ld.stdout | trim == 'unicast'
+          - __dpts | length > 0
+          - __dpts | difference(enclave_probe_ports) | length == 0
+        quiet: true
+        fail_msg: >-
+          {{ inventory_hostname }}: LogDenied is {{ __ld.stdout | trim }}; refused ports from acquire01 in the kernel log since this run began: {{ __dpts }}.
+          Run the probes (tags acquire01, route) in the same run first.
+        success_msg: "{{ inventory_hostname }}: {{ __lines.stdout_lines | length }} refused packets from acquire01 logged, ports {{ __dpts | join(',') }}"

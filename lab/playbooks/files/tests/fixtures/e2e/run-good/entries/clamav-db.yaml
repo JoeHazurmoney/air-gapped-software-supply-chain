@@ -1,0 +1,10 @@
+# fixture entry
+id: clamav-db
+ecosystem: raw
+source:
+  feed: clamav-cvd
+  files:
+  - main.cvd
+  - daily.cvd
+verification:
+  method: vendor-signature

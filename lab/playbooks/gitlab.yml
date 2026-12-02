@@ -1,0 +1,493 @@
+---
+# GitLab CE and its local runner, one instance per zone (gitlab_servers):
+#   vet-git01 (vetting enclave, P1-F1-S3) and dmz-git01 (DMZ, P1-F2-S0).
+#   host: TLS from the lab CA, bootstrap images pulled by digest, Quadlets
+#   API:  admin token, settings, group supply-chain, projects with a
+#         protected main, a group runner (podman executor)
+# Per-instance values (projects, runner, secret file names) are in
+# inventory/host_vars/<host>.yml.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/bootstrap_images.yml   # once
+#   lab/run-tools.sh ansible-playbook lab/playbooks/gitlab.yml [--limit <host>]
+#   lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_checks.yml      # proves the AC
+# Idempotent: a second run reports changed=0. The API calls run on the
+# control node (the tools container), validating GitLab's certificate against the lab CA.
+- name: GitLab CE, one instance per zone
+  hosts: gitlab_servers
+  become: true
+  gather_facts: false
+  # A restart notified before a later failure still happens; a re-run would
+  # find the files unchanged and never notify it again
+  force_handlers: true
+  vars:
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __ssl: "{{ gitlab_dir }}/config/ssl"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    # The runner templates (shared with acquire_runner.yml): rootful, beside GitLab
+    __runner:
+      name: "{{ gitlab_runner_name }}"
+      zone: "{{ gitlab_zone }}"
+      registered_to: "the {{ gitlab_group }} group"
+      url: "{{ gitlab_external_url }}"
+      image: "{{ gitlab_job_image }}"
+      config_dir: "{{ gitlab_runner_dir }}/config"
+      rootless: false
+      cache: true
+    # main: push No one (0), merge Maintainers (40), no force push
+    __branch_protection:
+      allowed_to_push: [{access_level: 0}]
+      allowed_to_merge: [{access_level: 40}]
+      allow_force_push: false
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    # A start runs `gitlab-ctl reconfigure`, which applies gitlab.rb and the certificate
+    - name: Restart GitLab
+      ansible.builtin.systemd_service:
+        name: gitlab
+        state: restarted
+
+    - name: Restart the runner
+      ansible.builtin.systemd_service:
+        name: gitlab-runner
+        state: restarted
+
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    - name: Gather facts
+      ansible.builtin.setup:
+        gather_subset: [min]
+
+    - name: Directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ gitlab_dir }}", mode: "0755"}
+        - {path: "{{ gitlab_dir }}/config", mode: "0775"}
+        - {path: "{{ __ssl }}", mode: "0700"}
+        - {path: "{{ gitlab_dir }}/logs", mode: "0755"}
+        - {path: "{{ gitlab_dir }}/data", mode: "0755"}
+        - {path: "{{ gitlab_runner_dir }}/config", mode: "0700"}
+        - {path: "{{ gitlab_runner_dir }}/config/certs", mode: "0755"}
+      loop_control:
+        label: "{{ item.path }}"
+
+    # --- TLS: the key is made here and never leaves the host; the lab CA
+    # signs the CSR on the control node (the host has no python3-cryptography)
+    - name: TLS key (EC P-384)
+      ansible.builtin.command:
+        argv: [openssl, genpkey, -algorithm, EC, -pkeyopt, "ec_paramgen_curve:P-384", -out, "{{ __ssl }}/gitlab.key"]
+        creates: "{{ __ssl }}/gitlab.key"
+
+    - name: TLS key is private
+      ansible.builtin.file:
+        path: "{{ __ssl }}/gitlab.key"
+        mode: "0600"
+
+    - name: CSR for {{ ansible_host }}
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - req
+          - -new
+          - -key
+          - "{{ __ssl }}/gitlab.key"
+          - -subj
+          - /CN={{ ansible_host }}
+          - -addext
+          - subjectAltName=IP:{{ ansible_host }},DNS:{{ inventory_hostname }}
+          - -addext
+          - extendedKeyUsage=serverAuth
+      register: __csr
+      changed_when: false
+
+    - name: Read the current certificate
+      ansible.builtin.slurp:
+        src: "{{ __ssl }}/gitlab.crt"
+      register: __cert_now
+      failed_when: false
+
+    # x509_certificate_pipe ignores validity dates by default, so expiry is
+    # checked here: within 30 days, the current certificate isn't passed in
+    # and a new one is issued
+    - name: Is the current certificate valid for another 30 days
+      community.crypto.x509_certificate_info:
+        content: "{{ __cert_now.content | b64decode }}"
+        valid_at:
+          renew: "+30d"
+      delegate_to: localhost
+      become: false
+      register: __cert_info
+      when: __cert_now.content is defined
+
+    # Re-issued if the key, subject or SANs changed, or it is near expiry
+    - name: Certificate signed by the lab CA
+      community.crypto.x509_certificate_pipe:
+        content: >-
+          {{ (__cert_now.content | b64decode)
+             if (__cert_now.content is defined and __cert_info.valid_at.renew) else omit }}
+        csr_content: "{{ __csr.stdout }}"
+        provider: ownca
+        ownca_path: "{{ __ca }}"
+        ownca_privatekey_path: "{{ lab_secrets_dir }}/lab-ca.key"
+        ownca_not_before: "-2d"   # same reason as bootc-airgap's lab CA: Hyper-V guest clocks
+        ownca_not_after: "+825d"
+      delegate_to: localhost
+      become: false
+      register: __cert
+
+    - name: Install the certificate
+      ansible.builtin.copy:
+        content: "{{ __cert.certificate }}"
+        dest: "{{ __ssl }}/gitlab.crt"
+        mode: "0644"
+      notify: Restart GitLab
+
+    # --- Host
+    - name: Is firewalld running
+      ansible.builtin.command:
+        argv: [firewall-cmd, --state]
+      register: __fw
+      changed_when: false
+      failed_when: false
+
+    # With the enclave zones on (enclave_firewall.yml), the lab NIC is in sc-lab, not
+    # `public`, so this rule would do nothing but mislead. The zones own the ports.
+    # An exempt host (enclave_firewall_exempt) has no zones, so it still opens them here.
+    - name: Open HTTP, HTTPS and Git SSH
+      ansible.posix.firewalld:
+        port: "{{ item }}"
+        permanent: true
+        immediate: true
+        state: enabled
+      loop: [80/tcp, 443/tcp, "{{ gitlab_ssh_port }}/tcp"]
+      when: __fw.rc == 0 and not (lab_enclave_firewall | bool and not (enclave_firewall_exempt | default(false) | bool))
+
+    - name: Podman API socket for the runner
+      ansible.builtin.systemd_service:
+        name: podman.socket
+        enabled: true
+        state: started
+
+    # Bootstrap exception: pulled once from the lab registry by digest, with
+    # the registry credentials the Kickstart left for bootc
+    - name: Check which bootstrap images are present
+      ansible.builtin.command:
+        argv: [podman, image, exists, "{{ item }}"]
+      loop:
+        - "{{ gitlab_image }}"
+        - "{{ gitlab_runner_image }}"
+        - "{{ gitlab_runner_helper_image }}"
+        - "{{ gitlab_job_image }}"
+        - "{{ gitlab_catalog_tools_image }}"
+        - "{{ gitlab_release_tools_image }}"
+      register: __images
+      changed_when: false
+      failed_when: __images.rc not in [0, 1]
+
+    - name: Pull missing bootstrap images from the lab registry
+      ansible.builtin.command:
+        argv: [podman, pull, --authfile, /etc/ostree/auth.json, "{{ item.item }}"]
+      loop: "{{ __images.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.rc != 0
+      changed_when: true
+
+    # --- GitLab
+    - name: gitlab.rb
+      ansible.builtin.template:
+        src: gitlab.rb.j2
+        dest: "{{ gitlab_dir }}/config/gitlab.rb"
+        mode: "0600"
+      diff: false   # holds the initial root password
+      notify: Restart GitLab
+
+    - name: GitLab Quadlet
+      ansible.builtin.template:
+        src: gitlab.container.j2
+        dest: /etc/containers/systemd/gitlab.container
+        mode: "0644"
+      notify: [Reload systemd, Restart GitLab]
+
+    - name: Apply GitLab changes now
+      ansible.builtin.meta: flush_handlers
+
+    - name: GitLab is running
+      ansible.builtin.systemd_service:
+        name: gitlab
+        state: started
+
+    - name: API and settings (control node)
+      delegate_to: localhost
+      become: false
+      module_defaults:
+        ansible.builtin.uri:
+          ca_path: "{{ __ca }}"
+          validate_certs: true
+          headers:
+            PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+          body_format: json
+          timeout: 60
+      block:
+        # First boot (reconfigure, migrations) takes 5-10 minutes on 2 vCPUs.
+        # This also proves the certificate chains to the lab CA from another host.
+        - name: Wait for GitLab over HTTPS
+          ansible.builtin.uri:
+            url: "{{ gitlab_external_url }}/users/sign_in"
+            headers: {}
+          register: __up
+          until: __up.status == 200
+          retries: 80
+          delay: 15
+
+        - name: Check the Ansible API token
+          ansible.builtin.uri:
+            url: "{{ __api }}/user"
+            status_code: [200, 401]
+          register: __whoami
+          no_log: true
+
+        # Seeds a known token for root (api scope). Older "ansible" tokens are
+        # deleted, not revoked: a revoked or expired row keeps its digest, and
+        # re-using the same value would collide with it. The value goes in on
+        # stdin, so it is in neither argv nor the environment.
+        - name: Create the Ansible API token
+          ansible.builtin.command:
+            argv:
+              - podman
+              - exec
+              - -i
+              - gitlab
+              - gitlab-rails
+              - runner
+              - |
+                value = STDIN.read.strip
+                u = User.find_by_username!('root')
+                u.personal_access_tokens.where(name: 'ansible').each(&:destroy!)
+                t = u.personal_access_tokens.new(name: 'ansible', scopes: ['api'], expires_at: 365.days.from_now)
+                t.organization = Organizations::Organization.first if t.respond_to?(:organization=)
+                t.set_token(value)
+                t.save!
+            stdin: "{{ gitlab_api_token }}"
+          delegate_to: "{{ inventory_hostname }}"
+          become: true
+          when: __whoami.status == 401
+          changed_when: true
+          no_log: true
+
+        - name: The token is root's
+          ansible.builtin.uri:
+            url: "{{ __api }}/user"
+          register: __whoami
+          failed_when: __whoami.json.username != 'root' or not __whoami.json.is_admin
+
+        - name: Read application settings
+          ansible.builtin.uri:
+            url: "{{ __api }}/application/settings"
+          register: __settings
+
+        # Closed instance: no self sign-up, nothing reaching out
+        - name: Application settings
+          vars:
+            __want:
+              signup_enabled: false
+              version_check_enabled: false
+              usage_ping_enabled: false
+          ansible.builtin.uri:
+            url: "{{ __api }}/application/settings"
+            method: PUT
+            body: "{{ __want }}"
+          when: __settings.json | dict2items | selectattr('key', 'in', __want.keys() | list)
+                | items2dict != __want
+          changed_when: true
+
+        - name: Look up group {{ gitlab_group }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/groups/{{ gitlab_group }}"
+            status_code: [200, 404]
+          register: __group
+
+        - name: Create group {{ gitlab_group }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/groups"
+            method: POST
+            body:
+              name: "{{ gitlab_group }}"
+              path: "{{ gitlab_group }}"
+              visibility: private
+              description: "{{ gitlab_group_description }}"
+              default_branch_protection_defaults: "{{ __branch_protection }}"
+            status_code: 201
+          register: __group_new
+          when: __group.status == 404
+          changed_when: true
+
+        - name: Group id
+          ansible.builtin.set_fact:
+            __group_id: "{{ (__group_new.json if __group.status == 404 else __group.json).id }}"
+
+        # New projects get main protected this way from their first commit.
+        # Protecting it afterwards races GitLab's own background job, which
+        # adds the instance default protection after the README commit.
+        - name: Group default branch protection (push no one, merge maintainers)
+          vars:
+            __now: "{{ __group.json.default_branch_protection_defaults | default({}) }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/groups/{{ __group_id }}"
+            method: PUT
+            body:
+              default_branch_protection_defaults: "{{ __branch_protection }}"
+          when:
+            - __group.status == 200
+            - (__now.allowed_to_push | default([]) | map(attribute='access_level') | list) != [0]
+              or (__now.allowed_to_merge | default([]) | map(attribute='access_level') | list) != [40]
+              or __now.allow_force_push | default(true)
+          changed_when: true
+
+        - name: Projects, each with a protected main
+          ansible.builtin.include_tasks: tasks/gitlab_project.yml
+          loop: "{{ gitlab_projects }}"
+          loop_control:
+            loop_var: __project
+            label: "{{ gitlab_group }}/{{ __project.name }}"
+
+        # --- CI wiring for the validators (P1-F1-S4)
+        - name: Read the group's CI variables
+          ansible.builtin.uri:
+            url: "{{ __api }}/groups/{{ __group_id }}/variables?per_page=100"
+          register: __gvars
+
+        # One place for the image the catalog and manifests pipelines run in
+        - name: Group CI variable CATALOG_TOOLS_IMAGE
+          vars:
+            __have: "{{ __gvars.json | selectattr('key', 'equalto', 'CATALOG_TOOLS_IMAGE') | list }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/groups/{{ __group_id }}/variables{{ '/CATALOG_TOOLS_IMAGE' if __have else '' }}"
+            method: "{{ 'PUT' if __have else 'POST' }}"
+            body:
+              key: CATALOG_TOOLS_IMAGE
+              value: "{{ gitlab_catalog_tools_image }}"
+              protected: false
+              masked: false
+              raw: true
+            status_code: [200, 201]
+          when: not __have or __have[0].value != gitlab_catalog_tools_image
+          changed_when: true
+
+        # The manifest bot's image (P1-F1-S8): the release project's job and the manifests pipeline's
+        # check-lock job. Not protected, so merge request pipelines can use it.
+        - name: Group CI variable RELEASE_TOOLS_IMAGE
+          vars:
+            __have: "{{ __gvars.json | selectattr('key', 'equalto', 'RELEASE_TOOLS_IMAGE') | list }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/groups/{{ __group_id }}/variables{{ '/RELEASE_TOOLS_IMAGE' if __have else '' }}"
+            method: "{{ 'PUT' if __have else 'POST' }}"
+            body:
+              key: RELEASE_TOOLS_IMAGE
+              value: "{{ gitlab_release_tools_image }}"
+              protected: false
+              masked: false
+              raw: true
+            status_code: [200, 201]
+          when: not __have or __have[0].value != gitlab_release_tools_image
+          changed_when: true
+
+        # Job-token reads between projects (vet-git01: the manifests pipeline
+        # clones the reviewed catalog). This endpoint takes the numeric project
+        # id only (a path gives 400 "id is invalid").
+        - name: Read the job-token allowlists
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project_ids[item.project] }}/job_token_scope/allowlist"
+          loop: "{{ gitlab_job_token_allowlist }}"
+          loop_control:
+            label: "{{ item.project }}"
+          register: __allow
+
+        - name: Let one project's jobs read another
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project_ids[item.item.project] }}/job_token_scope/allowlist"
+            method: POST
+            body:
+              target_project_id: "{{ __project_ids[item.item.allow] | int }}"
+            status_code: 201
+          loop: "{{ __allow.results }}"
+          loop_control:
+            label: "{{ gitlab_group }}/{{ item.item.allow }} reads {{ gitlab_group }}/{{ item.item.project }}"
+          when: __project_ids[item.item.allow] | int not in (item.json | map(attribute='id') | list)
+          changed_when: true
+
+        # --- Runner: this GitLab's own group runner (podman executor)
+        - name: Runner token (registered through the API)
+          ansible.builtin.include_tasks: tasks/gitlab_runner_token.yml
+          vars:
+            __rr:
+              config_host: "{{ inventory_hostname }}"
+              config_file: "{{ gitlab_runner_dir }}/config/config.toml"
+              description: "{{ gitlab_runner_name }}"
+              runner_type: group_type
+              scope_id: "{{ __group_id }}"
+              settings:
+                tag_list: "{{ gitlab_runner_tags }}"
+                run_untagged: true
+
+    - name: The runner trusts the lab CA
+      ansible.builtin.copy:
+        src: "{{ __ca }}"
+        dest: "{{ gitlab_runner_dir }}/config/certs/lab-ca.crt"
+        mode: "0644"
+      notify: Restart the runner
+
+    - name: Runner config.toml
+      ansible.builtin.template:
+        src: gitlab-runner-config.toml.j2
+        dest: "{{ gitlab_runner_dir }}/config/config.toml"
+        mode: "0600"
+      diff: false   # holds the runner token
+      notify: Restart the runner
+
+    - name: Runner Quadlet
+      ansible.builtin.template:
+        src: gitlab-runner.container.j2
+        dest: /etc/containers/systemd/gitlab-runner.container
+        mode: "0644"
+      notify: [Reload systemd, Restart the runner]
+
+    - name: Apply runner changes now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Runner is running
+      ansible.builtin.systemd_service:
+        name: gitlab-runner
+        state: started
+
+    - name: Runner is online
+      ansible.builtin.uri:
+        url: "{{ __api }}/groups/{{ __group_id }}/runners?type=group_type"
+        ca_path: "{{ __ca }}"
+        headers:
+          PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      delegate_to: localhost
+      become: false
+      register: __runners
+      until: >-
+        __runners.json | selectattr('description', 'equalto', gitlab_runner_name)
+        | selectattr('status', 'equalto', 'online') | list | length == 1
+      retries: 20
+      delay: 6
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "{{ gitlab_external_url }} (GitLab CE {{ bootstrap_images.gitlab_ce.tag }}, {{ bootstrap_images.gitlab_ce.digest }})"
+          - "group {{ gitlab_group }}: {{ gitlab_projects | map(attribute='name') | join(', ') }}"
+          - "runner {{ gitlab_runner_name }} online"
+          - "root password: {{ gitlab_root_password_file }} on the provisioning VM"

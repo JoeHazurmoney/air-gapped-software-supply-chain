@@ -1,0 +1,39 @@
+---
+# One snapshot of target A's Nexus, for import_station_checks.yml: every asset of the two repositories,
+# kept as a sorted list of "<repository> <path> <sha256>" lines. Two snapshots that are equal mean
+# nothing in the store changed.
+# Input: __snap_key (the name to keep it under) and __store (nexus_url, nexus_admin_password).
+# Sets: __snaps, a map from each __snap_key to its list. Other keys stay as they were.
+# The play runs with become, but the Nexus calls run on the tools container, which has no sudo.
+# e2e_nexus_list.yml delegates to localhost, so every task here runs without become.
+- name: "Snapshot {{ __snap_key }} | no become on the tools container"
+  become: false
+  block:
+  - name: "Snapshot {{ __snap_key }} | the assets of raw-hosted"
+    ansible.builtin.include_tasks: e2e_nexus_list.yml
+    vars:
+      __nx_repo: raw-hosted
+      __nx_q: ""
+      __nx_what: "Snapshot {{ __snap_key }}: raw-hosted"
+
+  - name: "Snapshot {{ __snap_key }} | keep raw-hosted"
+    vars:
+      __paths: "{{ __nx_items | map(attribute='path') | list }}"
+      __sums: "{{ __nx_items | map(attribute='checksum.sha256', default='none') | list }}"
+    ansible.builtin.set_fact:
+      __snap_raw: "{{ __paths | zip(__sums) | map('join', ' ') | map('regex_replace', '^', 'raw-hosted ') | list }}"
+
+  - name: "Snapshot {{ __snap_key }} | the assets of docker-hosted"
+    ansible.builtin.include_tasks: e2e_nexus_list.yml
+    vars:
+      __nx_repo: docker-hosted
+      __nx_q: ""
+      __nx_what: "Snapshot {{ __snap_key }}: docker-hosted"
+
+  - name: "Snapshot {{ __snap_key }} | keep both"
+    vars:
+      __paths: "{{ __nx_items | map(attribute='path') | list }}"
+      __sums: "{{ __nx_items | map(attribute='checksum.sha256', default='none') | list }}"
+      __docker: "{{ __paths | zip(__sums) | map('join', ' ') | map('regex_replace', '^', 'docker-hosted ') | list }}"
+    ansible.builtin.set_fact:
+      __snaps: "{{ (__snaps | default({})) | combine({__snap_key: (__snap_raw + __docker) | sort}) }}"

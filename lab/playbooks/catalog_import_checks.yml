@@ -1,0 +1,1140 @@
+---
+# Proves P1-F1-S5, "the DMZ catalog goes inward", on the live lab. It runs one
+# pass at a time: -e s5_pass=<name>. Each check is named "S5 check N | ..." and
+# ends in an assert; the play prints one summary line per check at the end.
+#
+# Run order (the order of the plan's Task 13). The checks need the S5 intake,
+# acquire and DMZ-catalog MRs merged and deployed, and #50 and #51 deployed.
+#   setup     checks 1, 2     catalog-import-bot is active, Developer, with exactly
+#                             api and write_repository; CATALOG_URL, CATALOG_PROJECT
+#                             and CATALOG_TOKEN exist with the right flags.
+#                             Run this first. Takes a few seconds.
+#   first     checks 3 to 6   acceptance tests 1 and 2. -e s5_drop=<drop>. Run it
+#                             after the next intake run has loaded the drop, and
+#                             before Joe merges the MR. It reads, and plays
+#                             nothing. Takes about a minute (two git clones).
+#   resend    check 8         acceptance test 4. -e s5_go=true. Needs the first
+#                             import merged (any merge method: the baseline is
+#                             the .dmz-import file), so vet main's .dmz-import
+#                             equals the DMZ main commit. Plays one
+#                             DMZ pipeline and one intake pipeline: allow 30 to
+#                             40 minutes (the feed drop in the same DMZ run is
+#                             the long part).
+#   older     check 9         acceptance test 3. Needs the first import merged.
+#                             Bundles the DMZ catalog at <last import>~1 and
+#                             uploads it as a test drop, then plays one intake
+#                             pipeline. About 10 to 15 minutes.
+#   nightly   check 7         acceptance test 1, second half. After the 02:00 UTC
+#                             nightly that follows the drop. -e s5_drop=<drop> is
+#                             optional: with it, the nightly must be newer than
+#                             that drop's pipeline. Takes a few seconds.
+# The guard only checks the start time. older refuses to start between 01:20 and
+# 02:30 UTC. resend can run 30 to 40 minutes (its wait allows up to 2 hours), so
+# it refuses from 01:00 to 02:30 UTC. That way no pass runs across the nightly. Acceptance test 5 is intake_reach_checks.yml.
+#
+# Variables (-e name=value):
+#   s5_pass   setup | first | resend | older | nightly (required)
+#   s5_drop   the -catalog drop (first, and optionally nightly)
+#   s5_go     true to play pipelines (resend only: it runs a DMZ pipeline and
+#             uploads a drop through the DMZ to vet-store01)
+#
+# resend and older play the intake-drop schedule on vet-git01. It is set inactive
+# first, so an hourly run can't interleave, and put back as it was at the end,
+# with its variables cleared, even on failure. resend sets RESEND=dmz-catalog on
+# the DMZ "acquire drop checks" schedule and clears its variables at the end,
+# even on failure. Leaves behind (expected): the ledger records, the resent drop
+# and the test drop in quarantine, and the `refused` import record of the test
+# drop. The test drop's staging files on acquire01, the env file and the local
+# temp files are deleted.
+#   lab/run-tools.sh ansible-playbook lab/playbooks/catalog_import_checks.yml -e s5_pass=setup
+- name: The catalog import meets P1-F1-S5's checks
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __pass: "{{ s5_pass | default('') }}"
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __vgl: "{{ hostvars['vet-git01'] }}"
+    __store: "{{ hostvars['vet-store01'] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __vapi: "{{ __vgl.gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    # The DMZ GitLab's token. A task that plays the vetting intake schedule sets
+    # __tok to vet-git01's instead.
+    __tok: "{{ __gl.gitlab_api_token }}"
+    __vh: {PRIVATE-TOKEN: "{{ __vgl.gitlab_api_token }}"}
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    __vproject_path: "{{ (__vgl.gitlab_group ~ '/' ~ __vgl.intake_project) | replace('/', '%2F') }}"
+    __vcat_path: "{{ (__vgl.gitlab_group ~ '/' ~ __vgl.catalog_import_project) | replace('/', '%2F') }}"
+    __ledger_path: "{{ (__vgl.gitlab_group ~ '/' ~ __vgl.intake_ledger_project) | replace('/', '%2F') }}"
+    __dmz_cat_path: "{{ (__gl.gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    __dmz_url: "{{ __gl.gitlab_external_url }}/{{ __gl.gitlab_group }}/catalog.git"
+    # The DMZ catalog keeps its entries under catalog/entries/, not at its root
+    __dmz_git_env:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: "http.{{ __dmz_url }}.extraHeader"
+      GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('oauth2:' ~ __gl.gitlab_api_token) | b64encode }}"
+      GIT_SSL_CAINFO: "{{ __ca }}"
+      GIT_TERMINAL_PROMPT: "0"
+    __vet_git_env:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: "http.{{ __vgl.catalog_import_url }}.extraHeader"
+      GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('oauth2:' ~ __vgl.gitlab_api_token) | b64encode }}"
+      GIT_SSL_CAINFO: "{{ __ca }}"
+      GIT_TERMINAL_PROMPT: "0"
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    __nexus: "{{ __store.nexus_url }}"
+    __helper: "{{ playbook_dir }}/files/make_test_drop.py"
+    # Nexus calls as admin. A Nexus call replaces `headers` so the GitLab token is never sent.
+    __nx: &nx
+      url_username: admin
+      url_password: "{{ __store.nexus_admin_password }}"
+      force_basic_auth: true
+      headers: {}
+    __env_file: /home/{{ acquire_runner_user }}/s5-catalog-checks.env
+    __ca_file: /home/{{ acquire_runner_user }}/s5-catalog-checks-ca.crt
+    __stage: /home/{{ acquire_runner_user }}/s5-drops-{{ __ts | default('x') }}
+    __podman_run: >-
+      {{ ['runuser', '-u', acquire_runner_user, '--', 'env', 'XDG_RUNTIME_DIR=/run/user/' ~ __uid | default(0),
+          'podman', 'run', '--rm', '--pull=never'] }}
+    __job_mounts: "{{ ['--env-file', __env_file, '-v', __ca_file ~ ':/ca/lab-ca.crt:ro,Z', '-v', __stage ~ ':/drops:ro,Z', acquire_job_image] }}"
+    __upload_script: >-
+      for f in {{ __lines | map('quote') | join(' ') }}; do
+      printf 'user = "dmz-intake:%s"\n' "$INTAKE_TOKEN" > /tmp/curl.conf;
+      echo "$(curl -sS --cacert /ca/lab-ca.crt --config /tmp/curl.conf -o /dev/null -w '%{http_code}'
+      -T /drops/$f {{ __store.intake_url }}/$f) $f";
+      done
+    # The test drop of the `older` pass: drop-<UTC today>-9<6 digits of the time>-catalog
+    __older_drop: "drop-{{ __today | default('') }}-9{{ '%06d' | format((__sec | default(0) | int) % 1000000) }}-catalog"
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ __ca }}"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ __tok }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: S5 | Check summary, and what the checks used
+      ansible.builtin.set_fact:
+        __summary: []
+        __used: []
+
+    - name: S5 | The pass is one of the five, and has what it needs
+      ansible.builtin.assert:
+        that:
+          - __pass in ['setup', 'first', 'resend', 'older', 'nightly']
+          - __pass != 'first' or (s5_drop is defined and s5_drop is match('^drop-[0-9]{8}-[0-9]+-catalog$'))
+          - s5_drop is not defined or s5_drop is match('^drop-[0-9]{8}-[0-9]+-catalog$')
+          - __pass != 'resend' or (s5_go | default(false) | bool)
+        fail_msg: >-
+          pass '{{ __pass }}': use -e s5_pass=setup|first|resend|older|nightly; first needs -e s5_drop=drop-<date>-<n>-catalog;
+          resend needs -e s5_go=true because it plays a DMZ pipeline and uploads a drop
+        quiet: true
+
+    # No pass that plays pipelines may run across the 02:00 UTC nightly
+    - name: S5 | Not across 02:00 UTC (resend 01:00 to 02:30 is refused, older 01:20 to 02:30)
+      vars:
+        __hm: "{{ lookup('ansible.builtin.pipe', 'date -u +%H%M') | int }}"
+      ansible.builtin.assert:
+        that: not (__hm | int >= (100 if __pass == 'resend' else 120) and __hm | int <= 230)
+        fail_msg: "it is {{ __hm }} UTC: this pass plays pipelines and could run across the 02:00 nightly. Run it after 02:30 or before {{ '01:00' if __pass == 'resend' else '01:20' }}."
+        quiet: true
+      when: __pass in ['resend', 'older']
+
+    - name: The checks
+      block:
+        - name: S5 | The projects
+          ansible.builtin.uri:
+            url: "{{ item.url }}"
+            headers: "{{ item.headers }}"
+          loop:
+            - {url: "{{ __api }}/projects/{{ __project_path }}", headers: {PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"}}
+            - {url: "{{ __vapi }}/projects/{{ __vproject_path }}", headers: "{{ __vh }}"}
+            - {url: "{{ __vapi }}/projects/{{ __vcat_path }}", headers: "{{ __vh }}"}
+          delegate_to: localhost
+          register: __projects
+          no_log: true
+
+        - name: S5 | The DMZ acquire project, the vet intake project, the vet catalog project
+          ansible.builtin.set_fact:
+            __project: "{{ __projects.results[0] }}"
+            __vproject: "{{ __projects.results[1] }}"
+            __vcat: "{{ __projects.results[2] }}"
+
+        # ================= setup: the bot token and the intake's variables
+        - name: "S5 setup | The bot and the variables"
+          when: __pass == 'setup'
+          block:
+            - name: S5 check 1 | The project access tokens of vet catalog
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/access_tokens?per_page=100"
+                headers: "{{ __vh }}"
+              delegate_to: localhost
+              register: __bot_toks
+              no_log: true
+
+            - name: S5 check 1 | The one live catalog-import-bot token
+              ansible.builtin.set_fact:
+                __bot: "{{ __bot_toks.json | selectattr('name', 'equalto', 'catalog-import-bot') | selectattr('active', 'equalto', true) | list }}"
+
+            - name: S5 check 1 | Its role in the project
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/members/{{ __bot[0].user_id }}"
+                headers: "{{ __vh }}"
+              delegate_to: localhost
+              register: __bot_member
+              no_log: true
+              when: __bot | length == 1
+
+            # "The bot can't merge" rests on main's protection: no one pushes (0), merge needs Maintainer (40), and no
+            # force push. tasks/gitlab_project.yml sets this on every seeded project; gitlab_checks.yml checks it too.
+            - name: S5 check 1 | Protection of vet catalog's main
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/protected_branches/main"
+                headers: "{{ __vh }}"
+                status_code: [200, 404]
+              delegate_to: localhost
+              register: __main_prot
+              no_log: true
+
+            - name: S5 check 1 | No one pushes to main, Maintainer merges, and no force push
+              ansible.builtin.assert:
+                that:
+                  - __main_prot.status == 200
+                  - __main_prot.json.push_access_levels | map(attribute='access_level') | list == [0]
+                  - __main_prot.json.merge_access_levels | map(attribute='access_level') | list == [40]
+                  - __main_prot.json.allow_force_push is sameas false
+                fail_msg: >-
+                  vet catalog main protection: {{ 'branch is not protected' if __main_prot.status != 200 else
+                  'push ' ~ (__main_prot.json.push_access_levels | map(attribute='access_level') | list | string)
+                  ~ ', merge ' ~ (__main_prot.json.merge_access_levels | map(attribute='access_level') | list | string)
+                  ~ ', force push ' ~ (__main_prot.json.allow_force_push | string) }}.
+                  Want push 0 (no one), merge 40, no force push, as tasks/gitlab_project.yml sets. Re-run gitlab.yml.
+                success_msg: "vet catalog main: no one pushes (0), Maintainer merges (40), no force push"
+                quiet: false
+
+            - name: S5 check 1 | The stored token file exists (its content is never read here)
+              ansible.builtin.stat:
+                path: "{{ __vgl.catalog_import_token_file }}"
+              delegate_to: localhost
+              register: __tok_file
+
+            - name: S5 check 1 | It is there
+              ansible.builtin.assert:
+                that: __tok_file.stat.exists
+                fail_msg: "the catalog-import-bot token file {{ __vgl.catalog_import_token_file }} is missing on the control node: run intake_job.yml"
+                quiet: true
+
+            # The stored token, as GitLab sees it: valid, with these scopes (the token is never shown)
+            - name: S5 check 1 | GitLab's view of the stored token
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/personal_access_tokens/self"
+                headers:
+                  PRIVATE-TOKEN: "{{ lookup('ansible.builtin.file', __vgl.catalog_import_token_file) | trim }}"
+                status_code: [200, 401]
+              delegate_to: localhost
+              register: __bot_self
+              no_log: true
+
+            - name: S5 check 1 | catalog-import-bot is active, Developer, with exactly api and write_repository
+              ansible.builtin.assert:
+                that:
+                  - __bot | length == 1
+                  - __bot[0].revoked is sameas false
+                  - __bot[0].access_level == 30
+                  - __bot[0].scopes | sort | list == ['api', 'write_repository']
+                  - __bot_member.json.access_level == 30
+                  - __bot_member.json.state == 'active'
+                  - __bot_self.status == 200
+                  - __bot_self.json.name == 'catalog-import-bot'
+                  - __bot_self.json.active is sameas true
+                  - __bot_self.json.scopes | sort | list == ['api', 'write_repository']
+                fail_msg: >-
+                  live catalog-import-bot tokens on {{ __vgl.gitlab_group }}/{{ __vgl.catalog_import_project }}: {{ __bot | length }}
+                  ({{ __bot | map(attribute='scopes') | list }}, access {{ __bot | map(attribute='access_level') | list }});
+                  the stored token answered {{ __bot_self.status | default('nothing') }}. Run intake_job.yml.
+                success_msg: "catalog-import-bot: active, Developer (30), scopes api + write_repository, expires {{ __bot[0].expires_at }}"
+
+            - name: S5 check 1 | Summary
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 1 OK: catalog-import-bot is active, Developer, scopes api + write_repository, expires ' ~ __bot[0].expires_at ~ '; main: push 0, merge 40, no force push'] }}"
+
+            - name: S5 check 2 | The intake project's variables (values are never shown)
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vproject.json.id }}/variables?per_page=100"
+                headers: "{{ __vh }}"
+              delegate_to: localhost
+              register: __civ_raw
+              no_log: true
+
+            - name: S5 check 2 | The three variables, by key
+              ansible.builtin.set_fact:
+                __civ: "{{ dict(__civ_raw.json | map(attribute='key') | zip(__civ_raw.json)) }}"
+              no_log: true
+
+            - name: S5 check 2 | Their flags (no values)
+              ansible.builtin.set_fact:
+                __civ_flags: >-
+                  {{ dict(['CATALOG_URL', 'CATALOG_PROJECT', 'CATALOG_TOKEN']
+                          | zip(['CATALOG_URL', 'CATALOG_PROJECT', 'CATALOG_TOKEN']
+                                | map('extract', __civ, 'protected') | zip(['CATALOG_URL', 'CATALOG_PROJECT', 'CATALOG_TOKEN'] | map('extract', __civ, 'masked'))
+                                | map('list'))) if (['CATALOG_URL', 'CATALOG_PROJECT', 'CATALOG_TOKEN'] | difference(__civ.keys() | list) | length == 0)
+                      else {} }}
+
+            # The values are compared here and only the answers are kept
+            - name: S5 check 2 | Do the values match what intake_job.yml sets
+              ansible.builtin.set_fact:
+                __civ_ok:
+                  url: "{{ 'CATALOG_URL' in __civ and __civ.CATALOG_URL.value == __vgl.catalog_import_url }}"
+                  project: "{{ 'CATALOG_PROJECT' in __civ and __civ.CATALOG_PROJECT.value == (__vgl.gitlab_group ~ '/' ~ __vgl.catalog_import_project) }}"
+                  token: "{{ 'CATALOG_TOKEN' in __civ and __civ.CATALOG_TOKEN.value | length > 0 and __civ.CATALOG_TOKEN.value == (lookup('ansible.builtin.file', __vgl.catalog_import_token_file) | trim) }}"
+              no_log: true
+
+            - name: S5 check 2 | CATALOG_URL and CATALOG_PROJECT are protected and not masked; CATALOG_TOKEN is protected and masked
+              ansible.builtin.assert:
+                that:
+                  - __civ_flags | length == 3
+                  - __civ_flags.CATALOG_URL == [true, false]
+                  - __civ_flags.CATALOG_PROJECT == [true, false]
+                  - __civ_flags.CATALOG_TOKEN == [true, true]
+                  - __civ_ok.url
+                  - __civ_ok.project
+                  - __civ_ok.token
+                fail_msg: >-
+                  flags as [protected, masked]: {{ __civ_flags }}; values right: {{ __civ_ok }}.
+                  Run intake_job.yml.
+                success_msg: "CATALOG_URL, CATALOG_PROJECT (protected, plain) and CATALOG_TOKEN (protected, masked, equals the stored token) are set"
+
+            - name: S5 check 2 | Summary
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 2 OK: CATALOG_URL and CATALOG_PROJECT protected and plain; CATALOG_TOKEN protected, masked, equal to the stored token'] }}"
+
+        # ================= first: the drop, its record and the MR
+        - name: "S5 first | Acceptance tests 1 and 2"
+          when: __pass == 'first'
+          block:
+            - name: S5 check 3 | The DMZ pipelines (newest 300)
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?per_page=100&order_by=id&sort=desc&page={{ item }}"
+              loop: [1, 2, 3]
+              delegate_to: localhost
+              register: __dmz_pipes
+
+            - name: S5 check 3 | The pipeline that sealed the drop (its number is in the drop's name)
+              vars:
+                __iid: "{{ s5_drop | regex_replace('^drop-[0-9]{8}-([0-9]+)-catalog$', '\\1') | int }}"
+                __found: "{{ __dmz_pipes.results | map(attribute='json') | flatten | selectattr('iid', 'equalto', __iid | int) | list }}"
+              ansible.builtin.assert:
+                that: __found | length == 1
+                fail_msg: "{{ __found | length }} DMZ pipelines (of the newest 300) have number {{ __iid }}; the drop is {{ s5_drop }}"
+                quiet: true
+
+            - name: S5 check 3 | Read it
+              vars:
+                __iid: "{{ s5_drop | regex_replace('^drop-[0-9]{8}-([0-9]+)-catalog$', '\\1') | int }}"
+                __run: "S5 first"
+                __pipe_id: "{{ (__dmz_pipes.results | map(attribute='json') | flatten | selectattr('iid', 'equalto', __iid | int) | first).id }}"
+              ansible.builtin.include_tasks: tasks/acquire_pipeline_read.yml
+
+            - name: S5 check 3 | The DMZ run's acquire-catalog log has OK sealed <drop>
+              ansible.builtin.assert:
+                that:
+                  - __job['acquire-catalog'] is defined
+                  - __job['acquire-catalog'].status == 'success'
+                  - __drops.catalog == s5_drop
+                  - __log['acquire-catalog'] is search('(?m)^OK sealed ' ~ s5_drop ~ ':')
+                fail_msg: "pipeline {{ __pipe.iid }}: acquire-catalog {{ (__job['acquire-catalog'] | default({})).status | default('missing') }}; drop {{ __drops.catalog }}: {{ __log['acquire-catalog'] | default('') | truncate(2000) }}"
+                success_msg: "pipeline {{ __pipe.iid }} (id {{ __pipe.id }}) sealed {{ s5_drop }}"
+
+            - name: S5 check 3 | Summary
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 3 OK: acquire-catalog of DMZ pipeline ' ~ __pipe.iid ~ ' sealed ' ~ s5_drop] }}"
+                __used: "{{ __used + ['DMZ pipeline ' ~ __pipe.iid ~ ' (id ' ~ __pipe.id ~ '): ' ~ s5_drop] }}"
+
+            - name: S5 check 4 | The ledger's records of the drop (the drop's, then its import)
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __ledger_path }}/repository/files/{{ item }}%2F{{ s5_drop }}.json/raw?ref={{ __vgl.intake_ledger_branch }}"
+                headers: "{{ __vh }}"
+                return_content: true
+                status_code: [200, 404]
+              loop: [drops, imports]
+              delegate_to: localhost
+              register: __first_recs
+              no_log: true
+
+            - name: S5 check 4 | Parse them
+              ansible.builtin.set_fact:
+                __drec: "{{ (__first_recs.results[0].content | from_json) if __first_recs.results[0].status == 200 else {} }}"
+                __irec: "{{ (__first_recs.results[1].content | from_json) if __first_recs.results[1].status == 200 else {} }}"
+
+            - name: S5 check 4 | The drop is loaded and its import record is mr-opened
+              ansible.builtin.assert:
+                that:
+                  - __first_recs.results[0].status == 200
+                  - __drec.status == 'loaded'
+                  - __first_recs.results[1].status == 200
+                  - __irec.status == 'mr-opened'
+                  - __irec.mr.iid is defined
+                  - __irec.branch is match('^dmz/[0-9a-f]{12}$')
+                  - __irec.dmz_commit is match('^[0-9a-f]{40}$')
+                  - __irec.bundle_sha256 is match('^[0-9a-f]{64}$')
+                fail_msg: >-
+                  {{ s5_drop }}: drops record {{ 'missing' if __first_recs.results[0].status != 200 else __drec.status | default('?') }};
+                  import record {{ 'missing (the intake run has not handled it yet)' if __first_recs.results[1].status != 200 else __irec.status | default('?') }}
+                  {{ ('(' ~ __irec.reason | to_json ~ ')') if __irec.reason | default(none) else '' }}
+                success_msg: "{{ s5_drop }} is loaded; import mr-opened !{{ __irec.mr.iid }} on {{ __irec.branch }}"
+
+            - name: S5 check 4 | Summary
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 4 OK: ' ~ s5_drop ~ ' loaded; import mr-opened !' ~ __irec.mr.iid ~ ' (' ~ __irec.mr.url ~ ')'] }}"
+                __used: "{{ __used + ['import MR !' ~ __irec.mr.iid ~ ' on ' ~ __irec.branch ~ ', DMZ commit ' ~ __irec.dmz_commit] }}"
+
+            # The MR branch against the bundle the job imported, on a clone here on the control node
+            - name: S5 check 5 | A scratch directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: s5-first-
+              delegate_to: localhost
+              register: __wd
+
+            - name: S5 check 5 | Clone vet catalog (the admin token goes in GIT_CONFIG_*, never argv)
+              ansible.builtin.command:
+                argv: [git, clone, --quiet, --no-tags, "{{ __vgl.catalog_import_url }}", "{{ __wd.path }}/vet"]
+              environment: "{{ __vet_git_env }}"
+              delegate_to: localhost
+              changed_when: false
+              no_log: true
+
+            # Quarantine keeps content by sha256; the drop's index.json maps each drop path to it
+            - name: S5 check 5 | The drop's quarantine index
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/quarantine-raw/drops/{{ s5_drop }}/index.json"
+                url_username: admin
+                url_password: "{{ __store.nexus_admin_password }}"
+                force_basic_auth: true
+                headers: {}  # replaces module_defaults' PRIVATE-TOKEN: no GitLab token goes to Nexus
+                return_content: true
+              delegate_to: localhost
+              register: __qindex
+              no_log: true
+
+            - name: S5 check 5 | The index names the bundle
+              vars:
+                __bpath: "content/catalog/dmz-catalog-{{ __irec.dmz_commit[:12] }}.bundle"
+              ansible.builtin.assert:
+                that:
+                  - __bpath in __qindex.json.files
+                fail_msg: "{{ s5_drop }}'s index.json has no {{ __bpath }}: {{ __qindex.json.files | list }}"
+                quiet: true
+
+            - name: S5 check 5 | Download the bundle from quarantine
+              ansible.builtin.command:
+                argv:
+                  - curl
+                  - -sS
+                  - --fail
+                  - --cacert
+                  - "{{ __ca }}"
+                  - --config
+                  - "-"
+                  - -o
+                  - "{{ __wd.path }}/dmz.bundle"
+                  - "{{ __nexus }}/repository/quarantine-raw/{{ __qindex.json.files['content/catalog/dmz-catalog-' ~ __irec.dmz_commit[:12] ~ '.bundle'] }}"
+                stdin: 'user = "admin:{{ __store.nexus_admin_password }}"'
+              delegate_to: localhost
+              changed_when: false
+              no_log: true
+
+            - name: S5 check 5 | The bundle's sha256
+              ansible.builtin.stat:
+                path: "{{ __wd.path }}/dmz.bundle"
+                checksum_algorithm: sha256
+              delegate_to: localhost
+              register: __bundle_stat
+
+            - name: S5 check 5 | Fetch the bundle's main into the clone, then read both trees and the commit message
+              ansible.builtin.command:
+                argv: "{{ item.argv }}"
+              loop:
+                - {argv: [git, -C, "{{ __wd.path }}/vet", fetch, --quiet, "{{ __wd.path }}/dmz.bundle", "refs/heads/main:refs/s5/bundle"]}
+                - {argv: [git, -C, "{{ __wd.path }}/vet", rev-parse, "refs/s5/bundle"]}
+                - {argv: [git, -C, "{{ __wd.path }}/vet", rev-parse, "refs/s5/bundle:catalog"]}
+                - {argv: [git, -C, "{{ __wd.path }}/vet", rev-parse, "refs/remotes/origin/{{ __irec.branch }}:catalog"]}
+                - {argv: [git, -C, "{{ __wd.path }}/vet", show, "refs/remotes/origin/{{ __irec.branch }}:.dmz-import"]}
+                - {argv: [git, -C, "{{ __wd.path }}/vet", log, -1, "--format=%B", "refs/remotes/origin/{{ __irec.branch }}"]}
+              loop_control:
+                label: "{{ item.argv[3] }}"
+              delegate_to: localhost
+              register: __g
+              changed_when: false
+
+            - name: S5 check 5 | The MR branch's catalog tree equals the bundle commit's tree, with the right trailers
+              vars:
+                __msg: "{{ __g.results[5].stdout_lines }}"
+              ansible.builtin.assert:
+                that:
+                  - __bundle_stat.stat.checksum == __irec.bundle_sha256
+                  - __g.results[1].stdout | trim == __irec.dmz_commit
+                  - __g.results[2].stdout | trim == __g.results[3].stdout | trim
+                  - __g.results[4].stdout | trim == __irec.dmz_commit
+                  - "__msg[0] == 'catalog: import DMZ catalog ' ~ __irec.dmz_commit[:12] ~ ' (' ~ s5_drop ~ ')'"
+                  - "('DMZ-Commit: ' ~ __irec.dmz_commit) in __msg"
+                  - "('Drop: ' ~ s5_drop) in __msg"
+                  - "('Bundle-SHA256: ' ~ __irec.bundle_sha256) in __msg"
+                fail_msg: >-
+                  bundle sha256 {{ __bundle_stat.stat.checksum }} (record {{ __irec.bundle_sha256 }});
+                  bundle commit {{ __g.results[1].stdout | trim }} (record {{ __irec.dmz_commit }});
+                  bundle catalog tree {{ __g.results[2].stdout | trim }}, MR branch catalog tree {{ __g.results[3].stdout | trim }};
+                  .dmz-import {{ __g.results[4].stdout | trim }}; message {{ __msg }}
+                success_msg: "{{ __irec.branch }}: catalog tree {{ __g.results[3].stdout | trim }} equals the bundle commit's; .dmz-import and the three trailers are right"
+
+            - name: S5 check 5 | Summary
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 5 OK: ' ~ __irec.branch ~ ' catalog tree ' ~ (__g.results[3].stdout | trim) ~ ' equals the bundle commit ' ~ __irec.dmz_commit[:12] ~ '; trailers and .dmz-import right'] }}"
+
+            - name: S5 check 6 | The import MR and its pipelines
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/merge_requests/{{ __irec.mr.iid }}{{ item }}"
+                headers: "{{ __vh }}"
+              loop: ["", "/pipelines"]
+              loop_control:
+                label: "!{{ __irec.mr.iid }}{{ item }}"
+              delegate_to: localhost
+              register: __mr
+              no_log: true
+
+            - name: S5 check 6 | The MR is open on its branch and its pipeline passed
+              vars:
+                __mrp: "{{ __mr.results[1].json | sort(attribute='id') }}"
+              ansible.builtin.assert:
+                that:
+                  - __mr.results[0].json.state == 'opened'
+                  - __mr.results[0].json.source_branch == __irec.branch
+                  - __mr.results[0].json.target_branch == 'main'
+                  - __mrp | length > 0
+                  - (__mrp | last).status == 'success'
+                fail_msg: "MR !{{ __irec.mr.iid }} is {{ __mr.results[0].json.state }}; its newest pipeline: {{ (__mrp | last).status | default('none') }}. Run this pass before the MR is merged."
+                success_msg: "MR !{{ __irec.mr.iid }} is open on {{ __irec.branch }}; pipeline {{ (__mrp | last).id }} {{ (__mrp | last).status }}"
+
+            - name: S5 check 6 | Summary
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 6 OK: MR !' ~ __irec.mr.iid ~ ' is open and its pipeline passed. Joe reviews it and merges it (any merge method): ' ~ __irec.mr.url] }}"
+
+        # ================= nightly: the nightly after the drop has nothing new
+        - name: "S5 nightly | Acceptance test 1, second half"
+          when: __pass == 'nightly'
+          block:
+            - name: S5 check 7 | The DMZ schedules
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+              delegate_to: localhost
+              register: __dsch
+
+            - name: S5 check 7 | The nightly schedule's pipelines
+              vars:
+                __nt: "{{ __dsch.json | selectattr('description', 'equalto', acquire_schedule.description) | list }}"
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __nt[0].id }}/pipelines?per_page=20&sort=desc"
+              delegate_to: localhost
+              register: __npipes
+
+            - name: S5 check 7 | The newest one that has ended
+              vars:
+                __done: "{{ __npipes.json | selectattr('status', 'in', ['success', 'failed']) | sort(attribute='id') | list }}"
+              ansible.builtin.assert:
+                that: __done | length > 0
+                fail_msg: "no ended pipeline of the nightly schedule '{{ acquire_schedule.description }}' (found {{ __npipes.json | length }})"
+                quiet: true
+
+            - name: S5 check 7 | Read it
+              vars:
+                __run: "S5 nightly"
+                __pipe_id: "{{ (__npipes.json | selectattr('status', 'in', ['success', 'failed']) | sort(attribute='id') | last).id }}"
+              ansible.builtin.include_tasks: tasks/acquire_pipeline_read.yml
+
+            - name: S5 check 7 | The nightly's acquire-catalog log says NOTHING NEW catalog
+              vars:
+                __drop_iid: "{{ (s5_drop | regex_replace('^drop-[0-9]{8}-([0-9]+)-catalog$', '\\1') | int) if s5_drop is defined else 0 }}"
+              ansible.builtin.assert:
+                that:
+                  - __pipe.source == 'schedule'
+                  - __job['acquire-catalog'] is defined
+                  - __job['acquire-catalog'].status == 'success'
+                  - __log['acquire-catalog'] is search('(?m)^NOTHING NEW catalog$')
+                  - __log['acquire-catalog'] is not search('(?m)^OK sealed ')
+                  - __log['acquire-catalog'] is not search('(?m)^ERROR ')
+                  - __pipe.iid | int > __drop_iid | int
+                fail_msg: "nightly pipeline {{ __pipe.iid }} ({{ __pipe.created_at }}): acquire-catalog {{ (__job['acquire-catalog'] | default({})).status | default('missing') }}; newer than the drop's pipeline {{ __drop_iid }}?: {{ __log['acquire-catalog'] | default('') | truncate(2000) }}"
+                success_msg: "the nightly run {{ __pipe.iid }} ({{ __pipe.created_at }}) says NOTHING NEW catalog"
+
+            - name: S5 check 7 | Summary
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 7 OK: the nightly DMZ pipeline ' ~ __pipe.iid ~ ' (' ~ __pipe.created_at ~ ') says NOTHING NEW catalog'] }}"
+                __used: "{{ __used + ['nightly DMZ pipeline ' ~ __pipe.iid ~ ' (id ' ~ __pipe.id ~ ')'] }}"
+
+        # ================= resend and older play the intake schedule: set it up
+        - name: "S5 | The intake-drop schedule on vet-git01 (resend and older)"
+          when: __pass in ['resend', 'older']
+          block:
+            - name: S5 | The vet intake schedules
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vproject.json.id }}/pipeline_schedules?per_page=100"
+                headers: "{{ __vh }}"
+              delegate_to: localhost
+              register: __vsch
+              no_log: true
+
+            - name: S5 | There is one intake-drop schedule
+              vars:
+                __want: "{{ __vsch.json | selectattr('description', 'equalto', 'intake-drop') | list }}"
+              ansible.builtin.assert:
+                that: __want | length == 1
+                fail_msg: "expected one schedule 'intake-drop', found {{ __want | length }} (run intake_job.yml)"
+                quiet: true
+
+            - name: S5 | Remember the schedule and whether it was active
+              ansible.builtin.set_fact:
+                __sch_id0: "{{ (__vsch.json | selectattr('description', 'equalto', 'intake-drop') | first).id }}"
+                __was_active: "{{ (__vsch.json | selectattr('description', 'equalto', 'intake-drop') | first).active }}"
+
+            - name: S5 | Set it inactive, so an hourly run can't interleave
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vproject.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+                method: PUT
+                headers: "{{ __vh }}"
+                body: {active: false}
+                status_code: [200]
+              delegate_to: localhost
+              changed_when: __was_active | bool
+              no_log: true
+
+            - name: S5 | No intake pipeline is running, pending or created
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vproject.json.id }}/pipelines?status={{ item }}&per_page=20"
+                headers: "{{ __vh }}"
+              loop: [running, pending, created]
+              delegate_to: localhost
+              register: __busy
+              no_log: true
+
+            - name: S5 | Stop now if one is
+              vars:
+                __ids: "{{ __busy.results | map(attribute='json') | flatten | map(attribute='id') | list }}"
+              ansible.builtin.assert:
+                that: __ids | length == 0
+                fail_msg: "intake pipeline(s) {{ __ids }} are running, pending or created. Wait for them, then run this pass again."
+                quiet: true
+
+            - name: S5 | Open import merge requests of the vet catalog now (the dmz/* branches)
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/merge_requests?state=opened&per_page=100"
+                headers: "{{ __vh }}"
+              delegate_to: localhost
+              register: __mrs0
+              no_log: true
+
+            - name: S5 | Their numbers
+              ansible.builtin.set_fact:
+                __mrs_before: "{{ __mrs0.json | selectattr('source_branch', 'match', '^dmz/') | map(attribute='iid') | sort | list }}"
+
+        # ================= resend: an unchanged catalog resent gives no-change and no MR
+        - name: "S5 resend | Acceptance test 4"
+          when: __pass == 'resend'
+          block:
+            - name: S5 check 8 | vet main's .dmz-import and the DMZ main commit
+              ansible.builtin.uri:
+                url: "{{ item.url }}"
+                headers: "{{ item.headers }}"
+                return_content: true
+                status_code: [200, 404]
+              loop:
+                - {url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/repository/files/.dmz-import/raw?ref=main", headers: "{{ __vh }}"}
+                - {url: "{{ __api }}/projects/{{ __dmz_cat_path }}/repository/branches/main", headers: {PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"}}
+              loop_control:
+                label: "{{ item.url | regex_replace('^https://[^/]+/api/v4/', '') }}"
+              delegate_to: localhost
+              register: __rs_pre
+              no_log: true
+
+            - name: S5 check 8 | The first import is merged, and the DMZ catalog has not moved since
+              ansible.builtin.assert:
+                that:
+                  - __rs_pre.results[0].status == 200
+                  - __rs_pre.results[1].status == 200
+                  - __rs_pre.results[0].content | trim == __rs_pre.results[1].json.commit.id
+                fail_msg: >-
+                  no-change needs vet main's .dmz-import ({{ (__rs_pre.results[0].content | trim) if __rs_pre.results[0].status == 200 else 'missing' }})
+                  to equal the DMZ catalog's main commit ({{ __rs_pre.results[1].json.commit.id | default('?') }}).
+                  Joe merges the first import MR (any merge method); if the DMZ catalog changed since, import that change first.
+                quiet: true
+
+            - name: S5 check 8 | The DMZ main commit
+              ansible.builtin.set_fact:
+                __dmz_head: "{{ __rs_pre.results[1].json.commit.id }}"
+
+            - name: "S5 check 8 | Play the DMZ drop-checks schedule with RESEND=dmz-catalog"
+              vars:
+                __run: "S5 8 (RESEND=dmz-catalog)"
+                __run_vars: {RESEND: dmz-catalog}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: S5 check 8 | The DMZ run resent the catalog (and sent nothing else but a feed drop)
+              ansible.builtin.assert:
+                that:
+                  - __pipe.status == 'success'
+                  - __log['acquire-catalog'] is search('(?m)^OK sealed ' ~ __drops.catalog ~ ':')
+                  - "'catalog' in __sealed"
+                  - __sealed | difference(['catalog', 'feed']) | length == 0
+                  - __nothing | sort == ['ocp', 'oci', 'raw', 'rpm'] | sort
+                fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}; sealed {{ __sealed }}, nothing new {{ __nothing }}: {{ __log['acquire-catalog'] | default('') | truncate(2000) }}"
+                success_msg: "pipeline {{ __pipe.iid }} sealed {{ __drops.catalog }} again"
+
+            - name: S5 check 8 | Keep the resent drop (the intake run overwrites the pipeline facts)
+              ansible.builtin.set_fact:
+                __resent: "{{ __drops.catalog }}"
+                __resent_pipe: "{{ __pipe.iid }}"
+
+            - name: S5 check 8 | Wait for the resent drop's SHA256SUMS in the intake log summary (up to 3 minutes)
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/intake-log/{{ __resent }}.json"
+                status_code: [200, 404]
+                return_content: true
+                <<: *nx
+              delegate_to: localhost
+              register: __sealed_log
+              until: >-
+                __sealed_log.status == 200 and
+                ((__sealed_log.content | from_json).requests | selectattr('method', 'equalto', 'PUT')
+                 | selectattr('path', 'equalto', 'SHA256SUMS') | selectattr('status', 'ge', 200) | selectattr('status', 'lt', 300) | list | length > 0)
+              retries: 18
+              delay: 10
+              no_log: true
+
+            - name: "S5 check 8 | Play the intake schedule on vet-git01 (intake-drop, then catalog-import)"
+              # acquire_drop_run.yml plays the schedule of whichever GitLab __api and __project name, with __tok's token
+              vars:
+                __run: "S5 8 (intake)"
+                __run_vars: {}
+                __api: "{{ __vapi }}"
+                __project: "{{ __vproject }}"
+                __tok: "{{ __vgl.gitlab_api_token }}"
+                acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __vgl.intake_schedule_cron }}", active: false}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: S5 check 8 | The intake pipeline's catalog-import job
+              ansible.builtin.set_fact:
+                __imp_job: "{{ __job['catalog-import'] | default({}) }}"
+                __imp_log: "{{ __log['catalog-import'] | default('') }}"
+                __intake_pipe: "{{ __pipe.id }}"
+
+            - name: S5 check 8 | The import record, and the open import MRs after the run
+              ansible.builtin.uri:
+                url: "{{ item.url }}"
+                headers: "{{ __vh }}"
+                return_content: true
+                status_code: [200, 404]
+              loop:
+                - {url: "{{ __vapi }}/projects/{{ __ledger_path }}/repository/files/imports%2F{{ __resent }}.json/raw?ref={{ __vgl.intake_ledger_branch }}"}
+                - {url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/merge_requests?state=opened&per_page=100"}
+              loop_control:
+                label: "{{ item.url | regex_replace('^https://[^/]+/api/v4/', '') | regex_replace('[?].*$', '') }}"
+              delegate_to: localhost
+              register: __rs_post
+              no_log: true
+
+            - name: S5 check 8 | Their facts
+              ansible.builtin.set_fact:
+                __rrec: "{{ (__rs_post.results[0].content | from_json) if __rs_post.results[0].status == 200 else {} }}"
+                __mrs_after: "{{ __rs_post.results[1].json | selectattr('source_branch', 'match', '^dmz/') | map(attribute='iid') | sort | list }}"
+
+            - name: S5 check 8 | The resent drop is no-change, and no MR opened
+              ansible.builtin.assert:
+                that:
+                  - __rs_post.results[0].status == 200
+                  - __rrec.status == 'no-change'
+                  - __rrec.dmz_commit == __dmz_head
+                  - __imp_log is search('(?m)^OK ' ~ __resent ~ ' no-change$')
+                  - __imp_job.status | default('') == 'success'
+                  - __mrs_after == __mrs_before
+                fail_msg: >-
+                  {{ __resent }}: import record {{ __rrec.status | default('missing') }}; catalog-import {{ __imp_job.status | default('not run') }};
+                  open dmz/* MRs before {{ __mrs_before }}, after {{ __mrs_after }}: {{ __imp_log | truncate(2000) }}
+                success_msg: "{{ __resent }}: no-change on {{ __dmz_head[:12] }}; open dmz/* MRs unchanged {{ __mrs_after }}"
+
+            - name: S5 check 8 | Summary
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 8 OK: ' ~ __resent ~ ' (RESEND=dmz-catalog) imported as no-change; no new MR (open dmz/* MRs: ' ~ (__mrs_after | join(', ') or 'none') ~ ')'] }}"
+                __used: "{{ __used + ['DMZ pipeline ' ~ __resent_pipe ~ ' (RESEND=dmz-catalog): ' ~ __resent ~ '; vet intake pipeline id ' ~ __intake_pipe] }}"
+
+        # ================= older: an older bundle is refused as not a descendant
+        - name: "S5 older | Acceptance test 3"
+          when: __pass == 'older'
+          block:
+            - name: Run stamp, the drop's number, the runner user's uid
+              ansible.builtin.set_fact:
+                __ts: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y%m%d%H%M%S') }}"
+                __today: "{{ lookup('ansible.builtin.pipe', 'date -u +%Y%m%d') }}"
+                __sec: "{{ lookup('ansible.builtin.pipe', 'date -u +%H%M%S') }}"
+
+            - name: The runner user's uid
+              ansible.builtin.command:
+                argv: [id, -u, "{{ acquire_runner_user }}"]
+              register: __id
+              changed_when: false
+
+            - name: Uid
+              ansible.builtin.set_fact:
+                __uid: "{{ __id.stdout | trim }}"
+
+            - name: S5 check 9 | The last import (.dmz-import on vet main)
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/repository/files/.dmz-import/raw?ref=main"
+                headers: "{{ __vh }}"
+                return_content: true
+                status_code: [200, 404]
+              delegate_to: localhost
+              register: __base
+              no_log: true
+
+            - name: S5 check 9 | There is a last import
+              ansible.builtin.assert:
+                that:
+                  - __base.status == 200
+                  - __base.content | trim is match('^[0-9a-f]{40}$')
+                fail_msg: "vet main has no .dmz-import yet: Joe merges the first import MR (any merge method), then run this pass again"
+                quiet: true
+
+            - name: S5 check 9 | A scratch directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: s5-older-
+              delegate_to: localhost
+              register: __tmp
+
+            - name: S5 check 9 | Clone the DMZ catalog with its full history
+              ansible.builtin.command:
+                argv: [git, clone, --quiet, --no-tags, "{{ __dmz_url }}", "{{ __tmp.path }}/dmz"]
+              environment: "{{ __dmz_git_env }}"
+              delegate_to: localhost
+              changed_when: false
+              no_log: true
+
+            - name: S5 check 9 | The commit before the last import
+              ansible.builtin.command:
+                argv: [git, -C, "{{ __tmp.path }}/dmz", rev-parse, "{{ __base.content | trim }}~1"]
+              delegate_to: localhost
+              register: __older
+              changed_when: false
+
+            # It needs a catalog/ directory, or the import refuses it for that reason (REFUSED_NO_CATALOG) first
+            - name: S5 check 9 | It has a catalog/ directory, and it is an ancestor of the last import
+              ansible.builtin.command:
+                argv: "{{ item }}"
+              loop:
+                - [git, -C, "{{ __tmp.path }}/dmz", rev-parse, "{{ __older.stdout | trim }}:catalog"]
+                - [git, -C, "{{ __tmp.path }}/dmz", merge-base, --is-ancestor, "{{ __older.stdout | trim }}", "{{ __base.content | trim }}"]
+              delegate_to: localhost
+              changed_when: false
+
+            # F10: refs/heads/main itself sits at the older commit. A named temporary branch would be
+            # refused as REFUSED_BUNDLE_HEAD, since the bundle's only head must be refs/heads/main.
+            - name: S5 check 9 | Reset the clone's main to the older commit and bundle it (full history)
+              ansible.builtin.command:
+                argv: "{{ item }}"
+              loop:
+                - [git, -C, "{{ __tmp.path }}/dmz", checkout, --quiet, -B, main, "{{ __older.stdout | trim }}"]
+                - [git, -C, "{{ __tmp.path }}/dmz", bundle, create, --quiet, "{{ __tmp.path }}/older.bundle", refs/heads/main]
+              delegate_to: localhost
+              changed_when: false
+
+            - name: S5 check 9 | The bundle's only head is the older commit on refs/heads/main
+              ansible.builtin.command:
+                argv: [git, -C, "{{ __tmp.path }}/dmz", bundle, list-heads, "{{ __tmp.path }}/older.bundle"]
+              delegate_to: localhost
+              register: __heads
+              changed_when: false
+
+            - name: S5 check 9 | One head
+              ansible.builtin.assert:
+                that: __heads.stdout_lines == [(__older.stdout | trim) ~ ' refs/heads/main']
+                fail_msg: "bundle heads: {{ __heads.stdout_lines }}"
+                quiet: true
+
+            - name: S5 check 9 | Build the test drop (the helper's catalog case)
+              ansible.builtin.command:
+                argv: [python3, -I, "{{ __helper }}", "{{ __tmp.path }}/drops", "{{ __older_drop }}", catalog, "{{ __tmp.path }}/older.bundle", "{{ __older.stdout | trim }}"]
+              delegate_to: localhost
+              register: __built
+              changed_when: false
+
+            - name: S5 check 9 | The drop's upload order ends with SHA256SUMS
+              ansible.builtin.assert:
+                that:
+                  - __built.stdout_lines | length == 3
+                  - __built.stdout_lines[-1] == 'SHA256SUMS'
+                quiet: true
+
+            - name: S5 check 9 | Pack the drop
+              ansible.builtin.command:
+                argv: [tar, -C, "{{ __tmp.path }}/drops", -czf, "{{ __tmp.path }}/drops.tgz", "."]
+              delegate_to: localhost
+              changed_when: true
+
+            - name: S5 check 9 | The staging directory on acquire01 (the runner user's)
+              become: true
+              ansible.builtin.file:
+                path: "{{ __stage }}"
+                state: directory
+                owner: "{{ acquire_runner_user }}"
+                mode: "0755"
+
+            - name: S5 check 9 | Unpack the drop there
+              become: true
+              ansible.builtin.unarchive:
+                src: "{{ __tmp.path }}/drops.tgz"
+                dest: "{{ __stage }}"
+                owner: "{{ acquire_runner_user }}"
+
+            - name: S5 check 9 | The password in a 0600 env file for the runner user, and the lab CA
+              become: true
+              ansible.builtin.copy:
+                content: "{{ item.content }}"
+                dest: "{{ item.dest }}"
+                owner: "{{ acquire_runner_user }}"
+                mode: "{{ item.mode }}"
+              loop:
+                - {dest: "{{ __env_file }}", mode: "0600", content: "INTAKE_TOKEN={{ __store.intake_password }}\n"}
+                - {dest: "{{ __ca_file }}", mode: "0644", content: "{{ lookup('ansible.builtin.file', __ca) }}"}
+              loop_control:
+                label: "{{ item.dest }}"
+              no_log: true
+
+            - name: S5 check 9 | Upload from the job container on acquire01 (as dmz-intake, from a DMZ address)
+              vars:
+                __lines: "{{ __built.stdout_lines | map('regex_replace', '^', __older_drop ~ '/') | list }}"
+              become: true
+              ansible.builtin.command:
+                argv: "{{ __podman_run + __job_mounts + ['sh', '-c', __upload_script] }}"
+                chdir: /
+              register: __up
+              changed_when: true
+              failed_when: false
+              no_log: true
+
+            - name: S5 check 9 | Every upload answered 201
+              ansible.builtin.assert:
+                that:
+                  - __up.stdout_lines | length == 3
+                  - __up.stdout_lines | map('split', ' ') | map('first') | unique | list == ['201']
+                fail_msg: "expected 3 uploads with 201, got {{ __up.stdout_lines | to_json }} {{ __up.stderr | default('') }}"
+                success_msg: "{{ __older_drop }}: 3 files uploaded from {{ inventory_hostname }}, 201 each"
+
+            - name: S5 check 9 | Wait for the drop's SHA256SUMS in the intake log summary (up to 3 minutes)
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/intake-log/{{ __older_drop }}.json"
+                status_code: [200, 404]
+                return_content: true
+                <<: *nx
+              delegate_to: localhost
+              register: __sealed_log
+              until: >-
+                __sealed_log.status == 200 and
+                ((__sealed_log.content | from_json).requests | selectattr('method', 'equalto', 'PUT')
+                 | selectattr('path', 'equalto', 'SHA256SUMS') | selectattr('status', 'ge', 200) | selectattr('status', 'lt', 300) | list | length > 0)
+              retries: 18
+              delay: 10
+              no_log: true
+
+            - name: S5 check 9 | Does the dmz/<older commit> branch exist before the run (an earlier import may have left it)
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/repository/branches/dmz%2F{{ (__older.stdout | trim)[:12] }}"
+                headers: "{{ __vh }}"
+                status_code: [200, 404]
+              delegate_to: localhost
+              register: __br_before
+              no_log: true
+
+            - name: "S5 check 9 | Play the intake schedule on vet-git01 (intake-drop, then catalog-import)"
+              # acquire_drop_run.yml plays the schedule of whichever GitLab __api and __project name, with __tok's token
+              vars:
+                __run: "S5 9 (intake)"
+                __run_vars: {}
+                __api: "{{ __vapi }}"
+                __project: "{{ __vproject }}"
+                __tok: "{{ __vgl.gitlab_api_token }}"
+                acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __vgl.intake_schedule_cron }}", active: false}
+              ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+            - name: S5 check 9 | The intake pipeline's catalog-import job
+              ansible.builtin.set_fact:
+                __imp_job: "{{ __job['catalog-import'] | default({}) }}"
+                __imp_log: "{{ __log['catalog-import'] | default('') }}"
+                __intake_pipe: "{{ __pipe.id }}"
+
+            - name: S5 check 9 | The import record, the dmz/<commit> branch, and the open import MRs after the run
+              ansible.builtin.uri:
+                url: "{{ item.url }}"
+                headers: "{{ __vh }}"
+                return_content: true
+                status_code: [200, 404]
+              loop:
+                - {url: "{{ __vapi }}/projects/{{ __ledger_path }}/repository/files/imports%2F{{ __older_drop }}.json/raw?ref={{ __vgl.intake_ledger_branch }}"}
+                - {url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/repository/branches/dmz%2F{{ (__older.stdout | trim)[:12] }}"}
+                - {url: "{{ __vapi }}/projects/{{ __vcat.json.id }}/merge_requests?state=opened&per_page=100"}
+              loop_control:
+                label: "{{ item.url | regex_replace('^https://[^/]+/api/v4/', '') | regex_replace('[?].*$', '') | regex_replace('^.*/(repository|merge_requests)', '\\1') }}"
+              delegate_to: localhost
+              register: __old_post
+              no_log: true
+
+            - name: S5 check 9 | Their facts
+              ansible.builtin.set_fact:
+                __orec: "{{ (__old_post.results[0].content | from_json) if __old_post.results[0].status == 200 else {} }}"
+                __mrs_after: "{{ __old_post.results[2].json | selectattr('source_branch', 'match', '^dmz/') | map(attribute='iid') | sort | list }}"
+
+            - name: S5 check 9 | The older drop is refused as not a descendant, and no MR opened
+              ansible.builtin.assert:
+                that:
+                  - __old_post.results[0].status == 200
+                  - __orec.status == 'refused'
+                  - __orec.reason.code == 'REFUSED_NOT_DESCENDANT'
+                  - __orec.dmz_commit == (__older.stdout | trim)
+                  - __imp_log is search('(?m)^OK ' ~ __older_drop ~ ' refused REFUSED_NOT_DESCENDANT$')
+                  # a refusal exits 2, which the job allows: failed, with allow_failure (the pipeline passes with a warning)
+                  - __imp_job.status | default('') == 'failed'
+                  - __imp_job.allow_failure | default(false) is sameas true
+                  - __br_before.status == 200 or __old_post.results[1].status == 404
+                  - __mrs_after == __mrs_before
+                fail_msg: >-
+                  {{ __older_drop }}: import record {{ __orec.status | default('missing') }} {{ (__orec.reason | default({})).code | default('') }};
+                  catalog-import {{ __imp_job.status | default('not run') }} (allow_failure {{ __imp_job.allow_failure | default('unset') }}; want failed with allow_failure true);
+                  branch dmz/{{ (__older.stdout | trim)[:12] }} {{ 'existed' if __br_before.status == 200 else 'was absent' }} before the run, {{ 'exists' if __old_post.results[1].status == 200 else 'absent' }} after;
+                  open dmz/* MRs before {{ __mrs_before }}, after {{ __mrs_after }}: {{ __imp_log | truncate(2000) }}
+                success_msg: "{{ __older_drop }} ({{ (__older.stdout | trim)[:12] }}, the commit before the last import {{ (__base.content | trim)[:12] }}): refused REFUSED_NOT_DESCENDANT; no new branch, no new MR"
+
+            - name: S5 check 9 | Summary
+              ansible.builtin.set_fact:
+                __summary: "{{ __summary + ['check 9 OK: ' ~ __older_drop ~ ' (DMZ ' ~ (__older.stdout | trim)[:12] ~ ', before the last import ' ~ (__base.content | trim)[:12] ~ ') refused REFUSED_NOT_DESCENDANT; no MR opened'] }}"
+                __used: "{{ __used + ['test drop ' ~ __older_drop ~ '; vet intake pipeline id ' ~ __intake_pipe] }}"
+
+      always:
+        - name: S5 | Summary, one line per check
+          ansible.builtin.debug:
+            msg: "{{ ['pass: ' ~ __pass] + __summary + ['--- used ---'] + __used }}"
+
+        # The intake schedule goes back to what it was, with no variables
+        - name: Restore the intake schedule's active flag (resend and older)
+          when: __sch_id0 is defined
+          delegate_to: localhost
+          block:
+            - name: Put the active flag back
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vproject.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+                method: PUT
+                headers: "{{ __vh }}"
+                body: "{{ {'active': __was_active | bool} }}"
+                status_code: [200]
+              changed_when: __was_active | bool
+              no_log: true
+
+            - name: The schedule's variables now
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vproject.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+                headers: "{{ __vh }}"
+              register: __sch_end
+              no_log: true
+
+            - name: Clear the schedule's variables
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __vproject.json.id }}/pipeline_schedules/{{ __sch_id0 }}/variables/{{ item.key }}"
+                method: DELETE
+                headers: "{{ __vh }}"
+                status_code: [200, 202, 204]
+              loop: "{{ __sch_end.json.variables | default([]) }}"
+              loop_control:
+                label: "{{ item.key }}"
+              changed_when: true
+              no_log: true
+
+        # The DMZ drop-checks schedule keeps no variables between runs (resend sets RESEND)
+        - name: Clear the DMZ drop-checks schedule's variables
+          when: __pass == 'resend' and __project is defined and __project.json is defined
+          delegate_to: localhost
+          block:
+            - name: The schedules now
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+              register: __schedules
+
+            - name: Set none
+              vars:
+                __sch: "{{ acquire_drop_check_schedule | combine({'variables': {}}) }}"
+              ansible.builtin.include_tasks: tasks/acquire_schedule.yml
+
+            - name: Read it back
+              ansible.builtin.uri:
+                url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id }}"
+              register: __cleared
+
+            - name: It has no variables
+              ansible.builtin.assert:
+                that: __cleared.json.variables | default([]) | length == 0
+                success_msg: "'{{ acquire_drop_check_schedule.description }}' has no variables"
+
+        - name: Remove the env file, the CA copy and the staged drop on acquire01
+          become: true
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop: ["{{ __env_file }}", "{{ __ca_file }}", "{{ __stage }}"]
+          when: __uid is defined
+
+        - name: Remove the local temp files
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop: "{{ [(__tmp | default({})).path | default(''), ((__tmp | default({})).path | default('')) ~ '.tgz', (__wd | default({})).path | default('')] | select('match', '^/.+') | list }}"
+          delegate_to: localhost
+
+        # A test drop the intake never recorded (a failed run leaves it in intake-raw): delete it
+        # and its log summary, as admin, as intake_drop_checks.yml does. Only this run's name.
+        - name: Cleanup | Does the test drop have a record
+          when: __pass == 'older' and __uid is defined
+          block:
+            - name: Cleanup | The ledger's record of it
+              ansible.builtin.uri:
+                url: "{{ __vapi }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ __older_drop }}.json/raw?ref={{ __vgl.intake_ledger_branch }}"
+                headers: "{{ __vh }}"
+                status_code: [200, 404]
+              delegate_to: localhost
+              register: __cl_rec
+              ignore_errors: true
+              no_log: true
+
+            - name: Cleanup | What is in intake-raw
+              ansible.builtin.command:
+                argv: ["python3", "-I", "{{ __helper }}", snapshot, "{{ __nexus }}", "{{ __ca }}", intake-raw]
+              environment:
+                NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+              delegate_to: localhost
+              register: __cl_snap
+              changed_when: false
+              ignore_errors: true
+              no_log: true
+
+            - name: Cleanup | Delete its files and its log summary when it has no record
+              vars:
+                __cl_paths: "{{ (__cl_snap.stdout_lines | default([])) | map('split', ' ') | map(attribute='1') | select('match', '^' ~ __older_drop ~ '/') | list }}"
+              ansible.builtin.uri:
+                url: "{{ item }}"
+                method: DELETE
+                status_code: [204, 404]
+                <<: *nx
+              loop: "{{ (__cl_paths | map('regex_replace', '^', __nexus ~ '/repository/intake-raw/') | list) + [__nexus ~ '/repository/intake-log/' ~ __older_drop ~ '.json'] }}"
+              loop_control:
+                label: "{{ item | regex_replace('^https://[^/]+/repository/', '') }}"
+              delegate_to: localhost
+              when: (__cl_rec.status | default(0)) == 404
+              ignore_errors: true
+              no_log: true

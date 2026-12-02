@@ -1,0 +1,40 @@
+---
+# Hosts installed as plain AlmaLinux packages (P1-F0-S3). They are patched with
+# dnf from target A's store, not by swapping an image.
+lab_host_mode: package
+
+# The old build of the advisory pair (ALSA-2026:100744). The pilot starts here so
+# P1-F8-S1 can patch it to the new build. The checks compare `rpm -q` to these
+# strings in the form NAME-EPOCH:VERSION-RELEASE.ARCH.
+pilot_advisory_old:
+  - nginx-2:1.26.3-16.el10_3.1.alma.3.x86_64
+  - nginx-core-2:1.26.3-16.el10_3.1.alma.3.x86_64
+  - nginx-filesystem-2:1.26.3-16.el10_3.1.alma.3.noarch
+
+# The repo ids dnf may have enabled: target A's four rpm repos. The vendor repo
+# files stay on disk but are switched off.
+pilot_allowed_repos: [target-a-almalinux-10-baseos, target-a-almalinux-10-appstream, target-a-epel-10, target-a-gitlab-runner-rpm]
+
+# The advisory pair's new build and its id. A unit test builds {id, before, after}
+# from these and pilot_advisory_old, and checks them against the catalog.
+pilot_advisory_entry: almalinux-10-appstream
+pilot_advisory_id: ALSA-2026:100744
+pilot_advisory_new:
+  - nginx-2:1.26.3-16.el10_3.3.alma.1.x86_64
+  - nginx-core-2:1.26.3-16.el10_3.3.alma.1.x86_64
+  - nginx-filesystem-2:1.26.3-16.el10_3.3.alma.1.noarch
+
+# Where the repos come from. lab/import-station/import_bundle.py owns the two
+# path names (raw repo, and alias_text for the alias root); change them there first.
+target_store_url: "{{ hostvars[groups['target_stores'][0]].nexus_url }}"
+pilot_raw_repo: raw-hosted
+pilot_alias_root: repos/current
+
+# The dnf install the pilot proves: gitlab-runner and its helper images, from the
+# store alone.
+pilot_dnf_closure:
+  entry: gitlab-runner-rpm
+  install: gitlab-runner-19.6.1-1   # documentation for the runbook command; no play reads it
+  expect: [gitlab-runner-19.6.1-1.x86_64, gitlab-runner-helper-images-19.6.1-1.noarch]
+  version_cmd: gitlab-runner --version
+  version_text: "19.6.1"

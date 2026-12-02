@@ -1,0 +1,37 @@
+# Catalog entry (story P1-F2-S9, #82). Schema and rules: catalog/README.md.
+# COMMENTED OUT: the whole AlmaLinux 10.3 BaseOS repository as one snapshot per run.
+# It is off because it is large and the proof of concept carries a small subset instead
+# (almalinux-10-baseos). To turn it on, uncomment the lines between BEGIN ENTRY and END ENTRY.
+# size_bytes is already in them, from the measure of 2026-11-28 (see catalog/SIZING.md).
+# The test in catalog/tools/tests/test_validate_catalog.py keeps these lines valid.
+#
+# What the live proof of #82 found (2026-11-28, on the lab's DMZ and vetting hosts):
+#   Size: 1,121 packages, 4,400,819,228 bytes (4.10 GiB). The drop with its metadata held
+#     1,126 files and 4,409,980,096 bytes (4.11 GiB).
+#   Run 1 (acquire pipeline 243, the merge started it): the acquire-rpm job took 243 s (4.0 min).
+#     It took every package and verified repomd.xml against the pinned key.
+#   Run 2 (pipeline 244, by hand, no RESEND): the acquire-rpm job took 6 s. It sent the metadata
+#     and the key again, 5 files in all, and skipped all 1,121 packages the ledger had.
+#   Memory: acquire01 (2 GB assigned) peaked at 1,372 MB of Hyper-V demand, from 839 MB at rest.
+#     vet-git01's guest used 4.71 GB at the peak, from 3.44 GB at rest.
+#   Vetting: one vet-drops run, 23.3 min, 1,125 records (1,121 packages and 4 metadata files),
+#     every check passed. The vetting branch grew from 1.5 MB to 7.5 MB (the limit is 10 MB).
+# BEGIN ENTRY
+# id: almalinux-10-baseos-snapshot
+# description: "AlmaLinux 10.3 BaseOS, every package (one snapshot per run)"
+# ecosystem: rpm
+# license: LicenseRef-per-package
+# support_end: 2035-05-31
+# owner: supply-chain
+# size_bytes: 4400819228
+# notes: >-
+#   10.3 is the current minor release. When 10.4 ships, this tree moves to
+#   https://vault.almalinux.org/10.3/; change repo_url then (lesson I1.1).
+# source:
+#   repo_url: https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/
+#   whole_repo: true
+# verification:
+#   method: gpg
+#   gpg_fingerprint: EE6DB7B98F5BF5EDD9DA0DE5DEE5C11CC2A1E572
+#   gpg_key_url: https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-10
+# END ENTRY

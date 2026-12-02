@@ -1,0 +1,63 @@
+# Trimmed from bundle target-a-2026.11-3's resolved.yaml (P1-F8-S2). Kept: the two bootc
+# images (two on one platform under one catalog), the runner image, and one rpm entry
+# that has no images.
+schema_version: 1
+system: target-a
+manifest_sha256: 58a651fcd3332b25291fccde0930ecc59789df35023f5de22201efc745139b91
+catalog_commit: f5ec0ede689b4f7e5ab99673ee55cde835153b53
+approved_index_commit: 8566679b00198c459f7d3ad5a993f7b7bbe283d9
+entries:
+  - catalog: gitlab-runner-rpm
+    ecosystem: rpm
+    mode: pinned
+    pinned: 19.6.1
+    state: current
+    files:
+      - name: gitlab-runner-19.6.1-1.x86_64.rpm
+        version: 19.6.1-1
+        sha256: 4f65c12992e3a986a9b7f38db1d7dede8c7a4c67e1dc25e76cdf5af925a89516
+        size: 34197538
+        store:
+          repo: approved-raw
+          path: sha256/4f65c12992e3a986a9b7f38db1d7dede8c7a4c67e1dc25e76cdf5af925a89516/gitlab-runner-19.6.1-1.x86_64.rpm
+  - catalog: almalinux-bootc-10.3
+    ecosystem: oci
+    mode: channel
+    channel:
+      platform: linux/amd64
+      stream: '10.3'
+    state: current
+    images:
+      - ref: 10.3-20261117
+        version: 10.3-20261117
+        platform: linux/amd64
+        digest: sha256:32d6ada827761b63a578291da6f2cf75e995701a445e7f064a3a4ee7441bfea7
+        size: 896387863
+        store:
+          repo: approved-docker
+          name: almalinux-bootc-10.3
+          tag: 32d6ada827761b63
+      - ref: 10.3-20261121
+        version: 10.3-20261121
+        platform: linux/amd64
+        digest: sha256:1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f
+        size: 896806162
+        store:
+          repo: approved-docker
+          name: almalinux-bootc-10.3
+          tag: 1dcb742af9ae2c25
+  - catalog: gitlab-runner-image
+    ecosystem: oci
+    mode: pinned
+    pinned: v19.6.1
+    state: current
+    images:
+      - ref: v19.6.1
+        version: v19.6.1
+        platform: linux/amd64
+        digest: sha256:939239e4f7e0792de2aa55e5d472fa989dffe83e43a4fbc7928dec7c9034828b
+        size: 120525585
+        store:
+          repo: approved-docker
+          name: gitlab-runner-image
+          tag: 939239e4f7e0792d

@@ -1,0 +1,22 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+id: syft
+description: "Syft SBOM generator, linux amd64 release archive"
+ecosystem: raw
+license: Apache-2.0
+support_end: 2027-05-21
+owner: supply-chain
+size_bytes: 31486443
+notes: >-
+  Anchore publishes no support policy; support_end is the date to check for a newer release. The
+  checksums file is signed keyless with Sigstore (the bundle at checksums_bundle_url); the acquire
+  job checks it with cosign against the identity and issuer below, then checks the archive's
+  line in it against the pin.
+source:
+  url: https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz
+  checksums_url: https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_checksums.txt
+  checksums_bundle_url: https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_checksums.txt.sigstore.json
+verification:
+  method: sha256
+  sha256: ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+  identity: https://github.com/anchore/syft/.github/workflows/release.yaml@refs/heads/main
+  issuer: https://token.actions.githubusercontent.com

@@ -1,0 +1,148 @@
+---
+# Checks for package-mode hosts (lab_host_mode: package, P1-F0-S3): plain AlmaLinux
+# installs patched with dnf, not bootc images. Included by isolated.yml. Needs
+# gathered facts and the group_vars/package_mode.yml variables.
+# Eight asserts. Any failure stops the run, so the last line proves all eight passed.
+# The count in that last line is set by hand: change it when you add or drop an assert.
+# A unit test (test_package_checks_cover_the_spec) compares it with the number of asserts.
+
+- name: Not an image-mode host (no /run/ostree-booted)
+  ansible.builtin.stat:
+    path: /run/ostree-booted
+  register: __pkg_ostree
+
+- name: "Check 1: the host is not booted from an ostree or bootc image"
+  ansible.builtin.assert:
+    that: not __pkg_ostree.stat.exists
+    fail_msg: /run/ostree-booted exists. This host booted an image, so it is not a package-mode host.
+    quiet: true
+
+- name: Read the release package version
+  ansible.builtin.command:
+    argv: [rpm, -q, --queryformat, '%{VERSION}', almalinux-release]
+  register: __pkg_release
+  changed_when: false
+  failed_when: false
+
+- name: "Check 2: almalinux-release is 10.3"
+  ansible.builtin.assert:
+    that: __pkg_release.stdout | trim == '10.3'
+    fail_msg: "almalinux-release is '{{ __pkg_release.stdout | default('') | trim }}', expected 10.3 (the closure baseline's release)"
+    quiet: true
+
+- name: Query the rpm package itself
+  ansible.builtin.command:
+    argv: [rpm, -q, rpm]
+  register: __pkg_rpm
+  changed_when: false
+  failed_when: false
+
+- name: "Check 3: the rpm database answers"
+  ansible.builtin.assert:
+    that: __pkg_rpm.rc == 0
+    fail_msg: "rpm -q rpm failed: {{ __pkg_rpm.stderr | default('') }}"
+    quiet: true
+
+# dnf, not the repo files: a file with enabled=1 or an --enablerepo in a config would show here.
+- name: List the enabled repos
+  become: true
+  ansible.builtin.command:
+    argv: [dnf, repolist, --enabled, -q]
+  register: __pkg_repolist
+  changed_when: false
+  failed_when: false
+
+- name: "Check 4: dnf repolist --enabled lists only the allowed repos"
+  vars:
+    # The header line is "repo id   repo name"; every other line starts with a repo id.
+    __enabled_ids: >-
+      {{ __pkg_repolist.stdout_lines | default([])
+         | map('trim') | reject('equalto', '') | reject('match', 'repo id')
+         | map('regex_replace', '\s.*$', '') | list }}
+  ansible.builtin.assert:
+    that:
+      - __pkg_repolist.rc == 0
+      - __enabled_ids | difference(pilot_allowed_repos) | length == 0
+    fail_msg: >-
+      dnf lists enabled repos {{ __enabled_ids }}; allowed: {{ pilot_allowed_repos }}.
+      (rc {{ __pkg_repolist.rc }}: {{ __pkg_repolist.stderr | default('') | truncate(200) }})
+    quiet: true
+
+- name: Find the switched-off vendor repo files
+  ansible.builtin.find:
+    paths: /etc/yum.repos.d
+    patterns: ['almalinux-*.repo']
+    contains: '^enabled=0'
+  register: __pkg_off
+
+- name: "Check 5: the vendor repo files are kept, and switched off"
+  ansible.builtin.assert:
+    that: __pkg_off.matched >= 1
+    fail_msg: No /etc/yum.repos.d/almalinux-*.repo file has enabled=0. They were deleted, or never switched off.
+    quiet: true
+
+- name: Read the advisory pair's builds
+  ansible.builtin.command:
+    argv:
+      - rpm
+      - -q
+      - --queryformat
+      - '%{NAME}-%{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\n'
+      - nginx
+      - nginx-core
+      - nginx-filesystem
+  register: __pkg_nginx
+  changed_when: false
+  failed_when: false
+
+- name: "Check 6: nginx, nginx-core and nginx-filesystem are the OLD build"
+  ansible.builtin.assert:
+    that:
+      - __pkg_nginx.rc == 0
+      - __pkg_nginx.stdout_lines | sort == pilot_advisory_old | sort
+    fail_msg: >-
+      installed: {{ __pkg_nginx.stdout_lines | default([]) }}; expected: {{ pilot_advisory_old }}.
+      P1-F8-S1 needs the pilot at the old build before it patches.
+    quiet: true
+
+- name: Read the dnf cache timer
+  ansible.builtin.command:
+    argv: [systemctl, is-enabled, dnf-makecache.timer]
+  register: __pkg_timer
+  changed_when: false
+  failed_when: false
+
+- name: "Check 7: dnf-makecache.timer is disabled"
+  ansible.builtin.assert:
+    that: __pkg_timer.stdout | trim == 'disabled'
+    fail_msg: "dnf-makecache.timer is '{{ __pkg_timer.stdout | default('') | trim }}'. It would try to reach a repo that is not there."
+    quiet: true
+
+- name: Query gnupg2
+  ansible.builtin.command:
+    argv: [rpm, -q, gnupg2]
+  register: __pkg_gpg
+  changed_when: false
+  failed_when: false
+
+- name: Ask firewalld for its state
+  become: true
+  ansible.builtin.command:
+    argv: [firewall-cmd, --state]
+  register: __pkg_fw
+  changed_when: false
+  failed_when: false
+
+- name: "Check 8: gnupg2 is installed and firewalld is running"
+  ansible.builtin.assert:
+    that:
+      - __pkg_gpg.rc == 0
+      - __pkg_fw.stdout | trim == 'running'
+    fail_msg: >-
+      gnupg2 rc {{ __pkg_gpg.rc }} (P1-F8-S1 verifies keys with it); firewall-cmd says
+      '{{ __pkg_fw.stdout | default('') | trim }}' (P1-F0-S4 builds its zones on firewalld).
+    quiet: true
+
+- name: Package checks summary
+  ansible.builtin.debug:
+    msg: "package checks: 8 of 8 passed ({{ inventory_hostname }}: {{ __pkg_nginx.stdout_lines | join(', ') }})"

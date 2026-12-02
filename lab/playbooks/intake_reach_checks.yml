@@ -1,0 +1,334 @@
+---
+# Proves P1-F3-S1's hand-over to the DMZ (after nexus.yml and
+# intake_credential.yml): the intake credential in dmz-git01's CI/CD variables
+# works from a DMZ job container, and what that container can reach.
+#   AC8  dmz-git01's project supply-chain/acquire holds INTAKE_TOKEN (protected,
+#        masked, raw; the dmz-intake password; scoped as acquire_secret_scopes
+#        says, each variable is read with its own scope), INTAKE_USER, INTAKE_URL (both
+#        protected) and INTAKE_CA (type file, protected); a throwaway container
+#        from the acquire-tools image, run rootless as the runner user on
+#        acquire01 as the acquire jobs run, uploads a 1 KB file to the intake
+#        gateway with them: 201
+#   AC8c names with + ~ ^ (P1-F2-S5: libstdc++-..., avahi-0.9~rc2..., crontabs-1.11^2019...)
+#        upload through the gateway as the same container: 201 each; read back as
+#        admin through caddy-nexus, the same bytes under exactly that name (a +
+#        did not become a space), and the asset list names them
+#   AC8b caddy-nexus (443, 5002, 5003) answers 403 to the same container (no answer at all
+#        with the enclave zones on, which refuse the ports first), so the
+#        gateway is the DMZ's only way to Nexus (nexus_refused_sources)
+#   Port table  from the same kind of container, TCP connects to the lab hosts
+#        on the ports the design may use. ASSERTED (P1-F0-S4, the enclave
+#        firewall): only the provisioning VM's ports 22, 80 and 5000, dmz-git01:443
+#        and vet-store01:8443 may answer. That is the view a DMZ job has. (Before
+#        P1-F0-S4 the switch was flat and this table was only printed.)
+#   lab/run-tools.sh ansible-playbook lab/playbooks/intake_reach_checks.yml
+# Leaves nothing on acquire01 (the env file is deleted, the container is --rm).
+# The test uploads checks/<timestamp>/from-acquire01.bin and s5-<timestamp>-a+b, -a~b, -a^b are deleted through
+# caddy-nexus as admin, even when a task fails.
+- name: The DMZ can reach the intake with the credential it holds
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __store: "{{ hostvars['vet-store01'] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __ca: "{{ lab_secrets_dir }}/lab-ca.crt"
+    __project_path: "{{ (__gl.gitlab_group ~ '/' ~ acquire_runner_project) | replace('/', '%2F') }}"
+    __env_file: /home/{{ acquire_runner_user }}/intake-reach.env
+    __ca_file: /home/{{ acquire_runner_user }}/intake-reach-ca.crt
+    # With the enclave zones on, vet-store01 refuses acquire01 on every port but 8443: no HTTP answer.
+    __refused_code: "{{ '000' if (lab_enclave_firewall | bool and not (hostvars['vet-store01'].enclave_firewall_exempt | default(false) | bool)) else '403' }}"
+    __hosts: ["10.77.0.10", "10.77.0.121", "10.77.0.130", "10.77.0.131"]
+    __names: {"10.77.0.10": "bootc-lab-pxe", "10.77.0.121": "dmz-git01", "10.77.0.130": "vet-git01", "10.77.0.131": "vet-store01"}
+    __odd_names: ["s5-{{ __ts }}-a+b", "s5-{{ __ts }}-a~b", "s5-{{ __ts }}-a^b"]
+    __ports: [22, 80, 443, 2222, 5000, 5002, 5003, 8443]
+    # What a job container may reach, "<ip>:<port>". The provisioning VM's ports are
+    # its own (management, not under the enclave firewall): SSH, the PXE web root
+    # and the lab registry. The other two are the named flows in lab_fw_exceptions.
+    __mgmt_open_ports: [22, 80, 5000]
+    __expect_open: >-
+      {{ (__mgmt_open_ports | map('regex_replace', '^', '10.77.0.10:') | list)
+         + (lab_fw_exceptions | map(attribute='to') | map('extract', hostvars, 'ansible_host') | zip(lab_fw_exceptions | map(attribute='port')) | map('join', ':') | list) }}
+    # rootless podman as the runner user, as acquire_runner_checks.yml does
+    __podman_run: >-
+      {{ ['runuser', '-u', acquire_runner_user, '--', 'env', 'XDG_RUNTIME_DIR=/run/user/' ~ __uid,
+          'podman', 'run', '--rm', '--pull=never'] }}
+  tasks:
+    - name: This run's test directory
+      ansible.builtin.set_fact:
+        __ts: "{{ lookup('pipe', 'date +%Y%m%d%H%M%S') }}"
+
+    - name: The runner user's uid
+      ansible.builtin.command:
+        argv: [id, -u, "{{ acquire_runner_user }}"]
+      register: __id
+      changed_when: false
+
+    - name: Uid
+      ansible.builtin.set_fact:
+        __uid: "{{ __id.stdout | trim }}"
+
+    # ---- The four variables, as dmz-git01 holds them
+    - name: AC8 | Read the four variables of supply-chain/acquire
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __project_path }}/variables/{{ item }}?filter[environment_scope]={{ (acquire_secret_scopes[item] | default('*')) | replace('/', '%2F') | replace('*', '%2A') }}"
+        ca_path: "{{ __ca }}"
+        validate_certs: true
+        headers:
+          PRIVATE-TOKEN: "{{ __gl.gitlab_api_token }}"
+        status_code: [200, 404]
+        timeout: 60
+      delegate_to: localhost
+      loop: [INTAKE_TOKEN, INTAKE_USER, INTAKE_URL, INTAKE_CA]
+      register: __vars
+      no_log: true
+
+    # The token is compared, never printed (no_log, and the message names only flags)
+    - name: AC8 | Each exists with the right flags and value
+      vars:
+        __v: "{{ dict(__vars.results | map(attribute='item') | zip(__vars.results | map(attribute='json', default={}))) }}"
+      ansible.builtin.assert:
+        that:
+          - __vars.results | map(attribute='status') | list == [200, 200, 200, 200]
+          - __v.INTAKE_TOKEN.value == __store.intake_password
+          - __v.INTAKE_TOKEN.environment_scope == (acquire_secret_scopes['INTAKE_TOKEN'] | default('*'))
+          - __v.INTAKE_USER.environment_scope == (acquire_secret_scopes['INTAKE_USER'] | default('*'))
+          - __v.INTAKE_URL.environment_scope == (acquire_secret_scopes['INTAKE_URL'] | default('*'))
+          - __v.INTAKE_CA.environment_scope == (acquire_secret_scopes['INTAKE_CA'] | default('*'))
+          - __v.INTAKE_TOKEN.masked
+          - __v.INTAKE_TOKEN.protected
+          - __v.INTAKE_TOKEN.raw
+          - __v.INTAKE_TOKEN.variable_type == 'env_var'
+          - __v.INTAKE_USER.value == 'dmz-intake'
+          - __v.INTAKE_USER.protected
+          - __v.INTAKE_URL.value == __store.intake_url
+          - __v.INTAKE_URL.protected
+          - __v.INTAKE_CA.variable_type == 'file'
+          - __v.INTAKE_CA.protected
+          - not __v.INTAKE_CA.masked
+          - (__v.INTAKE_CA.value | trim) == (lookup('ansible.builtin.file', __ca) | trim)
+        quiet: true
+        fail_msg: "a variable is missing or its flags or value are wrong (statuses {{ __vars.results | map(attribute='status') | list }})"
+        success_msg: "INTAKE_TOKEN (masked, protected, raw, equals the dmz-intake password), INTAKE_USER, INTAKE_URL, INTAKE_CA (file): present, protected, values as designed"
+      no_log: true
+
+    # ---- From a job-like container on acquire01
+    - name: Reach test from a DMZ job container
+      block:
+        # Mode 0600, owned by the runner user: the password is read from the
+        # environment inside the container and handed to curl on stdin, so it
+        # is never on a command line (here or in the container)
+        - name: AC8 | The password in a 0600 env file for the runner user
+          become: true
+          ansible.builtin.copy:
+            content: "INTAKE_TOKEN={{ __store.intake_password }}\n"
+            dest: "{{ __env_file }}"
+            owner: "{{ acquire_runner_user }}"
+            mode: "0600"
+          no_log: true
+
+        # The lab CA certificate is public; a job gets it as the file variable INTAKE_CA
+        - name: AC8 | The lab CA certificate for the container
+          become: true
+          ansible.builtin.copy:
+            content: "{{ lookup('ansible.builtin.file', __ca) }}"
+            dest: "{{ __ca_file }}"
+            owner: "{{ acquire_runner_user }}"
+            mode: "0644"
+
+        - name: AC8 | Upload 1 KB with the credential, from a fresh container (HTTP status)
+          become: true
+          vars:
+            __script: >-
+              head -c 1024 /dev/urandom > /tmp/from-acquire01.bin;
+              printf 'user = "dmz-intake:%s"\n' "$INTAKE_TOKEN" |
+              curl -sS --cacert /ca/lab-ca.crt --config -
+              -o /dev/null -w '%{http_code}'
+              -T /tmp/from-acquire01.bin
+              {{ __store.intake_url }}/checks/{{ __ts }}/from-acquire01.bin
+          ansible.builtin.command:
+            argv: "{{ __podman_run + ['--env-file', __env_file, '-v', __ca_file ~ ':/ca/lab-ca.crt:ro,Z', acquire_job_image, 'sh', '-c', __script] }}"
+            chdir: /
+          register: __put
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: AC8 | 201 Created
+          ansible.builtin.assert:
+            that: __put.stdout | trim == '201'
+            fail_msg: "HTTP {{ __put.stdout | default('') | trim }} (rc {{ __put.rc }}) {{ __put.stderr | default('') }}"
+            success_msg: "PUT {{ __store.intake_url }}/checks/<ts>/from-acquire01.bin from a {{ acquire_runner_user }} rootless job container: 201"
+
+        # The names are sent literally (no percent-encoding); the file's text is
+        # its own name, so a read-back under the wrong name can't pass by luck
+        - name: AC8c | Upload files named with + ~ ^ from a fresh container (HTTP status per name)
+          become: true
+          vars:
+            __script: >-
+              for n in {{ __odd_names | map('quote') | join(' ') }}; do
+              printf 'user = "dmz-intake:%s"\n' "$INTAKE_TOKEN" > /tmp/curl.conf;
+              printf '%s' "$n" > /tmp/body.txt;
+              echo "$(curl -sS --cacert /ca/lab-ca.crt --config /tmp/curl.conf
+              -o /dev/null -w '%{http_code}' -T /tmp/body.txt
+              "{{ __store.intake_url }}/checks/{{ __ts }}/$n") $n";
+              done
+          ansible.builtin.command:
+            argv: "{{ __podman_run + ['--env-file', __env_file, '-v', __ca_file ~ ':/ca/lab-ca.crt:ro,Z', acquire_job_image, 'sh', '-c', __script] }}"
+            chdir: /
+          register: __odd
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: AC8c | 201 Created for each of the three names
+          ansible.builtin.assert:
+            that:
+              - __odd.stdout_lines | length == 3
+              - __odd.stdout_lines | map('split', ' ') | map('first') | unique | list == ['201']
+              - __odd.stdout_lines | map('split', ' ') | map('last') | list == __odd_names
+            fail_msg: "expected 201 for {{ __odd_names }}, got {{ __odd.stdout_lines | to_json }} {{ __odd.stderr | default('') }}"
+            success_msg: "{{ __odd.stdout_lines | join('; ') }}"
+
+        # curl --path-as-is: the name is asked for exactly as written
+        - name: AC8c | Read each back as admin through caddy-nexus (the same bytes)
+          delegate_to: localhost
+          ansible.builtin.command:
+            argv: [curl, -sS, --path-as-is, --cacert, "{{ __ca }}", --config, "-", "{{ __store.nexus_url }}/repository/intake-raw/checks/{{ __ts }}/{{ item }}"]
+            stdin: 'user = "admin:{{ __store.nexus_admin_password }}"'
+          loop: "{{ __odd_names }}"
+          register: __odd_back
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: AC8c | Each read-back is its own name
+          ansible.builtin.assert:
+            that: item.stdout == item.item
+            quiet: true
+            fail_msg: "{{ item.item }}: read back '{{ item.stdout }}' {{ item.stderr }}"
+            success_msg: "{{ item.item }}: same bytes"
+          loop: "{{ __odd_back.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+        # The read above could pass if + were decoded to a space on both sides;
+        # the asset list shows the stored names. The search index can lag: poll.
+        - name: AC8c | The asset list holds exactly those three names
+          delegate_to: localhost
+          ansible.builtin.uri:
+            url: "{{ __store.nexus_url }}/service/rest/v1/search/assets?repository=intake-raw&q=s5-{{ __ts }}-a*"
+            url_username: admin
+            url_password: "{{ __store.nexus_admin_password }}"
+            force_basic_auth: true
+            ca_path: "{{ __ca }}"
+            validate_certs: true
+            timeout: 60
+            return_content: true
+            body_format: json
+            method: GET
+            status_code: [200]
+          register: __odd_list
+          until: (__odd_list.json['items'] | default([]) | length) >= 3
+          retries: 15
+          delay: 2
+          no_log: true
+
+        - name: AC8c | The stored names are exactly the sent names
+          vars:
+            __stored: "{{ __odd_list.json['items'] | map(attribute='path') | map('regex_replace', '^/', '') | sort | list }}"
+            __sent: "{{ __odd_names | map('regex_replace', '^', 'checks/' ~ __ts ~ '/') | sort | list }}"
+          ansible.builtin.assert:
+            that: __stored == __sent
+            fail_msg: "stored {{ __stored }}, sent {{ __sent }}"
+            success_msg: "{{ __stored | join(', ') }}"
+
+        # caddy-nexus refuses the DMZ hosts (nexus_refused_sources): the gateway
+        # is the DMZ's only way to Nexus. Without a login: the refusal comes first.
+        - name: AC8 | caddy-nexus's three ports from the same container (HTTP status)
+          become: true
+          vars:
+            __script: >-
+              for u in https://{{ __store.ansible_host }}/ https://{{ __store.ansible_host }}:5002/v2/ https://{{ __store.ansible_host }}:5003/v2/; do
+              echo "$(curl -sS --cacert /ca/lab-ca.crt -o /dev/null -w '%{http_code}' --max-time 10 $u) $u";
+              done
+          ansible.builtin.command:
+            argv: "{{ __podman_run + ['-v', __ca_file ~ ':/ca/lab-ca.crt:ro,Z', acquire_job_image, 'sh', '-c', __script] }}"
+            chdir: /
+          register: __side
+          changed_when: false
+          failed_when: false
+
+        # With the enclave zones on (P1-F0-S4) the firewall refuses these ports before caddy-nexus
+        # sees the request: curl gets no HTTP answer (000). With the zones off, caddy says 403.
+        - name: AC8 | caddy-nexus gives no answer or 403 on 443, 5002 and 5003 (the DMZ does not reach Nexus except through the gateway)
+          ansible.builtin.assert:
+            that:
+              - __side.stdout_lines | length == 3
+              - __side.stdout_lines | map('split', ' ') | map('first') | unique | list == [__refused_code]
+            fail_msg: "expected {{ __refused_code }} on all three, got {{ __side.stdout_lines | to_json }} {{ __side.stderr }}"
+            success_msg: "{{ __side.stdout_lines | join('; ') }}"
+
+        - name: Port table | TCP connects from the same kind of container
+          become: true
+          vars:
+            __script: >-
+              for h in {{ __hosts | join(' ') }}; do
+              for p in {{ __ports | join(' ') }}; do
+              if timeout 3 bash -c "</dev/tcp/$h/$p" 2>/dev/null; then echo "$h $p"; fi;
+              done; done
+          ansible.builtin.command:
+            argv: "{{ __podman_run + [acquire_job_image, 'bash', '-c', __script] }}"
+            chdir: /
+          register: __scan
+          changed_when: false
+
+        - name: Port table | Open ports per host, from acquire01's job container
+          ansible.builtin.debug:
+            msg: |-
+              from acquire01 (10.77.0.120), rootless job container; probed ports {{ __ports | join(',') }}
+              {% for h in __hosts %}
+              {{ '%-12s' | format(h) }} {{ '%-14s' | format(__names[h]) }} open: {{ (__scan.stdout_lines | select('match', '^' ~ (h | regex_escape) ~ ' ') | map('split', ' ') | map('last') | list) | join(',') or 'none' }}
+              {% endfor %}
+
+        # Compared as "<ip>:<port>" sets, so a port that opens and a port that closes both fail
+        - name: Port table | Only the named flows and the provisioning VM's ports answer
+          vars:
+            __open: "{{ __scan.stdout_lines | map('split', ' ') | map('join', ':') | sort | list }}"
+          ansible.builtin.assert:
+            that: __open == (__expect_open | sort | list)
+            fail_msg: "from a job container: open {{ __open }}, expected exactly {{ __expect_open | sort | list }}; unexpected {{ __open | difference(__expect_open) }}, missing {{ __expect_open | difference(__open) }}"
+            success_msg: "only {{ __expect_open | sort | join(', ') }} answer from a DMZ job container"
+
+      always:
+        - name: Remove the env file and the CA copy
+          become: true
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop: ["{{ __env_file }}", "{{ __ca_file }}"]
+
+        - name: Clean up checks/<timestamp>/ through caddy-nexus as admin
+          ansible.builtin.uri:
+            url: "{{ __store.nexus_url }}/repository/intake-raw/checks/{{ __ts }}/from-acquire01.bin"
+            method: DELETE
+            status_code: [204, 404]
+            url_username: admin
+            url_password: "{{ __store.nexus_admin_password }}"
+            force_basic_auth: true
+            ca_path: "{{ __ca }}"
+            validate_certs: true
+            timeout: 60
+          delegate_to: localhost
+          no_log: true
+
+        # curl --path-as-is: uri would re-encode the + ~ ^ names
+        - name: Clean up the + ~ ^ test files through caddy-nexus as admin
+          ansible.builtin.command:
+            argv: [curl, -sS, --path-as-is, --cacert, "{{ __ca }}", -o, /dev/null, -X, DELETE, --config, "-", "{{ __store.nexus_url }}/repository/intake-raw/checks/{{ __ts }}/{{ item }}"]
+            stdin: 'user = "admin:{{ __store.nexus_admin_password }}"'
+          loop: "{{ __odd_names }}"
+          delegate_to: localhost
+          changed_when: false
+          failed_when: false
+          no_log: true

@@ -1,0 +1,49 @@
+---
+# Checks every supply-chain host passes (acquire.yml, isolated.yml): the
+# hostname, and for image-mode hosts the booted image and podman (rootless).
+# The expected image is the lab server image unless the host sets host_expected_image
+# (the bootc pilot does, P1-F8-S3).
+# Package-mode hosts (lab_host_mode: package, P1-F0-S3) have no bootc and no
+# podman, so those tasks skip; tasks/package_host_checks.yml covers them.
+# Needs gathered facts.
+- name: Hostname is the inventory name
+  ansible.builtin.assert:
+    that: ansible_facts['hostname'] == inventory_hostname
+    fail_msg: "hostname is {{ ansible_facts['hostname'] }}, expected {{ inventory_hostname }}"
+    quiet: true
+
+- name: Read bootc status
+  ansible.builtin.command:
+    argv: [bootc, status, --json]
+  become: true
+  register: __bootc
+  changed_when: false
+  check_mode: false
+  when: lab_host_mode | default('image') == 'image'
+
+- name: Booted from the expected image (the lab server image unless the host says otherwise)
+  vars:
+    __status: "{{ __bootc.stdout | from_json }}"
+    __image: "{{ __status.status.booted.image.image.image | default('') }}"
+  ansible.builtin.assert:
+    that: __image == (host_expected_image | default(lab_registry ~ '/bootc/server:stable'))
+    fail_msg: "booted image is '{{ __image }}'"
+    success_msg: "{{ __image }} @ {{ __status.status.booted.image.imageDigest | default('?') }}"
+  when: lab_host_mode | default('image') == 'image'
+
+# Image mode: packages come from the image, not dnf on the host. If this
+# fails, add podman to the image (bootc-airgap images/base/Containerfile).
+- name: Podman is installed
+  ansible.builtin.command:
+    argv: [podman, --version]
+  register: __podman
+  changed_when: false
+  when: lab_host_mode | default('image') == 'image'
+
+- name: Rootless podman works for the admin user
+  ansible.builtin.command:
+    argv: [podman, info, --format, "{{ '{{' }}.Host.Security.Rootless{{ '}}' }}"]
+  register: __rootless
+  changed_when: false
+  failed_when: __rootless.stdout | trim != 'true'
+  when: lab_host_mode | default('image') == 'image'

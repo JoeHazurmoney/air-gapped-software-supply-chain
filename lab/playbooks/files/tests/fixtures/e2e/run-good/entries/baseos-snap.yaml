@@ -1,0 +1,8 @@
+# fixture entry
+id: baseos-snap
+ecosystem: rpm
+source:
+  repo_url: https://mirror.example.com/baseos/
+  whole_repo: true
+verification:
+  method: gpg

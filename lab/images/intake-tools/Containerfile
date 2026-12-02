@@ -1,0 +1,16 @@
+# Intake tools: the tools the intake job uses to check a sealed drop and move it into quarantine.
+# The job pushes images with skopeo, writes files to Nexus over HTTPS, and clones and pushes
+# the `bundles` records with the intake bot's token.
+# P1-F3-S2 runs the intake job in a fresh container from this image, by digest
+# (group_vars/gitlab_servers.yml: intake_job_image). Only the intake runner uses it.
+# lab/playbooks/built_images.yml builds it on the provisioning VM, and the digest
+# is pinned in group_vars/all.yml (bootstrap_built_images.intake_tools).
+#
+# Base: AlmaLinux 10.3 (stand-in for UBI 10), pinned by digest, the same base as
+# acquire-tools. Moving the pin is its own commit.
+FROM quay.io/almalinuxorg/almalinux:10.3-20261116@sha256:498b0b31dab82c3be22ac50efb8bf865adce85576495da20de8cedc48b29eec6
+
+# skopeo: copies the accepted images. python3: runs the intake job's scripts.
+# git-core: the job clones the `bundles` repository with the bot token and pushes its records.
+RUN dnf -y install --setopt=install_weak_deps=False skopeo python3 git-core \
+    && dnf clean all

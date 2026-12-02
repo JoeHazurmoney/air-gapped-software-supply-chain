@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- {{ ansible_managed }} (lab/playbooks/enclave_firewall.yml, P1-F0-S4) -->
+<zone target="ACCEPT">
+  <short>sc-containers</short>
+  <description>This host's own podman networks. Without it a job container could not reach GitLab on its own host, and the nexus network could not reach its DNS.</description>
+{% for __cidr in __container_subnets %}
+  <source address="{{ __cidr }}"/>
+{% endfor %}
+</zone>
