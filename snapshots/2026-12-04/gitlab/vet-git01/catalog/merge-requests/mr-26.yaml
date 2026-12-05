@@ -1,0 +1,49 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  created_at: '2026-11-26T16:24:03.191Z'
+  description: |-
+    Imports the DMZ catalog at `b51b63f8ee986db33b348a1ca7ea3bb460ca3097` from drop `drop-20261126-162-catalog`.
+
+    The new commit descends from the last imported DMZ commit `7e0f7ae9afd9e7d5444ac23256c2efc3d0eab48c`.
+
+    DMZ commits since then, newest first:
+
+        b51b63f8ee98 Administrator: Merge branch 'gitlab-runner-19.6.1' into 'main'
+        88e14141a36d Claude Code (lab, for Taylor): catalog: gitlab-runner 19.6.1
+
+    The `.dmz-import` file records this commit as the baseline, so a squash merge is safe.
+  iid: 26
+  labels: []
+  merge_commit_sha: 4c2fcf34a945820eab7b4397f296baf938d8c2ed
+  merged_at: '2026-11-26T17:14:36.539Z'
+  merged_by:
+    username: root
+  sha: 080ce758a5fa31779fc785c64e0f14e6fc0b5eba
+  source_branch: dmz/b51b63f8ee98
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog b51b63f8ee98 (drop-20261126-162-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/26
+notes:
+- author:
+    username: root
+  body: mentioned in commit 4c2fcf34a945820eab7b4397f296baf938d8c2ed
+  created_at: '2026-11-26T17:14:36.725Z'
+  id: 24
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: mentioned in merge request manifests!12
+  created_at: '2026-11-26T17:38:43.237Z'
+  id: 25
+  resolvable: false
+  system: true
+  type: null

@@ -1,0 +1,22 @@
+# Ansible managed
+# GitLab Runner, podman executor (P1-F1-S3): the runner's "docker" executor
+# talking to the host's rootful podman socket. Bootstrap image, pinned by digest.
+[Unit]
+Description=GitLab Runner (podman executor)
+Requires=podman.socket
+After=podman.socket gitlab.service
+
+[Container]
+ContainerName=gitlab-runner-vetting
+Image=10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+Pull=never
+Volume=/var/lib/gitlab-runner-vetting/config:/etc/gitlab-runner:Z
+Volume=/run/podman/podman.sock:/var/run/docker.sock
+# Needed to use the host's podman socket from inside the container
+SecurityLabelDisable=true
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

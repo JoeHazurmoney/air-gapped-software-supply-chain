@@ -1,0 +1,30 @@
+{
+ "can_push": false,
+ "commit": {
+  "author_email": "person@example.invalid",
+  "author_name": "Administrator",
+  "authored_date": "2026-11-29T21:34:18.000+00:00",
+  "committed_date": "2026-11-29T21:34:18.000+00:00",
+  "committer_email": "person@example.invalid",
+  "committer_name": "Administrator",
+  "created_at": "2026-11-29T21:34:18.000+00:00",
+  "extended_trailers": {},
+  "id": "009d8aa589014f07e42ef8446e641cb4285317ec",
+  "message": "Merge branch 'seed-update' into 'main'\n\nvetting: count each finding once per ID, package and version (#138)\n\nSee merge request supply-chain/vetting!32",
+  "parent_ids": [
+   "1a58f07626b472e067193791a312068a90fdac75",
+   "3dec0ffc45ad7857f1fd0aac9063b40033792dc0"
+  ],
+  "short_id": "009d8aa5",
+  "title": "Merge branch 'seed-update' into 'main'",
+  "trailers": {},
+  "web_url": "https://10.77.0.130/supply-chain/vetting/-/commit/009d8aa589014f07e42ef8446e641cb4285317ec"
+ },
+ "default": true,
+ "developers_can_merge": false,
+ "developers_can_push": false,
+ "merged": false,
+ "name": "main",
+ "protected": true,
+ "web_url": "https://10.77.0.130/supply-chain/vetting/-/tree/main"
+}

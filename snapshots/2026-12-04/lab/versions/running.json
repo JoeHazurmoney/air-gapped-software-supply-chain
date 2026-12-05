@@ -1,0 +1,121 @@
+[
+  {
+    "host": "acquire01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "image_digest": "sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "name": "gitlab-runner",
+    "user": "gitlab-runner"
+  },
+  {
+    "host": "bootc-lab-pxe",
+    "image": "docker.io/library/registry@sha256:38907510915c3f1604c7e83d6ab602ab3020d092f73bdaed8696773693ff768c",
+    "image_digest": "sha256:38907510915c3f1604c7e83d6ab602ab3020d092f73bdaed8696773693ff768c",
+    "name": "systemd-bootc-lab-registry",
+    "user": "root"
+  },
+  {
+    "host": "dmz-git01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-ce@sha256:961f98f0ba6deb93da18fa6693770d1306a2211fc05d494f65070166a46360e6",
+    "image_digest": "sha256:961f98f0ba6deb93da18fa6693770d1306a2211fc05d494f65070166a46360e6",
+    "name": "gitlab",
+    "user": "root"
+  },
+  {
+    "host": "dmz-git01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "image_digest": "sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "name": "gitlab-runner",
+    "user": "root"
+  },
+  {
+    "host": "tgta-import01",
+    "image": "10.77.0.10:5000/bootstrap/caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424",
+    "image_digest": "sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424",
+    "name": "caddy-nexus",
+    "user": "root"
+  },
+  {
+    "host": "tgta-import01",
+    "image": "10.77.0.10:5000/bootstrap/nexus3@sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d",
+    "image_digest": "sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d",
+    "name": "nexus",
+    "user": "root"
+  },
+  {
+    "host": "vet-git01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-ce@sha256:961f98f0ba6deb93da18fa6693770d1306a2211fc05d494f65070166a46360e6",
+    "image_digest": "sha256:961f98f0ba6deb93da18fa6693770d1306a2211fc05d494f65070166a46360e6",
+    "name": "gitlab",
+    "user": "root"
+  },
+  {
+    "host": "vet-git01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "image_digest": "sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "name": "gitlab-runner",
+    "user": "root"
+  },
+  {
+    "host": "vet-git01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "image_digest": "sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "name": "gitlab-runner-bundle",
+    "user": "root"
+  },
+  {
+    "host": "vet-git01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "image_digest": "sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "name": "gitlab-runner-intake",
+    "user": "root"
+  },
+  {
+    "host": "vet-git01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "image_digest": "sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "name": "gitlab-runner-media",
+    "user": "root"
+  },
+  {
+    "host": "vet-git01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "image_digest": "sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "name": "gitlab-runner-promotion",
+    "user": "root"
+  },
+  {
+    "host": "vet-git01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "image_digest": "sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "name": "gitlab-runner-release",
+    "user": "root"
+  },
+  {
+    "host": "vet-git01",
+    "image": "10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "image_digest": "sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+    "name": "gitlab-runner-vetting",
+    "user": "root"
+  },
+  {
+    "host": "vet-store01",
+    "image": "10.77.0.10:5000/bootstrap/caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424",
+    "image_digest": "sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424",
+    "name": "caddy-intake",
+    "user": "root"
+  },
+  {
+    "host": "vet-store01",
+    "image": "10.77.0.10:5000/bootstrap/caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424",
+    "image_digest": "sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424",
+    "name": "caddy-nexus",
+    "user": "root"
+  },
+  {
+    "host": "vet-store01",
+    "image": "10.77.0.10:5000/bootstrap/nexus3@sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d",
+    "image_digest": "sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d",
+    "name": "nexus",
+    "user": "root"
+  }
+]

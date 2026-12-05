@@ -1,0 +1,265 @@
+# step: 20 lab_health_end
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/lab_health.yml
+# start: 2026-12-04T05:00:42Z
+# end: 2026-12-04T05:00:53Z
+# rc: 0
+
+
+PLAY [Every host is reachable, on time, and says whether it is updating] *******
+
+TASK [Start with no problems] **************************************************
+ok: [acquire01]
+ok: [tgta-pilot01]
+ok: [tgta-pilot02]
+ok: [vet-git01]
+ok: [vet-store01]
+ok: [dmz-git01]
+ok: [tgta-import01]
+
+TASK [Wait for the host to answer SSH] *****************************************
+ok: [tgta-pilot02]
+ok: [tgta-pilot01]
+ok: [dmz-git01]
+ok: [acquire01]
+ok: [vet-git01]
+ok: [tgta-import01]
+ok: [vet-store01]
+
+TASK [Gather the minimum facts and the default route] **************************
+ok: [tgta-pilot01]
+ok: [tgta-pilot02]
+ok: [acquire01]
+ok: [dmz-git01]
+ok: [vet-git01]
+ok: [vet-store01]
+ok: [tgta-import01]
+
+TASK [Read bootc status] *******************************************************
+ok: [tgta-pilot02]
+ok: [acquire01]
+ok: [dmz-git01]
+skipping: [tgta-pilot01]
+ok: [vet-store01]
+ok: [tgta-import01]
+ok: [vet-git01]
+
+TASK [Read the update service state] *******************************************
+skipping: [tgta-pilot01]
+ok: [acquire01]
+ok: [vet-store01]
+ok: [dmz-git01]
+ok: [tgta-pilot02]
+ok: [vet-git01]
+ok: [tgta-import01]
+
+TASK [Say that the bootc reads do not apply] ***********************************
+skipping: [acquire01]
+ok: [tgta-pilot01] => 
+    msg: 'tgta-pilot01: package mode (no bootc status to read)'
+skipping: [tgta-pilot02]
+skipping: [vet-git01]
+skipping: [dmz-git01]
+skipping: [vet-store01]
+skipping: [tgta-import01]
+
+TASK [Work out whether the host is updating] ***********************************
+ok: [acquire01]
+ok: [tgta-pilot01]
+ok: [tgta-pilot02]
+ok: [vet-git01]
+ok: [dmz-git01]
+ok: [vet-store01]
+ok: [tgta-import01]
+
+TASK [Read the host's clock and this node's, in the same task] *****************
+ok: [tgta-pilot01]
+ok: [acquire01]
+ok: [tgta-pilot02]
+ok: [dmz-git01]
+ok: [vet-git01]
+ok: [vet-store01]
+ok: [tgta-import01]
+
+TASK [Clock is within tolerance] ***********************************************
+skipping: [acquire01]
+skipping: [tgta-pilot01]
+skipping: [tgta-pilot02]
+skipping: [vet-git01]
+skipping: [dmz-git01]
+skipping: [vet-store01]
+skipping: [tgta-import01]
+
+TASK [Read the default route] **************************************************
+skipping: [acquire01]
+ok: [tgta-pilot01]
+ok: [vet-git01]
+ok: [tgta-pilot02]
+ok: [dmz-git01]
+ok: [vet-store01]
+ok: [tgta-import01]
+
+TASK [Isolated host has no default route] **************************************
+skipping: [acquire01]
+skipping: [tgta-pilot01]
+skipping: [tgta-pilot02]
+skipping: [vet-git01]
+skipping: [dmz-git01]
+skipping: [vet-store01]
+skipping: [tgta-import01]
+
+TASK [Record unreachable results] **********************************************
+skipping: [acquire01]
+skipping: [tgta-pilot01]
+skipping: [tgta-pilot02]
+skipping: [vet-git01]
+skipping: [dmz-git01]
+skipping: [vet-store01]
+skipping: [tgta-import01]
+
+PLAY [GitLab is up and its runners are online] *********************************
+
+TASK [Read the GitLab services] ************************************************
+ok: [vet-git01]
+ok: [dmz-git01]
+
+TASK [Both services are active] ************************************************
+skipping: [vet-git01] => (item=['gitlab', 'active']) 
+skipping: [dmz-git01] => (item=['gitlab', 'active']) 
+skipping: [vet-git01] => (item=['gitlab-runner', 'active']) 
+skipping: [vet-git01]
+skipping: [dmz-git01] => (item=['gitlab-runner', 'active']) 
+skipping: [dmz-git01]
+
+TASK [Sign-in page answers (GitLab can take a while after boot)] ***************
+ok: [dmz-git01 -> localhost]
+ok: [vet-git01 -> localhost]
+
+TASK [Sign-in page problem] ****************************************************
+skipping: [vet-git01]
+skipping: [dmz-git01]
+
+TASK [List the runners] ********************************************************
+ok: [dmz-git01 -> localhost]
+ok: [vet-git01 -> localhost]
+
+TASK [Every expected runner is online] *****************************************
+skipping: [vet-git01] => (item=vet-git01-podman) 
+skipping: [vet-git01]
+skipping: [dmz-git01] => (item=dmz-git01-podman) 
+skipping: [dmz-git01] => (item=acquire01-acquire) 
+skipping: [dmz-git01]
+
+TASK [Record unreachable results] **********************************************
+skipping: [vet-git01]
+skipping: [dmz-git01]
+
+PLAY [Nexus is up] *************************************************************
+
+TASK [Read the Nexus services] *************************************************
+ok: [vet-store01]
+
+TASK [All three are active] ****************************************************
+skipping: [vet-store01] => (item=['nexus', 'active']) 
+skipping: [vet-store01] => (item=['caddy-nexus', 'active']) 
+skipping: [vet-store01] => (item=['caddy-intake', 'active']) 
+skipping: [vet-store01]
+
+TASK [Nexus is writable (it can take a while after boot)] **********************
+ok: [vet-store01 -> localhost]
+
+TASK [Writable problem] ********************************************************
+skipping: [vet-store01]
+
+TASK [Read Nexus's own health checks] ******************************************
+ok: [vet-store01 -> localhost]
+
+TASK [Nexus health problems] ***************************************************
+skipping: [vet-store01]
+
+TASK [Find the Baseline Telemetry message] *************************************
+ok: [vet-store01]
+
+TASK [Work out the age of the last upload] *************************************
+included: /work/lab/playbooks/tasks/telemetry_age.yml for vet-store01
+
+TASK [Telemetry age | Start with no problem] ***********************************
+ok: [vet-store01]
+
+TASK [Telemetry age | Cut the date out of the message] *************************
+ok: [vet-store01]
+
+TASK [Telemetry age | The message has no date] *********************************
+skipping: [vet-store01]
+
+TASK [Telemetry age | No upload yet] *******************************************
+skipping: [vet-store01]
+
+TASK [Telemetry age | Split the date into parts] *******************************
+ok: [vet-store01]
+
+TASK [Telemetry age | The date is in a form we don't know] *********************
+skipping: [vet-store01]
+
+TASK [Telemetry age | Parse the date and compare it] ***************************
+ok: [vet-store01]
+
+TASK [Read the Squid service on the PXE VM] ************************************
+ok: [vet-store01 -> bootc-lab-pxe(10.77.0.10)]
+
+TASK [Squid problem] ***********************************************************
+skipping: [vet-store01]
+
+TASK [Telemetry upload problem] ************************************************
+skipping: [vet-store01]
+
+TASK [Record unreachable results] **********************************************
+skipping: [vet-store01]
+
+PLAY [The acquire runner is up] ************************************************
+
+TASK [Read the rootless runner's state] ****************************************
+ok: [acquire01]
+
+TASK [The runner Quadlet is active] ********************************************
+skipping: [acquire01]
+
+TASK [Record unreachable results] **********************************************
+skipping: [acquire01]
+
+PLAY [Summary] *****************************************************************
+
+TASK [Work out each host's state] **********************************************
+ok: [localhost] => (item=acquire01)
+ok: [localhost] => (item=tgta-pilot01)
+ok: [localhost] => (item=tgta-pilot02)
+ok: [localhost] => (item=vet-git01)
+ok: [localhost] => (item=dmz-git01)
+ok: [localhost] => (item=vet-store01)
+ok: [localhost] => (item=tgta-import01)
+
+TASK [Lab health] **************************************************************
+ok: [localhost] => 
+    msg:
+    - HOST           STATE     PROBLEMS
+    - acquire01      ok        -
+    - tgta-pilot01   ok        -
+    - tgta-pilot02   ok        -
+    - vet-git01      ok        -
+    - dmz-git01      ok        -
+    - vet-store01    ok        -
+    - tgta-import01  ok        -
+    - No host FAILED
+
+TASK [Fail if any host is FAILED] **********************************************
+skipping: [localhost]
+
+PLAY RECAP *********************************************************************
+acquire01                  : ok=8    changed=0    unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
+dmz-git01                  : ok=11   changed=0    unreachable=0    failed=0    skipped=8    rescued=0    ignored=0   
+localhost                  : ok=2    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+tgta-import01              : ok=8    changed=0    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   
+tgta-pilot01               : ok=7    changed=0    unreachable=0    failed=0    skipped=5    rescued=0    ignored=0   
+tgta-pilot02               : ok=8    changed=0    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   
+vet-git01                  : ok=11   changed=0    unreachable=0    failed=0    skipped=8    rescued=0    ignored=0   
+vet-store01                : ok=18   changed=0    unreachable=0    failed=0    skipped=13   rescued=0    ignored=0   
+

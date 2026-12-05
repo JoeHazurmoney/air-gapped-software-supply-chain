@@ -1,0 +1,110 @@
+# step: 17 intake_reach
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/intake_reach_checks.yml
+# start: 2026-12-04T04:59:56Z
+# end: 2026-12-04T05:00:13Z
+# rc: 0
+
+
+PLAY [The DMZ can reach the intake with the credential it holds] ***************
+
+TASK [This run's test directory] ***********************************************
+ok: [acquire01]
+
+TASK [The runner user's uid] ***************************************************
+ok: [acquire01]
+
+TASK [Uid] *********************************************************************
+ok: [acquire01]
+
+TASK [AC8 | Read the four variables of supply-chain/acquire] *******************
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+
+TASK [AC8 | Each exists with the right flags and value] ************************
+ok: [acquire01]
+
+TASK [AC8 | The password in a 0600 env file for the runner user] ***************
+changed: [acquire01]
+
+TASK [AC8 | The lab CA certificate for the container] **************************
+changed: [acquire01]
+
+TASK [AC8 | Upload 1 KB with the credential, from a fresh container (HTTP status)] ***
+ok: [acquire01]
+
+TASK [AC8 | 201 Created] *******************************************************
+ok: [acquire01] => 
+    changed: false
+    msg: 'PUT https://10.77.0.131:8443/repository/intake-raw/checks/<ts>/from-acquire01.bin
+        from a gitlab-runner rootless job container: 201'
+
+TASK [AC8c | Upload files named with + ~ ^ from a fresh container (HTTP status per name)] ***
+ok: [acquire01]
+
+TASK [AC8c | 201 Created for each of the three names] **************************
+ok: [acquire01] => 
+    changed: false
+    msg: 201 s5-20261204045957-a+b; 201 s5-20261204045957-a~b; 201 s5-20261204045957-a^b
+
+TASK [AC8c | Read each back as admin through caddy-nexus (the same bytes)] *****
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+
+TASK [AC8c | Each read-back is its own name] ***********************************
+ok: [acquire01] => (item=s5-20261204045957-a+b)
+ok: [acquire01] => (item=s5-20261204045957-a~b)
+ok: [acquire01] => (item=s5-20261204045957-a^b)
+
+TASK [AC8c | The asset list holds exactly those three names] *******************
+ok: [acquire01 -> localhost]
+
+TASK [AC8c | The stored names are exactly the sent names] **********************
+ok: [acquire01] => 
+    changed: false
+    msg: checks/20261204045957/s5-20261204045957-a+b, checks/20261204045957/s5-20261204045957-a^b,
+        checks/20261204045957/s5-20261204045957-a~b
+
+TASK [AC8 | caddy-nexus's three ports from the same container (HTTP status)] ***
+ok: [acquire01]
+
+TASK [AC8 | caddy-nexus gives no answer or 403 on 443, 5002 and 5003 (the DMZ does not reach Nexus except through the gateway)] ***
+ok: [acquire01] => 
+    changed: false
+    msg: 000 https://10.77.0.131/; 000 https://10.77.0.131:5002/v2/; 000 https://10.77.0.131:5003/v2/
+
+TASK [Port table | TCP connects from the same kind of container] ***************
+ok: [acquire01]
+
+TASK [Port table | Open ports per host, from acquire01's job container] ********
+ok: [acquire01] => 
+    msg: |-
+        from acquire01 (10.77.0.120), rootless job container; probed ports 22,80,443,2222,5000,5002,5003,8443
+        10.77.0.10   bootc-lab-pxe  open: 22,80,5000
+        10.77.0.121  dmz-git01      open: 443
+        10.77.0.130  vet-git01      open: none
+        10.77.0.131  vet-store01    open: 8443
+
+TASK [Port table | Only the named flows and the provisioning VM's ports answer] ***
+ok: [acquire01] => 
+    changed: false
+    msg: only 10.77.0.10:22, 10.77.0.10:5000, 10.77.0.10:80, 10.77.0.121:443, 10.77.0.131:8443
+        answer from a DMZ job container
+
+TASK [Remove the env file and the CA copy] *************************************
+changed: [acquire01] => (item=/home/gitlab-runner/intake-reach.env)
+changed: [acquire01] => (item=/home/gitlab-runner/intake-reach-ca.crt)
+
+TASK [Clean up checks/<timestamp>/ through caddy-nexus as admin] ***************
+ok: [acquire01 -> localhost]
+
+TASK [Clean up the + ~ ^ test files through caddy-nexus as admin] **************
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+
+PLAY RECAP *********************************************************************
+acquire01                  : ok=23   changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

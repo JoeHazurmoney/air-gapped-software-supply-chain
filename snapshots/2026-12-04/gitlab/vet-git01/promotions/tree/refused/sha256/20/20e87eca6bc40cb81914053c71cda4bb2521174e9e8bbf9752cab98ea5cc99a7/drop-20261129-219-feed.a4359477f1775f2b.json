@@ -1,0 +1,20 @@
+{
+  "drop": "drop-20261129-219-feed",
+  "environment": "promote/refused",
+  "kind": "file",
+  "pipeline": {
+    "id": 859,
+    "job_id": 600,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/859"
+  },
+  "record_path": "records/sha256/20/20e87eca6bc40cb81914053c71cda4bb2521174e9e8bbf9752cab98ea5cc99a7/drop-20261129-219-feed/a4359477f1775f2b.json",
+  "record_sha256": "179f1f7852bdd1c43ff0e0d9470c62bb9dfaaf2f67dc85877ea930f70eefda28",
+  "refused_at": "2026-11-29T06:13:31Z",
+  "refused_by": {
+    "id": 1,
+    "login": "root"
+  },
+  "schema_version": 1,
+  "sha256": "20e87eca6bc40cb81914053c71cda4bb2521174e9e8bbf9752cab98ea5cc99a7"
+}

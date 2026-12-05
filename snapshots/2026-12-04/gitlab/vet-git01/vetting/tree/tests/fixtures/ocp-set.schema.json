@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/JoeHazurmoney/architecture-software-supply-chain/catalog/schema/ocp-set.schema.json",
+  "title": "OpenShift set record",
+  "description": "set.json: what the promotion job learned when it pushed one vetted oc-mirror archive set into approved-docker (P1-F5-S2). It is ocp/<set12>/set.json in approved-raw, and the entry's approved.set_json names it. P1-F6-S4 reads it to find the set's images and its ImageSetConfiguration. The job validates it against this schema, read from the reviewed catalog, before it writes it. <set12> is the first 12 hex of the SHA-256 of the archive hashes, sorted and joined with newlines. See catalog/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "set12", "product_id", "drop", "archives", "isc", "oc_mirror_version", "namespace", "images", "extra", "cluster_resources", "promoted_at", "pipeline"],
+  "properties": {
+    "schema_version": {"description": "Changes only when a field changes meaning or becomes required.", "const": 1},
+    "set12": {"description": "The first 12 hex of the SHA-256 of the archive hashes, sorted and joined with newlines.", "type": "string", "pattern": "^[0-9a-f]{12}$"},
+    "product_id": {"description": "The catalog product the set belongs to.", "$ref": "#/$defs/product_id"},
+    "drop": {"description": "The drop that carried the archives.", "$ref": "#/$defs/drop"},
+    "archives": {
+      "description": "Every archive of the set, as the acquisition record lists them.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "sha256", "size_bytes"],
+        "properties": {
+          "name": {"description": "The archive's file name, such as mirror_000001.tar.", "type": "string", "minLength": 1},
+          "sha256": {"description": "The archive's SHA-256, as 64 hex.", "$ref": "#/$defs/hex"},
+          "size_bytes": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "isc": {
+      "description": "The ImageSetConfiguration the disk-to-mirror step used, stored in approved-raw.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"description": "Its path in approved-raw: <namespace>/isc.yaml.", "type": "string", "pattern": "^ocp/[0-9a-f]{12}(-r[0-9]+)?/isc\\.yaml$"},
+        "sha256": {"description": "The file's SHA-256, as 64 hex.", "$ref": "#/$defs/hex"}
+      }
+    },
+    "oc_mirror_version": {"description": "The oc-mirror release that pushed the set. It equals the catalog entry's oc_mirror_version.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "namespace": {"description": "The set's folder in approved-docker: ocp/<set12>. A retry in a new folder adds -r<n>. The job checks that it matches set12.", "type": "string", "pattern": "^ocp/[0-9a-f]{12}(-r[0-9]+)?$"},
+    "images": {
+      "description": "Each image the acquisition record lists, with where it is now. An image that answers in the registry under its recorded digest has no pushed_digest.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "digest", "approved_ref"],
+        "properties": {
+          "source": {"description": "The image's source name without the digest, <registry>/<repository>.", "type": "string", "minLength": 1},
+          "digest": {"description": "The digest the acquisition record pinned.", "$ref": "#/$defs/digest"},
+          "pushed_digest": {"description": "Only for an operator catalog image, which oc-mirror rebuilds with a filter: the digest of the copy it pushed. approved_ref then names this digest.", "$ref": "#/$defs/digest"},
+          "approved_ref": {"description": "The image in approved-docker, <host>:<port>/<namespace>/<repository>@<digest>, by the digest that answers there.", "type": "string", "minLength": 1}
+        }
+      }
+    },
+    "extra": {
+      "description": "What oc-mirror pushed that the acquisition record does not list, such as a signature tag.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["approved_ref", "digest"],
+        "properties": {
+          "approved_ref": {"type": "string", "minLength": 1},
+          "digest": {"$ref": "#/$defs/digest"}
+        }
+      }
+    },
+    "cluster_resources": {
+      "description": "oc-mirror's IDMS, ITMS and CatalogSource files, stored in approved-raw. They name the vetting registry, so they are for reference only.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": {"description": "Its path in approved-raw: <namespace>/cluster-resources/<file>.", "type": "string", "pattern": "^ocp/[0-9a-f]{12}(-r[0-9]+)?/cluster-resources/[^/]+$"},
+          "sha256": {"description": "The file's SHA-256, as 64 hex.", "$ref": "#/$defs/hex"}
+        }
+      }
+    },
+    "promoted_at": {"description": "When the set was written, UTC.", "$ref": "#/$defs/utc"},
+    "pipeline": {"description": "The promotion run that wrote it.", "$ref": "#/$defs/run"}
+  },
+  "$defs": {
+    "hex": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "utc": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "drop": {"type": "string", "pattern": "^drop-[0-9]{8}-[0-9]+(-(oci|rpm|raw|feed|ocp))?$"},
+    "product_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{1,62}[a-z0-9]$"},
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "id", "url", "job_id"],
+      "properties": {
+        "project": {"type": "string", "minLength": 1},
+        "id": {"type": "integer", "minimum": 1},
+        "url": {"type": "string", "pattern": "^https://"},
+        "job_id": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}

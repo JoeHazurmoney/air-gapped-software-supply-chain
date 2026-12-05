@@ -1,0 +1,33 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T02:32:06.882Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    README.md, update bin/issues.py, update bin/vet_drops.py, update tests/test_exceptions_file.py, update
+    tests/test_issues.py, update tests/test_run.py, update tests/test_wd2l_copy.py.'
+  iid: 20
+  labels: []
+  merge_commit_sha: 9e918f4115c893896d51676573406e58061a9683
+  merged_at: '2026-11-29T02:32:38.488Z'
+  merged_by:
+    username: root
+  sha: 6effd9190b112dad35995aa1db0c1d4504ccce04
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/20
+notes:
+- author:
+    username: root
+  body: mentioned in commit 9e918f4115c893896d51676573406e58061a9683
+  created_at: '2026-11-29T02:32:38.693Z'
+  id: 60
+  resolvable: false
+  system: true
+  type: null

@@ -1,0 +1,26 @@
+# Ansible managed
+# GitLab Runner on vet-git01 (vetting enclave). Registered to dmz-git01's supply-chain/acquire project.
+concurrent = 1
+check_interval = 0
+shutdown_timeout = 0
+
+[[runners]]
+  name = "vet-git01-bundle"
+  url = "https://dmz-git01.lab.invalid"
+  token = "glrt-ACQUIRETOKEN"
+  tls-ca-file = "/etc/gitlab-runner/certs/lab-ca.crt"
+  executor = "docker"
+  [runners.docker]
+    host = "unix:///var/run/docker.sock"
+    image = "registry.invalid:5000/bootstrap/acquire-tools@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    helper_image = "registry.invalid:5000/bootstrap/gitlab-runner-helper@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    # Jobs run only images already on this host (pulled by Ansible, by
+    # digest). Nothing is pulled at job time, and there's nowhere to pull from.
+    pull_policy = ["never"]
+    allowed_pull_policies = ["never"]
+    privileged = false
+    # A memory cap for the job container. Swap is set to the same size, so the
+    # container gets no swap. Only runners that set memory_mb get these lines.
+    memory = "512m"
+    memory_swap = "512m"
+    volumes = ["/srv/bundles:/bundles:rw,z"]

@@ -1,0 +1,23 @@
+# Ansible managed
+# GitLab Runner, rootless (P1-F2-S1): a user Quadlet for gitlab-runner. Its
+# "docker" executor talks to that user's podman socket, so every job container
+# is rootless too. Bootstrap image, pinned by digest.
+[Unit]
+Description=GitLab Runner (rootless podman executor)
+Requires=podman.socket
+After=podman.socket
+
+[Container]
+ContainerName=gitlab-runner
+Image=10.77.0.10:5000/bootstrap/gitlab-runner@sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+Pull=never
+Volume=/var/home/gitlab-runner/runner:/etc/gitlab-runner:Z
+Volume=%t/podman/podman.sock:/var/run/docker.sock
+# Needed to use the user's podman socket from inside the container
+SecurityLabelDisable=true
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

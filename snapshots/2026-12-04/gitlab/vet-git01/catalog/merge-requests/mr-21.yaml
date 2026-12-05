@@ -1,0 +1,37 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-25T14:22:26.235Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    catalog/CHANGING.md, update catalog/README.md, update catalog/SIZING.md, update catalog/schema/acquisition-record.schema.json,
+    update catalog/sizing/candidates.yaml, create catalog/sizing/disk-check.sh, update catalog/sizing/measure.py,
+    update catalog/sizing/measured.json, update catalog/sizing/run.sh, update catalog/tools/check_closure.py,
+    create catalog/tools/tests/test_candidates.py, update catalog/tools/tests/test_check_closure.py, create
+    catalog/tools/tests/test_measure_rpm.py, update catalog/tools/tests/test_record_schema.py, create
+    catalog/tools/tests/test_run_disk_check.py.'
+  iid: 21
+  labels: []
+  merge_commit_sha: f3b46a95fe6e089f25477e292ee98d4a835d7a1c
+  merged_at: '2026-11-25T14:27:47.548Z'
+  merged_by:
+    username: root
+  sha: 61363bd53f4cfdda6e904da0836b8f9749aedcfb
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: ocp records name their archives (#51)
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/21
+notes:
+- author:
+    username: root
+  body: mentioned in commit f3b46a95fe6e089f25477e292ee98d4a835d7a1c
+  created_at: '2026-11-25T14:27:47.870Z'
+  id: 11
+  resolvable: false
+  system: true
+  type: null

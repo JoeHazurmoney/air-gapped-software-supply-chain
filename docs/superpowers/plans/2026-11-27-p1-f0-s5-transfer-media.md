@@ -67,7 +67,7 @@ Most likely first.
 
 - [ ] **Step 1: Merge.** `git fetch && git merge origin/main`.
 - [ ] **Step 2: Re-check the Interfaces** in the merged code: `Invoke-PxeSsh`, `Get-PxeUplinkIp` and `Get-BootcAirgapRoot` in `LabCommon.ps1` with the signatures the spec relies on; `Start-Lab.ps1` still runs playbooks with `cd ~/supply-chain && lab/run-tools.sh`; vet-git01 and tgta-import01 in `hosts.yml`; tgta-import01's data disk at slot 1 and no host using slot 2. If G6's P1-F6-S3 merged first, read its `media_mount` and `MEDIA-ID` use and confirm they match. **Stop and report** if anything differs.
-- [ ] **Step 3: Runner.** Copy `C:/Users/user/Documents/claude-code/asc-86-p1-f4-s3-catalog-match/.superpowers/sdd/2026-11-26-p1-f4-s3-catalog-match/run-tests.sh`. Remote dir `~/tbd-s5-media-test`; tar `lab/inventory lab/hyperv lab/playbooks lab/tests`; target `lab` runs `python3 -m unittest discover -s lab/tests`.
+- [ ] **Step 3: Runner.** Copy `C:/Users/joe/Documents/claude-code/asc-86-p1-f4-s3-catalog-match/.superpowers/sdd/2026-11-26-p1-f4-s3-catalog-match/run-tests.sh`. Remote dir `~/tbd-s5-media-test`; tar `lab/inventory lab/hyperv lab/playbooks lab/tests`; target `lab` runs `python3 -m unittest discover -s lab/tests`.
 
 ### Task 2: Tables, rules and the custody log
 

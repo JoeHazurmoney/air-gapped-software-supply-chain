@@ -1,0 +1,3 @@
+MemTotal 6830640 kB
+MemAvailable 3109248 kB
+SwapTotal 0 kB

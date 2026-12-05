@@ -1,0 +1,49 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T19:02:58Z",
+    "approved_by": {
+      "policy": "1a58f07626b472e067193791a312068a90fdac75"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 955,
+      "job_id": 779,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+    }
+  },
+  "approved": {
+    "path": "sha256/6e65abb5ebd32a040216af5744be48e3c67a426896e876eca110f1a4fc940217/6e65abb5ebd32a040216af5744be48e3c67a426896e876eca110f1a4fc940217-updateinfo.xml.gz",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T18:39:39Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "1a58f07626b472e067193791a312068a90fdac75",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 955,
+    "job_id": 779,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+  },
+  "product_id": "almalinux-10-crb",
+  "promoted_at": "2026-11-29T19:02:58Z",
+  "record": {
+    "path": "records/sha256/6e65abb5ebd32a040216af5744be48e3c67a426896e876eca110f1a4fc940217/drop-20261126-177-rpm.31becadccb5b12e9.json",
+    "sha256": "9af98a47fc28a9b1627fcf1d76d4593a3bb3b97a487bf335b1bddcf6ea149bb6"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "6e65abb5ebd32a040216af5744be48e3c67a426896e876eca110f1a4fc940217",
+  "size_bytes": 61430,
+  "vetting": {
+    "commit": "7f217a52f6695dab2e885f2f5748b3bfa38e945f",
+    "drop": "drop-20261126-177-rpm",
+    "record_path": "records/sha256/6e/6e65abb5ebd32a040216af5744be48e3c67a426896e876eca110f1a4fc940217/drop-20261126-177-rpm/31becadccb5b12e9.json"
+  }
+}

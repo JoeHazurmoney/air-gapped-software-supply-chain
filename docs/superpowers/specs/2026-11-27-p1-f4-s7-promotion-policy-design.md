@@ -1,6 +1,6 @@
 # P1-F4-S7: promotion decision by policy (design)
 
-- **Story:** P1-F4-S7, "Promotion decision by policy". Vault: [P1-F4 Vet](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F4%20Vet.md), section S7. Decision P.18 in [phased-plan](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/phased-plan.md). Gate rules: [P1-F1-S6 wd2l reuse](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/spikes/P1-F1-S6%20wd2l%20reuse.md).
+- **Story:** P1-F4-S7, "Promotion decision by policy". Vault: [P1-F4 Vet](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F4%20Vet.md), section S7. Decision P.18 in [phased-plan](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/phased-plan.md). Gate rules: [P1-F1-S6 wd2l reuse](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/spikes/P1-F1-S6%20wd2l%20reuse.md).
 - **Issue:** [#137](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/137)
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F4-S5 (this batch, `docs/superpowers/specs/2026-11-27-p1-f4-s5-sbom-scans-design.md`); P1-F4-S4 vetting record (`origin/87-p1-f4-s4-vetting-record`); P1-F4-S3 catalog match (`origin/86-p1-f4-s3-catalog-match`); P1-F1-S9 add a product (`origin/100-p1-f1-s9-add-a-product`). All are treated as merged first.

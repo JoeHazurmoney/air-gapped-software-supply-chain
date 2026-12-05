@@ -138,7 +138,7 @@ These would make the story a failure even if the checks pass:
 
 The VMs must exist before any script with the new `$LabVms` runs, because Start-Lab and Stop-Lab call `Get-VM -ErrorAction Stop` on each entry. So the PR merges only after the live task. Until then, `main`'s scripts list five VMs and still work.
 
-The vault records the plan updates (all under `C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/`):
+The vault records the plan updates (all under `C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/`):
 - `implementation-notes.md`: a new P1-F0-S2 section and two As-built inventory rows;
 - `plan/features/P1-F0 Lab enclaves and transfer media.md`: the story's status and issue;
 - `plan/Kanban.md`: the story's card;

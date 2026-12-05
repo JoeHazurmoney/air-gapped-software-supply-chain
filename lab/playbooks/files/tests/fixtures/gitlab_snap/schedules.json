@@ -1,0 +1,24 @@
+[
+ {
+  "active": true,
+  "created_at": "2026-11-25T07:55:29.675Z",
+  "cron": "47 * * * *",
+  "cron_timezone": "UTC",
+  "description": "vet-drops",
+  "id": 2,
+  "inputs": [],
+  "next_run_at": "2026-11-30T21:53:00.000Z",
+  "owner": {
+   "avatar_url": "https://example.invalid/avatar",
+   "id": 1,
+   "locked": false,
+   "name": "Administrator",
+   "public_email": null,
+   "state": "active",
+   "username": "root",
+   "web_url": "https://10.77.0.130/root"
+  },
+  "ref": "refs/heads/main",
+  "updated_at": "2026-11-30T20:53:04.076Z"
+ }
+]

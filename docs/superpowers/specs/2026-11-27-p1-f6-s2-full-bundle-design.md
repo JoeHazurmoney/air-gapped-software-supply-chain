@@ -1,6 +1,6 @@
 # P1-F6-S2: build a full bundle (design)
 
-- **Story:** P1-F6-S2, "Build a full bundle". Vault: [P1-F6 Bundle build](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F6%20Bundle%20build.md). Pattern: [P1-F1-S6 wd2l reuse](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/spikes/P1-F1-S6%20wd2l%20reuse.md). Decisions P.16, P.17 and P.18.
+- **Story:** P1-F6-S2, "Build a full bundle". Vault: [P1-F6 Bundle build](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F6%20Bundle%20build.md). Pattern: [P1-F1-S6 wd2l reuse](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/spikes/P1-F1-S6%20wd2l%20reuse.md). Decisions P.16, P.17 and P.18.
 - **Issue:** #154
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F1-S8 (G5: the merged lock file, the `release` project, `check_lock.py`). P1-F5-S1 and S2 (G4: the approved store). P1-F4-S4 (`87-p1-f4-s4-vetting-record`: one record per file). #46 (the closure baseline in `catalog/sizing/`). P1-F6-S4 (G6: the OpenShift archive).

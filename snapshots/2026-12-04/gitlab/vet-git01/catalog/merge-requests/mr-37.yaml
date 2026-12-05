@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-28T11:34:38.890Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    .gitlab-ci.yml.'
+  iid: 37
+  labels: []
+  merge_commit_sha: a5ed3c18c5a5c2c3885a0ace57e06b34d6a15e41
+  merged_at: '2026-11-28T11:34:51.387Z'
+  merged_by:
+    username: root
+  sha: 1f4ed2e322a6052b2baef8239f231d0243c5b129
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: trigger vetting on merge (P1-F4-S6)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/37
+notes:
+- author:
+    username: root
+  body: mentioned in commit a5ed3c18c5a5c2c3885a0ace57e06b34d6a15e41
+  created_at: '2026-11-28T11:34:51.532Z'
+  id: 44
+  resolvable: false
+  system: true
+  type: null

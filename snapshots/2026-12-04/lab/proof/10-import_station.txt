@@ -1,0 +1,67 @@
+# step: 10 import_station
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/import_station_checks.yml --tags setup,record
+# start: 2026-12-04T04:34:28Z
+# end: 2026-12-04T04:34:36Z
+# rc: 0
+
+
+PLAY [Import station checks: tgta-import01] ************************************
+
+TASK [Start with no results] ***************************************************
+ok: [tgta-import01]
+
+TASK [Are the two images on the host] ******************************************
+ok: [tgta-import01] => (item=10.77.0.10:5000/bootstrap/import-tools@sha256:5e8cc40006b699c3e84d14ebbdfb450436d436c254106f892c147e28daa62807)
+ok: [tgta-import01] => (item=10.77.0.10:5000/bootstrap/almalinux@sha256:f1846ccee6d9fc8d4a544ac29e5c4a3d8d0c00a8d5c1b6ea23ebe2e6898aa578)
+
+TASK [The state and scratch folders] *******************************************
+ok: [tgta-import01] => (item=/var/lib/sc-import)
+ok: [tgta-import01] => (item=/var/tmp/sc-import-scratch)
+
+TASK [The lab CA on the host and on the PXE VM] ********************************
+ok: [tgta-import01]
+
+TASK [The lab CA, the original] ************************************************
+ok: [tgta-import01 -> localhost]
+
+TASK [Is the podman secret there] **********************************************
+ok: [tgta-import01]
+
+TASK [The wrapper] *************************************************************
+ok: [tgta-import01]
+
+TASK [Does the wrapper parse] **************************************************
+ok: [tgta-import01]
+
+TASK [The media's mount unit, which the wrapper starts] ************************
+ok: [tgta-import01]
+
+TASK [Check | The station is in place] *****************************************
+ok: [tgta-import01]
+
+TASK [Read the newest sc-import line] ******************************************
+ok: [tgta-import01]
+
+TASK [Check | The line parses and has every field] *****************************
+ok: [tgta-import01]
+
+TASK [Show the results] ********************************************************
+ok: [tgta-import01] => 
+    msg: |-
+        PASS both images are on the host, by digest (checked 10.77.0.10:5000/bootstrap/import-tools@sha256:5e8cc40006b699c3e84d14ebbdfb450436d436c254106f892c147e28daa62807, 10.77.0.10:5000/bootstrap/almalinux@sha256:f1846ccee6d9fc8d4a544ac29e5c4a3d8d0c00a8d5c1b6ea23ebe2e6898aa578)
+        PASS the state and scratch folders are root-only (0700) (modes 0700, 0700)
+        PASS the lab CA is on the host (0644) and is the PXE VM copy (host 7a7147408ede532b3dec7c15af7c64e0dc199f59, original 7a7147408ede532b3dec7c15af7c64e0dc199f59)
+        PASS the podman secret tgta-import-password exists (rc 0)
+        PASS the wrapper is root:root 0755 and parses (0755, bash -n rc 0)
+        PASS the media mount unit run-media-transfer.mount is known to systemd (rc 0)
+        PASS the newest sc-import line is a JSON record ({"event": "import", "bundle": "target-a-2000.01-1", "manifest_sha256": "3c7d525120c6314c18936db16959d3e0558f50d52f96269d)
+        PASS the record has every field (missing: )
+
+TASK [The verdict] *************************************************************
+ok: [tgta-import01] => 
+    changed: false
+    msg: all 8 checks passed
+
+PLAY RECAP *********************************************************************
+tgta-import01              : ok=14   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

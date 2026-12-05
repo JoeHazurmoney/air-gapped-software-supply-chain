@@ -1,0 +1,92 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on vet-git01-vetting yZ77Yg8uz, system ID: r_pMVnPResN30Y
+  UUID: 01a211b3-c2bb-7933-8e12-aacdf85b3eeb
+Preparing the "docker" executor
+Using default image
+Using Docker executor with image 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201
+Using docker image sha256:323507bf84348a36d04fe1acc7d1733fd5138005fb4ab5610c093ba0e109d179 for 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201 with digest 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-yz77yg8uz-project-5-concurrent-0 via b2dcf3b021a1...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M8ZJYAJG4YYQV523EX975TCN
+Fetching changes with git depth set to 20...
+Initialized empty Git repository in /builds/supply-chain/vetting/.git/
+Created fresh repository.
+Checking out 009d8aa5 as detached HEAD (ref is main)...
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201
+Using docker image sha256:323507bf84348a36d04fe1acc7d1733fd5138005fb4ab5610c093ba0e109d179 for 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201 with digest 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201 ...
+$ python3 -m unittest discover -s tests
+MATCH 46a1580e5514 registry.redhat.io/compliance/file-integrity-bundle sha256:46a1580e5514b2f95c916b89fb301c7591200ed169e74cfc22f6c1fbeac509f5
+MATCH 2e267e902c76 registry.access.redhat.com/ubi10/ubi-minimal sha256:2e267e902c767042635d484524a37c8f146e0df1f28c07356b4df656a87d14aa
+EXEMPT 96a0a51b3774 registry.redhat.io/redhat/redhat-operator-index sha256:96a0a51b377465a793fe8c7bfe02c2c8627d3081a062895aaa4df8f65ac659b1 is the pinned catalog index; its filtered copy sha256:3a74ec3ca21f20a2f0f43e1b0ce6cc17beee7915a0125c964c1e2521370e4a75 answers instead
+EXEMPT ddc9e6691942 registry.redhat.io/redhat/redhat-operator-index sha256:ddc9e669194254cef019a29d3619a2c16592e5d52e1a81e98b01bd52319149a3 does not answer; it is in the catalog repository, so it is taken as part of the pinned index
+MATCH 3a74ec3ca21f registry.redhat.io/redhat/redhat-operator-index sha256:3a74ec3ca21f20a2f0f43e1b0ce6cc17beee7915a0125c964c1e2521370e4a75
+MATCH 08114e95421c registry.redhat.io/redhat/redhat-operator-index sha256:08114e95421c58f3c817fa8c98b65ae5d416ec9d7e45631f62291d52c927fe3a
+MATCH 797bf42463aa registry.redhat.io/redhat/redhat-operator-index sha256:797bf42463aa6b7a0b1d0b4c4cbac51b5ca61a72d63912f7ac06f20aebd91a16
+MATCH 22c2bd6c5e7c registry.redhat.io/redhat/redhat-operator-index sha256:22c2bd6c5e7c1bab5bc888d4bc7f286c15f343dde112e636b7a91c41f677fbb4
+MATCH 62e4a31b530a registry.redhat.io/redhat/redhat-operator-index sha256:62e4a31b530a9adaf28283d0ddca84ec2696263dfc350ae0e831f161f9be4d51
+MATCHED 28ddc35a07bf 7 of 9 recorded images answer in ocp/92b90a4a00a9; 1 more were pushed with them
+ALREADY_APPROVED 28ddc35a07bf ocp-archive ocp-operators from drop-20261127-40-ocp in ocp/92b90a4a00a9
+ALREADY_APPROVED 792ef483460c ocp-archive ocp-operators from drop-20261127-40-ocp in ocp/92b90a4a00a9
+NOT_PROMOTABLE 28ddc35a07bf an OpenShift set moves only when an approver approves it
+NOT_PROMOTABLE 28ddc35a07bf an auto decision cannot move an OpenShift set; only an approver can
+NOT_PROMOTABLE - SET_INCOMPLETE: the set has no archive records
+RECORD_INVALID 28ddc35a07bf the catalog has no set schema; nothing was pushed
+MATCH 46a1580e5514 registry.redhat.io/compliance/file-integrity-bundle sha256:46a1580e5514b2f95c916b89fb301c7591200ed169e74cfc22f6c1fbeac509f5
+MATCH 2e267e902c76 registry.access.redhat.com/ubi10/ubi-minimal sha256:2e267e902c767042635d484524a37c8f146e0df1f28c07356b4df656a87d14aa
+EXEMPT 96a0a51b3774 registry.redhat.io/redhat/redhat-operator-index sha256:96a0a51b377465a793fe8c7bfe02c2c8627d3081a062895aaa4df8f65ac659b1 is the pinned catalog index; its filtered copy sha256:3a74ec3ca21f20a2f0f43e1b0ce6cc17beee7915a0125c964c1e2521370e4a75 answers instead
+EXEMPT ddc9e6691942 registry.redhat.io/redhat/redhat-operator-index sha256:ddc9e669194254cef019a29d3619a2c16592e5d52e1a81e98b01bd52319149a3 does not answer; it is in the catalog repository, so it is taken as part of the pinned index
+MATCH 3a74ec3ca21f registry.redhat.io/redhat/redhat-operator-index sha256:3a74ec3ca21f20a2f0f43e1b0ce6cc17beee7915a0125c964c1e2521370e4a75
+MATCH 08114e95421c registry.redhat.io/redhat/redhat-operator-index sha256:08114e95421c58f3c817fa8c98b65ae5d416ec9d7e45631f62291d52c927fe3a
+MATCH 797bf42463aa registry.redhat.io/redhat/redhat-operator-index sha256:797bf42463aa6b7a0b1d0b4c4cbac51b5ca61a72d63912f7ac06f20aebd91a16
+MATCH 22c2bd6c5e7c registry.redhat.io/redhat/redhat-operator-index sha256:22c2bd6c5e7c1bab5bc888d4bc7f286c15f343dde112e636b7a91c41f677fbb4
+MATCH 62e4a31b530a registry.redhat.io/redhat/redhat-operator-index sha256:62e4a31b530a9adaf28283d0ddca84ec2696263dfc350ae0e831f161f9be4d51
+MATCHED 28ddc35a07bf 7 of 9 recorded images answer in ocp/92b90a4a00a9; 1 more were pushed with them
+PROMOTED 28ddc35a07bf ocp-archive ocp-operators from drop-20261127-40-ocp in ocp/92b90a4a00a9
+PROMOTED 792ef483460c ocp-archive ocp-operators from drop-20261127-40-ocp in ocp/92b90a4a00a9
+FAULT 28ddc35a07bf MIRROR_FAILED: oc-mirror exited 1: error: login failed for password ***
+NOT_PROMOTABLE 72625020bf66 ISC_MISMATCH: the archive holds no pinned image set config to compare
+NOT_PROMOTABLE 28ddc35a07bf SET_INCOMPLETE: the archives of the records, the acquisition record and the drop do not match
+NOT_PROMOTABLE 28ddc35a07bf SET_INCOMPLETE: the archives of the records, the acquisition record and the drop do not match
+FAULT 28ddc35a07bf MIRROR_FAILED: oc-mirror exited 3: error: login failed for password ***
+FAULT 28ddc35a07bf MIRROR_FAILED: oc-mirror did not finish in 5400 seconds
+NOT_PROMOTABLE 28ddc35a07bf SET_INCOMPLETE: not every archive of the set has a record here
+NOT_PROMOTABLE 28ddc35a07bf SET_INCOMPLETE: an archive of the set may not move, so none of it does
+NOT_PROMOTABLE 28ddc35a07bf SET_INCOMPLETE: an archive of the set may not move, so none of it does
+FAULT 28ddc35a07bf VERSION_MISMATCH: the entry pins oc-mirror 4.22.22; the image has 4.22.21
+FAULT 28ddc35a07bf VERSION_MISMATCH: the image's oc-mirror tarball is not the one the catalog's oc-mirror-client entry pins
+NOT_PROMOTABLE e138a13e019c an OpenShift archive moves only as a whole set, and only when an approver approves it
+................................................................................................................................................................................................................................................................................................................ssss..............................................................................................................................................s...........................................................................................................................................................s......................................................................................................................................s........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................ssssss..........................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 1710 tests in 140.392s
+
+OK (skipped=13)
+PROMOTED 1518fb4aca80 already approved; not re-vetted
+PROMOTED c9edda329bfa already approved; not re-vetted
+PROMOTED cd08d5230e17 already approved; not re-vetted
+PROMOTED dc846255b102 already approved; not re-vetted
+$ python3 bin/vet_drops.py
+SUMMARY 0 drops vetted, 0 failed
+Uploading artifacts for successful job
+Uploading artifacts...
+WARNING: artifacts/reports/: no matching files. Ensure that the artifact path is relative to the working directory (/builds/supply-chain/vetting) 
+ERROR: No files to upload                          
+Cleaning up project directory and file based variables
+Job succeeded

@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-22T20:40:45.621Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    catalog/README.md, update catalog/schema/acquisition-record.schema.json.'
+  iid: 7
+  labels: []
+  merge_commit_sha: 029f694b98dd0e67915915b377c1ffd3d7b1aee1
+  merged_at: '2026-11-22T21:02:30.863Z'
+  merged_by:
+    username: root
+  sha: d424ee9fbb4d7e120bc2bdf115e5540c865805e5
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/7
+notes:
+- author:
+    username: root
+  body: mentioned in commit 029f694b98dd0e67915915b377c1ffd3d7b1aee1
+  created_at: '2026-11-22T21:02:30.860Z'
+  id: 8
+  resolvable: false
+  system: true
+  type: null

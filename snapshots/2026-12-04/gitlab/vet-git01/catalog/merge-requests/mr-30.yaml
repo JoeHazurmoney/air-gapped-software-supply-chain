@@ -1,0 +1,43 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  created_at: '2026-11-28T03:01:29.417Z'
+  description: |-
+    Imports the DMZ catalog at `b16235bd91c32e6ecf4c463558898f3f63a9175f` from drop `drop-20261128-185-catalog`.
+
+    The new commit descends from the last imported DMZ commit `100f9f04c2317de466323b0b6565a4f86b0587e2`.
+
+    DMZ commits since then, newest first:
+
+        b16235bd91c3 Administrator: Merge branch 'seed-update' into 'main'
+        ef6338294f61 Administrator: catalog: turn on the BaseOS snapshot for its proof; pin GitLab metadata key (P1-F2-S9)
+        54cd6dfd2f58 Administrator: Merge branch 'seed-update' into 'main'
+        6b5777c5c0be Administrator: catalog:
+
+    The `.dmz-import` file records this commit as the baseline, so a squash merge is safe.
+  iid: 30
+  labels: []
+  merge_commit_sha: 305b15365cdf4178a6226aeda87d08ee6ef0877e
+  merged_at: '2026-11-28T03:04:30.494Z'
+  merged_by:
+    username: root
+  sha: 6eca102f624f75c447560081b0b32f3e5f59ddd4
+  source_branch: dmz/b16235bd91c3
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog b16235bd91c3 (drop-20261128-185-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/30
+notes:
+- author:
+    username: root
+  body: mentioned in commit 305b15365cdf4178a6226aeda87d08ee6ef0877e
+  created_at: '2026-11-28T03:04:30.770Z'
+  id: 37
+  resolvable: false
+  system: true
+  type: null

@@ -1,0 +1,35 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-22T22:06:16.272Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    catalog/CHANGING.md, update catalog/README.md, update catalog/entries/clamav-db.yaml, create catalog/entries/grype-db.yaml,
+    create catalog/entries/grype.yaml, update catalog/entries/oc-mirror-client.yaml, update catalog/entries/syft.yaml,
+    update catalog/schema/acquisition-record.schema.json, update catalog/schema/catalog-entry.schema.json,
+    update catalog/sizing/candidates.yaml, update catalog/tools/tests/test_validate_catalog.py.'
+  iid: 9
+  labels: []
+  merge_commit_sha: 88d51ba2ab17fcc30a0bfbfe61ecb9b67569fce6
+  merged_at: '2026-11-22T22:42:45.345Z'
+  merged_by:
+    username: root
+  sha: 095f81043c08976e7b297fb8cd15c5f5c7423857
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/9
+notes:
+- author:
+    username: root
+  body: mentioned in commit 88d51ba2ab17fcc30a0bfbfe61ecb9b67569fce6
+  created_at: '2026-11-22T22:42:45.519Z'
+  id: 10
+  resolvable: false
+  system: true
+  type: null

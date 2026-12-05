@@ -1,0 +1,168 @@
+# Settings of this project, with no secret values. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+access_tokens: []
+approval_rules:
+  note: not available in GitLab CE
+  status: 404
+approvals:
+  note: not available in GitLab CE
+  status: 404
+environments: []
+job_token:
+  allowlist:
+  - supply-chain/intake
+  groups_allowlist: []
+  scope:
+    inbound_enabled: true
+    outbound_enabled: false
+members: []
+project:
+  allow_merge_on_skipped_pipeline: null
+  auto_cancel_pending_pipelines: enabled
+  build_timeout: 3600
+  builds_access_level: enabled
+  ci_config_path: null
+  ci_default_git_depth: 20
+  ci_forward_deployment_enabled: true
+  ci_job_token_scope_enabled: false
+  ci_pipeline_variables_minimum_override_role: developer
+  ci_separated_caches: true
+  default_branch: main
+  description: 'Intake job: verify drops and load quarantine (P1-F3-S2)'
+  group_runners_enabled: true
+  id: 4
+  issues_access_level: enabled
+  keep_latest_artifact: true
+  merge_method: merge
+  merge_requests_access_level: enabled
+  name: intake
+  only_allow_merge_if_all_discussions_are_resolved: false
+  only_allow_merge_if_pipeline_succeeds: true
+  path_with_namespace: supply-chain/intake
+  printing_merge_request_link_enabled: true
+  public_jobs: true
+  remove_source_branch_after_merge: true
+  resolve_outdated_diff_discussions: false
+  restrict_user_defined_variables: false
+  shared_runners_enabled: true
+  squash_option: default_off
+  topics: []
+  visibility: private
+  wiki_access_level: enabled
+protected_branches:
+- allow_force_push: false
+  merge_access_levels:
+  - access_level: 40
+    access_level_description: Maintainers
+  name: main
+  push_access_levels:
+  - access_level: 0
+    access_level_description: No one
+    deploy_key_id: null
+protected_tags: []
+schedules:
+- active: true
+  cron: 17 * * * *
+  cron_timezone: UTC
+  description: intake-drop
+  id: 1
+  owner:
+    username: root
+  ref: refs/heads/main
+  variables: []
+variables:
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: BUNDLES_TOKEN
+  masked: true
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: BUNDLES_URL
+  masked: false
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: CATALOG_PROJECT
+  masked: false
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: CATALOG_TOKEN
+  masked: true
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: CATALOG_URL
+  masked: false
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: INTAKE_JOB_PASSWORD
+  masked: true
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: INTAKE_JOB_USER
+  masked: false
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: INTAKE_SOURCES
+  masked: false
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: INTAKE_TOOLS_IMAGE
+  masked: false
+  protected: false
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: LAB_CA
+  masked: false
+  protected: true
+  raw: true
+  variable_type: file
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: NEXUS_DOCKER
+  masked: false
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: NEXUS_URL
+  masked: false
+  protected: true
+  raw: true
+  variable_type: env_var

@@ -1,0 +1,112 @@
+[
+  {
+    "actions": [
+      "ADD"
+    ],
+    "description": "Add privilege for docker-hosted repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-docker-hosted-add",
+    "readOnly": true,
+    "repository": "docker-hosted",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "BROWSE"
+    ],
+    "description": "Browse privilege for docker-hosted repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-docker-hosted-browse",
+    "readOnly": true,
+    "repository": "docker-hosted",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "DELETE"
+    ],
+    "description": "Delete privilege for docker-hosted repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-docker-hosted-delete",
+    "readOnly": true,
+    "repository": "docker-hosted",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "EDIT"
+    ],
+    "description": "Edit privilege for docker-hosted repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-docker-hosted-edit",
+    "readOnly": true,
+    "repository": "docker-hosted",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "READ"
+    ],
+    "description": "Read privilege for docker-hosted repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-docker-hosted-read",
+    "readOnly": true,
+    "repository": "docker-hosted",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "ADD"
+    ],
+    "description": "Add privilege for raw-hosted repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-raw-hosted-add",
+    "readOnly": true,
+    "repository": "raw-hosted",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "BROWSE"
+    ],
+    "description": "Browse privilege for raw-hosted repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-raw-hosted-browse",
+    "readOnly": true,
+    "repository": "raw-hosted",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "DELETE"
+    ],
+    "description": "Delete privilege for raw-hosted repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-raw-hosted-delete",
+    "readOnly": true,
+    "repository": "raw-hosted",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "EDIT"
+    ],
+    "description": "Edit privilege for raw-hosted repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-raw-hosted-edit",
+    "readOnly": true,
+    "repository": "raw-hosted",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "READ"
+    ],
+    "description": "Read privilege for raw-hosted repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-raw-hosted-read",
+    "readOnly": true,
+    "repository": "raw-hosted",
+    "type": "repository-view"
+  }
+]

@@ -1,0 +1,6 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+# COMMENTED OUT: a full mirror, all versions of every package in BaseOS, AppStream and CRB.
+# The shape for carrying a whole repo now exists: see almalinux-10-baseos-snapshot.yaml.
+# It takes one snapshot of the newest packages, not every version.
+# AppStream (12.7 GiB) and CRB (13.3 GiB) would each be one more entry like it.
+# The proof of concept carries explicit subsets (almalinux-10-baseos, -appstream, -crb) instead.

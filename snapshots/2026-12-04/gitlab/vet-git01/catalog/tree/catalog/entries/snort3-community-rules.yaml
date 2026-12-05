@@ -1,0 +1,20 @@
+id: snort3-community-rules
+description: "Snort 3 community rules (Cisco Talos)"
+ecosystem: raw
+license: GPL-2.0-only
+support_end: 2027-11-27
+owner: supply-chain
+size_bytes: 333578
+notes: >-
+  Talos publishes no end date, so support_end is a date to check again. Talos updates these
+  rules about twice a week at the same URL. Each update is a two-line bump made with
+  catalog/tools/pin_raw.py. Talos publishes only an MD5 list, which the helper checks.
+  The SHA-256 pin is the control.
+source:
+  url: https://www.snort.org/downloads/community/snort3-community-rules.tar.gz
+  latest_url_reason: "Talos serves only the latest rules at this URL, with no versioned copy. The sha256 pin stops any change from passing unreviewed."
+  md5_list_url: https://www.snort.org/downloads/community/md5s
+verification:
+  method: sha256
+  sha256: 950899a8a663cfa497d15ed979943f6754fc20673ac948a3d9bf40bab3d0922f
+scan_exceptions: []      # leave empty unless step 7 shows a false positive

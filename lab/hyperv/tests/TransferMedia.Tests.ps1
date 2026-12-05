@@ -10,7 +10,7 @@ function Add-TestEntries([string]$LogPath, [int]$Count) {
     # Writes $Count real entries the way Move-TransferMedia.ps1 will: tail, build, append.
     for ($i = 1; $i -le $Count; $i++) {
         $tail = Get-CustodyTail -LogPath $LogPath
-        $line = New-CustodyEntry -Seq ($tail.Seq + 1) -Media 'm2' -From 'vet-git01' -To 'tgta-import01' -Operator 'PC\user' `
+        $line = New-CustodyEntry -Seq ($tail.Seq + 1) -Media 'm2' -From 'vet-git01' -To 'tgta-import01' -Operator 'PC\joe' `
             -Wiped $false -Bundle 'target-a-test-1' -ManifestSha256 ('ab' * 32) -PrevSha256 $tail.Sha256 -Time ([datetime]'2026-12-02T15:04:05Z')
         Add-CustodyEntry -LogPath $LogPath -Line $line
     }
@@ -117,14 +117,14 @@ Describe 'Test-TransferMove' {
 
 Describe 'custody log' {
     It 'builds a line with the keys in the spec order' {
-        $line = New-CustodyEntry -Seq 3 -Media m2 -From vet-git01 -To tgta-import01 -Operator 'DESKTOP\user' -Wiped $false `
+        $line = New-CustodyEntry -Seq 3 -Media m2 -From vet-git01 -To tgta-import01 -Operator 'DESKTOP\joe' -Wiped $false `
             -Bundle 'target-a-2026.12-1' -ManifestSha256 ('ab' * 32) -PrevSha256 ('cd' * 32) -Time ([datetime]'2026-12-02T15:04:05Z')
         $keys = ($line | ConvertFrom-Json).psobject.Properties.Name -join ','
         $keys | Should Be 'seq,time,media,from,to,operator,wiped,bundle,manifest_sha256,prev_sha256'
         $o = $line | ConvertFrom-Json
         $o.seq | Should Be 3
         $o.time | Should Be '2026-12-02T15:04:05Z'
-        $o.operator | Should Be 'DESKTOP\user'
+        $o.operator | Should Be 'DESKTOP\joe'
         $o.wiped | Should Be $false
         $o.manifest_sha256 | Should Be ('ab' * 32)
         $line | Should Not Match "`n"

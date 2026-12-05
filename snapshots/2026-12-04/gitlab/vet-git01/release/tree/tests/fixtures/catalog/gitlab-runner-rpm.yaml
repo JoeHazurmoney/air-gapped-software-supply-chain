@@ -1,0 +1,18 @@
+# Cut down from catalog/entries/gitlab-runner-rpm.yaml (notes and key URLs left out).
+id: gitlab-runner-rpm
+description: "GitLab Runner and its helper images for EL10"
+ecosystem: rpm
+license: MIT
+support_end: 2027-02-18
+owner: supply-chain
+requires: [almalinux-10-baseos, almalinux-10-appstream]
+size_bytes: 586150235
+source:
+  repo_url: https://packages.gitlab.com/runner/gitlab-runner/el/10/x86_64/
+  major_only_reason: "packages.gitlab.com publishes per major release only (el/10; el/10.3 returns 404). Packages are pinned by exact build and GitLab's package key."
+  packages:
+    - gitlab-runner-19.6.1-1.x86_64
+    - gitlab-runner-helper-images-19.6.1-1.noarch
+verification:
+  method: gpg
+  gpg_fingerprint: 931DA69CFA3AFEBBC97DAA8C6C57C29C6BA75A4E

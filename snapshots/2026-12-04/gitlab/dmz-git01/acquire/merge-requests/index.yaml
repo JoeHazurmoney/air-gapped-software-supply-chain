@@ -1,0 +1,189 @@
+# The merge requests kept for this project, newest first. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+merge_requests:
+- author:
+    username: root
+  iid: 18
+  merged_at: '2026-11-28T17:57:50.004Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/18
+- author:
+    username: root
+  iid: 17
+  merged_at: '2026-11-28T02:34:46.873Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'acquire: fetch and check whole-repo rpm snapshots (P1-F2-S9)'
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/17
+- author:
+    username: root
+  iid: 16
+  merged_at: '2026-11-26T19:26:36.445Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'acquire: test_evidence skips its schema tests when the schema is absent (#57)'
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/16
+- author:
+    username: root
+  iid: 15
+  merged_at: '2026-11-26T19:18:07.346Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'acquire: each drop carries its vendor evidence (P1-F4-S1 part A)'
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/15
+- author:
+    username: root
+  iid: 14
+  merged_at: '2026-11-26T13:12:46.786Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'acquire: the catalog travels inward (P1-F1-S5, #56)'
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/14
+- author:
+    username: root
+  iid: 13
+  merged_at: '2026-11-25T14:45:26.677Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'acquire: scope the secrets to the drop jobs (#50)'
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/13
+- author:
+    username: root
+  iid: 12
+  merged_at: '2026-11-25T14:26:20.136Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: ocp records name their archives (#51)
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/12
+- author:
+    username: root
+  iid: 11
+  merged_at: '2026-11-24T22:50:27.525Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'acquire:'
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/11
+- author:
+    username: root
+  iid: 10
+  merged_at: '2026-11-24T17:45:44.002Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/10
+- author:
+    username: root
+  iid: 9
+  merged_at: '2026-11-24T17:32:04.344Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/9
+- author:
+    username: root
+  iid: 8
+  merged_at: '2026-11-24T16:18:38.939Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/8
+- author:
+    username: root
+  iid: 7
+  merged_at: '2026-11-24T00:50:34.463Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'acquire: final-review fixes for the drop (P1-F2-S5, #41)'
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/7
+- author:
+    username: root
+  iid: 6
+  merged_at: '2026-11-23T23:56:47.674Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'acquire: build the drop and push it to the intake (P1-F2-S5, #41)'
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/6
+- author:
+    username: root
+  iid: 5
+  merged_at: '2026-11-22T22:43:00.002Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/5
+- author:
+    username: root
+  iid: 3
+  merged_at: '2026-11-22T21:02:50.819Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/3
+- author:
+    username: root
+  iid: 2
+  merged_at: '2026-11-22T18:03:33.903Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'P1-F2-S2: acquire container images by digest'
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/2
+- author:
+    username: root
+  iid: 1
+  merged_at: '2026-11-22T15:24:16.021Z'
+  merged_by:
+    username: root
+  source_branch: seed
+  state: merged
+  target_branch: main
+  title: Seed the acquire pipeline (P1-F2-S1)
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/1

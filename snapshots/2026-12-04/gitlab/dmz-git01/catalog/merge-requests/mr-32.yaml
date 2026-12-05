@@ -1,0 +1,46 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-28T11:21:30.992Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    catalog/ADDING.md, update catalog/CHANGING.md, update catalog/schema/vetting-record.schema.json, update
+    catalog/tools/tests/test_vetting_record_schema.py.'
+  iid: 32
+  labels: []
+  merge_commit_sha: acf4b64ccd1729d7bec7ead38f8d2ec36e829d87
+  merged_at: '2026-11-28T11:23:07.406Z'
+  merged_by:
+    username: root
+  sha: f85dcb4ee01bb4de86fbceaacd1041ec5548d401
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: accept pipeline as a vetting record source (P1-F4-S6)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/32
+notes:
+- author:
+    username: root
+  body: |-
+    added 1 commit
+
+    <ul><li>f85dcb4ee01bb4de86fbceaacd1041ec5548d401 - catalog: accept pipeline as a vetting record source (P1-F4-S6)</li></ul>
+
+    [Compare with previous version](/supply-chain/catalog/-/merge_requests/32/diffs?diff_id=112&start_sha=6a0bcc18d7474f13926231fb14d43dacec7b0908)
+  created_at: '2026-11-28T11:22:37.678Z'
+  id: 53
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: mentioned in commit acf4b64ccd1729d7bec7ead38f8d2ec36e829d87
+  created_at: '2026-11-28T11:23:07.601Z'
+  id: 54
+  resolvable: false
+  system: true
+  type: null

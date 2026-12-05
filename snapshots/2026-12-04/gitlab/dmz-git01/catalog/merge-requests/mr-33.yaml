@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-28T11:37:06.506Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    catalog/entries/ansible-community-general.yaml.'
+  iid: 33
+  labels: []
+  merge_commit_sha: 828fa83d8229bcdc549d7753fa043ee194eb8f22
+  merged_at: '2026-11-28T11:37:14.977Z'
+  merged_by:
+    username: root
+  sha: 368258d17df35bf60a745a2b5f1b88073383d86d
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: note change for ansible-community-general (P1-F4-S6)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/33
+notes:
+- author:
+    username: root
+  body: mentioned in commit 828fa83d8229bcdc549d7753fa043ee194eb8f22
+  created_at: '2026-11-28T11:37:15.074Z'
+  id: 55
+  resolvable: false
+  system: true
+  type: null

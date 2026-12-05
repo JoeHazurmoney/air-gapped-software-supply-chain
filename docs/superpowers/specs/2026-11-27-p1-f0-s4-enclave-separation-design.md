@@ -1,6 +1,6 @@
 # P1-F0-S4: enclave separation and the DMZ intake flow (design)
 
-- **Story:** P1-F0-S4 Enclave separation and the DMZ intake flow, [P1-F0 in the vault](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F0%20Lab%20enclaves%20and%20transfer%20media.md)
+- **Story:** P1-F0-S4 Enclave separation and the DMZ intake flow, [P1-F0 in the vault](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F0%20Lab%20enclaves%20and%20transfer%20media.md)
 - **Issue:** [#108](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/108)
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F0-S0, S1 and S2 (the hosts, done); P1-F3-S1 (Nexus, caddy-intake on 8443, caddy-nexus refusing DMZ sources); P1-F2-S0 and S1 (dmz-git01, acquire01's runner); #33 (the telemetry proxy). P1-F0-S3 (tgta-pilot01) if it merged first; this story works either way. Plan decisions P.9, P.11, P.12.

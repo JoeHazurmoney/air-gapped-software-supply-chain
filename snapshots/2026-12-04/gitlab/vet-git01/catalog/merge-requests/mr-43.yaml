@@ -1,0 +1,41 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  created_at: '2026-11-29T05:23:54.204Z'
+  description: |-
+    Imports the DMZ catalog at `83d93eaf539b0160b2dc10751bacbe4a4ef631a7` from drop `drop-20261129-219-catalog`.
+
+    The new commit descends from the last imported DMZ commit `8a1fbe316f7573dde6024c39956d646443eb06d8`.
+
+    DMZ commits since then, newest first:
+
+        83d93eaf539b Administrator: Merge branch 'seed-update' into 'main'
+        573b188e9848 Administrator: catalog: approval by policy and the promotion index entry schema (P1-F5-S1)
+
+    The `.dmz-import` file records this commit as the baseline, so a squash merge is safe.
+  iid: 43
+  labels: []
+  merge_commit_sha: 202494cb2732ab609806cb64efdaee4ad3692737
+  merged_at: '2026-11-29T05:33:26.245Z'
+  merged_by:
+    username: root
+  sha: c559b89592cdf64cc313b781fb26ca72cf88dae7
+  source_branch: dmz/83d93eaf539b
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 83d93eaf539b (drop-20261129-219-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/43
+notes:
+- author:
+    username: root
+  body: mentioned in commit 202494cb2732ab609806cb64efdaee4ad3692737
+  created_at: '2026-11-29T05:33:26.452Z'
+  id: 61
+  resolvable: false
+  system: true
+  type: null

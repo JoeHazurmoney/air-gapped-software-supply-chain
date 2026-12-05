@@ -7,10 +7,10 @@ name: as-built
 
 on:
   pull_request:
-    paths: ["docs/as-built/**", ".github/workflows/as-built.yml"]
+    paths: ["docs/**", ".github/workflows/as-built.yml"]
   push:
     branches: [main]
-    paths: ["docs/as-built/**", ".github/workflows/as-built.yml"]
+    paths: ["docs/**", ".github/workflows/as-built.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,12 @@ jobs:
           persist-credentials: false
       # Run from the repo root: the checker looks up repo paths from there.
       - name: Unit tests for the page checker
-        run: python -m unittest docs/as-built/test_check_pages.py -v
+        run: python -m unittest docs/03-as-built/test_check_pages.py -v
+      - name: Unit tests for the rebuild guide checker
+        run: python -m unittest docs/05-rebuild/test_check_guide.py -v
       - name: Check the as-built pages
-        run: python docs/as-built/check_pages.py
+        run: python docs/03-as-built/check_pages.py
+      - name: Unit tests for the set-wide checker
+        run: python -m unittest docs/test_check_docs.py -v
+      - name: Check the whole documentation set
+        run: python docs/check_docs.py --inbound

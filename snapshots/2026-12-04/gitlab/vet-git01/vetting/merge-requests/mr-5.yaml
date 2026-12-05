@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-27T14:35:40.898Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    README.md, update bin/stage.py, update tests/test_stage.py.'
+  iid: 5
+  labels: []
+  merge_commit_sha: 8fe813b88e27772d4f8b74f9de787d72df92be4a
+  merged_at: '2026-11-27T15:25:01.067Z'
+  merged_by:
+    username: root
+  sha: 9f0b3037e9e53751b763c23b78469f66239f37a9
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'vetting:'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/5
+notes:
+- author:
+    username: root
+  body: mentioned in commit 8fe813b88e27772d4f8b74f9de787d72df92be4a
+  created_at: '2026-11-27T15:25:01.212Z'
+  id: 30
+  resolvable: false
+  system: true
+  type: null

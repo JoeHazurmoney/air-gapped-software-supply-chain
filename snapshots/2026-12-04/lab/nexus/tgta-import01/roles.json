@@ -1,0 +1,61 @@
+[
+  {
+    "description": "Administrator Role",
+    "id": "nx-admin",
+    "name": "nx-admin",
+    "privileges": [
+      "nx-all"
+    ],
+    "readOnly": true,
+    "roles": [],
+    "source": "default"
+  },
+  {
+    "description": "Anonymous Role",
+    "id": "nx-anonymous",
+    "name": "nx-anonymous",
+    "privileges": [
+      "nx-healthcheck-read",
+      "nx-repository-view-*-*-browse",
+      "nx-repository-view-*-*-read",
+      "nx-search-read"
+    ],
+    "readOnly": true,
+    "roles": [],
+    "source": "default"
+  },
+  {
+    "description": "Supply chain service role (P1-F3-S1)",
+    "id": "tgt-import",
+    "name": "tgt-import",
+    "privileges": [
+      "nx-repository-view-docker-docker-hosted-add",
+      "nx-repository-view-docker-docker-hosted-browse",
+      "nx-repository-view-docker-docker-hosted-delete",
+      "nx-repository-view-docker-docker-hosted-edit",
+      "nx-repository-view-docker-docker-hosted-read",
+      "nx-repository-view-raw-raw-hosted-add",
+      "nx-repository-view-raw-raw-hosted-browse",
+      "nx-repository-view-raw-raw-hosted-delete",
+      "nx-repository-view-raw-raw-hosted-edit",
+      "nx-repository-view-raw-raw-hosted-read"
+    ],
+    "readOnly": false,
+    "roles": [],
+    "source": "default"
+  },
+  {
+    "description": "Supply chain service role (P1-F3-S1)",
+    "id": "tgt-read",
+    "name": "tgt-read",
+    "privileges": [
+      "nx-repository-view-docker-docker-hosted-browse",
+      "nx-repository-view-docker-docker-hosted-read",
+      "nx-repository-view-raw-raw-hosted-browse",
+      "nx-repository-view-raw-raw-hosted-read"
+    ],
+    "readOnly": false,
+    "roles": [],
+    "source": "default"
+  }
+]

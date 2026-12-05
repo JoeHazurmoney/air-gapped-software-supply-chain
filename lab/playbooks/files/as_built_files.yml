@@ -1,0 +1,87 @@
+---
+# What as_built.yml copies from each host, and what it must never copy.
+#
+# The folders come from the read-only probe of the lab (PC-F1-S2, #187). Each entry is looked up with
+# `find`, then every path goes through as_built_redact.py, which has the final say on what is saved.
+#
+# Entry shape: {path, patterns, recurse}. An entry may also have `dirs` and `sub`. Then `find` first lists
+# the folders in `path` whose names match `dirs`, and looks in `<folder>/<sub>` for the patterns. This is
+# needed because `find` does not expand a glob in `paths`, and the runner folders are named per runner.
+
+# `find` matches `excludes` against base names only. So these are the base-name patterns of DENY in
+# as_built_redact.py. The folder rules (`*/.ssh/*` and the like) are left out on purpose: they would do
+# nothing here, and denied() in the redactor applies them. A test keeps the two lists in step.
+# `.pub` files are not listed. denied() keeps the exception that lets a public key through.
+as_built_deny:
+  - "*.key"
+  - "*.p12"
+  - "*.pfx"
+  - "id_*"
+  - "*.hash"
+  - "*.sha256"
+  - "*htpasswd*"
+  - "gitlab-secrets.json"
+  - "nexus-secrets.json"
+  - "*secrets*.json"
+  - "auth.json"
+  - "nexus.properties"
+
+# A bigger file is listed as too-big and not read. A config file in the lab is far below this.
+as_built_max_bytes: 1048576
+
+as_built_files:
+  all:
+    - path: /etc/containers/systemd
+      patterns: ["*.container", "*.network", "*.volume", "*.pod", "*.kube", "*.conf"]
+      recurse: true
+    - path: /etc/firewalld
+      patterns: ["firewalld.conf"]
+      recurse: false
+    - path: /etc/firewalld/zones
+      patterns: ["*.xml"]
+      recurse: false
+    - path: /etc/firewalld/policies
+      patterns: ["*.xml"]
+      recurse: false
+    - path: /etc/systemd/system
+      patterns: ["*.service", "*.timer", "*.mount", "*.socket", "*.path", "*.conf"]
+      recurse: true
+  gitlab_servers:
+    - path: /var/lib/gitlab/config
+      patterns: ["gitlab.rb"]
+      recurse: false
+    - path: /var/lib
+      dirs: "gitlab-runner*"
+      sub: config
+      patterns: ["config.toml"]
+      recurse: false
+  acquire:
+    - path: /home/gitlab-runner/runner
+      patterns: ["config.toml"]
+      recurse: false
+  nexus_servers:
+    - path: /etc/caddy-nexus
+      patterns: ["Caddyfile", "*.caddy"]
+      recurse: false
+    - path: /etc/caddy-intake
+      patterns: ["Caddyfile"]
+      recurse: false
+  target_stores:
+    - path: /etc/caddy-nexus
+      patterns: ["Caddyfile", "*.caddy"]
+      recurse: false
+  pxe_servers:
+    - path: /etc
+      patterns: ["dnsmasq.conf"]
+      recurse: false
+    - path: /etc/dnsmasq.d
+      patterns: ["*.conf"]
+      recurse: false
+    - path: /etc/squid
+      patterns: ["squid.conf"]
+      recurse: false
+  # tgta-pilot01 runs a package-mode runner, and its config is in /etc, not under /var/lib.
+  package_mode:
+    - path: /etc/gitlab-runner
+      patterns: ["config.toml"]
+      recurse: false

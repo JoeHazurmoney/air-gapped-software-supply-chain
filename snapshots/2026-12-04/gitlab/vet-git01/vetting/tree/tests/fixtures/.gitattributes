@@ -1,0 +1,2 @@
+# Signed vendor files must stay byte-for-byte; CRLF conversion would break their signatures.
+* -text

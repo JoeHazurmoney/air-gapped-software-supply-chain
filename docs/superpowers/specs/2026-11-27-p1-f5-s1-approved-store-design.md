@@ -1,6 +1,6 @@
 # P1-F5-S1: move to the approved store (design)
 
-- **Story:** P1-F5-S1, move to the approved store. Vault: [P1-F5 Promote](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F5%20Promote.md), section P1-F5-S1. Plan decision P.14 in [phased-plan](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/phased-plan.md).
+- **Story:** P1-F5-S1, move to the approved store. Vault: [P1-F5 Promote](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F5%20Promote.md), section P1-F5-S1. Plan decision P.14 in [phased-plan](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/phased-plan.md).
 - **Issue:** #TBD (created when the build starts).
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers".
 - **Builds on:**

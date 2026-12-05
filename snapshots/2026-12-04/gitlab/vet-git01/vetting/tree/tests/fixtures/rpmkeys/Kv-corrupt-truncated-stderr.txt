@@ -1,0 +1,1 @@
+error: /p/trunc.rpm: signature hdr blob(4388): BAD, read returned 0

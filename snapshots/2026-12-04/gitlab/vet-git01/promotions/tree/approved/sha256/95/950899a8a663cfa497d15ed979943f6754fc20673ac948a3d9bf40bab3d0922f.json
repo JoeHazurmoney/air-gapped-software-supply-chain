@@ -1,0 +1,49 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T06:04:00Z",
+    "approved_by": {
+      "policy": "871e3f51330d8d4df72275cc28c746683c13b8d6"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 848,
+      "job_id": 597,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/848"
+    }
+  },
+  "approved": {
+    "path": "sha256/950899a8a663cfa497d15ed979943f6754fc20673ac948a3d9bf40bab3d0922f/snort3-community-rules.tar.gz",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T06:03:42Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "871e3f51330d8d4df72275cc28c746683c13b8d6",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 848,
+    "job_id": 597,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/848"
+  },
+  "product_id": "snort3-community-rules",
+  "promoted_at": "2026-11-29T06:04:00Z",
+  "record": {
+    "path": "records/sha256/950899a8a663cfa497d15ed979943f6754fc20673ac948a3d9bf40bab3d0922f/drop-20261128-193-raw.60a7501bdd1e01ac.json",
+    "sha256": "1bb7c35e4d733104ccc333f74794f2daec73420bbb2f6b0f261d3bba505ad03c"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "950899a8a663cfa497d15ed979943f6754fc20673ac948a3d9bf40bab3d0922f",
+  "size_bytes": 333578,
+  "vetting": {
+    "commit": "44610279b578247cb6022963c50ce478511f8057",
+    "drop": "drop-20261128-193-raw",
+    "record_path": "records/sha256/95/950899a8a663cfa497d15ed979943f6754fc20673ac948a3d9bf40bab3d0922f/drop-20261128-193-raw/60a7501bdd1e01ac.json"
+  }
+}

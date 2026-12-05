@@ -1,6 +1,6 @@
 # P1-F5-S2: OpenShift content into the approved registry (design)
 
-- **Story:** P1-F5-S2, OpenShift content into the approved registry. Vault: [P1-F5 Promote](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F5%20Promote.md), section P1-F5-S2.
+- **Story:** P1-F5-S2, OpenShift content into the approved registry. Vault: [P1-F5 Promote](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F5%20Promote.md), section P1-F5-S2.
 - **Issue:** #147.
   - *Changed by pre-flight (2026-11-29): the issue is #147. The plan's `#TBD` marks are now `#147` (Ruling G).*
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers".

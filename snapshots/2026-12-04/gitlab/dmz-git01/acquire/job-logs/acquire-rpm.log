@@ -1,0 +1,181 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on acquire01-acquire iGSEkIRML, system ID: r_plENL1icLVBn
+  UUID: 01a203f0-a5d6-7da7-bbd8-9401150e2a2e
+Preparing the "docker" executor
+Using default image
+Using Docker executor with image 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0
+Using docker image sha256:d45f8f28594127c5c623a6438e4176eb710af0129e27403509d4540d4255d4bb for 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 with digest 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-igsekirml-project-2-concurrent-0 via d45298cfc495...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M8ZCNVRW75XFYN9SKX07W0XZ
+Fetching changes with git depth set to 20...
+Initialized empty Git repository in /builds/supply-chain/acquire/.git/
+Created fresh repository.
+Checking out 09852af7 as detached HEAD (ref is main)...
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0
+Using docker image sha256:d45f8f28594127c5c623a6438e4176eb710af0129e27403509d4540d4255d4bb for 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 with digest 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 ...
+$ for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
+SECRET_SCOPE acquire-rpm RH_PULL_SECRET_B64=unset
+SECRET_SCOPE acquire-rpm INTAKE_TOKEN=set
+$ dnf --version | head -n 1
+4.20.0
+$ rpm --version
+RPM version 4.19.1.1
+$ git -c http.sslCAInfo="$CI_SERVER_TLS_CA_FILE" clone --quiet ${CATALOG_DEPTH:+--depth $CATALOG_DEPTH} --branch main "https://[REDACTED]@${CI_SERVER_HOST}/${CATALOG_PROJECT}.git" /tmp/catalog
+$ CATALOG_COMMIT=$(git -C /tmp/catalog rev-parse HEAD)
+$ echo "CATALOG_COMMIT=$CATALOG_COMMIT ($CATALOG_PROJECT main)"
+CATALOG_COMMIT=fa31d5dcb4f1e7e4734fe842a3b0ecfa0c9402b3 (supply-chain/catalog main)
+$ IGNORE="" # collapsed multi-line command
+OK ledger: 1257 pins sent
+$ python3 bin/$ACQUIRE_PY --catalog /tmp/catalog/catalog/entries --catalog-commit "$CATALOG_COMMIT" --schema /tmp/catalog/catalog/schema/acquisition-record.schema.json --records records/$ECO --work /tmp/work-$ECO --drop /tmp/drop --sent sent.json --pins-out pins-$ECO.json $ACQUIRE_EXTRA ${ACQUIRE_ONLY:+--only "$ACQUIRE_ONLY"}
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:almalinux-logos-httpd-100.4-1.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:nginx-2:1.26.3-16.el10_3.1.alma.3.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:nginx-2:1.26.3-16.el10_3.3.alma.1.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:nginx-core-2:1.26.3-16.el10_3.1.alma.3.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:nginx-core-2:1.26.3-16.el10_3.3.alma.1.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:nginx-filesystem-2:1.26.3-16.el10_3.1.alma.3.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:nginx-filesystem-2:1.26.3-16.el10_3.3.alma.1.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:checkpolicy-3.11-2.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:policycoreutils-python-utils-3.11-1.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:python3-audit-4.2.1-3.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:python3-distro-1.9.0-5.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:python3-libselinux-3.11-2.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:python3-libsemanage-3.11-1.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:python3-policycoreutils-3.11-1.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-AutoLoader-5.74-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-B-1.89-515.el10_2.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Carp-1.54-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Class-Struct-0.68-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Data-Dumper-2.189-512.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Digest-1.20-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Digest-MD5-2.59-6.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-DynaLoader-1.56-515.el10_2.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Encode-4:3.21-511.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Errno-1.38-515.el10_2.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Exporter-5.78-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Fcntl-1.18-515.el10_2.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-File-Basename-2.86-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-File-Path-2.18-512.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-File-Temp-1:0.231.100-512.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-File-stat-1.14-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-FileHandle-2.05-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Getopt-Long-1:2.58-3.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Getopt-Std-1.14-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-HTTP-Tiny-0.088-512.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-IO-1.55-515.el10_2.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-IO-Socket-IP-0.42-512.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-IO-Socket-SSL-2.085-3.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-IPC-Open3-1.22-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-MIME-Base64-3.16-511.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Mozilla-CA-20231213-5.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Net-SSLeay-1.94-9.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-POSIX-2.20-515.el10_2.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-PathTools-3.91-512.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Pod-Escapes-1:1.07-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Pod-Perldoc-3.28.01-512.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Pod-Simple-1:3.45-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Pod-Usage-4:2.03-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Scalar-List-Utils-5:1.63-511.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-SelectSaver-1.02-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Socket-4:2.038-511.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Storable-1:3.32-511.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Symbol-1.09-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Term-ANSIColor-5.01-512.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Term-Cap-1.18-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Text-ParseWords-3.31-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Text-Tabs+Wrap-2024.001-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Time-Local-2:1.350-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-URI-5.27-4.el10_3.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Unicode-Normalize-1.32-511.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-base-2.27-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-constant-1.33-512.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-if-0.61.000-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-interpreter-4:5.40.2-515.el10_2.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-libnet-3.15-512.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-libs-4:5.40.2-515.el10_2.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-locale-1.12-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-mro-1.29-515.el10_2.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-overload-1.37-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-overloading-0.02-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-parent-1:0.241-512.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-podlators-1:5.01-511.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-vars-1.05-515.el10_2.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:git-2.52.0-1.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:git-core-2.52.0-1.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:git-core-doc-2.52.0-1.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Error-1:0.17029-18.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-Git-2.52.0-1.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-TermReadKey-2.38-24.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-appstream rpm:https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/:perl-lib-0.65-515.el10_2.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:jq-1.7.1-13.el10_3.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:tree-2.1.0-8.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:libpkgconf-2.1.0-3.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:pkgconf-2.1.0-3.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:pkgconf-m4-2.1.0-3.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:pkgconf-pkg-config-2.1.0-3.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:hwdata-0.379-10.10.el10.noarch sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:hwloc-libs-2.11.1-4.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:libnl3-3.11.0-1.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:libpciaccess-0.16-16.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:ocl-icd-2.3.2-8.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:diffutils-3.10-8.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:libselinux-utils-3.11-2.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:openssh-server-9.9p1-33.el10_3.alma.1.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:policycoreutils-3.11-1.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:python3-setools-4.7.1-1.1.el10_3.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:authselect-1.5.3-1.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:authselect-libs-1.5.3-1.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:cracklib-2.9.11-8.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:cracklib-dicts-2.9.11-8.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:gdbm-1:1.23-12.el10_0.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:groff-base-1.23.0-10.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:libpwquality-1.4.5-13.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:libutempter-1.2.1-15.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:ncurses-6.4-15.20240127.el10_1.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:openssh-9.9p1-33.el10_3.alma.1.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:pam-1.6.1-11.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:util-linux-2.40.2-24.el10_3.24.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:libcbor-0.11.0-3.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:libedit-3.1-52.20230828cvs.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:libfido2-1.14.0-7.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:openssh-clients-9.9p1-33.el10_3.alma.1.x86_64 sent in drop-20261125-119-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:tar-2:1.35-13.el10_2.x86_64 sent in drop-20261130-223-rpm
+SKIP almalinux-10-baseos rpm:https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/:oniguruma-6.9.9-7.el10.x86_64 sent in drop-20261130-223-rpm
+SKIP almalinux-10-crb rpm:https://repo.almalinux.org/almalinux/10.3/CRB/x86_64/os/:libyaml-devel-0.2.5-16.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP epel-10 rpm:https://dl.fedoraproject.org/pub/epel/10.3/Everything/x86_64/:htop-3.3.0-5.el10_0.x86_64 sent in drop-20261125-119-rpm
+SKIP epel-10 rpm:https://dl.fedoraproject.org/pub/epel/10.3/Everything/x86_64/:ncdu-1.22-1.el10_1.x86_64 sent in drop-20261125-119-rpm
+SKIP gitlab-ee-rpm rpm:https://packages.gitlab.com/gitlab/gitlab-ee/el/10/x86_64/:gitlab-ee-19.6.1-ee.0.el10.x86_64 sent in drop-20261125-119-rpm
+SKIP gitlab-runner-rpm rpm:https://packages.gitlab.com/runner/gitlab-runner/el/10/x86_64/:gitlab-runner-19.6.1-1.x86_64 sent in drop-20261126-162-rpm
+SKIP gitlab-runner-rpm rpm:https://packages.gitlab.com/runner/gitlab-runner/el/10/x86_64/:gitlab-runner-helper-images-19.6.1-1.noarch sent in drop-20261126-162-rpm
+0 of 0 files acquired and verified; files moved to the drop
+$ python3 bin/drop.py part --dir /tmp/drop --eco $ECO --candidates /tmp/catalog/catalog/sizing/candidates.yaml --out part-$ECO.json
+OK part rpm: 0 files, 0.00 GiB
+$ rc=0 # collapsed multi-line command
+NOTHING NEW rpm
+Uploading artifacts for successful job
+Uploading artifacts...
+records/: found 2 matching artifact files and directories 
+part-rpm.json: found 1 matching artifact files and directories 
+pins-rpm.json: found 1 matching artifact files and directories 
+WARNING: SHA256SUMS: no matching files. Ensure that the artifact path is relative to the working directory (/builds/supply-chain/acquire) 
+Uploading artifacts as "archive" to coordinator... 201 Created  correlation_id=01M8ZCNXWY1NV14YMZSZEMP78H id=1278 status=201 token=[REDACTED]
+Cleaning up project directory and file based variables
+Job succeeded

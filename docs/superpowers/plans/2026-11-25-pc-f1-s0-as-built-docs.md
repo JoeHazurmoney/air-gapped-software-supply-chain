@@ -26,7 +26,7 @@
   `## What it's for`, `## How it works`, `## Key decisions`, `## What was proven`, `## Lab versus production`, `## Limits and open items`, `## Where the code is`.
 - Page agents do not add images. Where one belongs, they leave `<!-- image: <what it should show> -->`.
 
-**Vault sources** (read-only, for reasons and history): root `C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/`; `implementation-notes.md` (search by story ID heading); `plan/phased-plan.md` (decisions P.1-P.14, "Lab stand-ins"); `plan/features/*.md` (acceptance criteria).
+**Vault sources** (read-only, for reasons and history): root `C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/`; `implementation-notes.md` (search by story ID heading); `plan/phased-plan.md` (decisions P.1-P.14, "Lab stand-ins"); `plan/features/*.md` (acceptance criteria).
 
 ## Review Focus
 

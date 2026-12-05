@@ -1,0 +1,35 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T18:34:32.846Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    README.md, update bin/check_rpm.py, update bin/checks.py, update bin/drop_map.py, update bin/gitrepo.py,
+    update bin/scan.py, update bin/scan_db.py, update bin/vet_drops.py, update bin/vuln_db.py, update
+    tests/test_check_rpm.py, update tests/test_gitrepo.py, update tests/test_run.py, update tests/test_scan.py,
+    update tests/test_scan_db.py, update tests/test_vuln_db.py.'
+  iid: 31
+  labels: []
+  merge_commit_sha: 1a58f07626b472e067193791a312068a90fdac75
+  merged_at: '2026-11-29T18:37:01.396Z'
+  merged_by:
+    username: root
+  sha: fd5b3d399baa0ac9e1b49c861dad4bd636bef617
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: A re-vet skips items that are already promoted (#143)
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/31
+notes:
+- author:
+    username: root
+  body: mentioned in commit 1a58f07626b472e067193791a312068a90fdac75
+  created_at: '2026-11-29T18:37:01.622Z'
+  id: 76
+  resolvable: false
+  system: true
+  type: null

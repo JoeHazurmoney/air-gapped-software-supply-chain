@@ -1,0 +1,181 @@
+# step: 07 vetting_records
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags setup,records -e records_drop=drop-20261126-180-rpm -e records_source=schedule
+# start: 2026-12-04T04:34:07Z
+# end: 2026-12-04T04:34:14Z
+# rc: 0
+
+
+PLAY [The vetting job meets P1-F4-S1's checks] *********************************
+
+TASK [Run stamp] ***************************************************************
+ok: [vet-git01]
+
+TASK [The vetting project] *****************************************************
+ok: [vet-git01]
+
+TASK [The schedules] ***********************************************************
+ok: [vet-git01]
+
+TASK [Remember the vet-drops schedule and whether it was active] ***************
+ok: [vet-git01]
+
+TASK [Setup | Runners, as admin] ***********************************************
+ok: [vet-git01]
+
+TASK [Setup | Exactly one runner is named vet-git01-vetting] *******************
+ok: [vet-git01]
+
+TASK [Setup | That runner's settings] ******************************************
+ok: [vet-git01]
+
+TASK [Setup | Online, locked, protected refs only, tagged vet-job, no untagged jobs] ***
+ok: [vet-git01] => 
+    changed: false
+    msg: runner 3 is online, locked, protected-only, tagged vet-job
+
+TASK [Setup | The schedule exists] *********************************************
+ok: [vet-git01] => 
+    changed: false
+    msg: schedule vet-drops exists (active True)
+
+TASK [Setup | Its protection] **************************************************
+ok: [vet-git01]
+
+TASK [Setup | Developers push, Maintainers merge, no force push] ***************
+ok: [vet-git01]
+
+TASK [Records | The drop was named] ********************************************
+ok: [vet-git01]
+
+TASK [Records | The drop's verdict file, from the vetting branch] **************
+ok: [vet-git01]
+
+TASK [Records | The verdict file was read] *************************************
+ok: [vet-git01]
+
+TASK [Records | Keep the verdict] **********************************************
+ok: [vet-git01]
+
+TASK [Records | The verdict file lists records, as many as subjects] ***********
+ok: [vet-git01]
+
+TASK [Records | Each record file, from the vetting branch] *********************
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+
+TASK [Records | Every record file was read, and there are as many as subjects] ***
+ok: [vet-git01]
+
+TASK [Records | Each record agrees with its verdict file] **********************
+ok: [vet-git01]
+
+TASK [Records | Start the list of files found in the drop's record folders] ****
+ok: [vet-git01]
+
+TASK [Records | The drop's record folders, listed with the tree API (every page)] ***
+included: /work/lab/playbooks/tasks/vetting_records_tree.yml for vet-git01 => (item=records/sha256/4f/4f65c12992e3a986a9b7f38db1d7dede8c7a4c67e1dc25e76cdf5af925a89516/drop-20261126-180-rpm)
+included: /work/lab/playbooks/tasks/vetting_records_tree.yml for vet-git01 => (item=records/sha256/b7/b7080f293e996a221781a484048e47d8137e8a3ff20836710ab86f8a261c0190/drop-20261126-180-rpm)
+included: /work/lab/playbooks/tasks/vetting_records_tree.yml for vet-git01 => (item=records/sha256/3c/3c451b9aec86e04490309d131cbfd06cabb68f649e89e94d8c79da6b287b4e22/drop-20261126-180-rpm)
+included: /work/lab/playbooks/tasks/vetting_records_tree.yml for vet-git01 => (item=records/sha256/7e/7efa0ceab00f0b90b0b6ed5f0f093a4f625502559953dcac29a7ac804d9e380f/drop-20261126-180-rpm)
+
+TASK [Tree | records/sha256/4f/4f65c12992e3a986a9b7f38db1d7dede8c7a4c67e1dc25e76cdf5af925a89516/drop-20261126-180-rpm, page 1] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/4f/4f65c12992e3a986a9b7f38db1d7dede8c7a4c67e1dc25e76cdf5af925a89516/drop-20261126-180-rpm, page 1 was read] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/4f/4f65c12992e3a986a9b7f38db1d7dede8c7a4c67e1dc25e76cdf5af925a89516/drop-20261126-180-rpm: keep this page's files, and find the next page] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/4f/4f65c12992e3a986a9b7f38db1d7dede8c7a4c67e1dc25e76cdf5af925a89516/drop-20261126-180-rpm: the page count is sane] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/4f/4f65c12992e3a986a9b7f38db1d7dede8c7a4c67e1dc25e76cdf5af925a89516/drop-20261126-180-rpm: the next page] ***
+skipping: [vet-git01]
+
+TASK [Tree | records/sha256/b7/b7080f293e996a221781a484048e47d8137e8a3ff20836710ab86f8a261c0190/drop-20261126-180-rpm, page 1] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/b7/b7080f293e996a221781a484048e47d8137e8a3ff20836710ab86f8a261c0190/drop-20261126-180-rpm, page 1 was read] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/b7/b7080f293e996a221781a484048e47d8137e8a3ff20836710ab86f8a261c0190/drop-20261126-180-rpm: keep this page's files, and find the next page] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/b7/b7080f293e996a221781a484048e47d8137e8a3ff20836710ab86f8a261c0190/drop-20261126-180-rpm: the page count is sane] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/b7/b7080f293e996a221781a484048e47d8137e8a3ff20836710ab86f8a261c0190/drop-20261126-180-rpm: the next page] ***
+skipping: [vet-git01]
+
+TASK [Tree | records/sha256/3c/3c451b9aec86e04490309d131cbfd06cabb68f649e89e94d8c79da6b287b4e22/drop-20261126-180-rpm, page 1] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/3c/3c451b9aec86e04490309d131cbfd06cabb68f649e89e94d8c79da6b287b4e22/drop-20261126-180-rpm, page 1 was read] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/3c/3c451b9aec86e04490309d131cbfd06cabb68f649e89e94d8c79da6b287b4e22/drop-20261126-180-rpm: keep this page's files, and find the next page] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/3c/3c451b9aec86e04490309d131cbfd06cabb68f649e89e94d8c79da6b287b4e22/drop-20261126-180-rpm: the page count is sane] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/3c/3c451b9aec86e04490309d131cbfd06cabb68f649e89e94d8c79da6b287b4e22/drop-20261126-180-rpm: the next page] ***
+skipping: [vet-git01]
+
+TASK [Tree | records/sha256/7e/7efa0ceab00f0b90b0b6ed5f0f093a4f625502559953dcac29a7ac804d9e380f/drop-20261126-180-rpm, page 1] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/7e/7efa0ceab00f0b90b0b6ed5f0f093a4f625502559953dcac29a7ac804d9e380f/drop-20261126-180-rpm, page 1 was read] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/7e/7efa0ceab00f0b90b0b6ed5f0f093a4f625502559953dcac29a7ac804d9e380f/drop-20261126-180-rpm: keep this page's files, and find the next page] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/7e/7efa0ceab00f0b90b0b6ed5f0f093a4f625502559953dcac29a7ac804d9e380f/drop-20261126-180-rpm: the page count is sane] ***
+ok: [vet-git01]
+
+TASK [Tree | records/sha256/7e/7efa0ceab00f0b90b0b6ed5f0f093a4f625502559953dcac29a7ac804d9e380f/drop-20261126-180-rpm: the next page] ***
+skipping: [vet-git01]
+
+TASK [Records | The record folders hold only the records the verdict names] ****
+ok: [vet-git01]
+
+TASK [Records | Each record] ***************************************************
+ok: [vet-git01] => 
+    msg:
+    - drop-20261126-180-rpm, file, 4f65c12992e3, passed, -, root, schedule
+    - drop-20261126-180-rpm, file, b7080f293e99, passed, -, root, schedule
+    - drop-20261126-180-rpm, file, 3c451b9aec86, not-checkable, NO_VENDOR_SIGNATURE, root,
+        schedule
+    - drop-20261126-180-rpm, file, 7efa0ceab00f, not-checkable, NO_VENDOR_SIGNATURE, root,
+        schedule
+
+TASK [Restore the schedule's active flag] **************************************
+skipping: [vet-git01]
+
+TASK [The schedule's variables now] ********************************************
+skipping: [vet-git01]
+
+TASK [Clear the schedule's variables] ******************************************
+skipping: [vet-git01]
+
+TASK [Remove the temp directory] ***********************************************
+ok: [vet-git01]
+
+TASK [Remove the malware check's temp directory] *******************************
+ok: [vet-git01]
+
+TASK [Remove the evidence checks' temp directory] ******************************
+ok: [vet-git01]
+
+TASK [Remove the extra check's temp directory] *********************************
+ok: [vet-git01]
+
+PLAY [The scan waiver path works, in the lab only (P1-F1-S9, W1)] **************
+
+PLAY RECAP *********************************************************************
+vet-git01                  : ok=46   changed=0    unreachable=0    failed=0    skipped=7    rescued=0    ignored=0   
+

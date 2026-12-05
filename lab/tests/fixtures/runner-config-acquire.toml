@@ -1,0 +1,31 @@
+# Ansible managed
+# GitLab Runner on acquire01 (DMZ, rootless). Registered to dmz-git01's supply-chain/acquire project.
+concurrent = 1
+check_interval = 0
+shutdown_timeout = 0
+
+[[runners]]
+  name = "acquire01-acquire"
+  url = "https://dmz-git01.lab.invalid"
+  token = "glrt-ACQUIRETOKEN"
+  tls-ca-file = "/etc/gitlab-runner/certs/lab-ca.crt"
+  executor = "docker"
+  [runners.docker]
+    host = "unix:///var/run/docker.sock"
+    image = "registry.invalid:5000/bootstrap/acquire-tools@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    helper_image = "registry.invalid:5000/bootstrap/gitlab-runner-helper@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    # Jobs run only images already on this host (pulled by Ansible, by
+    # digest). Nothing is pulled at job time, and there's nowhere to pull from.
+    pull_policy = ["never"]
+    allowed_pull_policies = ["never"]
+    privileged = false
+    # A fresh container for every job (P1-F2-S1). The job image is the only
+    # one a job may name, as its image or as a service (an empty
+    # allowed_services would allow any). There is no cache and no host or
+    # shared volume unless the runner sets `volumes` (the bundle runner does,
+    # for its one folder): the build directory is a temporary volume, removed
+    # with the job's containers.
+    allowed_images = ["registry.invalid:5000/bootstrap/acquire-tools@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+    allowed_services = ["registry.invalid:5000/bootstrap/acquire-tools@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+    disable_cache = true
+    volumes = []

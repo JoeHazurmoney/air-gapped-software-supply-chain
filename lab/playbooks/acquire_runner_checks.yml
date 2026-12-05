@@ -30,6 +30,7 @@
 #       lab/run-tools.sh ansible-playbook lab/playbooks/acquire_runner_checks.yml -e scope_pipeline=<id>
 #     Expect unit-tests: both unset; acquire-oci, -rpm, -raw, -feed: INTAKE_TOKEN set,
 #     RH_PULL_SECRET_B64 unset; acquire-ocp: both set.
+# P1-F1-S10 adds a play after this one for the Renovate runner, its schedule and its token variable.
 # Do not run these checks between the two copies of a secret that the migration
 # creates on purpose (the old unscoped copy and the new scoped one). Run them
 # once the old copy is removed, or the one-copy check fails by design.
@@ -620,6 +621,233 @@
           - __cids | length == 2
           - __cids[0] != __cids[1]
         success_msg: "job containers {{ __cids[0][:12] }} and {{ __cids[1][:12] }}; job 2 found none of job 1's markers"
+
+# ---- P1-F1-S10 (#203): the Renovate registration, its schedule and its token variable. Reads only.
+# It starts no pipeline and creates nothing. Run it after acquire_runner.yml, renovate_bot.yml and the
+# renovate seed. The acquire registration is checked here too, to show the second one changed nothing.
+- name: The Renovate runner and schedule are wired as designed (P1-F1-S10)
+  hosts: acquire
+  gather_facts: false
+  vars:
+    __gl: "{{ hostvars[acquire_runner_gitlab] }}"
+    __api: "{{ __gl.gitlab_external_url }}/api/v4"
+    __renovate_path: "{{ (__gl.gitlab_group ~ '/' ~ renovate_runner_project) | replace('/', '%2F') }}"
+    __acquire_path: "{{ __gl.gitlab_group ~ '/' ~ acquire_runner_project }}"
+    __cfg: "{{ __runner_cfg.content | b64decode }}"
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ hostvars[acquire_runner_gitlab].gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  tasks:
+    - name: Renovate | Read config.toml
+      become: true
+      ansible.builtin.slurp:
+        src: /home/{{ acquire_runner_user }}/runner/config.toml
+      register: __runner_cfg
+      no_log: true
+
+    # Each block's text with its token hidden, and the tokens apart (never printed)
+    - name: Renovate | The [[runners]] blocks
+      vars:
+        __parts: "{{ __cfg.split('[[runners]]')[1:] }}"
+      ansible.builtin.set_fact:
+        __blocks: "{{ __parts | map('regex_replace', 'token = \"[^\"]+\"', 'token = <redacted>') | list }}"
+        __tokens: "{{ __parts | map('regex_search', 'token = \"([^\"]+)\"', '\\1') | map('first') | list }}"
+        # Only a yes or no leaves the token list, so the assert below never holds a token
+        __tokens_differ: "{{ (__parts | map('regex_search', 'token = \"([^\"]+)\"', '\\1') | map('first') | list | unique | list | length) == 2 }}"
+      no_log: true
+
+    - name: Renovate | Exactly two runners, the acquire one first
+      ansible.builtin.assert:
+        that:
+          - __blocks | length == 2
+          - ('name = "' ~ acquire_runner_name ~ '"') in __blocks[0]
+          - ('name = "' ~ renovate_runner_name ~ '"') in __blocks[1]
+          - __tokens_differ | bool
+        fail_msg: "config.toml holds {{ __blocks | length }} runner blocks; expected acquire first, then renovate"
+        quiet: true
+
+    - name: Renovate | The two tokens are live runners
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/verify"
+        method: POST
+        body: {token: "{{ item }}"}
+        headers: {}
+      delegate_to: localhost
+      loop: "{{ __tokens }}"
+      loop_control:
+        label: runner {{ ansible_loop.index }}
+        extended: true
+      register: __verified
+      no_log: true
+
+    - name: Renovate | The runners in GitLab
+      ansible.builtin.uri:
+        url: "{{ __api }}/runners/{{ item }}"
+      delegate_to: localhost
+      # Only the ids go into the loop: a verify reply holds the runner's glrt- token, and a failing
+      # task prints its loop item
+      loop: "{{ __verified.results | map(attribute='json') | map(attribute='id') | list }}"
+      loop_control:
+        label: "runner {{ item }}"
+      register: __gl_runners
+
+    # The acquire registration first: nothing about it moved
+    - name: Renovate | acquire registration unchanged (GitLab)
+      vars:
+        __r: "{{ __gl_runners.results[0].json }}"
+      ansible.builtin.assert:
+        that:
+          - __r.description == acquire_runner_name
+          - __r.runner_type == 'project_type'
+          - __r.projects | map(attribute='path_with_namespace') | list == [__acquire_path]
+          - __r.tag_list | sort == acquire_runner_tags | sort
+          - not __r.run_untagged
+          - __r.access_level == 'ref_protected'
+          - __r.locked
+        fail_msg: "{{ __r | to_json }}"
+        success_msg: "{{ __r.description }}: tags {{ __r.tag_list | sort | join(',') }}, {{ __r.access_level }}, locked {{ __r.locked }}"
+
+    - name: Renovate | acquire registration unchanged (config.toml)
+      vars:
+        __lines: "{{ __blocks[0].split('\n') | map('trim') | list }}"
+      ansible.builtin.assert:
+        that:
+          - ('image = "' ~ acquire_job_image ~ '"') in __lines
+          - ('allowed_images = ["' ~ acquire_job_image ~ '"]') in __lines
+          - ('allowed_services = ["' ~ acquire_job_image ~ '"]') in __lines
+          - ('pull_policy = ["never"]') in __lines
+          - ('allowed_pull_policies = ["never"]') in __lines
+          - ('disable_cache = true') in __lines
+          - ('volumes = []') in __lines
+          - ('privileged = false') in __lines
+          - renovate_job_image not in __blocks[0]
+        fail_msg: "{{ __lines | select | reject('match', '#') | list }}"
+        success_msg: "the acquire block allows the acquire-tools image only"
+
+    # The renovate registration: tags, lock, protected flag, project
+    - name: Renovate | A locked project runner on renovate, protected refs only, no untagged jobs
+      vars:
+        __r: "{{ __gl_runners.results[1].json }}"
+      ansible.builtin.assert:
+        that:
+          - __r.description == renovate_runner_name
+          - __r.runner_type == 'project_type'
+          - __r.projects | map(attribute='path_with_namespace') | list == [__gl.gitlab_group ~ '/' ~ renovate_runner_project]
+          - __r.tag_list | sort == renovate_runner_tags | sort
+          - not __r.run_untagged
+          - __r.access_level == 'ref_protected'
+          - __r.locked
+          - __r.status == 'online'
+          - __gl_runners.results[0].json.id != __r.id
+        fail_msg: "{{ __r | to_json }}"
+        success_msg: >-
+          {{ __r.description }} ({{ __r.runner_type }}, {{ __r.projects | map(attribute='path_with_namespace') | join(',') }}):
+          tags {{ __r.tag_list | sort | join(',') }}, access_level {{ __r.access_level }},
+          run_untagged {{ __r.run_untagged }}, locked {{ __r.locked }}, {{ __r.status }}
+
+    # Pulled never, not privileged, and only the two images, by digest
+    - name: Renovate | config.toml allows the renovate and acquire-tools images only
+      vars:
+        __lines: "{{ __blocks[1].split('\n') | map('trim') | list }}"
+      ansible.builtin.assert:
+        that:
+          - ('allowed_images = ' ~ (renovate_runner_images | to_json)) in __lines
+          - renovate_runner_images | length == 2
+          - renovate_runner_images | select('search', '@sha256:[0-9a-f]{64}$') | list | length == 2
+          - ('allowed_services = ["' ~ renovate_job_image ~ '"]') in __lines
+          - ('pull_policy = ["never"]') in __lines
+          - ('allowed_pull_policies = ["never"]') in __lines
+          - ('disable_cache = true') in __lines
+          - ('volumes = []') in __lines
+          - ('privileged = false') in __lines
+        fail_msg: "{{ __lines | select | reject('match', '#') | list }}"
+        success_msg: "{{ __lines | select('match', '(allowed_|pull_policy|disable_cache|volumes|privileged)') | list }}"
+
+    - name: Renovate | The runner user's uid
+      ansible.builtin.command:
+        argv: [id, -u, "{{ acquire_runner_user }}"]
+      register: __rid
+      changed_when: false
+
+    - name: Renovate | Both images are in the user's storage
+      become: true
+      ansible.builtin.command:
+        argv: [runuser, -u, "{{ acquire_runner_user }}", --, env, "XDG_RUNTIME_DIR=/run/user/{{ __rid.stdout | trim }}", podman, image, exists, "{{ item }}"]
+        chdir: /
+      loop: "{{ renovate_runner_images }}"
+      changed_when: false
+
+    # The schedule
+    - name: Renovate | The renovate project
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __renovate_path }}"
+      delegate_to: localhost
+      register: __rproject
+
+    - name: Renovate | Its schedules
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __rproject.json.id }}/pipeline_schedules?per_page=100"
+      delegate_to: localhost
+      register: __rschedules
+
+    - name: Renovate | The schedule runs daily at 15:00 UTC on main
+      vars:
+        __s: "{{ __rschedules.json | selectattr('description', 'equalto', renovate_schedule.description) | list }}"
+      ansible.builtin.assert:
+        that:
+          - __s | length == 1
+          - __s[0].cron == renovate_schedule.cron
+          - __s[0].cron == '0 15 * * *'
+          - __s[0].cron_timezone == 'UTC'
+          - __s[0].ref | regex_replace('^refs/heads/', '') == 'main'
+          - __s[0].active == renovate_schedule.active
+        fail_msg: "{{ __s | to_json }}"
+        success_msg: "{{ renovate_schedule.description }}: {{ __s[0].cron }} {{ __s[0].cron_timezone }} on main, active {{ __s[0].active }}"
+
+    # The token variable: protected and masked. Its value is never read into a message.
+    - name: Renovate | The renovate project's CI variables
+      ansible.builtin.uri:
+        url: "{{ __api }}/projects/{{ __rproject.json.id }}/variables?per_page=100"
+      delegate_to: localhost
+      register: __rvars
+      no_log: true
+
+    - name: Renovate | What the variables are, without their values
+      ansible.builtin.set_fact:
+        __rflags: >-
+          {%- set out = [] -%}
+          {%- for v in __rvars.json -%}
+          {%-   set _ = out.append({'key': v.key, 'protected': v.protected, 'masked': v.masked,
+                                    'variable_type': v.variable_type, 'environment_scope': v.environment_scope}) -%}
+          {%- endfor -%}
+          {{ out }}
+        __rimages: >-
+          {%- set out = {} -%}
+          {%- for v in __rvars.json if v.key in ['RENOVATE_IMAGE', 'ACQUIRE_TOOLS_IMAGE'] -%}
+          {%-   set _ = out.update({v.key: v.value}) -%}
+          {%- endfor -%}
+          {{ out }}
+      no_log: true
+
+    - name: Renovate | RENOVATE_TOKEN is one protected, masked variable; the images are the pinned ones
+      vars:
+        __tok: "{{ __rflags | selectattr('key', 'equalto', 'RENOVATE_TOKEN') | list }}"
+      ansible.builtin.assert:
+        that:
+          - __tok | length == 1
+          - __tok[0].protected
+          - __tok[0].masked
+          - __tok[0].variable_type == 'env_var'
+          - __tok[0].environment_scope == '*'
+          - __rimages.RENOVATE_IMAGE == renovate_job_image
+          - __rimages.ACQUIRE_TOOLS_IMAGE == acquire_job_image
+        fail_msg: "{{ __rflags | to_json }}"
+        success_msg: "RENOVATE_TOKEN is protected and masked; RENOVATE_IMAGE and ACQUIRE_TOOLS_IMAGE are the pinned refs"
 
 # ---- AC4: no signing keys in the DMZ
 - name: No signing keys on acquire hosts or the DMZ GitLab

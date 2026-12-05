@@ -1,0 +1,45 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-30T04:33:49.540Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    .gitlab-ci.yml, update README.md, create bin/write_media.py, update tests/test_ci.py, create tests/test_write_media.py.'
+  iid: 7
+  labels: []
+  merge_commit_sha: 8eeb6f24451440faca83b878f5f464fd5d226e4f
+  merged_at: '2026-11-30T04:35:49.572Z'
+  merged_by:
+    username: root
+  sha: 739f78ed991f8b4d4784020d8a25b5b950065882
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'release: write-media (P1-F6-S3)'
+  web_url: https://10.77.0.130/supply-chain/release/-/merge_requests/7
+notes:
+- author:
+    username: root
+  body: |-
+    added 1 commit
+
+    <ul><li>739f78ed991f8b4d4784020d8a25b5b950065882 - release: write-media (P1-F6-S3)</li></ul>
+
+    [Compare with previous version](/supply-chain/release/-/merge_requests/7/diffs?diff_id=234&start_sha=602d4e9fa3ba65f4348d994aa501f3d8466db8e0)
+  created_at: '2026-11-30T04:35:06.645Z'
+  id: 86
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: mentioned in commit 8eeb6f24451440faca83b878f5f464fd5d226e4f
+  created_at: '2026-11-30T04:35:49.762Z'
+  id: 87
+  resolvable: false
+  system: true
+  type: null

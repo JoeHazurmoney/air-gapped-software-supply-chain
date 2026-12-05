@@ -1,0 +1,115 @@
+# The runners, as they are set up. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+runners:
+- access_level: ref_protected
+  description: vet-git01-bundle
+  groups: []
+  id: 6
+  is_shared: false
+  locked: true
+  maintenance_note: null
+  maximum_timeout: null
+  paused: false
+  projects:
+  - path_with_namespace: supply-chain/release
+  run_untagged: false
+  runner_type: project_type
+  tag_list:
+  - bundle
+  version: 19.6.0
+- access_level: ref_protected
+  description: vet-git01-intake
+  groups: []
+  id: 2
+  is_shared: false
+  locked: true
+  maintenance_note: null
+  maximum_timeout: null
+  paused: false
+  projects:
+  - path_with_namespace: supply-chain/intake
+  run_untagged: false
+  runner_type: project_type
+  tag_list:
+  - intake
+  version: 19.6.0
+- access_level: ref_protected
+  description: vet-git01-media
+  groups: []
+  id: 7
+  is_shared: false
+  locked: true
+  maintenance_note: null
+  maximum_timeout: null
+  paused: false
+  projects:
+  - path_with_namespace: supply-chain/release
+  run_untagged: false
+  runner_type: project_type
+  tag_list:
+  - media-write
+  version: 19.6.0
+- access_level: not_protected
+  description: vet-git01-podman
+  groups:
+  - {}
+  id: 1
+  is_shared: false
+  locked: false
+  maintenance_note: null
+  maximum_timeout: null
+  paused: false
+  projects: []
+  run_untagged: true
+  runner_type: group_type
+  tag_list:
+  - podman
+  - vetting
+  version: 19.6.0
+- access_level: ref_protected
+  description: vet-git01-promotion
+  groups: []
+  id: 4
+  is_shared: false
+  locked: true
+  maintenance_note: null
+  maximum_timeout: null
+  paused: false
+  projects:
+  - path_with_namespace: supply-chain/vetting
+  run_untagged: false
+  runner_type: project_type
+  tag_list:
+  - promote-job
+  version: 19.6.0
+- access_level: ref_protected
+  description: vet-git01-release
+  groups: []
+  id: 5
+  is_shared: false
+  locked: true
+  maintenance_note: null
+  maximum_timeout: null
+  paused: false
+  projects:
+  - path_with_namespace: supply-chain/release
+  run_untagged: false
+  runner_type: project_type
+  tag_list:
+  - release
+  version: 19.6.0
+- access_level: ref_protected
+  description: vet-git01-vetting
+  groups: []
+  id: 3
+  is_shared: false
+  locked: true
+  maintenance_note: null
+  maximum_timeout: null
+  paused: false
+  projects:
+  - path_with_namespace: supply-chain/vetting
+  run_untagged: false
+  runner_type: project_type
+  tag_list:
+  - vet-job
+  version: 19.6.0

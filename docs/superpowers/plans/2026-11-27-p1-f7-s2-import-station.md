@@ -319,7 +319,7 @@ All code files sit directly in `lab/import-station/`, not in a `bin/` folder. Th
 
 ### Task 9: Finish
 
-- [ ] **Step 1:** A P1-F7-S2 section in the vault's [implementation-notes](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): times, memory, the closure result, and what G7 relies on.
+- [ ] **Step 1:** A P1-F7-S2 section in the vault's [implementation-notes](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): times, memory, the closure result, and what G7 relies on.
 - [ ] **Step 2:** `python docs/superpowers/sync_to_vault.py`.
 - [ ] **Step 3: PR:** `gh pr create --base main --title "feat(import): verify and load a bundle on target A, all or nothing" --body-file <file>`. The body has `Closes #159` and ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - [ ] **Step 4:** After Joe merges, sync again.

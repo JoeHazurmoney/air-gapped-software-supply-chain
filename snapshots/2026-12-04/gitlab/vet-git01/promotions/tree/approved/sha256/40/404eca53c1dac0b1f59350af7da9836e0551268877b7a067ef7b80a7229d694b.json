@@ -1,0 +1,88 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T20:12:48Z",
+    "approved_by": {
+      "id": 1,
+      "login": "root"
+    },
+    "environment": "promote/approved",
+    "pipeline": {
+      "id": 1076,
+      "job_id": 781,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1076"
+    }
+  },
+  "approved": {
+    "path": "sha256/404eca53c1dac0b1f59350af7da9836e0551268877b7a067ef7b80a7229d694b/nginx-core-1.26.3-16.el10_3.1.alma.3.x86_64.rpm",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T18:39:39Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "1a58f07626b472e067193791a312068a90fdac75",
+    "reasons": [
+      {
+        "code": "CRITICAL",
+        "detail": "7 Critical finding(s) with a fix",
+        "findings": [
+          "CVE-2026-123007 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-123633 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-121810 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-121810 nginx-core 2:1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-113425 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-113425 nginx-core 2:1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-42945 nginx 1.26.3-16.el10_3.1.alma.3"
+        ]
+      },
+      {
+        "code": "HIGH_FIXABLE",
+        "detail": "14 High finding(s) with a fix",
+        "findings": [
+          "CVE-2026-27654 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-123634 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-123634 nginx-core 2:1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-9256 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-42533 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-42055 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-118899 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-118899 nginx-core 2:1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-27784 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-27651 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-15176 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-32647 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-60005 nginx 1.26.3-16.el10_3.1.alma.3",
+          "CVE-2026-97205 nginx 1.26.3-16.el10_3.1.alma.3"
+        ]
+      }
+    ],
+    "result": "approval",
+    "waived": []
+  },
+  "gpg_key": {
+    "path": "sha256/de57c3c0a2dcde88ff5b894e74335f55a0ec074815f36d472270d937c16f077b/gpg-key.asc",
+    "sha256": "de57c3c0a2dcde88ff5b894e74335f55a0ec074815f36d472270d937c16f077b"
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 1076,
+    "job_id": 781,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1076"
+  },
+  "product_id": "almalinux-10-appstream",
+  "promoted_at": "2026-11-29T20:12:48Z",
+  "record": {
+    "path": "records/sha256/404eca53c1dac0b1f59350af7da9836e0551268877b7a067ef7b80a7229d694b/drop-20261126-177-rpm.c9e4078659d4c7da.json",
+    "sha256": "a5533eb7800bbac58c9320367149371dac59bd9338fe0364bef2f5528ac9d9ce"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "404eca53c1dac0b1f59350af7da9836e0551268877b7a067ef7b80a7229d694b",
+  "size_bytes": 678069,
+  "vetting": {
+    "commit": "7f217a52f6695dab2e885f2f5748b3bfa38e945f",
+    "drop": "drop-20261126-177-rpm",
+    "record_path": "records/sha256/40/404eca53c1dac0b1f59350af7da9836e0551268877b7a067ef7b80a7229d694b/drop-20261126-177-rpm/c9e4078659d4c7da.json"
+  }
+}

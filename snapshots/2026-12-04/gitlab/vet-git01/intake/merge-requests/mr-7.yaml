@@ -1,0 +1,43 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-26T04:33:56.037Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    .gitlab-ci.yml, update README.md, create bin/catalog_import.py, create bin/gitlab_api.py, update bin/intake_drop.py,
+    update bin/ledger.py, create tests/test_catalog_import.py, create tests/test_gitlab_api.py, update
+    tests/test_ledger.py, update tests/test_plan.py.'
+  iid: 7
+  labels: []
+  merge_commit_sha: a780cff7abc069fdaa3443e3ff914904a59b870b
+  merged_at: '2026-11-26T13:12:08.996Z'
+  merged_by:
+    username: root
+  sha: 481f39fba9e2a4e5278057250acea7bde0c94c52
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'intake: the catalog travels inward (P1-F1-S5, #56)'
+  web_url: https://10.77.0.130/supply-chain/intake/-/merge_requests/7
+notes:
+- author:
+    username: root
+  body: '<p>changed title from <code class="idiff">intake:</code> to <code class="idiff">intake:<span
+    class="idiff left right addition"> the catalog travels inward (P1-F1-S5, #56)</span></code></p>'
+  created_at: '2026-11-26T04:34:06.432Z'
+  id: 15
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: mentioned in commit a780cff7abc069fdaa3443e3ff914904a59b870b
+  created_at: '2026-11-26T13:12:09.183Z'
+  id: 16
+  resolvable: false
+  system: true
+  type: null

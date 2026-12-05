@@ -69,14 +69,14 @@ Most likely first.
 - [ ] **Step 1: Merge.** `git fetch && git merge origin/main`. Expect text clashes in `lab/README.md` and `docs/as-built/`; keep both texts.
 - [ ] **Step 2: Re-check the Interfaces** in the merged code: the groups `acquire`, `dmz_internal`, `vetting`, `target_a`, `supply_chain`; `intake_port: 8443` and `nexus_network: nexus`; the `PublishPort` lines in `caddy-intake.container.j2`, `caddy-nexus.container.j2` and `gitlab.container.j2`; the `__fw` port tasks in `gitlab.yml` and `nexus.yml`; `lab_registry_auth` in `acquire_runner.yml` (spec Call 3). If S3 merged, tgta-pilot01 is in `target_a`.
 - [ ] **Step 3: Read the lab, read-only.** On vet-store01, vet-git01 and dmz-git01: `rpm -q firewalld`, `podman info --format '{{.Host.NetworkBackend}}'`, the `firewall_driver` in `/usr/share/containers/containers.conf` and `/etc/containers/containers.conf`, and `podman network ls`. Expected: firewalld absent; netavark with nftables. On vet-store01: `ip -4 addr` on the nexus bridge shows 10.89.0.0/24. **Stop and report** if netavark uses iptables, or if firewalld is already there.
-- [ ] **Step 4: Runner.** Copy `C:/Users/user/Documents/claude-code/asc-86-p1-f4-s3-catalog-match/.superpowers/sdd/2026-11-26-p1-f4-s3-catalog-match/run-tests.sh`. Remote dir `~/tbd-s4-enclaves-test`; tar `lab/inventory lab/playbooks lab/tests docs/policy`; target `lab` runs `python3 -m unittest discover -s lab/tests`.
+- [ ] **Step 4: Runner.** Copy `C:/Users/joe/Documents/claude-code/asc-86-p1-f4-s3-catalog-match/.superpowers/sdd/2026-11-26-p1-f4-s3-catalog-match/run-tests.sh`. Remote dir `~/tbd-s4-enclaves-test`; tar `lab/inventory lab/playbooks lab/tests docs/policy`; target `lab` runs `python3 -m unittest discover -s lab/tests`.
 - [ ] **Step 5: Open the follow-up issue** for spec Call 3 (plan's call 4). No commit in this task.
 
 ### Task 2: firewalld in the image (cross-repo, GATED on Joe's merge there)
 
 **Files:** bootc-airgap `images/base/Containerfile`; this repo `lab/fetch-roles.sh`.
 
-- [ ] **Step 1: bootc-airgap issue and branch.** In `C:/Users/user/Documents/claude-code/architecture-bootc-airgap`, follow its handoff note's workflow. Issue: "Server image has no host firewall". Branch from its `origin/main`, not from the local `lab-backdate-certs` checkout.
+- [ ] **Step 1: bootc-airgap issue and branch.** In `C:/Users/joe/Documents/claude-code/architecture-bootc-airgap`, follow its handoff note's workflow. Issue: "Server image has no host firewall". Branch from its `origin/main`, not from the local `lab-backdate-certs` checkout.
 - [ ] **Step 2: Change.** Add `firewalld \` to the `dnf -y ${opts} install` list in `images/base/Containerfile`, next to `chrony`. Run that repo's own lint and tests as its README says.
 - [ ] **Step 3: PR there** with `Closes #<n>`, the PR body file ending `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. **Stop until Joe merges it.** Carry on with Tasks 3 to 7 meanwhile.
 - [ ] **Step 4: Pin move.** `git -C ../architecture-bootc-airgap log --oneline eb78bdd..<merged sha>`; read every commit. Report any that touch `ansible/roles/bootc_pxe` or `lab/inventory`. Set `BOOTC_AIRGAP_REF` to the merge commit, run `lab/fetch-roles.sh`. Commit `chore(lab): move the bootc-airgap pin for firewalld in the server image (#TBD)`.

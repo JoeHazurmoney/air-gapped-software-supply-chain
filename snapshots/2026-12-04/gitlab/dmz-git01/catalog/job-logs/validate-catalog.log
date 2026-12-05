@@ -1,0 +1,101 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on dmz-git01-podman D-Q-cPlSZ, system ID: r_lwBztn15DDsh
+  UUID: 01a203b8-1103-7bec-aef1-5a45cada140b
+Preparing the "docker" executor
+Using Docker executor with image 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859
+Using docker image sha256:f2548364c92e6217fafd1c48405f3f7f19b091b579085ee394b1ec9e4fe1b27e for 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859 with digest 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-d-q-cplsz-project-1-concurrent-0 via 2aa07cc73a13...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M8NK0G341X95GMPR8HVDP2W1
+Fetching changes with git depth set to 20...
+Reinitialized existing Git repository in /builds/supply-chain/catalog/.git/
+Created fresh repository.
+Checking out fa31d5dc as detached HEAD (ref is main)...
+Removing catalog/sizing/__pycache__/
+Removing catalog/tools/__pycache__/
+Removing catalog/tools/tests/__pycache__/
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859
+Using docker image sha256:f2548364c92e6217fafd1c48405f3f7f19b091b579085ee394b1ec9e4fe1b27e for 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859 with digest 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859 ...
+$ python -m unittest discover -s catalog/tools/tests
+.............../builds/supply-chain/catalog/catalog/tools/tests/test_check_closure.py:267: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpqgsekwn6/candidates.yaml' mode='r' encoding='utf-8'>
+  text = open(cand, encoding="utf-8").read().replace("a" * 64, "c" * 64)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+......................................./builds/supply-chain/catalog/catalog/tools/tests/test_measure_rpm.py:377: ResourceWarning: unclosed file <_io.TextIOWrapper name='/builds/supply-chain/catalog/catalog/sizing/candidates.yaml' mode='r' encoding='utf-8'>
+  cand = measure.yaml.safe_load(open(os.path.join(measure.HERE, "candidates.yaml"), encoding="utf-8"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/builds/supply-chain/catalog/catalog/tools/tests/test_measure_rpm.py:381: ResourceWarning: unclosed file <_io.TextIOWrapper name='/builds/supply-chain/catalog/catalog/entries/almalinux-bootc-10.3.yaml' mode='r' encoding='utf-8'>
+  entry = measure.yaml.safe_load(open(entry_path, encoding="utf-8"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..SIZING_BASELINE_IMAGES must hold one repo:tag@sha256:... per root in SIZING_BASELINE_ROOTS
+.SIZING_BASELINE_IMAGES must hold one repo:tag@sha256:... per root in SIZING_BASELINE_ROOTS
+.SIZING_BASELINE_IMAGES must hold one repo:tag@sha256:... per root in SIZING_BASELINE_ROOTS
+.no almalinux-release version in the baseline rpm database at /r
+.unknown argument: discover (use --print-baseline, --rpm-only or --only <id>)
+.........................................s../usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpk4hj993j/tmp3n7b87vi'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpooj7x71o/tmp20010kd9'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp91_kjmhy/tmprocfc1vt'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmprnnztksr/tmpytrd5ja0'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp2kb8_etb/tmpnbgyxdwr'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp4t24k7rg/tmpzwo37mj0'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpgbe2jfb8/tmp5swzepyu'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpyd02mxhz/tmpetny275j'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpj3kxj329/tmpjbatlq2a'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpt9cnsh75/tmprqtdl4h_'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpjpi3h1pl/tmpzkyw2vbd'>
+  _warnings.warn(warn_message, ResourceWarning)
+/usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmp2wc94ykh/tmp28v7jq6y'>
+  _warnings.warn(warn_message, ResourceWarning)
+./usr/local/lib/python3.15/tempfile.py:1041: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '/tmp/tmpgogmuspa/tmp_udm_320'>
+  _warnings.warn(warn_message, ResourceWarning)
+........................../usr/local/lib/python3.15/tempfile.py:538: ResourceWarning: Implicitly cleaning up <HTTPError 404: 'stub'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+..../usr/local/lib/python3.15/tempfile.py:538: ResourceWarning: Implicitly cleaning up <HTTPError 302: 'redirect to a non-https URL refused'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+...............................................s.............................................................................................................s...................................................................s.....
+----------------------------------------------------------------------
+Ran 366 tests in 1.036s
+
+OK (skipped=4)
+ERROR   CLOSURE_MISSING    app needs libfoo-2.0-3.el10.x86_64 (baseos), which no catalog entry carries
+closure: 1 measured rpm entries, 1 packages checked (0 matched via epoch normalization), 1 errors, 0 warnings
+closure: 1 measured rpm entries, 1 packages checked (0 matched via epoch normalization), 0 errors, 0 warnings
+ERROR   CLOSURE_STALE      app was not measured against the baseline images pinned in candidates.yaml; re-run catalog/sizing/run.sh (issue #46)
+closure: 1 measured rpm entries, 1 packages checked (0 matched via epoch normalization), 1 errors, 0 warnings
+catalog: 1 active entries, 0 commented out; 0 errors, 0 warnings
+ERROR   FLOATING     ../../../tmp/tmp3wk6c939/syft.yaml: url https://example.com/latest/tool.tar.gz: path segment 'latest' moves when the vendor releases
+catalog: 1 active entries, 0 commented out; 1 errors, 0 warnings
+manifest ../../../tmp/tmp10x01lna/sys-a.yaml: 2 entries (0 pinned, 2 channel), 0 errors
+ERROR   UNKNOWN_ID            ../../../tmp/tmp10x01lna/sys-a.yaml: 'big' is commented out in the catalog (a comment-only file is not an entry)
+manifest ../../../tmp/tmp10x01lna/sys-a.yaml: 1 entries (0 pinned, 1 channel), 1 errors
+$ python catalog/tools/validate_catalog.py catalog/entries
+catalog: 18 active entries, 5 commented out (almalinux-10-baseos-snapshot.yaml, almalinux-10-full-reposync.yaml, epel-10-full-reposync.yaml, ocp-operators-docx-examples.yaml, ocp-release.yaml); 0 errors, 0 warnings
+$ python catalog/tools/check_closure.py
+closure: 6 measured rpm entries, 148 packages checked (0 matched via epoch normalization), 0 errors, 0 warnings
+Cleaning up project directory and file based variables
+Job succeeded

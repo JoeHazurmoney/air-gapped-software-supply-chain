@@ -1,0 +1,458 @@
+# The GitLab version, instance variables, users and tokens, no values. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+instance_variables: []
+tokens:
+- active: true
+  created_at: '2026-11-21T22:49:17.673Z'
+  expires_at: '2027-11-21'
+  id: 6
+  name: ansible
+  revoked: false
+  scopes:
+  - api
+  user_id: 1
+- active: true
+  created_at: '2026-11-26T04:32:36.203Z'
+  expires_at: '2027-11-25'
+  id: 22
+  name: catalog-import-bot
+  revoked: false
+  scopes:
+  - api
+  - write_repository
+  user_id: 7
+- active: false
+  created_at: '2026-11-21T22:27:49.530Z'
+  expires_at: '2026-11-23'
+  id: 2
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-21T22:28:15.373Z'
+  expires_at: '2026-11-23'
+  id: 3
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-21T22:34:22.643Z'
+  expires_at: '2026-11-23'
+  id: 4
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-21T22:41:02.180Z'
+  expires_at: '2026-11-23'
+  id: 5
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-21T22:50:03.524Z'
+  expires_at: '2026-11-23'
+  id: 7
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-22T00:05:30.458Z'
+  expires_at: '2026-11-24'
+  id: 8
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-22T14:39:11.202Z'
+  expires_at: '2026-11-24'
+  id: 9
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-22T14:47:17.903Z'
+  expires_at: '2026-11-24'
+  id: 10
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-22T15:39:12.457Z'
+  expires_at: '2026-11-24'
+  id: 11
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-22T15:51:44.329Z'
+  expires_at: '2026-11-24'
+  id: 12
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-23T01:33:26.026Z'
+  expires_at: '2026-11-25'
+  id: 13
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-23T13:46:58.646Z'
+  expires_at: '2026-11-25'
+  id: 14
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-23T14:35:22.077Z'
+  expires_at: '2026-11-25'
+  id: 15
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-24T02:51:26.155Z'
+  expires_at: '2026-11-26'
+  id: 17
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-24T04:22:24.779Z'
+  expires_at: '2026-11-26'
+  id: 18
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-25T07:54:54.967Z'
+  expires_at: '2026-11-27'
+  id: 20
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-28T08:03:39.583Z'
+  expires_at: '2026-11-30'
+  id: 23
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-29T00:33:57.092Z'
+  expires_at: '2026-12-01'
+  id: 25
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-29T00:34:51.210Z'
+  expires_at: '2026-12-01'
+  id: 26
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: true
+  created_at: '2026-11-24T02:47:14.389Z'
+  expires_at: '2027-11-23'
+  id: 16
+  name: intake-bot
+  revoked: false
+  scopes:
+  - write_repository
+  user_id: 4
+- active: false
+  created_at: '2026-11-29T17:00:39.337Z'
+  expires_at: '2027-11-28'
+  id: 40
+  name: manifest-bot
+  revoked: true
+  scopes:
+  - api
+  - write_repository
+  user_id: 12
+- active: true
+  created_at: '2026-11-29T20:32:44.600Z'
+  expires_at: '2027-11-28'
+  id: 41
+  name: manifest-bot
+  revoked: false
+  scopes:
+  - api
+  user_id: 12
+- active: true
+  created_at: '2026-11-30T04:31:14.355Z'
+  expires_at: '2027-11-29'
+  id: 43
+  name: media-bot
+  revoked: false
+  scopes:
+  - write_repository
+  user_id: 14
+- active: false
+  created_at: '2026-11-29T01:01:16.523Z'
+  expires_at: '2026-12-01'
+  id: 27
+  name: p1-f4-s7-exception-mr
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: true
+  created_at: '2026-11-29T05:32:24.926Z'
+  expires_at: '2027-11-28'
+  id: 28
+  name: promotion-bot
+  revoked: false
+  scopes:
+  - write_repository
+  user_id: 9
+- active: true
+  created_at: '2026-11-29T05:32:26.241Z'
+  expires_at: '2027-11-28'
+  id: 29
+  name: promotion-bot
+  revoked: false
+  scopes:
+  - read_repository
+  user_id: 10
+- active: false
+  created_at: '2026-11-29T06:39:33.501Z'
+  expires_at: '2026-12-01'
+  id: 35
+  name: promotion-checks
+  revoked: true
+  scopes:
+  - read_api
+  user_id: 2
+- active: false
+  created_at: '2026-11-29T07:10:01.248Z'
+  expires_at: '2026-12-01'
+  id: 36
+  name: promotion-checks
+  revoked: true
+  scopes:
+  - read_api
+  user_id: 2
+- active: true
+  created_at: '2026-11-29T23:59:00.314Z'
+  expires_at: '2027-11-28'
+  id: 42
+  name: release-bot
+  revoked: false
+  scopes:
+  - write_repository
+  user_id: 13
+- active: false
+  created_at: '2026-11-25T02:31:48.951Z'
+  expires_at: '2026-11-26'
+  id: 19
+  name: s5-spike
+  revoked: true
+  scopes:
+  - api
+  - write_repository
+  user_id: 5
+- active: false
+  created_at: '2026-11-29T06:12:29.279Z'
+  expires_at: '2026-11-30'
+  id: 30
+  name: t9-play
+  revoked: true
+  scopes:
+  - api
+  user_id: 11
+- active: false
+  created_at: '2026-11-29T06:13:10.867Z'
+  expires_at: '2026-11-30'
+  id: 31
+  name: t9-play
+  revoked: true
+  scopes:
+  - api
+  user_id: 11
+- active: false
+  created_at: '2026-11-29T06:13:26.674Z'
+  expires_at: '2026-11-30'
+  id: 32
+  name: t9-play
+  revoked: true
+  scopes:
+  - api
+  user_id: 1
+- active: false
+  created_at: '2026-11-29T06:35:07.153Z'
+  expires_at: '2026-11-30'
+  id: 33
+  name: t9-play
+  revoked: true
+  scopes:
+  - api
+  user_id: 1
+- active: false
+  created_at: '2026-11-29T06:35:43.862Z'
+  expires_at: '2026-11-30'
+  id: 34
+  name: t9-play
+  revoked: true
+  scopes:
+  - api
+  user_id: 1
+- active: false
+  created_at: '2026-11-29T08:41:35.160Z'
+  expires_at: '2026-11-30'
+  id: 37
+  name: t9-play
+  revoked: true
+  scopes:
+  - api
+  user_id: 11
+- active: false
+  created_at: '2026-11-29T08:41:54.351Z'
+  expires_at: '2026-11-30'
+  id: 38
+  name: t9-play
+  revoked: true
+  scopes:
+  - api
+  user_id: 11
+- active: false
+  created_at: '2026-11-29T08:58:16.944Z'
+  expires_at: '2026-11-30'
+  id: 39
+  name: t9-play
+  revoked: true
+  scopes:
+  - api
+  user_id: 11
+- active: true
+  created_at: '2026-11-25T07:55:25.912Z'
+  expires_at: '2027-11-24'
+  id: 21
+  name: vetting-bot
+  revoked: false
+  scopes:
+  - write_repository
+  user_id: 6
+- active: true
+  created_at: '2026-11-29T00:31:58.308Z'
+  expires_at: '2027-11-28'
+  id: 24
+  name: vetting-issue-bot
+  revoked: false
+  scopes:
+  - api
+  user_id: 8
+users:
+- bot: true
+  is_admin: false
+  name: GitLab Duo
+  state: active
+  username: GitLabDuo
+- bot: false
+  is_admin: false
+  name: vetting enclave manifest bot (proposes lock merge requests, P1-F1-S8)
+  state: active
+  username: manifest-bot
+- bot: true
+  is_admin: false
+  name: s5-spike
+  state: active
+  username: project_1_bot_45554de8c97cc57635ee8e32e1e4c05e
+- bot: true
+  is_admin: false
+  name: catalog-import-bot
+  state: active
+  username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+- bot: true
+  is_admin: false
+  name: promotion-bot
+  state: active
+  username: project_3_bot_53b3a5833b5587de2bd5db403c84db03
+- bot: true
+  is_admin: false
+  name: vetting-bot
+  state: active
+  username: project_3_bot_9c508023e8d6a1d67cb14f3233c98854
+- bot: true
+  is_admin: false
+  name: intake-bot
+  state: active
+  username: project_3_bot_d427b78a1e53e5ad3e15546f8ab6c03e
+- bot: true
+  is_admin: false
+  name: vetting-issue-bot
+  state: active
+  username: project_5_bot_b0d3e1ef7230371ae141f18022544dd4
+- bot: true
+  is_admin: false
+  name: promotion-bot
+  state: active
+  username: project_6_bot_292874d18891989cdf3d105fdc62be34
+- bot: true
+  is_admin: false
+  name: media-bot
+  state: active
+  username: project_7_bot_0d9dbb3d7324b4890dbe770ff99a4b56
+- bot: true
+  is_admin: false
+  name: release-bot
+  state: active
+  username: project_7_bot_3fd83a01169df3da1cdc5e70a4212190
+- bot: false
+  is_admin: true
+  name: Administrator
+  state: active
+  username: root
+- bot: false
+  is_admin: false
+  name: Vetting developer (checks)
+  state: active
+  username: vet-dev
+- bot: false
+  is_admin: false
+  name: vetting enclave maintainer who is not an approver (checks)
+  state: active
+  username: vet-maint
+version:
+  revision: 6ec1905561e
+  version: 19.6.1

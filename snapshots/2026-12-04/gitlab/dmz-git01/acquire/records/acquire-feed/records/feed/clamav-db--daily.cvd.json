@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "product_id": "clamav-db",
+  "ecosystem": "raw",
+  "source_url": "https://database.clamav.net/daily.cvd",
+  "version": "28200",
+  "acquired_at": "2026-12-04T02:03:54Z",
+  "digest": "sha256:8b5017967f6f1c6c64cad0ef2f0d107330ecd52edc18ae36ffea866dcb6eb721",
+  "size_bytes": 23445323,
+  "verification": {
+    "method": "vendor-signature",
+    "result": "verified",
+    "tool": {
+      "name": "sigtool",
+      "version": "1.4.6"
+    },
+    "checked_against": "sigtool --info: Verification OK (Cisco Talos signature, built 03 Dec 2026 06:26 +0000)"
+  },
+  "tool": {
+    "name": "cvdupdate",
+    "version": "1.2.0"
+  },
+  "catalog_commit": "fa31d5dcb4f1e7e4734fe842a3b0ecfa0c9402b3",
+  "job": {
+    "pipeline_id": 311,
+    "job_id": 1280,
+    "job_url": "https://10.77.0.121/supply-chain/acquire/-/jobs/1280",
+    "runner": "acquire01-acquire"
+  },
+  "drop_path": "content/feed/clamav-db/daily.cvd"
+}

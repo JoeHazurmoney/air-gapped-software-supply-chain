@@ -1,0 +1,138 @@
+---
+# Fetch the reads that gitlab_snapshot.py planned for one stage and save each answer (PC-F1-S1, #186).
+# Input: __reads (a list of {save, path, sensitive, missing_ok, kind}), __work (the work folder), and
+# __host (the GitLab, from the host file's loop).
+# Every call is a GET. Nothing in GitLab changes. The token goes in a header (see module_defaults in
+# gitlab_snapshot.yml), never in a URL, and each task that holds it has no_log.
+# A plain answer is saved byte for byte at tmp/raw/<host>/<save>, with its HTTP status beside it in
+# <save>.status. A sensitive answer (variables, tokens, runners) never touches a file as it came: it is
+# read into memory and piped to `pick-batch`, which saves only the allow-listed fields. A 403 or 404 is
+# an answer only on a read with missing_ok (GitLab CE has no approvals, for one). Any other status stops
+# the play and names the read. A failed call has status -1.
+# The registers keep the whole result, and each item holds its request headers, so the token is in them.
+# no_log hides them from the output. The gather tasks keep only what the next tasks need, and those
+# loop over that.
+
+- name: Fetch | Make the folders for the plain answers
+  ansible.builtin.file:
+    path: "{{ __work }}/tmp/raw/{{ __host }}/{{ item }}"
+    state: directory
+    mode: "0700"
+  loop: "{{ __reads | rejectattr('sensitive') | map(attribute='save') | map('dirname') | select | unique | list }}"
+  check_mode: false
+  changed_when: false
+
+- name: Fetch | Plain reads
+  ansible.builtin.uri:
+    url: "{{ hostvars[__host].gitlab_external_url }}/api/v4/{{ item.path }}"
+    dest: "{{ __work }}/tmp/raw/{{ __host }}/{{ item.save }}"
+    status_code: "{{ [200] + ([403, 404] if (item.missing_ok | default(false)) else []) }}"
+  loop: "{{ __reads | rejectattr('sensitive') | list }}"
+  loop_control:
+    label: "{{ item.save }}"
+  register: __got
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true   # the token is in the request
+
+- name: Fetch | Gather the answers
+  ansible.builtin.set_fact:
+    __answers: >-
+      {%- set out = [] -%}
+      {%- for r in (__got.results | default([])) -%}
+      {%- set st = r.status | default(-1) -%}
+      {%- set _ = out.append({
+        'save': r.item.save,
+        'status': st,
+        'ok': st == 200 or ((r.item.missing_ok | default(false)) and st in [403, 404]),
+        'msg': ((r.msg | default('')) | string)[:200]}) -%}
+      {%- endfor -%}
+      {{ out }}
+  check_mode: false
+  changed_when: false
+  no_log: true   # the results hold the token and the answers' bodies
+
+- name: Fetch | Save each HTTP status beside its answer
+  ansible.builtin.copy:
+    content: "{{ item.status }}\n"
+    dest: "{{ __work }}/tmp/raw/{{ __host }}/{{ item.save }}.status"
+    mode: "0600"
+  loop: "{{ __answers }}"
+  loop_control:
+    label: "{{ item.save }}"
+  check_mode: false
+  changed_when: false
+
+- name: Fetch | Every plain read was answered
+  ansible.builtin.assert:
+    that: __answers | rejectattr('ok') | list | length == 0
+    # Literal text first: an empty fail_msg renders as None, and assert rejects it even when it passes.
+    fail_msg: >-
+      Some plain reads on {{ __host }} failed.
+      {% for a in __answers if not a.ok -%}
+      The read {{ a.save }} on {{ __host }} answered HTTP {{ a.status }}. {{ a.msg }}
+      {% endfor %}
+    quiet: true
+  check_mode: false
+
+# No dest: the body stays in memory, so a secret value is never written as it came.
+- name: Fetch | Sensitive reads
+  ansible.builtin.uri:
+    url: "{{ hostvars[__host].gitlab_external_url }}/api/v4/{{ item.path }}"
+    return_content: true
+    status_code: "{{ [200] + ([403, 404] if (item.missing_ok | default(false)) else []) }}"
+  loop: "{{ __reads | selectattr('sensitive') | list }}"
+  loop_control:
+    label: "{{ item.save }}"
+  register: __sens_got
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true   # the token is in the request, and the answers hold secret values
+
+- name: Fetch | Gather the sensitive answers
+  ansible.builtin.set_fact:
+    __sens_answers: >-
+      {%- set out = [] -%}
+      {%- for r in (__sens_got.results | default([])) -%}
+      {%- set st = r.status | default(-1) -%}
+      {%- set _ = out.append({
+        'save': r.item.save,
+        'status': st,
+        'ok': st == 200 or ((r.item.missing_ok | default(false)) and st in [403, 404]),
+        'json': r.json | default(none)}) -%}
+      {%- endfor -%}
+      {{ out }}
+  check_mode: false
+  changed_when: false
+  no_log: true   # the answers hold secret values
+
+# The names and statuses of the reads that failed, kept apart from the answers, so the assert can say
+# which read failed without printing a value.
+- name: Fetch | List the sensitive reads that failed
+  ansible.builtin.set_fact:
+    __sens_bad: >-
+      {%- set out = [] -%}
+      {%- for a in __sens_answers if not a.ok -%}
+      {%- set _ = out.append(a.save ~ ' answered HTTP ' ~ a.status) -%}
+      {%- endfor -%}
+      {{ out }}
+  check_mode: false
+  changed_when: false
+  no_log: true
+
+- name: Fetch | Every sensitive read was answered
+  ansible.builtin.assert:
+    that: __sens_bad | length == 0
+    fail_msg: "A read on {{ __host }} failed: {{ __sens_bad | join('; ') }}. A status of -1 means the call did not complete."
+    quiet: true
+  check_mode: false
+
+- name: Fetch | Keep only the allow-listed fields
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ __script }}", pick-batch, "{{ __work }}", "{{ __host }}"]
+    stdin: "{{ __sens_answers | to_json }}"
+  changed_when: false
+  check_mode: false
+  no_log: true   # the input holds secret values

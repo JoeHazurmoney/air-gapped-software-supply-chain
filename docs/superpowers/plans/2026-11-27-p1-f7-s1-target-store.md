@@ -140,7 +140,7 @@
 
 ### Task 8: Finish
 
-- [ ] **Step 1:** A P1-F7-S1 section in the vault's [implementation-notes](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): memory, the calls, and what P1-F7-S2 relies on.
+- [ ] **Step 1:** A P1-F7-S1 section in the vault's [implementation-notes](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): memory, the calls, and what P1-F7-S2 relies on.
 - [ ] **Step 2:** `python docs/superpowers/sync_to_vault.py`.
 - [ ] **Step 3: PR:** `gh pr create --base main --title "feat(lab): target A's local Nexus store" --body-file <file>`. The body has `Closes #TBD` and ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - [ ] **Step 4:** After Joe merges, sync again.

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "subject": {
+    "kind": "image",
+    "sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "drop_path": "x/22cc22cc22cc22cc",
+    "item_path": "x/22cc22cc22cc22cc",
+    "platform": "linux/amd64"
+  },
+  "drop": "drop-20261120-3-oci",
+  "record_path": null,
+  "product_id": "mirror-registry",
+  "catalog_commit": "6666666666666666666666666666666666666666",
+  "verdict": "pass",
+  "catalog_match": {
+    "entry": "mirror-registry",
+    "by": "digest",
+    "value": "sha256:7777777777777777777777777777777777777777777777777777777777777777"
+  }
+}

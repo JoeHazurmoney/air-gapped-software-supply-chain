@@ -1,0 +1,42 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on vet-git01-podman UqvN3OOOl, system ID: r_p98Aoymk8EBH
+  UUID: 01a20038-00ff-7b14-ba1c-db5636a3c869
+Preparing the "docker" executor
+Using default image
+Using Docker executor with image 10.77.0.10:5000/bootstrap/almalinux-10-minimal@sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/almalinux-10-minimal@sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968
+Using docker image sha256:617f5bfc14d739faf669317dd76a6464294e51120f5cc923d3900f8a6f9d6ab6 for 10.77.0.10:5000/bootstrap/almalinux-10-minimal@sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968 with digest 10.77.0.10:5000/bootstrap/almalinux-10-minimal@sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-uqvn3oool-project-1-concurrent-0 via 1e219f735b21...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M804V0WHDTNJYJHHDAB86H94
+Fetching changes with git depth set to 20...
+Reinitialized existing Git repository in /builds/supply-chain/catalog/.git/
+Created fresh repository.
+Checking out e762abe3 as detached HEAD (ref is check-ci-20261121224958)...
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/almalinux-10-minimal@sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968
+Using docker image sha256:617f5bfc14d739faf669317dd76a6464294e51120f5cc923d3900f8a6f9d6ab6 for 10.77.0.10:5000/bootstrap/almalinux-10-minimal@sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968 with digest 10.77.0.10:5000/bootstrap/almalinux-10-minimal@sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968 ...
+$ grep PRETTY_NAME /etc/os-release
+PRETTY_NAME="AlmaLinux 10.3 (Mauve Lion)"
+$ test -f README.md && echo "cloned $CI_PROJECT_PATH at $CI_COMMIT_SHORT_SHA"
+cloned supply-chain/catalog at e762abe3
+$ echo "runner $CI_RUNNER_DESCRIPTION"
+runner vet-git01-podman
+Cleaning up project directory and file based variables
+Job succeeded

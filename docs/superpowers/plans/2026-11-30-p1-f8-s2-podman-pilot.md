@@ -10,7 +10,7 @@ created: 2026-11-30
 
 **Spec:** `docs/superpowers/specs/2026-11-30-p1-f8-s2-podman-pilot-design.md`. Read it first. It is the authority where this plan is unclear.
 
-**Branch:** `174-p1-f8-s2-podman-pilot`, stacked on `168-p1-f8-s1-dnf-pilot`. Worktree `C:/Users/user/Documents/claude-code/asc-174-p1-f8-s2-podman-pilot`.
+**Branch:** `174-p1-f8-s2-podman-pilot`, stacked on `168-p1-f8-s1-dnf-pilot`. Worktree `C:/Users/joe/Documents/claude-code/asc-174-p1-f8-s2-podman-pilot`.
 
 ## Global constraints
 

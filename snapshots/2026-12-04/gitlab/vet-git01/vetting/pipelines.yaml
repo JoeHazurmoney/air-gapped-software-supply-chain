@@ -1,0 +1,472 @@
+# The newest pipelines of this project, with their jobs and bridges. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+pipelines:
+- bridges:
+  - allow_failure: false
+    created_at: '2026-12-04T03:53:03.784Z'
+    downstream_pipeline:
+      id: 1345
+    duration: 0.234639
+    finished_at: '2026-12-04T03:56:15.596Z'
+    id: 1326
+    name: follow-up
+    stage: follow-up
+    started_at: '2026-12-04T03:56:15.361Z'
+    status: success
+  created_at: '2026-12-04T03:53:03.767Z'
+  id: 1344
+  iid: 355
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-04T03:53:03.784Z'
+    duration: 43.947713
+    finished_at: '2026-12-04T03:56:15.175Z'
+    id: 1325
+    name: promote-auto
+    runner:
+      description: vet-git01-promotion
+    stage: promote
+    started_at: '2026-12-04T03:55:31.227Z'
+    status: success
+    tag_list:
+    - promote-job
+  - allow_failure: false
+    created_at: '2026-12-04T03:53:03.784Z'
+    duration: 144.026084
+    finished_at: '2026-12-04T03:55:29.438Z'
+    id: 1324
+    name: vet-drops
+    runner:
+      description: vet-git01-vetting
+    stage: vet
+    started_at: '2026-12-04T03:53:05.411Z'
+    status: success
+    tag_list:
+    - vet-job
+  ref: main
+  sha: 009d8aa589014f07e42ef8446e641cb4285317ec
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/vetting/-/pipelines/1344
+- bridges:
+  - allow_failure: false
+    created_at: '2026-12-04T02:53:06.943Z'
+    downstream_pipeline:
+      id: 1340
+    duration: 0.216633
+    finished_at: '2026-12-04T02:56:42.920Z'
+    id: 1314
+    name: follow-up
+    stage: follow-up
+    started_at: '2026-12-04T02:56:42.703Z'
+    status: success
+  created_at: '2026-12-04T02:53:06.923Z'
+  id: 1335
+  iid: 353
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-04T02:53:06.943Z'
+    duration: 46.742303
+    finished_at: '2026-12-04T02:56:42.517Z'
+    id: 1313
+    name: promote-auto
+    runner:
+      description: vet-git01-promotion
+    stage: promote
+    started_at: '2026-12-04T02:55:55.775Z'
+    status: success
+    tag_list:
+    - promote-job
+  - allow_failure: false
+    created_at: '2026-12-04T02:53:06.943Z'
+    duration: 163.548849
+    finished_at: '2026-12-04T02:55:52.689Z'
+    id: 1312
+    name: vet-drops
+    runner:
+      description: vet-git01-vetting
+    stage: vet
+    started_at: '2026-12-04T02:53:09.140Z'
+    status: success
+    tag_list:
+    - vet-job
+  ref: main
+  sha: 009d8aa589014f07e42ef8446e641cb4285317ec
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/vetting/-/pipelines/1335
+- bridges:
+  - allow_failure: false
+    created_at: '2026-12-04T01:53:06.030Z'
+    downstream_pipeline:
+      id: 1332
+    duration: 0.212447
+    finished_at: '2026-12-04T01:56:16.657Z'
+    id: 1306
+    name: follow-up
+    stage: follow-up
+    started_at: '2026-12-04T01:56:16.445Z'
+    status: success
+  created_at: '2026-12-04T01:53:06.014Z'
+  id: 1331
+  iid: 351
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-04T01:53:06.030Z'
+    duration: 42.212883
+    finished_at: '2026-12-04T01:56:16.264Z'
+    id: 1305
+    name: promote-auto
+    runner:
+      description: vet-git01-promotion
+    stage: promote
+    started_at: '2026-12-04T01:55:34.051Z'
+    status: success
+    tag_list:
+    - promote-job
+  - allow_failure: false
+    created_at: '2026-12-04T01:53:06.030Z'
+    duration: 143.796816
+    finished_at: '2026-12-04T01:55:31.932Z'
+    id: 1304
+    name: vet-drops
+    runner:
+      description: vet-git01-vetting
+    stage: vet
+    started_at: '2026-12-04T01:53:08.136Z'
+    status: success
+    tag_list:
+    - vet-job
+  ref: main
+  sha: 009d8aa589014f07e42ef8446e641cb4285317ec
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/vetting/-/pipelines/1331
+- bridges:
+  - allow_failure: false
+    created_at: '2026-12-04T00:53:05.033Z'
+    downstream_pipeline:
+      id: 1329
+    duration: 0.229965
+    finished_at: '2026-12-04T00:56:15.985Z'
+    id: 1298
+    name: follow-up
+    stage: follow-up
+    started_at: '2026-12-04T00:56:15.755Z'
+    status: success
+  created_at: '2026-12-04T00:53:05.018Z'
+  id: 1328
+  iid: 349
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-04T00:53:05.033Z'
+    duration: 42.573331
+    finished_at: '2026-12-04T00:56:15.568Z'
+    id: 1297
+    name: promote-auto
+    runner:
+      description: vet-git01-promotion
+    stage: promote
+    started_at: '2026-12-04T00:55:32.995Z'
+    status: success
+    tag_list:
+    - promote-job
+  - allow_failure: false
+    created_at: '2026-12-04T00:53:05.033Z'
+    duration: 144.37726
+    finished_at: '2026-12-04T00:55:31.423Z'
+    id: 1296
+    name: vet-drops
+    runner:
+      description: vet-git01-vetting
+    stage: vet
+    started_at: '2026-12-04T00:53:07.045Z'
+    status: success
+    tag_list:
+    - vet-job
+  ref: main
+  sha: 009d8aa589014f07e42ef8446e641cb4285317ec
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/vetting/-/pipelines/1328
+- bridges:
+  - allow_failure: false
+    created_at: '2026-12-03T23:53:06.914Z'
+    downstream_pipeline:
+      id: 1326
+    duration: 0.262491
+    finished_at: '2026-12-03T23:56:23.963Z'
+    id: 1290
+    name: follow-up
+    stage: follow-up
+    started_at: '2026-12-03T23:56:23.700Z'
+    status: success
+  created_at: '2026-12-03T23:53:06.895Z'
+  id: 1325
+  iid: 347
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T23:53:06.914Z'
+    duration: 45.867682
+    finished_at: '2026-12-03T23:56:23.505Z'
+    id: 1289
+    name: promote-auto
+    runner:
+      description: vet-git01-promotion
+    stage: promote
+    started_at: '2026-12-03T23:55:37.638Z'
+    status: success
+    tag_list:
+    - promote-job
+  - allow_failure: false
+    created_at: '2026-12-03T23:53:06.914Z'
+    duration: 145.992542
+    finished_at: '2026-12-03T23:55:35.803Z'
+    id: 1288
+    name: vet-drops
+    runner:
+      description: vet-git01-vetting
+    stage: vet
+    started_at: '2026-12-03T23:53:09.811Z'
+    status: success
+    tag_list:
+    - vet-job
+  ref: main
+  sha: 009d8aa589014f07e42ef8446e641cb4285317ec
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/vetting/-/pipelines/1325
+- bridges:
+  - allow_failure: false
+    created_at: '2026-12-03T22:53:08.585Z'
+    downstream_pipeline:
+      id: 1323
+    duration: 0.241362
+    finished_at: '2026-12-03T22:56:21.974Z'
+    id: 1282
+    name: follow-up
+    stage: follow-up
+    started_at: '2026-12-03T22:56:21.732Z'
+    status: success
+  created_at: '2026-12-03T22:53:08.566Z'
+  id: 1322
+  iid: 345
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T22:53:08.585Z'
+    duration: 45.011673
+    finished_at: '2026-12-03T22:56:21.521Z'
+    id: 1281
+    name: promote-auto
+    runner:
+      description: vet-git01-promotion
+    stage: promote
+    started_at: '2026-12-03T22:55:36.509Z'
+    status: success
+    tag_list:
+    - promote-job
+  - allow_failure: false
+    created_at: '2026-12-03T22:53:08.585Z'
+    duration: 144.931655
+    finished_at: '2026-12-03T22:55:36.302Z'
+    id: 1280
+    name: vet-drops
+    runner:
+      description: vet-git01-vetting
+    stage: vet
+    started_at: '2026-12-03T22:53:11.371Z'
+    status: success
+    tag_list:
+    - vet-job
+  ref: main
+  sha: 009d8aa589014f07e42ef8446e641cb4285317ec
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/vetting/-/pipelines/1322
+- bridges:
+  - allow_failure: false
+    created_at: '2026-12-03T21:53:08.521Z'
+    downstream_pipeline:
+      id: 1320
+    duration: 0.230658
+    finished_at: '2026-12-03T21:56:18.060Z'
+    id: 1274
+    name: follow-up
+    stage: follow-up
+    started_at: '2026-12-03T21:56:17.829Z'
+    status: success
+  created_at: '2026-12-03T21:53:08.503Z'
+  id: 1319
+  iid: 343
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T21:53:08.521Z'
+    duration: 42.281081
+    finished_at: '2026-12-03T21:56:17.643Z'
+    id: 1273
+    name: promote-auto
+    runner:
+      description: vet-git01-promotion
+    stage: promote
+    started_at: '2026-12-03T21:55:35.362Z'
+    status: success
+    tag_list:
+    - promote-job
+  - allow_failure: false
+    created_at: '2026-12-03T21:53:08.521Z'
+    duration: 144.232322
+    finished_at: '2026-12-03T21:55:34.809Z'
+    id: 1272
+    name: vet-drops
+    runner:
+      description: vet-git01-vetting
+    stage: vet
+    started_at: '2026-12-03T21:53:10.577Z'
+    status: success
+    tag_list:
+    - vet-job
+  ref: main
+  sha: 009d8aa589014f07e42ef8446e641cb4285317ec
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/vetting/-/pipelines/1319
+- bridges:
+  - allow_failure: false
+    created_at: '2026-12-03T20:53:04.219Z'
+    downstream_pipeline:
+      id: 1317
+    duration: 0.217605
+    finished_at: '2026-12-03T20:56:17.176Z'
+    id: 1266
+    name: follow-up
+    stage: follow-up
+    started_at: '2026-12-03T20:56:16.958Z'
+    status: success
+  created_at: '2026-12-03T20:53:04.201Z'
+  id: 1316
+  iid: 341
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T20:53:04.219Z'
+    duration: 42.616292
+    finished_at: '2026-12-03T20:56:16.766Z'
+    id: 1265
+    name: promote-auto
+    runner:
+      description: vet-git01-promotion
+    stage: promote
+    started_at: '2026-12-03T20:55:34.150Z'
+    status: success
+    tag_list:
+    - promote-job
+  - allow_failure: false
+    created_at: '2026-12-03T20:53:04.219Z'
+    duration: 145.143919
+    finished_at: '2026-12-03T20:55:31.071Z'
+    id: 1264
+    name: vet-drops
+    runner:
+      description: vet-git01-vetting
+    stage: vet
+    started_at: '2026-12-03T20:53:05.927Z'
+    status: success
+    tag_list:
+    - vet-job
+  ref: main
+  sha: 009d8aa589014f07e42ef8446e641cb4285317ec
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/vetting/-/pipelines/1316
+- bridges:
+  - allow_failure: false
+    created_at: '2026-12-03T19:53:04.593Z'
+    downstream_pipeline:
+      id: 1314
+    duration: 0.214442
+    finished_at: '2026-12-03T19:56:12.862Z'
+    id: 1258
+    name: follow-up
+    stage: follow-up
+    started_at: '2026-12-03T19:56:12.648Z'
+    status: success
+  created_at: '2026-12-03T19:53:04.574Z'
+  id: 1313
+  iid: 339
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T19:53:04.593Z'
+    duration: 42.39787
+    finished_at: '2026-12-03T19:56:12.463Z'
+    id: 1257
+    name: promote-auto
+    runner:
+      description: vet-git01-promotion
+    stage: promote
+    started_at: '2026-12-03T19:55:30.066Z'
+    status: success
+    tag_list:
+    - promote-job
+  - allow_failure: false
+    created_at: '2026-12-03T19:53:04.593Z'
+    duration: 144.065668
+    finished_at: '2026-12-03T19:55:28.985Z'
+    id: 1256
+    name: vet-drops
+    runner:
+      description: vet-git01-vetting
+    stage: vet
+    started_at: '2026-12-03T19:53:04.919Z'
+    status: success
+    tag_list:
+    - vet-job
+  ref: main
+  sha: 009d8aa589014f07e42ef8446e641cb4285317ec
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/vetting/-/pipelines/1313
+- bridges:
+  - allow_failure: false
+    created_at: '2026-12-03T18:53:03.669Z'
+    downstream_pipeline:
+      id: 1311
+    duration: 0.233546
+    finished_at: '2026-12-03T18:56:17.353Z'
+    id: 1250
+    name: follow-up
+    stage: follow-up
+    started_at: '2026-12-03T18:56:17.119Z'
+    status: success
+  created_at: '2026-12-03T18:53:03.652Z'
+  id: 1310
+  iid: 337
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T18:53:03.669Z'
+    duration: 44.187121
+    finished_at: '2026-12-03T18:56:16.915Z'
+    id: 1249
+    name: promote-auto
+    runner:
+      description: vet-git01-promotion
+    stage: promote
+    started_at: '2026-12-03T18:55:32.728Z'
+    status: success
+    tag_list:
+    - promote-job
+  - allow_failure: false
+    created_at: '2026-12-03T18:53:03.669Z'
+    duration: 145.39949
+    finished_at: '2026-12-03T18:55:31.208Z'
+    id: 1248
+    name: vet-drops
+    runner:
+      description: vet-git01-vetting
+    stage: vet
+    started_at: '2026-12-03T18:53:05.809Z'
+    status: success
+    tag_list:
+    - vet-job
+  ref: main
+  sha: 009d8aa589014f07e42ef8446e641cb4285317ec
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/vetting/-/pipelines/1310

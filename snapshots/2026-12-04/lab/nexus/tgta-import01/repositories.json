@@ -1,0 +1,46 @@
+[
+  {
+    "cleanup": null,
+    "component": {
+      "proprietaryComponents": false
+    },
+    "docker": {
+      "forceBasicAuth": false,
+      "httpPort": 8082,
+      "httpsPort": null,
+      "pathEnabled": null,
+      "subdomain": null,
+      "v1Enabled": false
+    },
+    "format": "docker",
+    "name": "docker-hosted",
+    "online": true,
+    "storage": {
+      "blobStoreName": "default",
+      "latestPolicy": false,
+      "strictContentTypeValidation": true,
+      "writePolicy": "ALLOW"
+    },
+    "type": "hosted",
+    "url": "https://10.77.0.140/repository/docker-hosted"
+  },
+  {
+    "cleanup": null,
+    "component": {
+      "proprietaryComponents": false
+    },
+    "format": "raw",
+    "name": "raw-hosted",
+    "online": true,
+    "raw": {
+      "contentDisposition": "ATTACHMENT"
+    },
+    "storage": {
+      "blobStoreName": "default",
+      "strictContentTypeValidation": false,
+      "writePolicy": "ALLOW_ONCE"
+    },
+    "type": "hosted",
+    "url": "https://10.77.0.140/repository/raw-hosted"
+  }
+]

@@ -1,0 +1,62 @@
+{
+  "approval": {
+    "approved_at": "2026-11-30T07:34:57Z",
+    "approved_by": {
+      "policy": "009d8aa589014f07e42ef8446e641cb4285317ec"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 1167,
+      "job_id": 938,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1167"
+    }
+  },
+  "approved": {
+    "path": "sha256/10cace362f256252e103cf9f32ad2733fb6bdd8aaaa5ea3ae8d9a341c8a771a8/daily.cvd",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-30T07:33:10Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "009d8aa589014f07e42ef8446e641cb4285317ec",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 1167,
+    "job_id": 938,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1167"
+  },
+  "product_id": "clamav-db",
+  "promoted_at": "2026-11-30T07:34:57Z",
+  "record": {
+    "path": "records/sha256/10cace362f256252e103cf9f32ad2733fb6bdd8aaaa5ea3ae8d9a341c8a771a8/drop-20261130-222-feed.9c99b088536825f3.json",
+    "sha256": "d57b2538cf12f8e9e7d5a8e349341b8b988f667e3ab5a482da310d084a59e768"
+  },
+  "schema_version": 1,
+  "seen": [
+    {
+      "at": "2026-11-30T07:34:58Z",
+      "drop": "drop-20261130-223-feed",
+      "record_path": "records/sha256/10/10cace362f256252e103cf9f32ad2733fb6bdd8aaaa5ea3ae8d9a341c8a771a8/drop-20261130-223-feed/9c99b088536825f3.json",
+      "record_sha256": "239a3e39f18c227dc9e5480fefd9627c2f3f114d3f286189b7f24d79b05c9705"
+    },
+    {
+      "at": "2026-12-01T02:56:10Z",
+      "drop": "drop-20261201-224-feed",
+      "record_path": "records/sha256/10/10cace362f256252e103cf9f32ad2733fb6bdd8aaaa5ea3ae8d9a341c8a771a8/drop-20261201-224-feed/9c99b088536825f3.json",
+      "record_sha256": "00fca79ca836ac8c0f849780be4d8fbefbb5d713577c70cc861fa9014acc7cfa"
+    }
+  ],
+  "sha256": "10cace362f256252e103cf9f32ad2733fb6bdd8aaaa5ea3ae8d9a341c8a771a8",
+  "size_bytes": 23445922,
+  "vetting": {
+    "commit": "ef8595face159ede3a4fae205afe061e2cfa7553",
+    "drop": "drop-20261130-222-feed",
+    "record_path": "records/sha256/10/10cace362f256252e103cf9f32ad2733fb6bdd8aaaa5ea3ae8d9a341c8a771a8/drop-20261130-222-feed/9c99b088536825f3.json"
+  }
+}

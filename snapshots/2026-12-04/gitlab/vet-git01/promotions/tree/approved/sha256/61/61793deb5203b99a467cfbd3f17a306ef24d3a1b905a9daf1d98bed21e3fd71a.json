@@ -1,0 +1,53 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T19:02:53Z",
+    "approved_by": {
+      "policy": "1a58f07626b472e067193791a312068a90fdac75"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 955,
+      "job_id": 779,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+    }
+  },
+  "approved": {
+    "path": "sha256/61793deb5203b99a467cfbd3f17a306ef24d3a1b905a9daf1d98bed21e3fd71a/pkgconf-pkg-config-2.1.0-3.el10.x86_64.rpm",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T18:39:39Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "1a58f07626b472e067193791a312068a90fdac75",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "gpg_key": {
+    "path": "sha256/de57c3c0a2dcde88ff5b894e74335f55a0ec074815f36d472270d937c16f077b/gpg-key.asc",
+    "sha256": "de57c3c0a2dcde88ff5b894e74335f55a0ec074815f36d472270d937c16f077b"
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 955,
+    "job_id": 779,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+  },
+  "product_id": "almalinux-10-baseos",
+  "promoted_at": "2026-11-29T19:02:53Z",
+  "record": {
+    "path": "records/sha256/61793deb5203b99a467cfbd3f17a306ef24d3a1b905a9daf1d98bed21e3fd71a/drop-20261126-177-rpm.06fc49a4b75cb466.json",
+    "sha256": "68f24251ac574d737fd0c947b6e4769811784618ad54fdb845035b1b07e03940"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "61793deb5203b99a467cfbd3f17a306ef24d3a1b905a9daf1d98bed21e3fd71a",
+  "size_bytes": 9980,
+  "vetting": {
+    "commit": "7f217a52f6695dab2e885f2f5748b3bfa38e945f",
+    "drop": "drop-20261126-177-rpm",
+    "record_path": "records/sha256/61/61793deb5203b99a467cfbd3f17a306ef24d3a1b905a9daf1d98bed21e3fd71a/drop-20261126-177-rpm/06fc49a4b75cb466.json"
+  }
+}

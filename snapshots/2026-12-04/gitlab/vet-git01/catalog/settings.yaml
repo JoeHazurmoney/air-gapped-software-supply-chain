@@ -1,0 +1,103 @@
+# Settings of this project, with no secret values. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+access_tokens:
+- access_level: 30
+  active: true
+  created_at: '2026-11-26T04:32:36.203Z'
+  expires_at: '2027-11-25'
+  id: 22
+  name: catalog-import-bot
+  revoked: false
+  scopes:
+  - api
+  - write_repository
+  user_id: 7
+- access_level: 30
+  active: false
+  created_at: '2026-11-25T02:31:48.951Z'
+  expires_at: '2026-11-26'
+  id: 19
+  name: s5-spike
+  revoked: true
+  scopes:
+  - api
+  - write_repository
+  user_id: 5
+approval_rules:
+  note: not available in GitLab CE
+  status: 404
+approvals:
+  note: not available in GitLab CE
+  status: 404
+environments: []
+job_token:
+  allowlist:
+  - supply-chain/catalog
+  - supply-chain/manifests
+  - supply-chain/release
+  - supply-chain/vetting
+  groups_allowlist: []
+  scope:
+    inbound_enabled: true
+    outbound_enabled: false
+members:
+- access_level: 20
+  expires_at: null
+  name: vetting enclave manifest bot (proposes lock merge requests, P1-F1-S8)
+  state: active
+  username: manifest-bot
+- access_level: 30
+  expires_at: null
+  name: s5-spike
+  state: active
+  username: project_1_bot_45554de8c97cc57635ee8e32e1e4c05e
+- access_level: 30
+  expires_at: null
+  name: catalog-import-bot
+  state: active
+  username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+project:
+  allow_merge_on_skipped_pipeline: null
+  auto_cancel_pending_pipelines: enabled
+  build_timeout: 3600
+  builds_access_level: enabled
+  ci_config_path: null
+  ci_default_git_depth: 20
+  ci_forward_deployment_enabled: true
+  ci_job_token_scope_enabled: false
+  ci_pipeline_variables_minimum_override_role: developer
+  ci_separated_caches: true
+  default_branch: main
+  description: Reviewed copy of the catalog (arrives from GitHub with each drop, P1-F1-S5)
+  group_runners_enabled: true
+  id: 1
+  issues_access_level: enabled
+  keep_latest_artifact: true
+  merge_method: merge
+  merge_requests_access_level: enabled
+  name: catalog
+  only_allow_merge_if_all_discussions_are_resolved: false
+  only_allow_merge_if_pipeline_succeeds: true
+  path_with_namespace: supply-chain/catalog
+  printing_merge_request_link_enabled: true
+  public_jobs: true
+  remove_source_branch_after_merge: true
+  resolve_outdated_diff_discussions: false
+  restrict_user_defined_variables: false
+  shared_runners_enabled: true
+  squash_option: default_off
+  topics: []
+  visibility: private
+  wiki_access_level: enabled
+protected_branches:
+- allow_force_push: false
+  merge_access_levels:
+  - access_level: 40
+    access_level_description: Maintainers
+  name: main
+  push_access_levels:
+  - access_level: 0
+    access_level_description: No one
+    deploy_key_id: null
+protected_tags: []
+schedules: []
+variables: []

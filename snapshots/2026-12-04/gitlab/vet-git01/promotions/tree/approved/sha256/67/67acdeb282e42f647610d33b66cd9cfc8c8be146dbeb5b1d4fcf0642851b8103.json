@@ -1,0 +1,49 @@
+{
+  "approval": {
+    "approved_at": "2026-11-30T07:35:13Z",
+    "approved_by": {
+      "policy": "009d8aa589014f07e42ef8446e641cb4285317ec"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 1167,
+      "job_id": 938,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1167"
+    }
+  },
+  "approved": {
+    "path": "sha256/67acdeb282e42f647610d33b66cd9cfc8c8be146dbeb5b1d4fcf0642851b8103/repomd.xml",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-30T07:33:10Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "009d8aa589014f07e42ef8446e641cb4285317ec",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 1167,
+    "job_id": 938,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1167"
+  },
+  "product_id": "almalinux-10-baseos",
+  "promoted_at": "2026-11-30T07:35:13Z",
+  "record": {
+    "path": "records/sha256/67acdeb282e42f647610d33b66cd9cfc8c8be146dbeb5b1d4fcf0642851b8103/drop-20261130-223-rpm.d4b496ca85a3eeaa.json",
+    "sha256": "96ff66f2fa22667139b60505d234ca4c949e909c9e345dd58bfea82f58f249cd"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "67acdeb282e42f647610d33b66cd9cfc8c8be146dbeb5b1d4fcf0642851b8103",
+  "size_bytes": 3879,
+  "vetting": {
+    "commit": "ef8595face159ede3a4fae205afe061e2cfa7553",
+    "drop": "drop-20261130-223-rpm",
+    "record_path": "records/sha256/67/67acdeb282e42f647610d33b66cd9cfc8c8be146dbeb5b1d4fcf0642851b8103/drop-20261130-223-rpm/d4b496ca85a3eeaa.json"
+  }
+}

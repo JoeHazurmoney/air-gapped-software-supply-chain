@@ -1,0 +1,33 @@
+[
+  {
+    "id": "nx-admin",
+    "name": "nx-admin",
+    "readOnly": true,
+    "source": "default",
+    "privileges": [
+      "nx-all"
+    ],
+    "roles": []
+  },
+  {
+    "id": "sc-custom",
+    "name": "sc-custom",
+    "readOnly": false,
+    "source": "default",
+    "privileges": [
+      "priv-b",
+      "priv-a"
+    ],
+    "roles": []
+  },
+  {
+    "id": "sc-other",
+    "name": "sc-other",
+    "readOnly": false,
+    "source": "default",
+    "privileges": [
+      "priv-c"
+    ],
+    "roles": []
+  }
+]

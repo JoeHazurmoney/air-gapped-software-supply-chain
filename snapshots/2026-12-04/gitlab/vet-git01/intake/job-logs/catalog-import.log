@@ -1,0 +1,45 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on vet-git01-intake XuXOAFbKt, system ID: r_DxUIPeVtsRDr
+  UUID: 01a20b73-3e6e-7277-8e4a-64b361c4027f
+Preparing the "docker" executor
+Using default image
+Using Docker executor with image 10.77.0.10:5000/bootstrap/intake-tools@sha256:8214d1f50ad2324ec4227c1233606aa0d106d83877caee1e07c6ff3f3dbe5297 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/intake-tools@sha256:8214d1f50ad2324ec4227c1233606aa0d106d83877caee1e07c6ff3f3dbe5297
+Using docker image sha256:3719836991d7e8f80589b45b35e067a56b1b35b1d14d910e83e82497ba35537f for 10.77.0.10:5000/bootstrap/intake-tools@sha256:8214d1f50ad2324ec4227c1233606aa0d106d83877caee1e07c6ff3f3dbe5297 with digest 10.77.0.10:5000/bootstrap/intake-tools@sha256:8214d1f50ad2324ec4227c1233606aa0d106d83877caee1e07c6ff3f3dbe5297 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-xuxoafbkt-project-4-concurrent-0 via e5649365a6b5...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M8ZH86VP3WQQSMKYZ51ZE259
+Fetching changes with git depth set to 20...
+Initialized empty Git repository in /builds/supply-chain/intake/.git/
+Created fresh repository.
+Checking out b0f80b79 as detached HEAD (ref is main)...
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/intake-tools@sha256:8214d1f50ad2324ec4227c1233606aa0d106d83877caee1e07c6ff3f3dbe5297
+Using docker image sha256:3719836991d7e8f80589b45b35e067a56b1b35b1d14d910e83e82497ba35537f for 10.77.0.10:5000/bootstrap/intake-tools@sha256:8214d1f50ad2324ec4227c1233606aa0d106d83877caee1e07c6ff3f3dbe5297 with digest 10.77.0.10:5000/bootstrap/intake-tools@sha256:8214d1f50ad2324ec4227c1233606aa0d106d83877caee1e07c6ff3f3dbe5297 ...
+$ python3 -m unittest discover -s tests
+................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 192 tests in 17.558s
+
+OK
+$ python3 bin/catalog_import.py
+NOTHING TO IMPORT
+SUMMARY 0 drops handled
+Cleaning up project directory and file based variables
+Job succeeded

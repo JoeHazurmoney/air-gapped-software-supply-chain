@@ -1,0 +1,182 @@
+# step: 12 pilot_dnf
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/pilot_dnf_checks.yml --limit tgta-pilot01 --tags repos,modules,after,runner
+# start: 2026-12-04T04:34:53Z
+# end: 2026-12-04T04:35:17Z
+# rc: 0
+
+
+PLAY [Check the dnf pilot] *****************************************************
+
+TASK [The target store's inventory name] ***************************************
+ok: [tgta-pilot01]
+
+TASK [List the import state files on the target store] *************************
+ok: [tgta-pilot01 -> tgta-import01(10.77.0.140)]
+
+TASK [Read each import state file] *********************************************
+ok: [tgta-pilot01 -> tgta-import01(10.77.0.140)] => (item=target-a-2026.11-3.json)
+ok: [tgta-pilot01 -> tgta-import01] => (item=target-a-2026.11-4.json)
+
+TASK [Pick the newest imported bundle] *****************************************
+ok: [tgta-pilot01 -> localhost]
+
+TASK [Keep the bundle name] ****************************************************
+ok: [tgta-pilot01]
+
+TASK [Read the repo list from the manifest and the catalog] ********************
+ok: [tgta-pilot01 -> localhost]
+
+TASK [Keep the repo list] ******************************************************
+ok: [tgta-pilot01]
+
+TASK [List the enabled repos] **************************************************
+ok: [tgta-pilot01]
+
+TASK [Read the repo file] ******************************************************
+ok: [tgta-pilot01]
+
+TASK [Read the alias file on the target store] *********************************
+ok: [tgta-pilot01 -> tgta-import01(10.77.0.140)]
+
+TASK [Read the imported gpg keys] **********************************************
+ok: [tgta-pilot01]
+
+TASK [Ask the store for each repo's repodata through the alias] ****************
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-baseos)
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-appstream)
+ok: [tgta-pilot01] => (item=target-a-epel-10)
+ok: [tgta-pilot01] => (item=target-a-gitlab-runner-rpm)
+
+TASK [Repos check 1: dnf has exactly the four target-a repos enabled] **********
+ok: [tgta-pilot01]
+
+TASK [Repos check 2: every enabled baseurl is the store's alias, and nothing uses a mirrorlist or metalink] ***
+ok: [tgta-pilot01]
+
+TASK [Repos check 3: every repo has gpgcheck=1, no mirrorlist and no metalink in target-a.repo] ***
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-baseos)
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-appstream)
+ok: [tgta-pilot01] => (item=target-a-epel-10)
+ok: [tgta-pilot01] => (item=target-a-gitlab-runner-rpm)
+
+TASK [Repos check 4: each key's short ID is in the rpm database] ***************
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-baseos)
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-appstream)
+ok: [tgta-pilot01] => (item=target-a-epel-10)
+ok: [tgta-pilot01] => (item=target-a-gitlab-runner-rpm)
+
+TASK [Repos check 5: the store's alias file serves exactly the four repo ids] ***
+ok: [tgta-pilot01]
+
+TASK [Repos check 6: the pilot reads repodata/repomd.xml through the alias (HTTP 200, lab CA trusted)] ***
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-baseos)
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-appstream)
+ok: [tgta-pilot01] => (item=target-a-epel-10)
+ok: [tgta-pilot01] => (item=target-a-gitlab-runner-rpm)
+
+TASK [Repos summary] ***********************************************************
+ok: [tgta-pilot01] => 
+    msg: 'repos: 4 target-a repos from bundle target-a-2026.11-4, gpgcheck=1, keys pinned,
+        repomd 200 on tgta-pilot01'
+
+TASK [Read the advisory pair's installed builds] *******************************
+ok: [tgta-pilot01]
+
+TASK [List the advisories dnf offers] ******************************************
+ok: [tgta-pilot01]
+
+TASK [Ask rpm whether dnf's download plugin is installed] **********************
+ok: [tgta-pilot01]
+
+TASK [After check 1: nginx, nginx-core and nginx-filesystem are the new build] ***
+ok: [tgta-pilot01]
+
+TASK [After check 2: dnf updateinfo no longer lists the advisory] **************
+ok: [tgta-pilot01]
+
+TASK [After check 3a: dnf-plugins-core (dnf download) is installed] ************
+ok: [tgta-pilot01]
+
+TASK [Make the work folder] ****************************************************
+ok: [tgta-pilot01]
+
+TASK [Download the three new builds] *******************************************
+ok: [tgta-pilot01]
+
+TASK [Run rpm -K on each file] *************************************************
+ok: [tgta-pilot01] => (item=nginx-2:1.26.3-16.el10_3.3.alma.1.x86_64)
+ok: [tgta-pilot01] => (item=nginx-core-2:1.26.3-16.el10_3.3.alma.1.x86_64)
+ok: [tgta-pilot01] => (item=nginx-filesystem-2:1.26.3-16.el10_3.3.alma.1.noarch)
+
+TASK [After check 3: rpm -K says digests and signatures are OK for each new package] ***
+ok: [tgta-pilot01] => (item=nginx-2:1.26.3-16.el10_3.3.alma.1.x86_64)
+ok: [tgta-pilot01] => (item=nginx-core-2:1.26.3-16.el10_3.3.alma.1.x86_64)
+ok: [tgta-pilot01] => (item=nginx-filesystem-2:1.26.3-16.el10_3.3.alma.1.noarch)
+
+TASK [Remove the work folder] **************************************************
+ok: [tgta-pilot01]
+
+TASK [After summary] ***********************************************************
+ok: [tgta-pilot01] => 
+    msg: 'after: nginx-2:1.26.3-16.el10_3.3.alma.1.x86_64, nginx-core-2:1.26.3-16.el10_3.3.alma.1.x86_64,
+        nginx-filesystem-2:1.26.3-16.el10_3.3.alma.1.noarch; ALSA-2026:100744 no longer
+        listed; rpm -K OK on tgta-pilot01'
+
+TASK [Read the installed runner packages] **************************************
+ok: [tgta-pilot01]
+
+TASK [Ask the runner for its version] ******************************************
+ok: [tgta-pilot01]
+
+TASK [Find the install transaction] ********************************************
+ok: [tgta-pilot01]
+
+TASK [Read the install transaction] ********************************************
+ok: [tgta-pilot01]
+
+TASK [Runner check 1: gitlab-runner and its helper images are installed at the expected build] ***
+ok: [tgta-pilot01]
+
+TASK [Runner check 2: gitlab-runner --version prints the expected version] *****
+ok: [tgta-pilot01]
+
+TASK [Runner check 3: every package the install added came from a target-a repo] ***
+ok: [tgta-pilot01]
+
+TASK [Runner summary] **********************************************************
+ok: [tgta-pilot01] => 
+    msg: |-
+        runner: gitlab-runner-19.6.1-1.x86_64, gitlab-runner-helper-images-19.6.1-1.noarch; gitlab-runner --version says Version:      19.6.1
+        Git revision: 9afb29f8
+        Git branch:   19-6-stable
+        GO version:   go1.26.11
+        Built:        2026-11-24T09:49:10Z
+        OS/Arch:      linux/amd64 on tgta-pilot01
+
+TASK [Ask dnf for its modules] *************************************************
+ok: [tgta-pilot01]
+
+TASK [Read each repo's repomd.xml] *********************************************
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-baseos)
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-appstream)
+ok: [tgta-pilot01] => (item=target-a-epel-10)
+ok: [tgta-pilot01] => (item=target-a-gitlab-runner-rpm)
+
+TASK [Modules check 1: every repomd.xml was read] ******************************
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-baseos)
+ok: [tgta-pilot01] => (item=target-a-almalinux-10-appstream)
+ok: [tgta-pilot01] => (item=target-a-epel-10)
+ok: [tgta-pilot01] => (item=target-a-gitlab-runner-rpm)
+
+TASK [Record what the modules look like] ***************************************
+ok: [tgta-pilot01] => 
+    msg:
+    - 'dnf module list: rc 0'
+    - 'dnf module list printed: [''Last metadata expiration check: 0:00:10 ago on Fri
+        04 Dec 2026 04:35:04 AM UTC.'']; errors: [''WARNING: modularity is deprecated,
+        and functionality will be removed in a future release of DNF5.'']'
+    - 'repos whose repomd.xml lists modules data: []'
+
+PLAY RECAP *********************************************************************
+tgta-pilot01               : ok=43   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

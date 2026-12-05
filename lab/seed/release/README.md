@@ -102,7 +102,7 @@ purpose by hand: a delete the pipeline did on its own could remove a bundle that
 For each `ocp` entry in the lock, the build runs `bin/ocp_archive.py`. It mirrors the entry again from
 the approved registry with oc-mirror (v2, mirror to disk) and writes `ocp/<catalog>/` into the bundle:
 `mirror_000001.tar`, `isc.yaml` and `images.txt`. The target gets only the operators its lock names.
-Nothing comes from Red Hat. The how and why are in `docs/as-built/08-bundle-build.md` in the repo root.
+Nothing comes from Red Hat. The how and why are in `docs/03-as-built/08-bundle-build.md` in the repo root.
 
 **What the job needs.**
 
@@ -145,7 +145,7 @@ The `write-media` job copies one sealed bundle onto the transfer media, `m2`. It
 media, then records the write. A person plays it by hand. It runs on its own locked runner
 (`vet-git01-media`, tag `media-write`), the only runner that can reach the media. The design is in
 `docs/superpowers/specs/2026-11-27-p1-f6-s3-write-to-media-design.md` in the repo root. How it works and
-what ran live are in `docs/as-built/08-bundle-build.md`.
+what ran live are in `docs/03-as-built/08-bundle-build.md`.
 
 ### The three steps
 
@@ -213,7 +213,7 @@ refused with `MEDIA_NOT_EMPTY`, and a person decides what to do.
 Don't play `write-media` in the lab's quiet windows: :47 to :58 and :17 to :30 each hour, and 01:40 to
 02:35 each night. The job does not check them. It is a rule for people. What each window protects, and
 which ones exist only because the lab's hosts are small, is in the "Busy windows for the media write"
-section of `docs/as-built/08-bundle-build.md`.
+section of `docs/03-as-built/08-bundle-build.md`.
 
 ### Measured times
 

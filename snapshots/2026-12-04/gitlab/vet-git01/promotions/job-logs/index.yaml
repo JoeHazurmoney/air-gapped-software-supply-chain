@@ -1,0 +1,5 @@
+# Which job each log came from, how it was cut and redacted. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+cut:
+  head: 1500
+  tail: 1500
+logs: []

@@ -1,0 +1,56 @@
+{
+  "approval": {
+    "approved_at": "2026-12-03T15:56:21Z",
+    "approved_by": {
+      "policy": "009d8aa589014f07e42ef8446e641cb4285317ec"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 1295,
+      "job_id": 1221,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1295"
+    }
+  },
+  "approved": {
+    "path": "sha256/8b5017967f6f1c6c64cad0ef2f0d107330ecd52edc18ae36ffea866dcb6eb721/daily.cvd",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-12-03T15:55:32Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "009d8aa589014f07e42ef8446e641cb4285317ec",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 1295,
+    "job_id": 1221,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1295"
+  },
+  "product_id": "clamav-db",
+  "promoted_at": "2026-12-03T15:56:21Z",
+  "record": {
+    "path": "records/sha256/8b5017967f6f1c6c64cad0ef2f0d107330ecd52edc18ae36ffea866dcb6eb721/drop-20261203-225-feed.9c99b088536825f3.json",
+    "sha256": "57387a9624fc63213c1cb86d09c2cbcb7b770be6698b613222d30d37230ba9fb"
+  },
+  "schema_version": 1,
+  "seen": [
+    {
+      "at": "2026-12-04T02:56:25Z",
+      "drop": "drop-20261204-226-feed",
+      "record_path": "records/sha256/8b/8b5017967f6f1c6c64cad0ef2f0d107330ecd52edc18ae36ffea866dcb6eb721/drop-20261204-226-feed/9c99b088536825f3.json",
+      "record_sha256": "655535d465c03e3cc183c2411b60f3188ba4639b30e8b380f62469785cadb4a8"
+    }
+  ],
+  "sha256": "8b5017967f6f1c6c64cad0ef2f0d107330ecd52edc18ae36ffea866dcb6eb721",
+  "size_bytes": 23445323,
+  "vetting": {
+    "commit": "8d919d96d5c4ef0d211b262a24e069973866a4f8",
+    "drop": "drop-20261203-225-feed",
+    "record_path": "records/sha256/8b/8b5017967f6f1c6c64cad0ef2f0d107330ecd52edc18ae36ffea866dcb6eb721/drop-20261203-225-feed/9c99b088536825f3.json"
+  }
+}

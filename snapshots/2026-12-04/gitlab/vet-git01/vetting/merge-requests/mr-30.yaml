@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T17:05:29.350Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    README.md, update bin/ocp_promote.py, update tests/test_ocp_promote.py.'
+  iid: 30
+  labels: []
+  merge_commit_sha: c1db40a6f0586bd6c1e7c683934b7c16e17e6768
+  merged_at: '2026-11-29T17:07:57.866Z'
+  merged_by:
+    username: root
+  sha: 646254a92bda9510437f2bccfcdc9e9717d22cee
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'fix(vetting): find a finished set before a clean folder (P1-F5-S2, #147)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/30
+notes:
+- author:
+    username: root
+  body: mentioned in commit c1db40a6f0586bd6c1e7c683934b7c16e17e6768
+  created_at: '2026-11-29T17:07:58.073Z'
+  id: 72
+  resolvable: false
+  system: true
+  type: null

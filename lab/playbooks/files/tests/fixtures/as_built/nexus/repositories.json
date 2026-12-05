@@ -1,0 +1,16 @@
+[
+  {
+    "name": "zeta-raw",
+    "format": "raw",
+    "type": "hosted",
+    "online": true,
+    "url": "https://nexus.example/repository/zeta-raw"
+  },
+  {
+    "name": "alpha-docker",
+    "format": "docker",
+    "type": "hosted",
+    "online": true,
+    "url": "https://nexus.example/repository/alpha-docker"
+  }
+]

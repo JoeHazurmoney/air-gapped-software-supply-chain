@@ -1,0 +1,15 @@
+---
+# Is the import station idle right now? Exit 0 means idle. It only reads, and saves nothing.
+# Run it from the PXE VM, as the other playbooks are run (README step 2 copies lab/ first):
+#   lab/run-tools.sh ansible-playbook lab/playbooks/import_idle.yml
+# The as-built capture (as_built.yml) runs the same check before and after it reads tgta-import01.
+- name: "Import idle | Is the import station idle"
+  hosts: target_stores
+  become: true
+  gather_facts: false
+  check_mode: false
+  tasks:
+    - name: Idle | Run the check, saving nothing
+      ansible.builtin.include_tasks: tasks/import_idle.yml
+      vars:
+        __idle_save: ""

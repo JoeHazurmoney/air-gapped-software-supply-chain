@@ -1,0 +1,23 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+id: oc-mirror-client
+description: "oc-mirror 4.22.22 client for RHEL 9, linux amd64"
+ecosystem: raw
+license: Apache-2.0
+support_end: 2027-12-31
+owner: supply-chain
+size_bytes: 131004589
+notes: >-
+  Red Hat signs sha256sum.txt as an inline-signed OpenPGP message (sha256sum.txt.gpg, not a
+  detached signature). The acquire job checks it against the pinned key, then requires
+  sha256sum.txt to equal what the signature covers and the archive's line in it to equal the pin.
+  support_end is OpenShift 4.22's end of maintenance per endoflife.date, not yet confirmed on Red Hat's
+  lifecycle page.
+source:
+  url: https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/4.22.22/oc-mirror.rhel9.tar.gz
+  checksums_url: https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/4.22.22/sha256sum.txt
+  checksums_signed_url: https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/4.22.22/sha256sum.txt.gpg
+verification:
+  method: sha256
+  sha256: 2f09eaea43efd7eec55d91e265efe19a8a17bcde3fe89eb30e35a15a899135a7
+  gpg_fingerprint: 567E347AD0044ADE55BA8A5F199E2F91FD431D51
+  gpg_key_url: https://www.redhat.com/security/data/fd431d51.txt

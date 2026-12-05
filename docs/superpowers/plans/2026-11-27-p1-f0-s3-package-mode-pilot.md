@@ -78,7 +78,7 @@ Most likely first.
 - Produces: group `package_mode`; vars `lab_host_mode`, `pilot_advisory_old` (list of three strings), `pilot_allowed_repos` (list, default `[]`).
 
 - [ ] **Step 1: Gate.** `git fetch && git merge origin/main`. Confirm S2 (#92) and #91 are in `main`. Re-check each Interface above in the merged code: the five helpers exist with those names; `pxe_servers.yml` has the `os_disk` anchor; `git -C ../architecture-bootc-airgap show eb78bdd:ansible/roles/bootc_pxe/templates/` still uses `ks_url` for `inst.ks`; `lab_rpm_host.yml` still runs `ksvalidator`. If S4's firewall story merged first, read it: pilot01 must join its target A rules. **Stop and report** if anything differs.
-- [ ] **Step 2: Runner.** Copy `C:/Users/user/Documents/claude-code/asc-86-p1-f4-s3-catalog-match/.superpowers/sdd/2026-11-26-p1-f4-s3-catalog-match/run-tests.sh`. Set `WT` to this worktree, the remote dir to `~/tbd-s3-pilot-test`, tar `lab/inventory lab/hyperv lab/tests lab/files lab/playbooks`, one target `lab` running `python3 -m unittest discover -s lab/tests`.
+- [ ] **Step 2: Runner.** Copy `C:/Users/joe/Documents/claude-code/asc-86-p1-f4-s3-catalog-match/.superpowers/sdd/2026-11-26-p1-f4-s3-catalog-match/run-tests.sh`. Set `WT` to this worktree, the remote dir to `~/tbd-s3-pilot-test`, tar `lab/inventory lab/hyperv lab/tests lab/files lab/playbooks`, one target `lab` running `python3 -m unittest discover -s lab/tests`.
 - [ ] **Step 3: Failing tests** in `test_lab_hosts.py`:
   - Update `test_target_a_hosts_are_in_their_range`: the set is `{"tgta-import01", "tgta-pilot01", "tgta-pilot02"}`.
   - Update `test_target_a_presets_match_p17`: add tgta-pilot01 `MemoryGB 2, DiskGB 40, DataDiskGB 0`.

@@ -10,6 +10,9 @@
 # Input __rr:
 #   config_host  inventory host that holds config.toml
 #   config_file  its path there
+#   config_name  optional: the runner's `name` in config.toml. Set it when the file holds more
+#                than one [[runners]] block (acquire01's second runner, P1-F1-S10). The token
+#                is then read from the block with that name. Without it, the first token wins.
 #   description  the runner's name in GitLab
 #   runner_type  group_type | project_type
 #   scope_id     the group's or project's id
@@ -25,11 +28,18 @@
   no_log: true
 
 - name: Token in config.toml
+  vars:
+    __cfg_text: "{{ (__runner_cfg.content | b64decode) if __runner_cfg.content is defined else '' }}"
+    # With config_name, only the [[runners]] block that names this runner ('' when there is none yet)
+    __cfg_part: >-
+      {{ (__cfg_text.split('[[runners]]')
+          | select('search', 'name = "' ~ (__rr.config_name | regex_escape) ~ '"') | list | first | default(''))
+         if __rr.config_name is defined else __cfg_text }}
   ansible.builtin.set_fact:
     __runner_token: >-
-      {{ (__runner_cfg.content | b64decode
+      {{ (__cfg_part
           | regex_search('token = "(glrt-[^"]+)"', '\1') | default([''], true) | first)
-         if __runner_cfg.content is defined else '' }}
+         if __cfg_part | length > 0 else '' }}
   no_log: true
 
 # A live token is kept whatever its scope; the checks playbooks assert the

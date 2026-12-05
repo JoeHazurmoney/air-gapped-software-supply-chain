@@ -1,0 +1,40 @@
+# The group, its members, variables and access tokens, no values. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+access_tokens: []
+group:
+  default_branch_protection_defaults:
+    allow_force_push: false
+    allowed_to_merge:
+    - access_level: 40
+    allowed_to_push:
+    - access_level: 0
+  description: Supply chain DMZ (P1-F2-S0)
+  full_path: supply-chain
+  id: 2
+  name: supply-chain
+  project_creation_level: developer
+  request_access_enabled: true
+  require_two_factor_authentication: false
+  share_with_group_lock: false
+  shared_runners_setting: enabled
+  subgroup_creation_level: maintainer
+  visibility: private
+members:
+- access_level: 30
+  expires_at: null
+  name: DMZ developer (checks)
+  state: active
+  username: dmz-dev
+- access_level: 50
+  expires_at: null
+  name: Administrator
+  state: active
+  username: root
+variables:
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: CATALOG_TOOLS_IMAGE
+  masked: false
+  protected: false
+  raw: true
+  variable_type: env_var

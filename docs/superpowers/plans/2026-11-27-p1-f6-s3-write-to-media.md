@@ -116,7 +116,7 @@ Joe's rulings are in `progress.md`: F6S3-partial, F6S3-token, F6S3-busy, F6S3-m2
 **Files:**
 - Create: `.superpowers/sdd/2026-11-27-p1-f6-s3-write-to-media/run-tests.sh` (git-excluded, not committed)
 
-- [ ] **Step 1:** Copy `C:/Users/user/Documents/claude-code/asc-155-p1-f6-s4-ocp-archive/.superpowers/sdd/2026-11-27-p1-f6-s4-ocp-archive/run-tests.sh`. It already has a `release` target (`run "$REL" /t/lab/seed/release tests`) and tars `bundle_job.yml`, `release_job.yml`, `vetting_job.yml` and `lab/images/release-tools`. Do not copy the older `asc-57` runner: it lacks those files and `test_ci` would fail. If the asc-155 folder is gone, rebuild it from the plan of F6-S2 and say so.
+- [ ] **Step 1:** Copy `C:/Users/joe/Documents/claude-code/asc-155-p1-f6-s4-ocp-archive/.superpowers/sdd/2026-11-27-p1-f6-s4-ocp-archive/run-tests.sh`. It already has a `release` target (`run "$REL" /t/lab/seed/release tests`) and tars `bundle_job.yml`, `release_job.yml`, `vetting_job.yml` and `lab/images/release-tools`. Do not copy the older `asc-57` runner: it lacks those files and `test_ci` would fail. If the asc-155 folder is gone, rebuild it from the plan of F6-S2 and say so.
 - [ ] **Step 2:** Set `WT` to this worktree and the remote folder to `~/162-write-to-media-test-$$-$RANDOM`. Add `lab/playbooks/media_job.yml lab/playbooks/media_job_checks.yml` to the `tar` line. Set `REL` to the tag in the `all.yml` comment for `release_tools`. Set `PXE_IP` if Start-Lab printed a new address.
 - [ ] **Step 3:** `bash <runner> all`. Expected: PASS with G5's and G6's tests. If not, stop and report.
 
@@ -316,7 +316,7 @@ write-media:
 
 ### Task 8: Finish
 
-- [ ] **Step 1:** Add a P1-F6-S3 section to the vault's [implementation-notes](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): the times, the calls, the rulings R1 to R13, and what P1-F7-S2 can rely on.
+- [ ] **Step 1:** Add a P1-F6-S3 section to the vault's [implementation-notes](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): the times, the calls, the rulings R1 to R13, and what P1-F7-S2 can rely on.
 - [ ] **Step 2:** `python docs/superpowers/sync_to_vault.py`. Expected: the spec and plan rows in Implementation plans.
 - [ ] **Step 3: PR.** Body in a scratchpad file. `gh pr create --base main --title "feat(release): write the bundle to media 2 and record it (P1-F6-S3)" --body-file <file>`. The body lists what changed, the MR, the proof and the calls. It has `Closes #162` and ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - [ ] **Step 4:** During the Phase 1 goal, Claude squash-merges the PR once the checks pass, then tells Joe (A47). Then run the vault sync again, and delete the local branch.

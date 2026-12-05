@@ -1,0 +1,19 @@
+# Lab stand-in for the internal mirror registry (Quay / OCP mirror registry)
+[Container]
+Image=docker.io/library/registry:3.1.2@sha256:38907510915c3f1604c7e83d6ab602ab3020d092f73bdaed8696773693ff768c
+PublishPort=5000:5000
+Volume=/srv/registry/data:/var/lib/registry:Z
+Volume=/srv/registry/certs:/certs:ro,Z
+Volume=/srv/registry/auth:/auth:ro,Z
+Environment=REGISTRY_HTTP_TLS_CERTIFICATE=/certs/registry.crt
+Environment=REGISTRY_HTTP_TLS_KEY=/certs/registry.key
+Environment=REGISTRY_AUTH=htpasswd
+Environment=REGISTRY_AUTH_HTPASSWD_REALM=<redacted>
+Environment=REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd
+Environment=REGISTRY_STORAGE_DELETE_ENABLED=true
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

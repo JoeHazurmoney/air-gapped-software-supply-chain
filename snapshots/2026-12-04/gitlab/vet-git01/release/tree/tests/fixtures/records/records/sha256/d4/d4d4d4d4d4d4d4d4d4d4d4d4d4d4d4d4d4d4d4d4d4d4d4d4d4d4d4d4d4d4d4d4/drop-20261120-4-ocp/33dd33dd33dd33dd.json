@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "subject": {
+    "kind": "ocp-archive",
+    "sha256": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+    "drop_path": "x/33dd33dd33dd33dd",
+    "item_path": "x/33dd33dd33dd33dd",
+    "set": [
+      {
+        "path": "a.tar",
+        "sha256": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+      },
+      {
+        "path": "b.tar",
+        "sha256": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
+      }
+    ]
+  },
+  "drop": "drop-20261120-4-ocp",
+  "record_path": null,
+  "product_id": "openshift-mirror",
+  "catalog_commit": "6666666666666666666666666666666666666666",
+  "verdict": "pass",
+  "catalog_match": {
+    "entry": "openshift-mirror",
+    "by": "ocp",
+    "value": "3scale-operator@0.12.1, web-terminal@1.11.0"
+  }
+}

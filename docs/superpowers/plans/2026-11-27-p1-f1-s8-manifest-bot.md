@@ -117,7 +117,7 @@ This task follows Ruling F. Offline checks read code in this worktree. One live 
 **Files:**
 - Create: `.superpowers/sdd/2026-11-27-p1-f1-s8-manifest-bot/run-tests.sh` (git-excluded, not committed)
 
-- [ ] **Step 1: Write the runner.** Copy `C:/Users/user/Documents/claude-code/asc-142-p1-f5-s1-approved-store/.superpowers/sdd/2026-11-27-p1-f5-s1-approved-store/run-tests.sh` (Ruling H). Change `WT` to this worktree and the remote folder to `~/146-manifest-bot-test`. Add `REL=${REL:-$VET}` and a `release` target, `run "$REL" /t/lab/seed/release tests`, included in `all`. Until Task 12 builds `release-tools`, `REL` is the `vet-tools` tag, which has python3, PyYAML and git.
+- [ ] **Step 1: Write the runner.** Copy `C:/Users/joe/Documents/claude-code/asc-142-p1-f5-s1-approved-store/.superpowers/sdd/2026-11-27-p1-f5-s1-approved-store/run-tests.sh` (Ruling H). Change `WT` to this worktree and the remote folder to `~/146-manifest-bot-test`. Add `REL=${REL:-$VET}` and a `release` target, `run "$REL" /t/lab/seed/release tests`, included in `all`. Until Task 12 builds `release-tools`, `REL` is the `vet-tools` tag, which has python3, PyYAML and git.
 - [ ] **Step 2: Baseline.** `bash <runner> all`. Expected: PASS for the existing suites, and "no tests" for `release`.
 
 ### Task 3: `vercmp.py`

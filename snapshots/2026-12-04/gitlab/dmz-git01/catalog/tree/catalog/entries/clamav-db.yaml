@@ -1,0 +1,20 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+id: clamav-db
+description: "ClamAV signature database (main, daily, bytecode)"
+ecosystem: raw
+license: LicenseRef-ClamAV-Database
+support_end: 2027-08-15
+owner: supply-chain
+size_bytes: 112800000
+notes: >-
+  size_bytes is a rounded measurement of main + daily + bytecode on 2026-11-22 (112.8 MB); the
+  feed grows and changes daily. support_end is the EOL of ClamAV 1.4
+  LTS, the oldest engine series the feed still serves.
+source:
+  feed: clamav-cvd
+  files: [main.cvd, daily.cvd, bytecode.cvd]
+  tool: "cvdupdate 1.2.0 (PyPI; wheel sha256 da411cd567dd2d59168e813a0e9575a78e6ab4640c54af35c3a3ef3349a35ef1)"
+  feed_reason: "A daily-changing feed: there is no versioned URL to pin, and database.clamav.net refuses generic HTTP clients, so ClamAV's own tool fetches it."
+verification:
+  method: vendor-signature
+  description: "Each .cvd carries a digital signature from Cisco Talos, checked with sigtool --info (and by freshclam/clamscan on load). The acquire record keeps each file's version and sha256."

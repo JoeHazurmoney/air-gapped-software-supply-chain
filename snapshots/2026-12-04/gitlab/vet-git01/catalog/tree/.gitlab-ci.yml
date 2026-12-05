@@ -1,0 +1,50 @@
+# The reviewed catalog in the vetting enclave (GitLab supply-chain/catalog).
+# Seed copy: lab/playbooks/gitlab_seed.yml puts it at the project's root once.
+# The same checks GitHub CI runs on the DMZ copy, in the catalog-tools image
+# (group variable CATALOG_TOOLS_IMAGE, set by lab/playbooks/gitlab.yml).
+#
+# An import branch (dmz/*) replaces catalog/ with the DMZ's copy, tools included. Nobody
+# has reviewed that code yet, so the job must not run it. On a dmz/* branch the job takes
+# the tools and schema from main (reviewed) and checks only the branch's catalog/entries.
+# This file sits outside catalog/, so an import can't change it.
+# A merge to main also starts vetting: see trigger-vetting, below.
+validate-catalog:
+  image: $CATALOG_TOOLS_IMAGE
+  tags: [podman]
+  script:
+    - |
+      set -eu
+      BRANCH="${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-${CI_COMMIT_BRANCH:-}}"
+      case "$BRANCH" in
+        dmz/*)
+          TRUSTED=$(mktemp -d)
+          git -c http.sslCAInfo="$CI_SERVER_TLS_CA_FILE" fetch --quiet --depth 1 origin main
+          git archive FETCH_HEAD catalog | tar -x -C "$TRUSTED"
+          (cd "$TRUSTED" && python -m unittest discover -s catalog/tools/tests)
+          python "$TRUSTED/catalog/tools/validate_catalog.py" catalog/entries
+          ;;
+        *)
+          python -m unittest discover -s catalog/tools/tests
+          python catalog/tools/validate_catalog.py catalog/entries
+          ;;
+      esac
+
+# A merge to main starts vetting (P1-F4-S6), so drops that waited for an import are judged at once
+# and nobody has to start the next step. The rule is the same as the DMZ's trigger-acquire. An import
+# MR's pipeline runs on its dmz/* branch, and this project makes no merge request pipelines, so only a
+# merge fires it. It needs validate-catalog, because vetting must not judge drops against a broken
+# catalog. strategy: depend puts vetting's result on this pipeline, where the change was made.
+# Nothing is forwarded: a VET_* variable would change what vetting does, and this GitLab refuses
+# pipelines that carry variables. Vetting's CI must accept source "pipeline" first, so deploy that
+# seed before this one.
+trigger-vetting:
+  needs: [validate-catalog]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+  trigger:
+    project: supply-chain/vetting
+    branch: main
+    strategy: depend
+    forward:
+      yaml_variables: false
+      pipeline_variables: false

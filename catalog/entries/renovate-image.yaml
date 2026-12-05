@@ -1,0 +1,21 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+id: renovate-image
+description: "Renovate container image, the DMZ catalog's update bot"
+ecosystem: oci
+license: AGPL-3.0-only
+support_end: 2027-12-04
+owner: supply-chain
+size_bytes: 449334061
+notes: >-
+  linux/amd64 manifest: sha256:662b94b29e59cc568feec138b3a95ae160c186dde996ad6bd7c32120efe1ece2.
+  Renovate publishes no support policy and ships many releases a week. support_end is the date
+  to check for a newer release, not an end of support. Renovate bumps this entry's tag like any
+  other image. The running Renovate is pinned apart, in lab/inventory/group_vars/all.yml, and
+  moves by a GitHub PR.
+source:
+  images:
+    - ghcr.io/renovatebot/renovate:44.256.0@sha256:cc6ccdcfbb697d84cdf0d9fdc49bae3f3817a0af1cf93d95b574929968fe867c
+  platforms: [linux/amd64]
+verification:
+  method: digest
+  description: "No vendor signature is checked; the digest (an OCI image index) is the pin."

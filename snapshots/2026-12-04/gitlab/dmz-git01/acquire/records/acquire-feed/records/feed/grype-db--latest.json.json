@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "product_id": "grype-db",
+  "ecosystem": "raw",
+  "source_url": "https://grype.anchore.io/databases/v6/latest.json",
+  "metadata_type": "listing",
+  "acquired_at": "2026-12-04T02:03:57Z",
+  "digest": "sha256:c3190350676e038805727f996af5a41d3ff7bc5b328efdba6dd6bcd0c7f96b23",
+  "size_bytes": 251,
+  "verification": {
+    "method": "https",
+    "result": "https-only",
+    "checked_against": "sha256 from https://grype.anchore.io/databases/v6/latest.json, an unsigned listing fetched over https"
+  },
+  "tool": {
+    "name": "acquire_raw.py",
+    "version": "1"
+  },
+  "catalog_commit": "fa31d5dcb4f1e7e4734fe842a3b0ecfa0c9402b3",
+  "job": {
+    "pipeline_id": 311,
+    "job_id": 1280,
+    "job_url": "https://10.77.0.121/supply-chain/acquire/-/jobs/1280",
+    "runner": "acquire01-acquire"
+  },
+  "drop_path": "content/feed/grype-db/latest.json"
+}

@@ -1,0 +1,38 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on vet-git01-podman UqvN3OOOl, system ID: r_p98Aoymk8EBH
+  UUID: 01a20038-00ff-7b14-ba1c-db5636a3c869
+Preparing the "docker" executor
+Using Docker executor with image 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859
+Using docker image sha256:f2548364c92e6217fafd1c48405f3f7f19b091b579085ee394b1ec9e4fe1b27e for 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859 with digest 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-uqvn3oool-project-2-concurrent-0 via af3bd440ec5a...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M8NP6N2AM6PJFQ1VRRX5WRV0
+Fetching changes with git depth set to 20...
+Reinitialized existing Git repository in /builds/supply-chain/manifests/.git/
+Created fresh repository.
+Checking out dfdbb1da as detached HEAD (ref is main)...
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859
+Using docker image sha256:f2548364c92e6217fafd1c48405f3f7f19b091b579085ee394b1ec9e4fe1b27e for 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859 with digest 10.77.0.10:5000/bootstrap/catalog-tools@sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859 ...
+$ git -c http.sslCAInfo="$CI_SERVER_TLS_CA_FILE" clone --quiet --depth 1 --branch main "https://[REDACTED]@${CI_SERVER_HOST}/${CATALOG_PROJECT}.git" /tmp/catalog
+$ echo "reviewed catalog $CATALOG_PROJECT at $(git -C /tmp/catalog rev-parse --short HEAD)"
+reviewed catalog supply-chain/catalog at 4c81752
+$ python /tmp/catalog/catalog/tools/validate_manifest.py --catalog /tmp/catalog/catalog/entries *.yaml
+manifest target-a.yaml: 8 entries (4 pinned, 4 channel), 0 errors
+Cleaning up project directory and file based variables
+Job succeeded

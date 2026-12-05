@@ -10,7 +10,7 @@ created: 2026-11-27
 
 # P1-F8-S3: bootc pilot upgraded from the target registry (design)
 
-- **Story:** P1-F8-S3, "bootc pilot upgraded from the target registry". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S3.
+- **Story:** P1-F8-S3, "bootc pilot upgraded from the target registry". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S3.
 - **Issue:** #TBD (created when the build starts).
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers".
 - **Builds on:** P1-F7-S1 and P1-F7-S2 (G6); P1-F1-S8 lock and bot, P1-F6-S2 bundle (G5); P1-F0-S2 (done, #88); P1-F8-S2 (this group: registry trust and policy on tgta-pilot02). All but P1-F0-S2 are designed in batch #103 and not merged.

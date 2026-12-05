@@ -60,7 +60,7 @@ No Part B plan existed when this was written, so this section is the contract. I
 **Interfaces:**
 - Produces: `bash .superpowers/sdd/2026-11-24-57-drop-evidence/run-tests.sh [acquire|catalog|intake|all]`, exit 0 when all pass.
 
-- [ ] **Step 1: Copy `C:\Users\user\Documents\claude-code\asc-p1-f2-s8-changed\.superpowers\sdd\2026-11-24-p1-f2-s8-changed\run-tests.sh`** to the path above. Change `WT` to `/c/Users/user/Documents/claude-code/asc-57-drop-evidence` and every `~/s8-test` to `~/57-drop-evidence-test`.
+- [ ] **Step 1: Copy `C:\Users\joe\Documents\claude-code\asc-p1-f2-s8-changed\.superpowers\sdd\2026-11-24-p1-f2-s8-changed\run-tests.sh`** to the path above. Change `WT` to `/c/Users/joe/Documents/claude-code/asc-57-drop-evidence` and every `~/s8-test` to `~/57-drop-evidence-test`.
 - [ ] **Step 2: Run `bash <that file> all`** on the branch as it is. Expected: every suite passes. This is the baseline. If the PXE VM's address changed, set `PXE_IP`.
 
 ---

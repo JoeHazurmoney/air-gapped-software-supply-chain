@@ -1,0 +1,170 @@
+# step: 13 pilot_bootc
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/pilot_bootc_checks.yml --limit tgta-pilot02 --tags prep,vendor,upgraded
+# start: 2026-12-04T04:35:19Z
+# end: 2026-12-04T04:35:41Z
+# rc: 0
+
+
+PLAY [Check the bootc pilot] ***************************************************
+
+TASK [The target store's inventory name] ***************************************
+ok: [tgta-pilot02]
+
+TASK [List the import state files on the target store] *************************
+ok: [tgta-pilot02 -> tgta-import01(10.77.0.140)]
+
+TASK [Read each import state file] *********************************************
+ok: [tgta-pilot02 -> tgta-import01(10.77.0.140)] => (item=target-a-2026.11-3.json)
+ok: [tgta-pilot02 -> tgta-import01] => (item=target-a-2026.11-4.json)
+
+TASK [Pick the newest imported bundle] *****************************************
+ok: [tgta-pilot02 -> localhost]
+
+TASK [Keep the bundle name] ****************************************************
+ok: [tgta-pilot02]
+
+TASK [Is the registry CA in place for the pilot's container tools] *************
+ok: [tgta-pilot02]
+
+TASK [Fetch the bundle's resolved list] ****************************************
+ok: [tgta-pilot02]
+
+TASK [Pick the older and newer image] ******************************************
+ok: [tgta-pilot02 -> localhost]
+
+TASK [Keep the older and newer image] ******************************************
+ok: [tgta-pilot02]
+
+TASK [Look for each local file on the running host] ****************************
+ok: [tgta-pilot02] => (item=/etc/containers/certs.d/10.77.0.140:5000/ca.crt)
+ok: [tgta-pilot02] => (item=/etc/pki/ca-trust/source/anchors/lab-ca.crt)
+ok: [tgta-pilot02] => (item=/etc/ssh/sshd_config.d/41-pilot-local.conf)
+ok: [tgta-pilot02] => (item=/etc/chrony.conf)
+ok: [tgta-pilot02] => (item=/etc/systemd/system/bootc-fetch-apply-updates.timer)
+
+TASK [Every local file exists] *************************************************
+ok: [tgta-pilot02] => (item=/etc/containers/certs.d/10.77.0.140:5000/ca.crt)
+ok: [tgta-pilot02] => (item=/etc/pki/ca-trust/source/anchors/lab-ca.crt)
+ok: [tgta-pilot02] => (item=/etc/ssh/sshd_config.d/41-pilot-local.conf)
+ok: [tgta-pilot02] => (item=/etc/chrony.conf)
+ok: [tgta-pilot02] => (item=/etc/systemd/system/bootc-fetch-apply-updates.timer)
+
+TASK [Ask whether the vendor update timer is masked] ***************************
+ok: [tgta-pilot02]
+
+TASK [The vendor update timer is masked] ***************************************
+ok: [tgta-pilot02]
+
+TASK [List what differs from the image's default /etc] *************************
+ok: [tgta-pilot02]
+
+TASK [Every local file is in the config diff] **********************************
+ok: [tgta-pilot02] => (item=/etc/containers/certs.d/10.77.0.140:5000/ca.crt)
+ok: [tgta-pilot02] => (item=/etc/pki/ca-trust/source/anchors/lab-ca.crt)
+ok: [tgta-pilot02] => (item=/etc/ssh/sshd_config.d/41-pilot-local.conf)
+ok: [tgta-pilot02] => (item=/etc/chrony.conf)
+ok: [tgta-pilot02] => (item=/etc/systemd/system/bootc-fetch-apply-updates.timer)
+
+TASK [Fetch the bundle's resolved list with system trust only] *****************
+ok: [tgta-pilot02]
+
+TASK [Look for each local file on the running host] ****************************
+ok: [tgta-pilot02] => (item=/etc/containers/certs.d/10.77.0.140:5000/ca.crt)
+ok: [tgta-pilot02] => (item=/etc/pki/ca-trust/source/anchors/lab-ca.crt)
+ok: [tgta-pilot02] => (item=/etc/ssh/sshd_config.d/41-pilot-local.conf)
+ok: [tgta-pilot02] => (item=/etc/chrony.conf)
+ok: [tgta-pilot02] => (item=/etc/systemd/system/bootc-fetch-apply-updates.timer)
+
+TASK [Every local file exists] *************************************************
+ok: [tgta-pilot02] => (item=/etc/containers/certs.d/10.77.0.140:5000/ca.crt)
+ok: [tgta-pilot02] => (item=/etc/pki/ca-trust/source/anchors/lab-ca.crt)
+ok: [tgta-pilot02] => (item=/etc/ssh/sshd_config.d/41-pilot-local.conf)
+ok: [tgta-pilot02] => (item=/etc/chrony.conf)
+ok: [tgta-pilot02] => (item=/etc/systemd/system/bootc-fetch-apply-updates.timer)
+
+TASK [Ask whether the vendor update timer is masked] ***************************
+ok: [tgta-pilot02]
+
+TASK [The vendor update timer is masked] ***************************************
+ok: [tgta-pilot02]
+
+TASK [Read the sshd settings] **************************************************
+ok: [tgta-pilot02]
+
+TASK [sshd refuses passwords] **************************************************
+ok: [tgta-pilot02]
+
+TASK [Ask whether sshd and chronyd run] ****************************************
+ok: [tgta-pilot02] => (item=sshd)
+ok: [tgta-pilot02] => (item=chronyd)
+
+TASK [sshd and chronyd are active] *********************************************
+ok: [tgta-pilot02] => (item=sshd)
+ok: [tgta-pilot02] => (item=chronyd)
+
+TASK [Ask the package list for firewalld and nftables] *************************
+ok: [tgta-pilot02]
+
+TASK [Keep the answer] *********************************************************
+ok: [tgta-pilot02]
+
+TASK [Read the active firewall zones] ******************************************
+skipping: [tgta-pilot02]
+
+TASK [A lab zone is active] ****************************************************
+skipping: [tgta-pilot02]
+
+TASK [Ask whether the lab's nftables unit is active] ***************************
+ok: [tgta-pilot02]
+
+TASK [The lab's nftables unit is active] ***************************************
+skipping: [tgta-pilot02]
+
+TASK [Note a host with no firewall] ********************************************
+ok: [tgta-pilot02] => 
+    msg: no firewalld on the pilot (owner exemption, 2026-11-27)
+
+TASK [Record the lab's nftables unit] ******************************************
+ok: [tgta-pilot02] => 
+    msg: 'sc-enclave-nft.service is-active: active'
+
+TASK [Read bootc status] *******************************************************
+ok: [tgta-pilot02]
+
+TASK [Check the slots against the expected values] *****************************
+ok: [tgta-pilot02 -> localhost]
+
+TASK [Fail with the mismatch lines] ********************************************
+skipping: [tgta-pilot02]
+
+TASK [Summarize the slots] *****************************************************
+ok: [tgta-pilot02 -> localhost]
+
+TASK [Keep the summary] ********************************************************
+ok: [tgta-pilot02]
+
+TASK [Read the digest the store's tag points at] *******************************
+ok: [tgta-pilot02]
+
+TASK [The store's tag points at the expected digest] ***************************
+ok: [tgta-pilot02]
+
+TASK [Record what this run checked] ********************************************
+ok: [tgta-pilot02] => 
+    msg:
+        bundle: target-a-2026.11-4
+        newer_digest: sha256:1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f
+        older_digest: sha256:32d6ada827761b63a578291da6f2cf75e995701a445e7f064a3a4ee7441bfea7
+        summary:
+            booted_digest: sha256:1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f
+            booted_image: 10.77.0.140:5000/almalinux-bootc-10.3:stable
+            rollback_digest: sha256:32d6ada827761b63a578291da6f2cf75e995701a445e7f064a3a4ee7441bfea7
+            rollback_image: 10.77.0.140:5000/almalinux-bootc-10.3:stable
+            spec_image: 10.77.0.140:5000/almalinux-bootc-10.3:stable
+            staged_checksum: null
+            staged_digest: null
+            staged_image: null
+
+PLAY RECAP *********************************************************************
+tgta-pilot02               : ok=36   changed=0    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   
+

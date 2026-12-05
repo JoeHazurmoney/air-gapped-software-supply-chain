@@ -1,0 +1,65 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on acquire01-acquire iGSEkIRML, system ID: r_plENL1icLVBn
+  UUID: 01a203f0-a5d6-7da7-bbd8-9401150e2a2e
+Preparing the "docker" executor
+Using default image
+Using Docker executor with image 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0
+Using docker image sha256:d45f8f28594127c5c623a6438e4176eb710af0129e27403509d4540d4255d4bb for 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 with digest 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-igsekirml-project-2-concurrent-0 via d45298cfc495...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M8ZCPN77124E549HGY0V099C
+Fetching changes with git depth set to 20...
+Initialized empty Git repository in /builds/supply-chain/acquire/.git/
+Created fresh repository.
+Checking out 09852af7 as detached HEAD (ref is main)...
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0
+Using docker image sha256:d45f8f28594127c5c623a6438e4176eb710af0129e27403509d4540d4255d4bb for 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 with digest 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 ...
+$ for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
+SECRET_SCOPE acquire-ocp RH_PULL_SECRET_B64=set
+SECRET_SCOPE acquire-ocp INTAKE_TOKEN=set
+$ if [ "$ACQUIRE_OCP" != "true" ] && [ "$ACQUIRE_OCP" != "false" ]; then # collapsed multi-line command
+2026/12/04 02:04:03  [INFO]   : 👋 Hello, welcome to oc-mirror
+2026/12/04 02:04:03  [INFO]   : ⚙️  setting up the environment for you...
+2026/12/04 02:04:03  [INFO]   : ⚙️  environment version: 4.22.0-202611031655.p2.g7860a5e.assembly.stream.el9-7860a5e
+WARNING: This version information is deprecated and will be replaced with the output from --short. Use --output=yaml|json to get the full version.
+Client Version: version.Info{Major:"", Minor:"", GitVersion:"4.22.0-202611031655.p2.g7860a5e.assembly.stream.el9-7860a5e", GitCommit:"7860a5e7f0707a3d8d8729586e8313a41983008d", GitTreeState:"clean", BuildDate:"2026-11-03T20:31:37Z", GoVersion:"go1.25.14 (Red Hat 1.25.14-2.el9) X:strictfipsruntime", Compiler:"gc", Platform:"linux/amd64"}
+$ git -c http.sslCAInfo="$CI_SERVER_TLS_CA_FILE" clone --quiet ${CATALOG_DEPTH:+--depth $CATALOG_DEPTH} --branch main "https://[REDACTED]@${CI_SERVER_HOST}/${CATALOG_PROJECT}.git" /tmp/catalog
+$ CATALOG_COMMIT=$(git -C /tmp/catalog rev-parse HEAD)
+$ echo "CATALOG_COMMIT=$CATALOG_COMMIT ($CATALOG_PROJECT main)"
+CATALOG_COMMIT=fa31d5dcb4f1e7e4734fe842a3b0ecfa0c9402b3 (supply-chain/catalog main)
+$ IGNORE="" # collapsed multi-line command
+OK ledger: 1257 pins sent
+$ python3 bin/$ACQUIRE_PY --catalog /tmp/catalog/catalog/entries --catalog-commit "$CATALOG_COMMIT" --schema /tmp/catalog/catalog/schema/acquisition-record.schema.json --records records/$ECO --work /tmp/work-$ECO --drop /tmp/drop --sent sent.json --pins-out pins-$ECO.json $ACQUIRE_EXTRA ${ACQUIRE_ONLY:+--only "$ACQUIRE_ONLY"}
+SKIP ocp-operators ocp:c29782a5b9711ac9d36f45838f7aa963954e408c7e2945b35d149cc98fcfbd5e sent in drop-20261128-204-ocp
+0 of 0 entries mirrored; archives moved to the drop; 1 skipped, already sent
+$ python3 bin/drop.py part --dir /tmp/drop --eco $ECO --candidates /tmp/catalog/catalog/sizing/candidates.yaml --out part-$ECO.json
+OK part ocp: 0 files, 0.00 GiB
+$ rc=0 # collapsed multi-line command
+NOTHING NEW ocp
+Uploading artifacts for successful job
+Uploading artifacts...
+records/: found 2 matching artifact files and directories 
+part-ocp.json: found 1 matching artifact files and directories 
+pins-ocp.json: found 1 matching artifact files and directories 
+WARNING: SHA256SUMS: no matching files. Ensure that the artifact path is relative to the working directory (/builds/supply-chain/acquire) 
+Uploading artifacts as "archive" to coordinator... 201 Created  correlation_id=01M8ZCPQ6N8CF6YYZM3CNK25K2 id=1281 status=201 token=[REDACTED]
+Cleaning up project directory and file based variables
+Job succeeded

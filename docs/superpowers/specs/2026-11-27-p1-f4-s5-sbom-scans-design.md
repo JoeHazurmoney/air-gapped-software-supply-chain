@@ -1,6 +1,6 @@
 # P1-F4-S5: SBOM, scans and reviewer page per image and RPM (design)
 
-- **Story:** P1-F4-S5, "SBOM, scans and reviewer page per image and RPM". Vault: [P1-F4 Vet](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F4%20Vet.md), section S5. Spike: [P1-F1-S6 wd2l reuse](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/spikes/P1-F1-S6%20wd2l%20reuse.md). Decisions P.14, P.16, P.17 and P.18 in `plan/phased-plan.md`.
+- **Story:** P1-F4-S5, "SBOM, scans and reviewer page per image and RPM". Vault: [P1-F4 Vet](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F4%20Vet.md), section S5. Spike: [P1-F1-S6 wd2l reuse](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/spikes/P1-F1-S6%20wd2l%20reuse.md). Decisions P.14, P.16, P.17 and P.18 in `plan/phased-plan.md`.
 - **Issue:** [#125](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/125)
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F4-S2 malware scan (merged, PR #99); P1-F4-S3 catalog match (`origin/86-p1-f4-s3-catalog-match`); P1-F4-S4 vetting record (`origin/87-p1-f4-s4-vetting-record`); P1-F1-S9 add a product (`origin/100-p1-f1-s9-add-a-product`); P1-F2-S9 repo snapshots (`origin/82-p1-f2-s9-repo-snapshots`). All are treated as merged first.

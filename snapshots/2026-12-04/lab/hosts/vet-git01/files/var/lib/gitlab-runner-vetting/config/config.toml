@@ -1,0 +1,34 @@
+# Ansible managed
+# GitLab Runner on vet-git01 (vetting enclave). Registered to the supply-chain/vetting project.
+concurrent = 1
+check_interval = 0
+shutdown_timeout = 0
+
+[[runners]]
+  name = "vet-git01-vetting"
+  url = "https://10.77.0.130"
+  token = "<redacted>"
+  tls-ca-file = "/etc/gitlab-runner/certs/lab-ca.crt"
+  executor = "docker"
+  [runners.docker]
+    host = "unix:///var/run/docker.sock"
+    image = "10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201"
+    helper_image = "10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62"
+    # Jobs run only images already on this host (pulled by Ansible, by
+    # digest). Nothing is pulled at job time, and there's nowhere to pull from.
+    pull_policy = ["never"]
+    allowed_pull_policies = ["never"]
+    privileged = false
+    # A memory cap for the job container. Swap is set to the same size, so the
+    # container gets no swap. Only runners that set memory_mb get these lines.
+    memory = "2000m"
+    memory_swap = "2000m"
+    # A fresh container for every job (P1-F2-S1). The job image is the only
+    # one a job may name, as its image or as a service (an empty
+    # allowed_services would allow any). There is no cache and no host or
+    # shared volume: the build directory is a temporary volume, removed with
+    # the job's containers.
+    allowed_images = ["10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201"]
+    allowed_services = ["10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201"]
+    disable_cache = true
+    volumes = []

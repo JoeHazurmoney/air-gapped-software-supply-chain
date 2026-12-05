@@ -1,0 +1,207 @@
+---
+# GitLab snapshot (PC-F1-S1, #186): a read-only copy of both lab GitLabs, written as files for the repo.
+# Run it from the PXE VM, as gate1_trace.yml is run (README step 2 copies lab/ first):
+#   lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_snapshot.yml
+#   ... -e snap_date=2026-12-01          the date in the snapshot's folder name (default: today, UTC)
+#   ... -e snap_hosts='["vet-git01"]'    snapshot one GitLab only
+#   ... -e snap_keep_raw=true            keep tmp/ (raw answers and clones) for debugging; PXE VM only
+#   ... -e snap_work=/work/.gitlab-snap/<name>    choose the work folder (inside the tools container)
+# Other vars, with their defaults: snap_mr_limit 30, snap_pipeline_limit 10, snap_jobs_limit 100,
+# snap_log_head 1500, snap_log_tail 1500, snap_records_max_age_h 26, snap_left_out {deploy_keys: 0,
+# webhooks: 0} (the counts the README reports as left out), and snap_expected (the projects each GitLab
+# must have, so a new or missing project stops the run).
+#
+# The play only reads. It sends GET requests and runs `git clone --bare`, and it writes only under the
+# work folder. files/gitlab_snapshot.py plans each batch of reads from the answers saved before it, keeps
+# only the fields on its allow-list, and renders the files. The play runs these steps:
+#   1  the window check, then the work folder and meta.json
+#   2  for each GitLab (tasks/gitlab_snap_host.yml): the six stages of reads, with the clones after the
+#      project list
+#   3  render, then check, then people. The play fails after printing all three if the check is not clean.
+#   4  always: remove tmp/ unless snap_keep_raw. The files for the repo stay in out/.
+# The snapshot is in <work>/out/snapshots/<date>/gitlab. Copy it into the repo by hand, after the check
+# passes and you have read the people list.
+#
+# No run in the quiet windows (01:40 to 02:35 UTC): the first task stops there. Reads are fine at :47 to
+# :58 and :17 to :30. Each GitLab token goes in a header, never in a URL, and every task that holds one
+# has no_log. Git over HTTP ignores PRIVATE-TOKEN, so a clone sends it as Basic auth for the user oauth2.
+# The helper is run with `python3 -I` from the playbook's own folder. A Fault from it prints no answer text.
+
+- name: "GitLab snapshot | Read both GitLabs and render the snapshot"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  check_mode: false   # reads only, so a --check run reads the real state too
+  vars:
+    __script: "{{ playbook_dir }}/files/gitlab_snapshot.py"
+    # Set once, by the first task after the window check. A time in a var would change on every use.
+    __stamp: "{{ __started | regex_replace('[-:Z]', '') }}"
+    snap_hosts: [vet-git01, dmz-git01]
+    snap_date: "{{ __started[:10] }}"
+    snap_work: "/work/.gitlab-snap/{{ __stamp }}"
+    snap_expected:
+      vet-git01: [bundles, catalog, intake, manifests, promotions, release, vetting]
+      dmz-git01: [acquire, catalog]
+    snap_mr_limit: 30
+    snap_pipeline_limit: 10
+    snap_jobs_limit: 100
+    snap_log_head: 1500
+    snap_log_tail: 1500
+    snap_records_max_age_h: 26
+    snap_left_out: {deploy_keys: 0, webhooks: 0}
+    snap_keep_raw: false
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      timeout: 120
+      headers:
+        PRIVATE-TOKEN: "{{ hostvars[__host].gitlab_api_token }}"
+  tasks:
+    # First, before any read.
+    - name: Window | Not in the quiet window (01:40 to 02:35 UTC)
+      vars:
+        __hm: "{{ now(utc=true, fmt='%H%M') }}"
+      ansible.builtin.assert:
+        that: not (__hm >= '0140' and __hm <= '0235')
+        fail_msg: "It is {{ __hm }} UTC. The window from 01:40 to 02:35 UTC is closed. Run the snapshot after 02:35."
+        quiet: true
+      check_mode: false
+
+    - name: Start | Note the time once
+      ansible.builtin.set_fact:
+        __started: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
+      check_mode: false
+      changed_when: false
+
+    - name: Inputs | snap_date is a date
+      ansible.builtin.assert:
+        that:
+          - 'snap_date is match("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")'
+        fail_msg: "snap_date is {{ snap_date }}, which is not a date as YYYY-MM-DD."
+        quiet: true
+      check_mode: false
+
+    # 0700, because the raw answers and the clones may hold more than the snapshot keeps.
+    - name: Work folder | Make it and its folders
+      ansible.builtin.file:
+        path: "{{ snap_work }}/{{ item }}"
+        state: directory
+        mode: "0700"
+      loop: [".", tmp, tmp/raw, tmp/picked, tmp/git]
+      check_mode: false
+      changed_when: false
+
+    # The helper reads each host's api, url, group and project names from here. The tokens stay in the
+    # inventory. The limits go in so a re-render gives the same answer, and left_out so the README can
+    # report the counts. One template makes the whole file, so the result is always text.
+    - name: Work folder | Write meta.json
+      ansible.builtin.copy:
+        content: |
+          {%- set ns = namespace(hosts={}) -%}
+          {%- for h in snap_hosts -%}
+          {%- set _ = ns.hosts.update({
+            h: {
+              'api': hostvars[h].gitlab_external_url ~ '/api/v4',
+              'url': hostvars[h].gitlab_external_url,
+              'group': hostvars[h].gitlab_group,
+              'expected': snap_expected[h]
+            }
+          }) -%}
+          {%- endfor -%}
+          {{ {
+            'snap_date': snap_date,
+            'started_at': __started,
+            'hosts': ns.hosts,
+            'limits': {
+              'snap_mr_limit': snap_mr_limit | int,
+              'snap_pipeline_limit': snap_pipeline_limit | int,
+              'snap_jobs_limit': snap_jobs_limit | int,
+              'snap_log_head': snap_log_head | int,
+              'snap_log_tail': snap_log_tail | int,
+              'snap_records_max_age_h': snap_records_max_age_h | int
+            },
+            'left_out': {
+              'deploy_keys': snap_left_out.deploy_keys | int,
+              'webhooks': snap_left_out.webhooks | int
+            }
+          } | to_nice_json }}
+        dest: "{{ snap_work }}/meta.json"
+        mode: "0600"
+      check_mode: false
+      changed_when: false
+
+    - name: Snapshot | Read both GitLabs and write the files
+      block:
+        - name: Hosts | Read each GitLab
+          ansible.builtin.include_tasks: tasks/gitlab_snap_host.yml
+          loop: "{{ snap_hosts }}"
+          loop_control:
+            loop_var: __host
+
+        - name: Render | Write the snapshot files
+          ansible.builtin.command:
+            argv: [python3, -I, "{{ __script }}", render, "{{ snap_work }}", --date, "{{ snap_date }}"]
+          register: __render
+          changed_when: false
+          check_mode: false
+
+        - name: Render | The result
+          ansible.builtin.debug:
+            msg: "{{ (__render.stdout_lines + __render.stderr_lines) | list }}"
+          check_mode: false
+
+        # The check exits 1 when the output is not sound, so a failed check is printed before the play stops.
+        - name: Check | Run it
+          ansible.builtin.command:
+            argv: [python3, -I, "{{ __script }}", check, "{{ snap_work }}", --repo, /work]
+          register: __check
+          failed_when: false
+          changed_when: false
+          check_mode: false
+
+        - name: Check | The result
+          ansible.builtin.debug:
+            msg: "{{ (__check.stdout_lines + __check.stderr_lines) | list }}"
+          check_mode: false
+
+        # The people list exits 1 on an address the probe did not see. That is a stop for a person, so it
+        # is printed and shown in the last message, and only a Fault (2) fails the play here.
+        - name: People | List the names and emails in the snapshot
+          ansible.builtin.command:
+            argv: [python3, -I, "{{ __script }}", people, "{{ snap_work }}"]
+          register: __people
+          failed_when: false
+          changed_when: false
+          check_mode: false
+
+        - name: People | The result
+          ansible.builtin.debug:
+            msg: "{{ (__people.stdout_lines + __people.stderr_lines) | list }}"
+          check_mode: false
+
+        # All three results are printed above before the play fails, so one failure never hides another.
+        - name: Verdict | The snapshot is sound
+          ansible.builtin.assert:
+            that:
+              - __check.rc == 0
+              - __people.rc in [0, 1]
+            fail_msg: >-
+              The snapshot did not pass. The check exited {{ __check.rc }} (0 is sound, 1 is not, 2 is a
+              Fault). The people list exited {{ __people.rc }} (0 is all known, 1 has a new address, 2 is a
+              Fault). The lines are printed above. The files are in {{ snap_work }}/out.
+            success_msg: >-
+              {{ 'The check passed, but the people list has an address the probe did not see.
+              Ask before you copy anything.' if __people.rc == 1 else 'The check passed.' }}
+              The snapshot is in {{ snap_work }}/out/snapshots/{{ snap_date }}/gitlab.
+          check_mode: false
+
+      always:
+        # Even after a failure. The raw answers and the clones are not for the repo.
+        - name: Clean up | Remove the raw answers and the clones
+          ansible.builtin.file:
+            path: "{{ snap_work }}/tmp"
+            state: absent
+          when: not (snap_keep_raw | bool)
+          check_mode: false
+          changed_when: false

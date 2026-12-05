@@ -1,0 +1,127 @@
+[
+  {
+    "description": "Administrator Role",
+    "id": "nx-admin",
+    "name": "nx-admin",
+    "privileges": [
+      "nx-all"
+    ],
+    "readOnly": true,
+    "roles": [],
+    "source": "default"
+  },
+  {
+    "description": "Anonymous Role",
+    "id": "nx-anonymous",
+    "name": "nx-anonymous",
+    "privileges": [
+      "nx-healthcheck-read",
+      "nx-repository-view-*-*-browse",
+      "nx-repository-view-*-*-read",
+      "nx-search-read"
+    ],
+    "readOnly": true,
+    "roles": [],
+    "source": "default"
+  },
+  {
+    "description": "Supply chain service role (P1-F3-S1)",
+    "id": "sc-bundle",
+    "name": "sc-bundle",
+    "privileges": [
+      "nx-repository-view-docker-approved-docker-browse",
+      "nx-repository-view-docker-approved-docker-read",
+      "nx-repository-view-raw-approved-raw-browse",
+      "nx-repository-view-raw-approved-raw-read"
+    ],
+    "readOnly": false,
+    "roles": [],
+    "source": "default"
+  },
+  {
+    "description": "Supply chain service role (P1-F3-S1)",
+    "id": "sc-dmz-intake",
+    "name": "sc-dmz-intake",
+    "privileges": [
+      "nx-repository-view-raw-intake-raw-add",
+      "nx-repository-view-raw-intake-raw-edit"
+    ],
+    "readOnly": false,
+    "roles": [],
+    "source": "default"
+  },
+  {
+    "description": "Supply chain service role (P1-F3-S1)",
+    "id": "sc-intake-job",
+    "name": "sc-intake-job",
+    "privileges": [
+      "nx-repository-view-docker-quarantine-docker-add",
+      "nx-repository-view-docker-quarantine-docker-browse",
+      "nx-repository-view-docker-quarantine-docker-edit",
+      "nx-repository-view-docker-quarantine-docker-read",
+      "nx-repository-view-raw-intake-log-browse",
+      "nx-repository-view-raw-intake-log-read",
+      "nx-repository-view-raw-intake-raw-browse",
+      "nx-repository-view-raw-intake-raw-delete",
+      "nx-repository-view-raw-intake-raw-read",
+      "nx-repository-view-raw-quarantine-raw-add",
+      "nx-repository-view-raw-quarantine-raw-browse",
+      "nx-repository-view-raw-quarantine-raw-edit",
+      "nx-repository-view-raw-quarantine-raw-read"
+    ],
+    "readOnly": false,
+    "roles": [],
+    "source": "default"
+  },
+  {
+    "description": "Supply chain service role (P1-F3-S1)",
+    "id": "sc-intake-logger",
+    "name": "sc-intake-logger",
+    "privileges": [
+      "nx-repository-view-raw-intake-log-add",
+      "nx-repository-view-raw-intake-log-edit"
+    ],
+    "readOnly": false,
+    "roles": [],
+    "source": "default"
+  },
+  {
+    "description": "Supply chain service role (P1-F3-S1)",
+    "id": "sc-promotion",
+    "name": "sc-promotion",
+    "privileges": [
+      "nx-repository-view-docker-approved-docker-add",
+      "nx-repository-view-docker-approved-docker-browse",
+      "nx-repository-view-docker-approved-docker-edit",
+      "nx-repository-view-docker-approved-docker-read",
+      "nx-repository-view-docker-quarantine-docker-browse",
+      "nx-repository-view-docker-quarantine-docker-delete",
+      "nx-repository-view-docker-quarantine-docker-read",
+      "nx-repository-view-raw-approved-raw-add",
+      "nx-repository-view-raw-approved-raw-browse",
+      "nx-repository-view-raw-approved-raw-edit",
+      "nx-repository-view-raw-approved-raw-read",
+      "nx-repository-view-raw-quarantine-raw-browse",
+      "nx-repository-view-raw-quarantine-raw-delete",
+      "nx-repository-view-raw-quarantine-raw-read"
+    ],
+    "readOnly": false,
+    "roles": [],
+    "source": "default"
+  },
+  {
+    "description": "Supply chain service role (P1-F3-S1)",
+    "id": "sc-vetting",
+    "name": "sc-vetting",
+    "privileges": [
+      "nx-repository-view-docker-quarantine-docker-browse",
+      "nx-repository-view-docker-quarantine-docker-read",
+      "nx-repository-view-raw-approved-raw-read",
+      "nx-repository-view-raw-quarantine-raw-browse",
+      "nx-repository-view-raw-quarantine-raw-read"
+    ],
+    "readOnly": false,
+    "roles": [],
+    "source": "default"
+  }
+]

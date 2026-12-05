@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T07:32:09.205Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    bin/drop_map.py, update bin/scan_db.py, update bin/vuln_db.py, update tests/test_vuln_db.py.'
+  iid: 24
+  labels: []
+  merge_commit_sha: 4922e6fbee1f5a821337eacd009829b54c2dc0d3
+  merged_at: '2026-11-29T07:34:01.676Z'
+  merged_by:
+    username: root
+  sha: 0a69f338f36333b0b5d9bf786bb8c626dfef0733
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'fix(vetting): the vuln scan reads a promoted grype database (#142)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/24
+notes:
+- author:
+    username: root
+  body: mentioned in commit 4922e6fbee1f5a821337eacd009829b54c2dc0d3
+  created_at: '2026-11-29T07:34:01.877Z'
+  id: 65
+  resolvable: false
+  system: true
+  type: null

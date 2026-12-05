@@ -1,0 +1,53 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T19:03:14Z",
+    "approved_by": {
+      "policy": "1a58f07626b472e067193791a312068a90fdac75"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 955,
+      "job_id": 779,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+    }
+  },
+  "approved": {
+    "path": "sha256/a332100b9e71b4297a76c6af463cf35e53be73ad56ba0d4ff84e8445dae913cc/perl-Unicode-Normalize-1.32-511.el10.x86_64.rpm",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T18:39:39Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "1a58f07626b472e067193791a312068a90fdac75",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "gpg_key": {
+    "path": "sha256/de57c3c0a2dcde88ff5b894e74335f55a0ec074815f36d472270d937c16f077b/gpg-key.asc",
+    "sha256": "de57c3c0a2dcde88ff5b894e74335f55a0ec074815f36d472270d937c16f077b"
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 955,
+    "job_id": 779,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+  },
+  "product_id": "almalinux-10-appstream",
+  "promoted_at": "2026-11-29T19:03:14Z",
+  "record": {
+    "path": "records/sha256/a332100b9e71b4297a76c6af463cf35e53be73ad56ba0d4ff84e8445dae913cc/drop-20261126-177-rpm.4faa0b229f68e819.json",
+    "sha256": "1481c5242a26fb2af8813913363d0c80e5962cb6aaad31713a6a41d8c23bce3d"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "a332100b9e71b4297a76c6af463cf35e53be73ad56ba0d4ff84e8445dae913cc",
+  "size_bytes": 75880,
+  "vetting": {
+    "commit": "7f217a52f6695dab2e885f2f5748b3bfa38e945f",
+    "drop": "drop-20261126-177-rpm",
+    "record_path": "records/sha256/a3/a332100b9e71b4297a76c6af463cf35e53be73ad56ba0d4ff84e8445dae913cc/drop-20261126-177-rpm/4faa0b229f68e819.json"
+  }
+}

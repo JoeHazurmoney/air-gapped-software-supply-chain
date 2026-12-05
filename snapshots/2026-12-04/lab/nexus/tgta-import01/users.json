@@ -1,0 +1,32 @@
+[
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "nx-admin"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "admin"
+  },
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "tgt-read"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "anonymous"
+  },
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "tgt-import"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "import"
+  }
+]

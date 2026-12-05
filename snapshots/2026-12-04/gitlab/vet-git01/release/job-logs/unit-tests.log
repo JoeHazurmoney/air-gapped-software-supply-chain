@@ -1,0 +1,871 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on vet-git01-podman UqvN3OOOl, system ID: r_p98Aoymk8EBH
+  UUID: 01a20038-00ff-7b14-ba1c-db5636a3c869
+Preparing the "docker" executor
+Using Docker executor with image 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614
+Using docker image sha256:d17d79f44a8dc11bf730b580679c1663268065d6faba8983dfecf985c3d5b108 for 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614 with digest 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-uqvn3oool-project-7-concurrent-0 via af3bd440ec5a...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M8NGKFRTYXHCJ582RFWWX75D
+Fetching changes with git depth set to 20...
+Reinitialized existing Git repository in /builds/supply-chain/release/.git/
+Created fresh repository.
+Checking out ed4f3c55 as detached HEAD (ref is refs/merge-requests/8/head)...
+Removing bin/__pycache__/
+Removing tests/__pycache__/
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614
+Using docker image sha256:d17d79f44a8dc11bf730b580679c1663268065d6faba8983dfecf985c3d5b108 for 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614 with digest 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614 ...
+$ python3 -m unittest discover -s tests -v
+test_a_git_variable_from_the_job_cannot_steer_the_records_read (test_approved_index.LoadTests.test_a_git_variable_from_the_job_cannot_steer_the_records_read) ... ok
+test_empty_index_is_fine (test_approved_index.LoadTests.test_empty_index_is_fine) ... ok
+test_entry_that_is_not_json_is_bad_index (test_approved_index.LoadTests.test_entry_that_is_not_json_is_bad_index) ... ok
+test_file_name_that_is_not_the_entry_hash_is_bad_index (test_approved_index.LoadTests.test_file_name_that_is_not_the_entry_hash_is_bad_index) ... ok
+test_for_catalog_and_by_name (test_approved_index.LoadTests.test_for_catalog_and_by_name) ... ok
+test_image_has_no_index_digest (test_approved_index.LoadTests.test_image_has_no_index_digest) ... ok
+test_image_joins_catalog_through_record (test_approved_index.LoadTests.test_image_joins_catalog_through_record) ... ok
+test_image_without_platform_is_bad_index (test_approved_index.LoadTests.test_image_without_platform_is_bad_index) ... ok
+test_item_with_no_catalog_entry_is_never_for_a_catalog_entry (test_approved_index.LoadTests.test_item_with_no_catalog_entry_is_never_for_a_catalog_entry) ... ok
+test_join_reads_the_record_at_the_commit_the_entry_names (test_approved_index.LoadTests.test_join_reads_the_record_at_the_commit_the_entry_names) ... ok
+test_loads_file_image_and_ocp_archive_items (test_approved_index.LoadTests.test_loads_file_image_and_ocp_archive_items) ... ok
+test_missing_clone_folder_is_bad_index (test_approved_index.LoadTests.test_missing_clone_folder_is_bad_index) ... ok
+test_missing_commit_is_bad_index (test_approved_index.LoadTests.test_missing_commit_is_bad_index) ... ok
+test_missing_record_is_bad_index (test_approved_index.LoadTests.test_missing_record_is_bad_index) ... ok
+test_name_rules (test_approved_index.LoadTests.test_name_rules) ... ok
+test_null_catalog_match_gives_none (test_approved_index.LoadTests.test_null_catalog_match_gives_none) ... ok
+test_product_id_none_file_is_loaded (test_approved_index.LoadTests.test_product_id_none_file_is_loaded) ... ok
+test_record_method_returns_the_full_record (test_approved_index.LoadTests.test_record_method_returns_the_full_record) ... ok
+test_refused_entries_are_ignored (test_approved_index.LoadTests.test_refused_entries_are_ignored) ... ok
+test_rpm_gpg_key_is_read (test_approved_index.LoadTests.test_rpm_gpg_key_is_read) ... ok
+test_rpm_without_gpg_key_is_bad_index (test_approved_index.LoadTests.test_rpm_without_gpg_key_is_bad_index) ... ok
+test_same_hash_twice_for_one_product_is_bad_index (test_approved_index.LoadTests.test_same_hash_twice_for_one_product_is_bad_index) ... ok
+test_same_hash_two_products_is_ambiguous (test_approved_index.LoadTests.test_same_hash_two_products_is_ambiguous) ... ok
+test_unknown_field_is_ignored_missing_field_fails (test_approved_index.LoadTests.test_unknown_field_is_ignored_missing_field_fails) ... ok
+test_pick_newest_by_version (test_approved_index.PickTests.test_pick_newest_by_version) ... ok
+test_pick_nothing_is_an_error (test_approved_index.PickTests.test_pick_nothing_is_an_error) ... ok
+test_pick_one_item_wins_by_default (test_approved_index.PickTests.test_pick_one_item_wins_by_default) ... ok
+test_pick_one_set_many_archives_is_one_candidate (test_approved_index.PickTests.test_pick_one_set_many_archives_is_one_candidate) ... ok
+test_pick_same_version_below_the_newest_is_fine (test_approved_index.PickTests.test_pick_same_version_below_the_newest_is_fine) ... ok
+test_pick_same_version_is_ambiguous (test_approved_index.PickTests.test_pick_same_version_is_ambiguous) ... ok
+test_pick_two_different_sets_with_one_version_is_ambiguous (test_approved_index.PickTests.test_pick_two_different_sets_with_one_version_is_ambiguous) ... ok
+test_bad_arguments_are_bad_index (test_approved_index.RecordsTests.test_bad_arguments_are_bad_index) ... ok
+test_read_after_a_miss_still_works (test_approved_index.RecordsTests.test_read_after_a_miss_still_works) ... ok
+test_reads_are_cached (test_approved_index.RecordsTests.test_reads_are_cached) ... ok
+test_absent_builds_branch_is_started_from_main (test_build_bundle.BuildTests.test_absent_builds_branch_is_started_from_main) ... ok
+test_absent_catalog_entry_not_in_bundle (test_build_bundle.BuildTests.test_absent_catalog_entry_not_in_bundle) ... ok
+test_bootc_label_picks_baselines (test_build_bundle.BuildTests.test_bootc_label_picks_baselines) ... ok
+test_check_lock_gets_manifest_bytes_index_and_records (test_build_bundle.BuildTests.test_check_lock_gets_manifest_bytes_index_and_records) ... ok
+test_closure_gets_the_bundle_repos_and_root (test_build_bundle.BuildTests.test_closure_gets_the_bundle_repos_and_root) ... ok
+test_name_counts_records_on_the_builds_branch (test_build_bundle.BuildTests.test_name_counts_records_on_the_builds_branch) ... ok
+test_name_never_reuses_a_name_on_disk (test_build_bundle.BuildTests.test_name_never_reuses_a_name_on_disk) ... ok
+test_pipeline_url_from_another_server_is_left_out (test_build_bundle.BuildTests.test_pipeline_url_from_another_server_is_left_out) ... ok
+test_repositories_are_real_and_proved (test_build_bundle.BuildTests.test_repositories_are_real_and_proved) ... ok
+test_resolved_yaml_is_lock_bytes (test_build_bundle.BuildTests.test_resolved_yaml_is_lock_bytes) ... ok
+test_skopeo_tmpdir_is_inside_partial (test_build_bundle.BuildTests.test_skopeo_tmpdir_is_inside_partial) ... ok
+test_success_renames_and_pushes_record (test_build_bundle.BuildTests.test_success_renames_and_pushes_record) ... ok
+test_the_sums_file_checks_out (test_build_bundle.BuildTests.test_the_sums_file_checks_out) ... ok
+test_work_folder_is_removed (test_build_bundle.BuildTests.test_work_folder_is_removed) ... ok
+test_a_folder_name_clash_does_not_blame_the_other_folder (test_build_bundle.FailureTests.test_a_folder_name_clash_does_not_blame_the_other_folder) ... ok
+test_closure_error_from_layers_fails (test_build_bundle.FailureTests.test_closure_error_from_layers_fails) ... ok
+test_failure_leaves_partial_only (test_build_bundle.FailureTests.test_failure_leaves_partial_only) ... ok
+test_push_refused_leaves_the_sealed_bundle (test_build_bundle.FailureTests.test_push_refused_leaves_the_sealed_bundle) ... ok
+test_record_that_differs_from_the_index_fails (test_build_bundle.FailureTests.test_record_that_differs_from_the_index_fails) ... ok
+test_row_missing_from_the_index_fails (test_build_bundle.FailureTests.test_row_missing_from_the_index_fails) ... ok
+test_unsafe_file_name_in_the_lock_fails (test_build_bundle.FailureTests.test_unsafe_file_name_in_the_lock_fails) ... ok
+test_wrong_hash_in_the_store_fails (test_build_bundle.FailureTests.test_wrong_hash_in_the_store_fails) ... ok
+test_free_mb_reads_meminfo (test_build_bundle.HostTests.test_free_mb_reads_meminfo) ... ok
+test_ocp_hooks_are_a_pair (test_build_bundle.HostTests.test_ocp_hooks_are_a_pair) ... ok
+test_no_baseline_with_rpms_fails_closure (test_build_bundle.NoBaselineTests.test_no_baseline_with_rpms_fails_closure) ... ok
+test_bundle_without_rpms_needs_no_baseline (test_build_bundle.NoRpmTests.test_bundle_without_rpms_needs_no_baseline) ... ok
+test_a_bad_catalog_entry_is_bad_lock_and_oc_mirror_never_runs (test_build_bundle.OcpBuildTests.test_a_bad_catalog_entry_is_bad_lock_and_oc_mirror_never_runs) ... ok
+test_a_missing_set_json_is_ocp_builder_failed (test_build_bundle.OcpBuildTests.test_a_missing_set_json_is_ocp_builder_failed) ... ok
+test_a_set_that_does_not_match_the_lock_is_bad_lock (test_build_bundle.OcpBuildTests.test_a_set_that_does_not_match_the_lock_is_bad_lock) ... ok
+test_an_archive_that_fails_its_checks_is_ocp_builder_failed (test_build_bundle.OcpBuildTests.test_an_archive_that_fails_its_checks_is_ocp_builder_failed) ... ok
+test_oc_mirror_ran_in_the_partial_folders_tmp (test_build_bundle.OcpBuildTests.test_oc_mirror_ran_in_the_partial_folders_tmp) ... ok
+test_the_builder_got_the_registry_and_the_run_it_was_built_from (test_build_bundle.OcpBuildTests.test_the_builder_got_the_registry_and_the_run_it_was_built_from) ... ok
+test_the_disk_guard_counts_the_openshift_archives (test_build_bundle.OcpBuildTests.test_the_disk_guard_counts_the_openshift_archives) ... ok
+test_the_real_builder_fills_the_ocp_block (test_build_bundle.OcpBuildTests.test_the_real_builder_fills_the_ocp_block) ... ok
+test_the_real_defaults_are_s4s (test_build_bundle.OcpBuildTests.test_the_real_defaults_are_s4s) ... ok
+test_the_tree_holds_the_three_files_and_no_scratch (test_build_bundle.OcpBuildTests.test_the_tree_holds_the_three_files_and_no_scratch) ... ok
+test_bad_bundle_block_refused (test_build_bundle.RefusalTests.test_bad_bundle_block_refused) ... ok
+test_bad_index_is_reported (test_build_bundle.RefusalTests.test_bad_index_is_reported) ... ok
+test_bad_target_or_commit_refused (test_build_bundle.RefusalTests.test_bad_target_or_commit_refused) ... ok
+test_busy_window_fails_before_anything (test_build_bundle.RefusalTests.test_busy_window_fails_before_anything) ... ok
+test_check_lock_finding_fails_before_fetch (test_build_bundle.RefusalTests.test_check_lock_finding_fails_before_fetch) ... ok
+test_lock_not_on_main_fails (test_build_bundle.RefusalTests.test_lock_not_on_main_fails) ... ok
+test_lock_that_is_not_utf8_is_stale (test_build_bundle.RefusalTests.test_lock_that_is_not_utf8_is_stale) ... ok
+test_low_disk_fails_before_any_fetch (test_build_bundle.RefusalTests.test_low_disk_fails_before_any_fetch) ... ok
+test_low_memory_fails_before_anything (test_build_bundle.RefusalTests.test_low_memory_fails_before_anything) ... ok
+test_many_findings_are_cut_off (test_build_bundle.RefusalTests.test_many_findings_are_cut_off) ... ok
+test_missing_lock_goes_to_the_check (test_build_bundle.RefusalTests.test_missing_lock_goes_to_the_check) ... ok
+test_missing_manifest_is_not_merged (test_build_bundle.RefusalTests.test_missing_manifest_is_not_merged) ... ok
+test_missing_variable_refused (test_build_bundle.RefusalTests.test_missing_variable_refused) ... ok
+test_git_fault_is_blanked (test_build_bundle.SecretTests.test_git_fault_is_blanked) ... ok
+test_nexus_error_is_store_mismatch (test_build_bundle.SecretTests.test_nexus_error_is_store_mismatch) ... ok
+test_store_fault_is_blanked (test_build_bundle.SecretTests.test_store_fault_is_blanked) ... ok
+test_success_output_has_no_secret (test_build_bundle.SecretTests.test_success_output_has_no_secret) ... ok
+test_the_encoded_store_token_is_blanked (test_build_bundle.SecretTests.test_the_encoded_store_token_is_blanked) ... ok
+test_unexpected_fault_is_blanked (test_build_bundle.SecretTests.test_unexpected_fault_is_blanked) ... ok
+test_any_builder_fault_is_ocp_builder_failed (test_build_bundle.TreeTests.test_any_builder_fault_is_ocp_builder_failed) ... ok
+test_every_row_with_a_record_is_copied (test_build_bundle.TreeTests.test_every_row_with_a_record_is_copied) ... ok
+test_folders_are_named_by_catalog_id (test_build_bundle.TreeTests.test_folders_are_named_by_catalog_id) ... ok
+test_gpg_key_is_in_the_bundle_and_the_manifest (test_build_bundle.TreeTests.test_gpg_key_is_in_the_bundle_and_the_manifest) ... ok
+test_manifest_lists_real_files_with_their_hashes (test_build_bundle.TreeTests.test_manifest_lists_real_files_with_their_hashes) ... ok
+test_ocp_answer_with_a_missing_key_fails (test_build_bundle.TreeTests.test_ocp_answer_with_a_missing_key_fails) ... ok
+test_ocp_builder_missing_fails_ocp_builder_failed (test_build_bundle.TreeTests.test_ocp_builder_missing_fails_ocp_builder_failed) ... ok
+test_ocp_entry_uses_load_set_and_builder (test_build_bundle.TreeTests.test_ocp_entry_uses_load_set_and_builder) ... ok
+test_ocp_error_becomes_ocp_builder_failed (test_build_bundle.TreeTests.test_ocp_error_becomes_ocp_builder_failed) ... ok
+test_tree_equals_lock (test_build_bundle.TreeTests.test_tree_equals_lock) ... ok
+test_code_and_message_are_kept (test_build_errors.BuildErrorTest.test_code_and_message_are_kept) ... ok
+test_codes_are_the_nine (test_build_errors.BuildErrorTest.test_codes_are_the_nine) ... ok
+test_unknown_code_refused (test_build_errors.BuildErrorTest.test_unknown_code_refused) ... ok
+test_doc_validates (test_bundle_manifest.BuildTests.test_doc_validates) ... ok
+test_duplicate_bundle_path_is_refused (test_bundle_manifest.BuildTests.test_duplicate_bundle_path_is_refused) ... ok
+test_entries_use_catalog_and_version (test_bundle_manifest.BuildTests.test_entries_use_catalog_and_version) ... ok
+test_entry_without_files_is_kept (test_bundle_manifest.BuildTests.test_entry_without_files_is_kept) ... ok
+test_extra_field_and_bad_values_fail_schema (test_bundle_manifest.BuildTests.test_extra_field_and_bad_values_fail_schema) ... ok
+test_file_fields (test_bundle_manifest.BuildTests.test_file_fields) ... ok
+test_file_for_a_catalog_not_in_the_lock_is_refused (test_bundle_manifest.BuildTests.test_file_for_a_catalog_not_in_the_lock_is_refused) ... ok
+test_image_files_carry_store_name (test_bundle_manifest.BuildTests.test_image_files_carry_store_name) ... ok
+test_inputs_are_not_changed (test_bundle_manifest.BuildTests.test_inputs_are_not_changed) ... ok
+test_lock_sha256_is_of_the_committed_bytes_when_given (test_bundle_manifest.BuildTests.test_lock_sha256_is_of_the_committed_bytes_when_given) ... ok
+test_missing_field_fails_schema (test_bundle_manifest.BuildTests.test_missing_field_fails_schema) ... ok
+test_a_row_outside_ocp_still_needs_a_record (test_bundle_manifest.OcpTests.test_a_row_outside_ocp_still_needs_a_record) ... ok
+test_bad_ocp_values_fail (test_bundle_manifest.OcpTests.test_bad_ocp_values_fail) ... ok
+test_gpg_key_row_needs_no_record_but_other_raw_rows_do (test_bundle_manifest.OcpTests.test_gpg_key_row_needs_no_record_but_other_raw_rows_do) ... ok
+test_namespace_without_revision_is_fine (test_bundle_manifest.OcpTests.test_namespace_without_revision_is_fine) ... ok
+test_ocp_entry_needs_oc_mirror (test_bundle_manifest.OcpTests.test_ocp_entry_needs_oc_mirror) ... ok
+test_ocp_entry_validates (test_bundle_manifest.OcpTests.test_ocp_entry_validates) ... ok
+test_ocp_file_without_record_validates (test_bundle_manifest.OcpTests.test_ocp_file_without_record_validates) ... ok
+test_ocp_for_a_catalog_not_in_the_lock_is_refused (test_bundle_manifest.OcpTests.test_ocp_for_a_catalog_not_in_the_lock_is_refused) ... ok
+test_views_escape_the_ocp_block (test_bundle_manifest.OcpTests.test_views_escape_the_ocp_block) ... ok
+test_views_show_the_catalog_digest (test_bundle_manifest.OcpTests.test_views_show_the_catalog_digest) ... ok
+test_a_name_sha256sum_would_have_to_escape_is_refused (test_bundle_manifest.SumsTests.test_a_name_sha256sum_would_have_to_escape_is_refused) ... ok
+test_a_second_run_gives_the_same_text (test_bundle_manifest.SumsTests.test_a_second_run_gives_the_same_text) ... ok
+test_manifest_covers_every_file_but_itself (test_bundle_manifest.SumsTests.test_manifest_covers_every_file_but_itself) ... ok
+test_sha256sum_reads_it (test_bundle_manifest.SumsTests.test_sha256sum_reads_it) ... ok
+test_html_escapes_names (test_bundle_manifest.ViewTests.test_html_escapes_names) ... ok
+test_html_has_no_script (test_bundle_manifest.ViewTests.test_html_has_no_script) ... ok
+test_html_shows_the_content (test_bundle_manifest.ViewTests.test_html_shows_the_content) ... ok
+test_md_escapes_table_breaking_text (test_bundle_manifest.ViewTests.test_md_escapes_table_breaking_text) ... ok
+test_md_has_the_content (test_bundle_manifest.ViewTests.test_md_has_the_content) ... ok
+test_a_file_hash_is_not_an_image (test_check_lock.FileAndImageTests.test_a_file_hash_is_not_an_image) ... ok
+test_a_file_missing_from_the_index_fails_in_every_entry_kind (test_check_lock.FileAndImageTests.test_a_file_missing_from_the_index_fails_in_every_entry_kind) ... ok
+test_a_hash_that_is_not_hex_fails (test_check_lock.FileAndImageTests.test_a_hash_that_is_not_hex_fails) ... ok
+test_a_malformed_row_list_is_stale_not_a_crash (test_check_lock.FileAndImageTests.test_a_malformed_row_list_is_stale_not_a_crash) ... ok
+test_a_metadata_row_is_checked_too (test_check_lock.FileAndImageTests.test_a_metadata_row_is_checked_too) ... ok
+test_an_entry_that_locks_nothing_fails (test_check_lock.FileAndImageTests.test_an_entry_that_locks_nothing_fails) ... ok
+test_drop_and_record_must_match_the_index (test_check_lock.FileAndImageTests.test_drop_and_record_must_match_the_index) ... ok
+test_gpg_key_must_be_the_one_the_packages_carry (test_check_lock.FileAndImageTests.test_gpg_key_must_be_the_one_the_packages_carry) ... ok
+test_hand_edited_hash_fails (test_check_lock.FileAndImageTests.test_hand_edited_hash_fails) ... ok
+test_image_digest_size_platform_and_store_are_checked (test_check_lock.FileAndImageTests.test_image_digest_size_platform_and_store_are_checked) ... ok
+test_null_catalog_match_fails (test_check_lock.FileAndImageTests.test_null_catalog_match_fails) ... ok
+test_record_for_other_catalog_entry_fails (test_check_lock.FileAndImageTests.test_record_for_other_catalog_entry_fails) ... ok
+test_size_differs_from_index_fails (test_check_lock.FileAndImageTests.test_size_differs_from_index_fails) ... ok
+test_store_place_must_match_the_index (test_check_lock.FileAndImageTests.test_store_place_must_match_the_index) ... ok
+test_a_current_entry_with_unapproved_content_must_be_held (test_check_lock.FreshnessTests.test_a_current_entry_with_unapproved_content_must_be_held) ... ok
+test_a_resolver_error_is_never_a_pass (test_check_lock.FreshnessTests.test_a_resolver_error_is_never_a_pass) ... ok
+test_build_mode_skips_freshness (test_check_lock.FreshnessTests.test_build_mode_skips_freshness) ... ok
+test_held_entry_equal_to_main_passes (test_check_lock.FreshnessTests.test_held_entry_equal_to_main_passes) ... ok
+test_held_entry_that_could_move_is_stale (test_check_lock.FreshnessTests.test_held_entry_that_could_move_is_stale) ... ok
+test_held_entry_that_differs_from_main_fails (test_check_lock.FreshnessTests.test_held_entry_that_differs_from_main_fails) ... ok
+test_one_mistake_gives_one_finding (test_check_lock.FreshnessTests.test_one_mistake_gives_one_finding) ... ok
+test_resolver_codes_come_through (test_check_lock.FreshnessTests.test_resolver_codes_come_through) ... ok
+test_stale_entry_not_held_fails (test_check_lock.FreshnessTests.test_stale_entry_not_held_fails) ... ok
+test_a_git_variable_from_the_job_cannot_change_the_commit_in_the_header (test_check_lock.GitEnvironmentTests.test_a_git_variable_from_the_job_cannot_change_the_commit_in_the_header) ... ok
+test_a_duplicate_manifest_entry_fails (test_check_lock.ManifestAndPinTests.test_a_duplicate_manifest_entry_fails) ... ok
+test_a_pin_turned_into_a_channel_is_a_mismatch (test_check_lock.ManifestAndPinTests.test_a_pin_turned_into_a_channel_is_a_mismatch) ... ok
+test_bad_mode_is_refused (test_check_lock.ManifestAndPinTests.test_bad_mode_is_refused) ... ok
+test_entries_missing_or_extra_are_stale (test_check_lock.ManifestAndPinTests.test_entries_missing_or_extra_are_stale) ... ok
+test_lock_for_another_system_is_stale (test_check_lock.ManifestAndPinTests.test_lock_for_another_system_is_stale) ... ok
+test_manifest_changed_lock_not (test_check_lock.ManifestAndPinTests.test_manifest_changed_lock_not) ... ok
+test_pin_without_lock_change_fails (test_check_lock.ManifestAndPinTests.test_pin_without_lock_change_fails) ... ok
+test_unreadable_manifest_and_lock (test_check_lock.ManifestAndPinTests.test_unreadable_manifest_and_lock) ... ok
+test_first_lock_missing_passes_only_when_main_has_none (test_check_lock.MissingLockTests.test_first_lock_missing_passes_only_when_main_has_none) ... ok
+test_the_build_always_needs_a_lock (test_check_lock.MissingLockTests.test_the_build_always_needs_a_lock) ... ok
+test_cli_a_bad_index_is_reported (test_check_lock.OcpAndCliTests.test_cli_a_bad_index_is_reported) ... ok
+test_cli_missing_lock_uses_main (test_check_lock.OcpAndCliTests.test_cli_missing_lock_uses_main) ... ok
+test_cli_mr_mode_needs_a_main_lock_dir (test_check_lock.OcpAndCliTests.test_cli_mr_mode_needs_a_main_lock_dir) ... ok
+test_cli_passes_a_good_lock_in_both_modes (test_check_lock.OcpAndCliTests.test_cli_passes_a_good_lock_in_both_modes) ... ok
+test_cli_prints_one_line_per_finding_and_exits_1 (test_check_lock.OcpAndCliTests.test_cli_prints_one_line_per_finding_and_exits_1) ... ok
+test_cli_unreadable_main_lock_is_a_finding (test_check_lock.OcpAndCliTests.test_cli_unreadable_main_lock_is_a_finding) ... ok
+test_ocp_archive_hash_and_size_are_checked (test_check_lock.OcpAndCliTests.test_ocp_archive_hash_and_size_are_checked) ... ok
+test_ocp_archive_of_another_catalog_entry_fails (test_check_lock.OcpAndCliTests.test_ocp_archive_of_another_catalog_entry_fails) ... ok
+test_ocp_lock_passes (test_check_lock.OcpAndCliTests.test_ocp_lock_passes) ... ok
+test_ocp_set_json_and_block_are_checked (test_check_lock.OcpAndCliTests.test_ocp_set_json_and_block_are_checked) ... ok
+test_the_checker_never_touches_the_network_or_a_token (test_check_lock.OcpAndCliTests.test_the_checker_never_touches_the_network_or_a_token) ... ok
+test_bot_lock_passes (test_check_lock.PassTests.test_bot_lock_passes) ... ok
+test_only_codes_of_the_closed_list_exist (test_check_lock.PassTests.test_only_codes_of_the_closed_list_exist) ... ok
+test_bundle_block_rendered_in_bot_json (test_ci.BotConfigSeedTests.test_bundle_block_rendered_in_bot_json) ... skipped 'needs the lab files beside the seed'
+test_every_key_the_bot_reads_is_rendered_from_the_inventory (test_ci.BotConfigSeedTests.test_every_key_the_bot_reads_is_rendered_from_the_inventory) ... skipped 'needs the lab files beside the seed'
+test_the_bot_names_the_file_the_seed_renders (test_ci.BotConfigSeedTests.test_the_bot_names_the_file_the_seed_renders) ... skipped 'needs the lab files beside the seed'
+test_the_ca_comes_from_the_lab_secrets_folder (test_ci.BotConfigSeedTests.test_the_ca_comes_from_the_lab_secrets_folder) ... skipped 'needs the lab files beside the seed'
+test_the_rendered_files_are_not_in_the_seed_folder (test_ci.BotConfigSeedTests.test_the_rendered_files_are_not_in_the_seed_folder) ... skipped 'needs the lab files beside the seed'
+test_the_seed_renders_the_config_and_the_ca (test_ci.BotConfigSeedTests.test_the_seed_renders_the_config_and_the_ca) ... skipped 'needs the lab files beside the seed'
+test_bundle_job_playbook (test_ci.LabSettingsTests.test_bundle_job_playbook) ... skipped 'needs the lab files beside the seed'
+test_bundle_runner_variables (test_ci.LabSettingsTests.test_bundle_runner_variables) ... skipped 'needs the lab files beside the seed'
+test_media_job_checks_pins_the_host_python (test_ci.LabSettingsTests.test_media_job_checks_pins_the_host_python)
+A `connection: local` play leaks the control node's tools-container Python (/usr/local/bin/python3.14) ... skipped 'needs the lab files beside the seed'
+test_media_job_checks_playbook (test_ci.LabSettingsTests.test_media_job_checks_playbook) ... skipped 'needs the lab files beside the seed'
+test_media_job_playbook (test_ci.LabSettingsTests.test_media_job_playbook) ... skipped 'needs the lab files beside the seed'
+test_media_runner_variables (test_ci.LabSettingsTests.test_media_runner_variables) ... skipped 'needs the lab files beside the seed'
+test_only_bundle_runner_mounts_bundles_rw (test_ci.LabSettingsTests.test_only_bundle_runner_mounts_bundles_rw)
+Two runners have `volumes`: the bundle runner (staging read-write) and the media runner (staging ... skipped 'needs the lab files beside the seed'
+test_release_image_has_no_jsonschema (test_ci.LabSettingsTests.test_release_image_has_no_jsonschema) ... skipped 'needs the lab files beside the seed'
+test_release_image_is_built_by_built_images (test_ci.LabSettingsTests.test_release_image_is_built_by_built_images) ... skipped 'needs the lab files beside the seed'
+test_release_job_makes_the_record_bot_and_the_builds_branch (test_ci.LabSettingsTests.test_release_job_makes_the_record_bot_and_the_builds_branch) ... skipped 'needs the lab files beside the seed'
+test_release_job_playbook (test_ci.LabSettingsTests.test_release_job_playbook) ... skipped 'needs the lab files beside the seed'
+test_release_variables (test_ci.LabSettingsTests.test_release_variables) ... skipped 'needs the lab files beside the seed'
+test_runner_template_volumes_optional (test_ci.LabSettingsTests.test_runner_template_volumes_optional) ... skipped 'needs the lab files beside the seed'
+test_seed_entry_has_marker_and_title (test_ci.LabSettingsTests.test_seed_entry_has_marker_and_title) ... skipped 'needs the lab files beside the seed'
+test_the_bot_may_not_make_projects (test_ci.LabSettingsTests.test_the_bot_may_not_make_projects)
+M5: a stolen token must not be able to make personal projects. ... skipped 'needs the lab files beside the seed'
+test_bridge_refuses_non_40_hex (test_ci.ManifestsPipelineTests.test_bridge_refuses_non_40_hex) ... skipped 'needs the lab files beside the seed'
+test_bridge_runs_only_for_upstream_pipeline (test_ci.ManifestsPipelineTests.test_bridge_runs_only_for_upstream_pipeline) ... skipped 'needs the lab files beside the seed'
+test_build_trigger_manual_on_main_only (test_ci.ManifestsPipelineTests.test_build_trigger_manual_on_main_only) ... skipped 'needs the lab files beside the seed'
+test_check_lock_gets_every_argument (test_ci.ManifestsPipelineTests.test_check_lock_gets_every_argument) ... skipped 'needs the lab files beside the seed'
+test_check_lock_uses_job_token_only (test_ci.ManifestsPipelineTests.test_check_lock_uses_job_token_only) ... skipped 'needs the lab files beside the seed'
+test_relock_only_on_bot_branches (test_ci.ManifestsPipelineTests.test_relock_only_on_bot_branches) ... skipped 'needs the lab files beside the seed'
+test_build_bundle_only_on_main_with_target (test_ci.ReleasePipelineTests.test_build_bundle_only_on_main_with_target) ... skipped 'needs the lab files beside the seed'
+test_build_bundle_sets_no_variable_the_job_reads (test_ci.ReleasePipelineTests.test_build_bundle_sets_no_variable_the_job_reads)
+A pipeline variable outranks a project variable, so the file sets none. It does not set the git ... skipped 'needs the lab files beside the seed'
+test_build_bundle_tests_run_without_the_secrets (test_ci.ReleasePipelineTests.test_build_bundle_tests_run_without_the_secrets)
+The tests run first, under env -u for the three secrets. The build's own line keeps them. ... skipped 'needs the lab files beside the seed'
+test_job_env_contract (test_ci.ReleasePipelineTests.test_job_env_contract)
+Every variable the bot needs reaches the job, and the job overrides none of GitLab's own. ... skipped 'needs the lab files beside the seed'
+test_media_mount_constant_matches_inventory (test_ci.ReleasePipelineTests.test_media_mount_constant_matches_inventory) ... skipped 'needs the lab files beside the seed'
+test_propose_locks_only_on_main_with_release_tag (test_ci.ReleasePipelineTests.test_propose_locks_only_on_main_with_release_tag) ... skipped 'needs the lab files beside the seed'
+test_resource_group_set (test_ci.ReleasePipelineTests.test_resource_group_set) ... skipped 'needs the lab files beside the seed'
+test_stages (test_ci.ReleasePipelineTests.test_stages) ... skipped 'needs the lab files beside the seed'
+test_the_bots_tests_run_without_the_secrets (test_ci.ReleasePipelineTests.test_the_bots_tests_run_without_the_secrets)
+M4: the secrets are in the job's environment, so the unit tests step must not see them. ... skipped 'needs the lab files beside the seed'
+test_unit_tests_have_no_secrets (test_ci.ReleasePipelineTests.test_unit_tests_have_no_secrets) ... skipped 'needs the lab files beside the seed'
+test_write_media_drops_the_other_secrets (test_ci.ReleasePipelineTests.test_write_media_drops_the_other_secrets)
+The tests run first and see no secret. The program's line drops the three older ones and keeps its own. ... skipped 'needs the lab files beside the seed'
+test_write_media_is_scoped_to_its_environment (test_ci.ReleasePipelineTests.test_write_media_is_scoped_to_its_environment)
+Only a job that names environment media/write gets MEDIA_BOT_TOKEN, which is scoped to media/*. ... skipped 'needs the lab files beside the seed'
+test_write_media_manual_on_main_only (test_ci.ReleasePipelineTests.test_write_media_manual_on_main_only) ... skipped 'needs the lab files beside the seed'
+test_write_media_sets_only_BUNDLE (test_ci.ReleasePipelineTests.test_write_media_sets_only_BUNDLE)
+A pipeline variable outranks a project variable, so the job sets only the name the person fills in. ... skipped 'needs the lab files beside the seed'
+test_download_without_a_hasher_still_works (test_fetch.FetchFileTest.test_download_without_a_hasher_still_works) ... ok
+test_hasher_sees_every_block (test_fetch.FetchFileTest.test_hasher_sees_every_block) ... ok
+test_right_bytes_pass (test_fetch.FetchFileTest.test_right_bytes_pass) ... ok
+test_size_differs_fails (test_fetch.FetchFileTest.test_size_differs_fails) ... ok
+test_wrong_bytes_fail_and_leave_partial (test_fetch.FetchFileTest.test_wrong_bytes_fail_and_leave_partial) ... ok
+test_bad_digest_refused (test_fetch.FetchImageTest.test_bad_digest_refused) ... ok
+test_docker_v2_manifest_differs_fails (test_fetch.FetchImageTest.test_docker_v2_manifest_differs_fails) ... ok
+test_docker_v2_uses_dir_tar (test_fetch.FetchImageTest.test_docker_v2_uses_dir_tar) ... ok
+test_image_copy_gets_policy_and_tmpdir (test_fetch.FetchImageTest.test_image_copy_gets_policy_and_tmpdir) ... ok
+test_image_digest_differs_fails (test_fetch.FetchImageTest.test_image_digest_differs_fails) ... ok
+test_oci_archive_is_named_by_the_first_16_hex (test_fetch.FetchImageTest.test_oci_archive_is_named_by_the_first_16_hex) ... ok
+test_unknown_form_refused (test_fetch.FetchImageTest.test_unknown_form_refused) ... ok
+test_gpg_key_other_repo_fails (test_fetch.FetchKeyTest.test_gpg_key_other_repo_fails) ... ok
+test_gpg_key_written_and_checked (test_fetch.FetchKeyTest.test_gpg_key_written_and_checked) ... ok
+test_gpg_key_wrong_bytes_fail_and_leave_no_file (test_fetch.FetchKeyTest.test_gpg_key_wrong_bytes_fail_and_leave_no_file) ... ok
+test_a_good_record_is_written_as_stored (test_fetch.FetchRecordTest.test_a_good_record_is_written_as_stored) ... ok
+test_a_row_without_a_record_fails (test_fetch.FetchRecordTest.test_a_row_without_a_record_fails) ... ok
+test_an_image_row_is_matched_by_its_digest (test_fetch.FetchRecordTest.test_an_image_row_is_matched_by_its_digest) ... ok
+test_blocked_decision_fails (test_fetch.FetchRecordTest.test_blocked_decision_fails) ... ok
+test_no_decision_fails (test_fetch.FetchRecordTest.test_no_decision_fails) ... ok
+test_not_checkable_with_approval_decision_passes (test_fetch.FetchRecordTest.test_not_checkable_with_approval_decision_passes) ... ok
+test_not_checkable_without_approval_decision_fails (test_fetch.FetchRecordTest.test_not_checkable_without_approval_decision_fails) ... ok
+test_record_for_other_file_fails (test_fetch.FetchRecordTest.test_record_for_other_file_fails) ... ok
+test_record_not_passed_fails (test_fetch.FetchRecordTest.test_record_not_passed_fails) ... ok
+test_record_that_is_not_json_fails (test_fetch.FetchRecordTest.test_record_that_is_not_json_fails) ... ok
+test_stored_record_bytes_differ_from_index_fails (test_fetch.FetchRecordTest.test_stored_record_bytes_differ_from_index_fails) ... ok
+test_docker_v2 (test_fetch.ImageFormTest.test_docker_v2) ... ok
+test_media_type_oci (test_fetch.ImageFormTest.test_media_type_oci) ... ok
+test_media_type_oci_without_top_level (test_fetch.ImageFormTest.test_media_type_oci_without_top_level) ... ok
+test_unknown_media_type_fails (test_fetch.ImageFormTest.test_unknown_media_type_fails) ... ok
+test_password_never_in_messages (test_fetch.SecretsTest.test_password_never_in_messages) ... ok
+test_a_branch_that_is_already_gone_is_fine (test_gitlab_api.DeleteBranchTests.test_a_branch_that_is_already_gone_is_fine) ... ok
+test_a_name_that_is_not_a_branch_is_refused_before_any_call (test_gitlab_api.DeleteBranchTests.test_a_name_that_is_not_a_branch_is_refused_before_any_call) ... ok
+test_other_answers_are_errors (test_gitlab_api.DeleteBranchTests.test_other_answers_are_errors) ... ok
+test_the_branch_is_deleted_with_an_encoded_name (test_gitlab_api.DeleteBranchTests.test_the_branch_is_deleted_with_an_encoded_name) ... ok
+test_the_other_calls_still_want_a_json_answer (test_gitlab_api.DeleteBranchTests.test_the_other_calls_still_want_a_json_answer) ... ok
+test_close_and_update (test_gitlab_api.MergeRequestCallTests.test_close_and_update) ... ok
+test_bad_branch_names_are_refused (test_gitops.CloneAndBranchTests.test_bad_branch_names_are_refused) ... ok
+test_checkout_from_drops_files_left_by_an_earlier_target (test_gitops.CloneAndBranchTests.test_checkout_from_drops_files_left_by_an_earlier_target) ... ok
+test_clone_and_branch_from_main (test_gitops.CloneAndBranchTests.test_clone_and_branch_from_main) ... /builds/supply-chain/release/tests/test_gitops.py:64: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gitops-54ox7hmv/work/manifests/a.yaml' mode='r' encoding='UTF-8'>
+  self.assertEqual(open(os.path.join(self.repo, "a.yaml")).read(), "one\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/builds/supply-chain/release/tests/test_gitops.py:77: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gitops-54ox7hmv/work/manifests/a.yaml' mode='r' encoding='UTF-8'>
+  self.assertEqual(open(os.path.join(self.repo, "a.yaml")).read(), "one\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_fetch_branches_forgets_a_branch_deleted_on_the_remote (test_gitops.CloneAndBranchTests.test_fetch_branches_forgets_a_branch_deleted_on_the_remote) ... ok
+test_fetch_branches_is_empty_when_there_are_none (test_gitops.CloneAndBranchTests.test_fetch_branches_is_empty_when_there_are_none) ... ok
+test_a_bad_author_is_refused (test_gitops.CommitTests.test_a_bad_author_is_refused) ... ok
+test_a_trailer_with_a_newline_is_refused (test_gitops.CommitTests.test_a_trailer_with_a_newline_is_refused) ... ok
+test_commit_has_author_trailer_and_returns_the_sha (test_gitops.CommitTests.test_commit_has_author_trailer_and_returns_the_sha) ... ok
+test_commit_with_no_change_is_still_made (test_gitops.CommitTests.test_commit_with_no_change_is_still_made) ... ok
+test_another_push_failure_is_a_git_error_not_a_refusal (test_gitops.PushTests.test_another_push_failure_is_a_git_error_not_a_refusal) ... ok
+test_push_creates_a_new_branch_when_none_is_expected (test_gitops.PushTests.test_push_creates_a_new_branch_when_none_is_expected) ... ok
+test_push_force_with_lease_refused_raises (test_gitops.PushTests.test_push_force_with_lease_refused_raises) ... ok
+test_push_refused_when_a_branch_appeared_and_none_was_expected (test_gitops.PushTests.test_push_refused_when_a_branch_appeared_and_none_was_expected) ... ok
+test_push_replaces_a_branch_when_the_lease_matches (test_gitops.PushTests.test_push_replaces_a_branch_when_the_lease_matches) ... ok
+test_a_trailer_look_alike_in_the_subject_is_not_a_match (test_gitops.ReadTests.test_a_trailer_look_alike_in_the_subject_is_not_a_match) ... ok
+test_files_at_a_revision (test_gitops.ReadTests.test_files_at_a_revision) ... ok
+test_head_and_ancestor (test_gitops.ReadTests.test_head_and_ancestor) ... ok
+test_last_commit_with_trailer (test_gitops.ReadTests.test_last_commit_with_trailer) ... ok
+test_show_bytes_keeps_bytes_exactly (test_gitops.ReadTests.test_show_bytes_keeps_bytes_exactly) ... ok
+test_show_bytes_of_a_missing_path_is_no_such_path (test_gitops.ReadTests.test_show_bytes_of_a_missing_path_is_no_such_path) ... ok
+test_show_keeps_crlf (test_gitops.ReadTests.test_show_keeps_crlf) ... ok
+test_show_of_a_missing_path_is_no_such_path (test_gitops.ReadTests.test_show_of_a_missing_path_is_no_such_path) ... ok
+test_show_reads_a_file_at_a_revision (test_gitops.ReadTests.test_show_reads_a_file_at_a_revision) ... ok
+test_a_ca_file_adds_only_its_own_key (test_gitops.TokenTests.test_a_ca_file_adds_only_its_own_key) ... ok
+test_ca_file_goes_to_git_by_the_environment (test_gitops.TokenTests.test_ca_file_goes_to_git_by_the_environment) ... ok
+test_error_text_has_the_token_blanked_out (test_gitops.TokenTests.test_error_text_has_the_token_blanked_out) ... ok
+test_git_gets_no_git_variable_from_the_parent (test_gitops.TokenTests.test_git_gets_no_git_variable_from_the_parent) ... ok
+test_no_hook_can_run (test_gitops.TokenTests.test_no_hook_can_run) ... ok
+test_token_goes_in_by_a_helper_script_and_the_environment (test_gitops.TokenTests.test_token_goes_in_by_a_helper_script_and_the_environment) ... ok
+test_token_never_in_args_or_messages (test_gitops.TokenTests.test_token_never_in_args_or_messages) ... ok
+test_user_name_is_the_one_given (test_gitops.TokenTests.test_user_name_is_the_one_given) ... ok
+test_a_bad_archive_is_an_error (test_layers.LayersTest.test_a_bad_archive_is_an_error) ... ok
+test_a_database_read_out_of_an_archive_works (test_layers.LayersTest.test_a_database_read_out_of_an_archive_works) ... ok
+test_a_directory_member_replaces_a_link_at_that_path (test_layers.LayersTest.test_a_directory_member_replaces_a_link_at_that_path) ... ok
+test_a_hard_link_to_a_regular_object_outside_the_prefix_is_copied (test_layers.LayersTest.test_a_hard_link_to_a_regular_object_outside_the_prefix_is_copied) ... ok
+test_a_hard_link_to_a_source_missing_from_its_own_layer_is_refused (test_layers.LayersTest.test_a_hard_link_to_a_source_missing_from_its_own_layer_is_refused) ... ok
+test_a_hard_link_to_a_symlink_object_that_leaves_the_root_is_refused (test_layers.LayersTest.test_a_hard_link_to_a_symlink_object_that_leaves_the_root_is_refused) ... ok
+test_a_hard_link_to_something_that_is_not_a_file_or_symlink_is_refused (test_layers.LayersTest.test_a_hard_link_to_something_that_is_not_a_file_or_symlink_is_refused) ... ok
+test_a_later_layer_overwrites_an_earlier_one (test_layers.LayersTest.test_a_later_layer_overwrites_an_earlier_one) ... ok
+test_a_link_chain_that_looks_inside_but_really_leaves_root_is_refused (test_layers.LayersTest.test_a_link_chain_that_looks_inside_but_really_leaves_root_is_refused) ... ok
+test_a_prefix_chain_of_four_links_is_followed (test_layers.LayersTest.test_a_prefix_chain_of_four_links_is_followed) ... ok
+test_a_prefix_chain_of_more_than_four_links_is_refused (test_layers.LayersTest.test_a_prefix_chain_of_more_than_four_links_is_refused) ... ok
+test_a_prefix_link_that_ends_outside_the_root_is_refused (test_layers.LayersTest.test_a_prefix_link_that_ends_outside_the_root_is_refused) ... ok
+test_a_root_without_a_database_is_an_error (test_layers.LayersTest.test_a_root_without_a_database_is_an_error) ... ok
+test_a_symlink_judged_by_where_it_really_sits (test_layers.LayersTest.test_a_symlink_judged_by_where_it_really_sits) ... ok
+test_a_whiteout_in_a_later_layer_still_removes_the_file_after_following_the_prefix (test_layers.LayersTest.test_a_whiteout_in_a_later_layer_still_removes_the_file_after_following_the_prefix) ... ok
+test_a_whiteout_named_dotdot_never_removes_the_folder_holding_the_root (test_layers.LayersTest.test_a_whiteout_named_dotdot_never_removes_the_folder_holding_the_root) ... ok
+test_a_whiteout_of_a_parent_in_the_layer_that_wrote_the_prefix_spares_it (test_layers.LayersTest.test_a_whiteout_of_a_parent_in_the_layer_that_wrote_the_prefix_spares_it) ... ok
+test_a_whiteout_of_a_parent_of_the_followed_folder_keeps_the_link (test_layers.LayersTest.test_a_whiteout_of_a_parent_of_the_followed_folder_keeps_the_link) ... ok
+test_a_whiteout_of_usr_in_a_later_layer_removes_the_link_in_round_one (test_layers.LayersTest.test_a_whiteout_of_usr_in_a_later_layer_removes_the_link_in_round_one) ... ok
+test_a_whiteout_with_an_empty_or_dot_name_is_refused (test_layers.LayersTest.test_a_whiteout_with_an_empty_or_dot_name_is_refused) ... ok
+test_absolute_path_refused (test_layers.LayersTest.test_absolute_path_refused) ... ok
+test_absolute_symlink_refused (test_layers.LayersTest.test_absolute_symlink_refused) ... ok
+test_an_opaque_whiteout_above_the_prefix_in_a_later_layer_removes_everything (test_layers.LayersTest.test_an_opaque_whiteout_above_the_prefix_in_a_later_layer_removes_everything) ... ok
+test_an_opaque_whiteout_above_the_prefix_spares_the_link_its_own_layer_wrote (test_layers.LayersTest.test_an_opaque_whiteout_above_the_prefix_spares_the_link_its_own_layer_wrote) ... ok
+test_dotdot_inside_the_prefix_refused (test_layers.LayersTest.test_dotdot_inside_the_prefix_refused) ... ok
+test_empty_rpmdb_is_an_error (test_layers.LayersTest.test_empty_rpmdb_is_an_error) ... ok
+test_extracts_only_prefix (test_layers.LayersTest.test_extracts_only_prefix) ... ok
+test_hard_link_out_of_root_refused (test_layers.LayersTest.test_hard_link_out_of_root_refused) ... ok
+test_hard_link_to_a_file_that_was_not_extracted_refused (test_layers.LayersTest.test_hard_link_to_a_file_that_was_not_extracted_refused) ... ok
+test_links_inside_root_are_kept (test_layers.LayersTest.test_links_inside_root_are_kept) ... ok
+test_opaque_whiteout_above_the_prefix (test_layers.LayersTest.test_opaque_whiteout_above_the_prefix) ... ok
+test_opaque_whiteout_clears_dir (test_layers.LayersTest.test_opaque_whiteout_clears_dir) ... ok
+test_opaque_whiteout_keeps_files_its_own_layer_wrote_earlier (test_layers.LayersTest.test_opaque_whiteout_keeps_files_its_own_layer_wrote_earlier) ... ok
+test_ostree_layout_rpmdb_is_read (test_layers.LayersTest.test_ostree_layout_rpmdb_is_read) ... ok
+test_ostree_layout_rpmdb_is_read_from_a_zstd_layer (test_layers.LayersTest.test_ostree_layout_rpmdb_is_read_from_a_zstd_layer) ... ok
+test_path_escape_refused (test_layers.LayersTest.test_path_escape_refused) ... ok
+test_prefix_links_that_loop_are_refused (test_layers.LayersTest.test_prefix_links_that_loop_are_refused) ... ok
+test_releasever_is_an_error_when_the_package_is_missing (test_layers.LayersTest.test_releasever_is_an_error_when_the_package_is_missing) ... ok
+test_releasever_read_from_root (test_layers.LayersTest.test_releasever_read_from_root) ... ok
+test_symlink_out_of_root_refused (test_layers.LayersTest.test_symlink_out_of_root_refused) ... ok
+test_whiteout_outside_the_prefix_is_ignored (test_layers.LayersTest.test_whiteout_outside_the_prefix_is_ignored) ... ok
+test_whiteout_removes_a_directory_and_an_ancestor (test_layers.LayersTest.test_whiteout_removes_a_directory_and_an_ancestor) ... ok
+test_whiteout_removes_file (test_layers.LayersTest.test_whiteout_removes_file) ... ok
+test_zstd_failure_is_an_error (test_layers.LayersTest.test_zstd_failure_is_an_error) ... ok
+test_zstd_goes_through_the_injected_run (test_layers.LayersTest.test_zstd_goes_through_the_injected_run) ... ok
+test_zstd_layer_read (test_layers.LayersTest.test_zstd_layer_read) ... ok
+test_changed_entry_is_named (test_lockfile.CompareTests.test_changed_entry_is_named) ... ok
+test_header_only_change_is_not_a_change (test_lockfile.CompareTests.test_header_only_change_is_not_a_change) ... ok
+test_list_order_is_not_a_change (test_lockfile.CompareTests.test_list_order_is_not_a_change) ... ok
+test_new_and_removed_entries_are_changes (test_lockfile.CompareTests.test_new_and_removed_entries_are_changes) ... ok
+test_no_old_lock_means_all_changed (test_lockfile.CompareTests.test_no_old_lock_means_all_changed) ... ok
+test_other_fields_are_not_ignored (test_lockfile.CompareTests.test_other_fields_are_not_ignored) ... ok
+test_waiting_is_ignored_in_equal (test_lockfile.CompareTests.test_waiting_is_ignored_in_equal) ... ok
+test_waiting_only_change_is_not_a_change (test_lockfile.CompareTests.test_waiting_only_change_is_not_a_change) ... ok
+test_dump_does_not_change_its_input (test_lockfile.DumpTests.test_dump_does_not_change_its_input) ... ok
+test_dump_does_not_depend_on_list_order (test_lockfile.DumpTests.test_dump_does_not_depend_on_list_order) ... ok
+test_dump_is_stable (test_lockfile.DumpTests.test_dump_is_stable) ... ok
+test_dump_keeps_unknown_keys_in_sorted_order (test_lockfile.DumpTests.test_dump_keeps_unknown_keys_in_sorted_order) ... ok
+test_dump_key_order_and_form (test_lockfile.DumpTests.test_dump_key_order_and_form) ... ok
+test_dump_sorts_lists (test_lockfile.DumpTests.test_dump_sorts_lists) ... ok
+test_same_name_different_sha256_dumps_the_same_bytes (test_lockfile.DumpTests.test_same_name_different_sha256_dumps_the_same_bytes) ... ok
+test_versions_that_look_like_numbers_stay_text (test_lockfile.DumpTests.test_versions_that_look_like_numbers_stay_text) ... ok
+test_bad_schema_version_fails (test_lockfile.LoadTests.test_bad_schema_version_fails) ... ok
+test_dump_of_a_loaded_lock_is_the_same_bytes (test_lockfile.LoadTests.test_dump_of_a_loaded_lock_is_the_same_bytes) ... ok
+test_duplicate_catalog_ids_fail (test_lockfile.LoadTests.test_duplicate_catalog_ids_fail) ... ok
+test_empty_is_no_lock (test_lockfile.LoadTests.test_empty_is_no_lock) ... ok
+test_float_and_bool_schema_versions_fail (test_lockfile.LoadTests.test_float_and_bool_schema_versions_fail) ... ok
+test_load_does_not_run_yaml_tags (test_lockfile.LoadTests.test_load_does_not_run_yaml_tags) ... ok
+test_malformed_lock_fails (test_lockfile.LoadTests.test_malformed_lock_fails) ... ok
+test_malformed_lock_says_what_is_wrong (test_lockfile.LoadTests.test_malformed_lock_says_what_is_wrong) ... ok
+test_missing_or_non_string_catalog_id_fails (test_lockfile.LoadTests.test_missing_or_non_string_catalog_id_fails) ... ok
+test_missing_schema_version_is_stale (test_lockfile.LoadTests.test_missing_schema_version_is_stale) ... ok
+test_round_trip (test_lockfile.LoadTests.test_round_trip) ... ok
+test_manifest_sha256 (test_lockfile.ManifestHashTests.test_manifest_sha256) ... ok
+test_added_entry_after_a_file_with_no_final_newline (test_manifest_edit.ApplyOwnerEdits.test_added_entry_after_a_file_with_no_final_newline) ... ok
+test_added_entry_goes_after_the_last_one (test_manifest_edit.ApplyOwnerEdits.test_added_entry_goes_after_the_last_one) ... ok
+test_changed_entry_is_replaced_and_others_stay (test_manifest_edit.ApplyOwnerEdits.test_changed_entry_is_replaced_and_others_stay) ... ok
+test_real_manifest_round_trip (test_manifest_edit.ApplyOwnerEdits.test_real_manifest_round_trip) ... ok
+test_removed_entry_stays_removed (test_manifest_edit.ApplyOwnerEdits.test_removed_entry_stays_removed) ... ok
+test_removing_an_entry_the_bot_dropped_is_fine (test_manifest_edit.ApplyOwnerEdits.test_removing_an_entry_the_bot_dropped_is_fine) ... ok
+test_reverted_pin_is_a_one_line_edit (test_manifest_edit.ApplyOwnerEdits.test_reverted_pin_is_a_one_line_edit) ... ok
+test_channel_entry_has_no_pin_to_move (test_manifest_edit.MovePin.test_channel_entry_has_no_pin_to_move) ... ok
+test_crlf_file_stays_crlf (test_manifest_edit.MovePin.test_crlf_file_stays_crlf) ... ok
+test_entry_listed_twice_raises (test_manifest_edit.MovePin.test_entry_listed_twice_raises) ... ok
+test_flow_style_duplicate_is_not_missed (test_manifest_edit.MovePin.test_flow_style_duplicate_is_not_missed) ... ok
+test_flow_style_entry_is_refused (test_manifest_edit.MovePin.test_flow_style_entry_is_refused) ... ok
+test_inline_comment_and_blank_line_stay (test_manifest_edit.MovePin.test_inline_comment_and_blank_line_stay) ... ok
+test_missing_entry_raises (test_manifest_edit.MovePin.test_missing_entry_raises) ... ok
+test_pin_move_keeps_comments_and_other_entries (test_manifest_edit.MovePin.test_pin_move_keeps_comments_and_other_entries) ... ok
+test_pin_of_the_next_entry_is_not_touched (test_manifest_edit.MovePin.test_pin_of_the_next_entry_is_not_touched) ... ok
+test_plain_pin_that_reads_as_a_number_gets_quotes (test_manifest_edit.MovePin.test_plain_pin_that_reads_as_a_number_gets_quotes) ... ok
+test_quote_character_in_a_quoted_pin_is_refused (test_manifest_edit.MovePin.test_quote_character_in_a_quoted_pin_is_refused) ... ok
+test_quoted_pin_stays_quoted (test_manifest_edit.MovePin.test_quoted_pin_stays_quoted) ... ok
+test_stale_old_value_raises (test_manifest_edit.MovePin.test_stale_old_value_raises) ... ok
+test_added_and_removed_entries (test_manifest_edit.OwnerEdits.test_added_and_removed_entries) ... ok
+test_comment_and_order_changes_are_not_edits (test_manifest_edit.OwnerEdits.test_comment_and_order_changes_are_not_edits) ... ok
+test_no_edits_is_empty (test_manifest_edit.OwnerEdits.test_no_edits_is_empty) ... ok
+test_owner_edits_found (test_manifest_edit.OwnerEdits.test_owner_edits_found) ... ok
+test_cut_closes_an_open_details_block (test_mr_text.CutTests.test_cut_closes_an_open_details_block) ... ok
+test_cut_counts_bytes_and_keeps_whole_lines (test_mr_text.CutTests.test_cut_counts_bytes_and_keeps_whole_lines) ... ok
+test_short_text_is_untouched (test_mr_text.CutTests.test_short_text_is_untouched) ... ok
+test_approval_names_the_person (test_mr_text.DescribeTests.test_approval_names_the_person) ... ok
+test_auto_says_policy (test_mr_text.DescribeTests.test_auto_says_policy) ... ok
+test_cut_at_limit_with_note (test_mr_text.DescribeTests.test_cut_at_limit_with_note) ... ok
+test_describe_is_deterministic (test_mr_text.DescribeTests.test_describe_is_deterministic) ... ok
+test_first_record_link_skips_an_item_with_no_link (test_mr_text.DescribeTests.test_first_record_link_skips_an_item_with_no_link) ... ok
+test_held_and_newer_sections (test_mr_text.DescribeTests.test_held_and_newer_sections) ... ok
+test_import_mr_link_is_used_when_it_is_a_catalog_mr (test_mr_text.DescribeTests.test_import_mr_link_is_used_when_it_is_a_catalog_mr) ... ok
+test_item_pipeline_url_on_another_host_is_not_used (test_mr_text.DescribeTests.test_item_pipeline_url_on_another_host_is_not_used) ... ok
+test_markdown_is_escaped (test_mr_text.DescribeTests.test_markdown_is_escaped) ... ok
+test_missing_verdict_says_unknown (test_mr_text.DescribeTests.test_missing_verdict_says_unknown) ... ok
+test_no_empty_sections (test_mr_text.DescribeTests.test_no_empty_sections) ... ok
+test_only_changed_files_get_a_detail_line (test_mr_text.DescribeTests.test_only_changed_files_get_a_detail_line) ... ok
+test_promotion_link_is_the_items_pipeline_url (test_mr_text.DescribeTests.test_promotion_link_is_the_items_pipeline_url) ... ok
+test_promotions_project_pipeline_is_refused (test_mr_text.DescribeTests.test_promotions_project_pipeline_is_refused) ... ok
+test_rejected_verdict_is_read_from_the_record (test_mr_text.DescribeTests.test_rejected_verdict_is_read_from_the_record) ... ok
+test_row_per_changed_entry (test_mr_text.DescribeTests.test_row_per_changed_entry) ... ok
+test_summary_line_is_html_escaped_without_markdown_backslashes (test_mr_text.DescribeTests.test_summary_line_is_html_escaped_without_markdown_backslashes) ... ok
+test_trusted_bridge_url_fills_in_when_the_item_has_none (test_mr_text.DescribeTests.test_trusted_bridge_url_fills_in_when_the_item_has_none) ... ok
+test_untrusted_promotion_url_is_not_used (test_mr_text.DescribeTests.test_untrusted_promotion_url_is_not_used) ... ok
+test_escape_hides_the_markdown_characters (test_mr_text.EscapeTests.test_escape_hides_the_markdown_characters) ... ok
+test_title_names_each_move (test_mr_text.TitleTests.test_title_names_each_move) ... ok
+test_title_stays_short_and_on_one_line (test_mr_text.TitleTests.test_title_stays_short_and_on_one_line) ... ok
+test_title_without_moves (test_mr_text.TitleTests.test_title_without_moves) ... ok
+test_accepts_the_exact_shape (test_mr_text.TrustedPromotionUrlTests.test_accepts_the_exact_shape) ... ok
+test_needs_a_gitlab_url (test_mr_text.TrustedPromotionUrlTests.test_needs_a_gitlab_url) ... ok
+test_refuses_everything_else (test_mr_text.TrustedPromotionUrlTests.test_refuses_everything_else) ... ok
+test_counts_past_records (test_naming.BundleNameTest.test_counts_past_records) ... ok
+test_first_of_month_is_1 (test_naming.BundleNameTest.test_first_of_month_is_1) ... ok
+test_folder_on_disk_counts (test_naming.BundleNameTest.test_folder_on_disk_counts) ... ok
+test_gap_never_reused (test_naming.BundleNameTest.test_gap_never_reused) ... ok
+test_highest_across_both_lists (test_naming.BundleNameTest.test_highest_across_both_lists) ... ok
+test_junk_names_ignored (test_naming.BundleNameTest.test_junk_names_ignored) ... ok
+test_month_is_zero_padded (test_naming.BundleNameTest.test_month_is_zero_padded) ... ok
+test_month_rolls_over (test_naming.BundleNameTest.test_month_rolls_over) ... ok
+test_naive_time_is_refused (test_naming.BundleNameTest.test_naive_time_is_refused) ... ok
+test_old_month_records_do_not_count (test_naming.BundleNameTest.test_old_month_records_do_not_count) ... ok
+test_other_target_prefix_ignored (test_naming.BundleNameTest.test_other_target_prefix_ignored) ... ok
+test_partial_folder_counts (test_naming.BundleNameTest.test_partial_folder_counts) ... ok
+test_target_with_regex_characters (test_naming.BundleNameTest.test_target_with_regex_characters) ... ok
+test_utc_not_local (test_naming.BundleNameTest.test_utc_not_local) ... ok
+test_busy_windows (test_naming.BusyWindowTest.test_busy_windows) ... ok
+test_other_zone_is_converted_to_utc (test_naming.BusyWindowTest.test_other_zone_is_converted_to_utc) ... ok
+test_seconds_do_not_matter_inside_the_minute (test_naming.BusyWindowTest.test_seconds_do_not_matter_inside_the_minute) ... ok
+test_the_only_allowed_starts (test_naming.BusyWindowTest.test_the_only_allowed_starts) ... ok
+test_blob_that_does_not_hash_to_its_name_refused (test_oci.OciTest.test_blob_that_does_not_hash_to_its_name_refused) ... ok
+test_dir_manifest_digest_hashes_manifest_json (test_oci.OciTest.test_dir_manifest_digest_hashes_manifest_json) ... ok
+test_manifest_digest_is_blob_sha256 (test_oci.OciTest.test_manifest_digest_is_blob_sha256) ... ok
+test_missing_index_refused (test_oci.OciTest.test_missing_index_refused) ... ok
+test_more_than_one_manifest_refused (test_oci.OciTest.test_more_than_one_manifest_refused) ... ok
+test_not_a_tar_and_no_file_refused (test_oci.OciTest.test_not_a_tar_and_no_file_refused) ... ok
+test_open_blob_gives_a_binary_file (test_oci.OciTest.test_open_blob_gives_a_binary_file) ... ok
+test_open_blob_refuses_a_bad_digest_and_a_missing_blob (test_oci.OciTest.test_open_blob_refuses_a_bad_digest_and_a_missing_blob) ... ok
+test_read_config_gives_labels (test_oci.OciTest.test_read_config_gives_labels) ... ok
+test_read_index_gives_the_one_manifest (test_oci.OciTest.test_read_index_gives_the_one_manifest) ... ok
+test_bad_archive_leaves_the_scratch_and_no_bundle_files (test_ocp_archive.Build.test_bad_archive_leaves_the_scratch_and_no_bundle_files) ... ok
+test_bad_entry_is_bad_lock_and_nothing_runs (test_ocp_archive.Build.test_bad_entry_is_bad_lock_and_nothing_runs) ... ok
+test_catalog_id_must_be_a_plain_name (test_ocp_archive.Build.test_catalog_id_must_be_a_plain_name) ... ok
+test_child_env_allowlist (test_ocp_archive.Build.test_child_env_allowlist) ... ok
+test_dry_run_then_real (test_ocp_archive.Build.test_dry_run_then_real) ... ok
+test_foreign_source_fails_and_nothing_is_kept (test_ocp_archive.Build.test_foreign_source_fails_and_nothing_is_kept) ... ok
+test_foreign_source_in_the_real_run_fails (test_ocp_archive.Build.test_foreign_source_in_the_real_run_fails) ... ok
+test_good_build_writes_three_files (test_ocp_archive.Build.test_good_build_writes_three_files) ... ok
+test_isc_has_the_approved_catalog_digest (test_ocp_archive.Build.test_isc_has_the_approved_catalog_digest) ... ok
+test_no_tar_written_is_incomplete (test_ocp_archive.Build.test_no_tar_written_is_incomplete) ... ok
+test_registries_conf_and_ca_written (test_ocp_archive.Build.test_registries_conf_and_ca_written) ... ok
+test_registry_env_removed (test_ocp_archive.Build.test_registry_env_removed) ... ok
+test_return_dict_fields (test_ocp_archive.Build.test_return_dict_fields) ... ok
+test_return_validates_as_ocp_block (test_ocp_archive.Build.test_return_validates_as_ocp_block)
+What bundle_manifest takes from S4: the archive rows become files, the rest is the ocp block. ... ok
+test_secrets_and_proxies_not_in_child_env (test_ocp_archive.Build.test_secrets_and_proxies_not_in_child_env) ... ok
+test_tarball_sha256_mismatch_fails (test_ocp_archive.Build.test_tarball_sha256_mismatch_fails) ... ok
+test_unreadable_release_file_fails (test_ocp_archive.Build.test_unreadable_release_file_fails) ... ok
+test_version_mismatch (test_ocp_archive.Build.test_version_mismatch) ... ok
+test_working_dir_not_in_bundle (test_ocp_archive.Build.test_working_dir_not_in_bundle) ... ok
+test_a_rebuilt_catalog_on_another_registry_is_not_exempt (test_ocp_archive.CheckArchive.test_a_rebuilt_catalog_on_another_registry_is_not_exempt) ... ok
+test_archive_codes_map (test_ocp_archive.CheckArchive.test_archive_codes_map) ... ok
+test_bad_entry_maps_to_bad_lock (test_ocp_archive.CheckArchive.test_bad_entry_maps_to_bad_lock) ... ok
+test_child_not_in_set_fails (test_ocp_archive.CheckArchive.test_child_not_in_set_fails) ... ok
+test_entry_missing_fields_is_bad_lock_not_keyerror (test_ocp_archive.CheckArchive.test_entry_missing_fields_is_bad_lock_not_keyerror) ... ok
+test_extra_image_fails (test_ocp_archive.CheckArchive.test_extra_image_fails) ... ok
+test_extra_package_fails (test_ocp_archive.CheckArchive.test_extra_package_fails) ... ok
+test_good_archive_passes (test_ocp_archive.CheckArchive.test_good_archive_passes) ... ok
+test_inspect_asks_the_namespace_repo (test_ocp_archive.CheckArchive.test_inspect_asks_the_namespace_repo) ... ok
+test_inspect_bytes_hash_must_match_digest (test_ocp_archive.CheckArchive.test_inspect_bytes_hash_must_match_digest) ... ok
+test_missing_blob_fails (test_ocp_archive.CheckArchive.test_missing_blob_fails) ... ok
+test_missing_image_fails (test_ocp_archive.CheckArchive.test_missing_image_fails) ... ok
+test_missing_package_fails (test_ocp_archive.CheckArchive.test_missing_package_fails) ... ok
+test_narrowed_lock_keeps_the_archive_derived_set (test_ocp_archive.CheckArchive.test_narrowed_lock_keeps_the_archive_derived_set) ... ok
+test_no_digest_member_is_incomplete (test_ocp_archive.CheckArchive.test_no_digest_member_is_incomplete) ... ok
+test_rebuilt_catalog_revision_allowed (test_ocp_archive.CheckArchive.test_rebuilt_catalog_revision_allowed) ... ok
+test_rebuilt_digest_in_bare_hex_form (test_ocp_archive.CheckArchive.test_rebuilt_digest_in_bare_hex_form) ... ok
+test_registry_fault_is_not_swallowed (test_ocp_archive.CheckArchive.test_registry_fault_is_not_swallowed) ... ok
+test_secret_error_does_not_print_it (test_ocp_archive.CheckArchive.test_secret_error_does_not_print_it) ... ok
+test_secret_in_log_fails (test_ocp_archive.CheckArchive.test_secret_in_log_fails) ... ok
+test_secret_split_across_reads_is_found (test_ocp_archive.CheckArchive.test_secret_split_across_reads_is_found) ... ok
+test_the_same_gap_fails_when_the_lock_is_unnarrowed (test_ocp_archive.CheckArchive.test_the_same_gap_fails_when_the_lock_is_unnarrowed) ... ok
+test_the_same_rebuilt_digest_twice_is_not_ambiguous (test_ocp_archive.CheckArchive.test_the_same_rebuilt_digest_twice_is_not_ambiguous) ... ok
+test_top_image_outside_the_vetted_set_fails (test_ocp_archive.CheckArchive.test_top_image_outside_the_vetted_set_fails) ... ok
+test_two_different_rebuilt_digests_are_ambiguous (test_ocp_archive.CheckArchive.test_two_different_rebuilt_digests_are_ambiguous) ... ok
+test_unapproved_digest_fails (test_ocp_archive.CheckArchive.test_unapproved_digest_fails) ... ok
+test_unnarrowed_lock_ignores_the_catalog_repo_revisions (test_ocp_archive.CheckArchive.test_unnarrowed_lock_ignores_the_catalog_repo_revisions) ... ok
+test_unnarrowed_lock_with_a_vetted_child_missing_fails (test_ocp_archive.CheckArchive.test_unnarrowed_lock_with_a_vetted_child_missing_fails) ... ok
+test_unnarrowed_lock_with_a_vetted_image_missing_fails (test_ocp_archive.CheckArchive.test_unnarrowed_lock_with_a_vetted_image_missing_fails) ... ok
+test_unreadable_digest_member_is_incomplete (test_ocp_archive.CheckArchive.test_unreadable_digest_member_is_incomplete) ... ok
+test_unreadable_tar_is_incomplete (test_ocp_archive.CheckArchive.test_unreadable_tar_is_incomplete) ... ok
+test_wrong_package_version_fails (test_ocp_archive.CheckArchive.test_wrong_package_version_fails) ... ok
+test_an_https_url_to_each_red_hat_host_is_foreign (test_ocp_archive.ForeignHosts.test_an_https_url_to_each_red_hat_host_is_foreign) ... ok
+test_approved_host_and_local_cache_allowed (test_ocp_archive.ForeignHosts.test_approved_host_and_local_cache_allowed) ... ok
+test_docker_and_bare_image_names_pass (test_ocp_archive.ForeignHosts.test_docker_and_bare_image_names_pass) ... ok
+test_foreign_host_is_named (test_ocp_archive.ForeignHosts.test_foreign_host_is_named) ... ok
+test_host_hidden_after_userinfo_is_found (test_ocp_archive.ForeignHosts.test_host_hidden_after_userinfo_is_found) ... ok
+test_https_urls_count (test_ocp_archive.ForeignHosts.test_https_urls_count) ... ok
+test_local_cache_on_any_port_and_the_approved_host_pass_as_urls (test_ocp_archive.ForeignHosts.test_local_cache_on_any_port_and_the_approved_host_pass_as_urls) ... ok
+test_real_log_shape_passes (test_ocp_archive.ForeignHosts.test_real_log_shape_passes) ... ok
+test_red_hat_with_a_port_is_foreign (test_ocp_archive.ForeignHosts.test_red_hat_with_a_port_is_foreign) ... ok
+test_load_set_archives_differ_fails (test_ocp_archive.LoadSet.test_load_set_archives_differ_fails) ... ok
+test_load_set_bad_namespace_fails (test_ocp_archive.LoadSet.test_load_set_bad_namespace_fails) ... ok
+test_load_set_catalog_side_holds_the_catalog_source_only (test_ocp_archive.LoadSet.test_load_set_catalog_side_holds_the_catalog_source_only) ... ok
+test_load_set_catalog_without_pushed_digest_fails (test_ocp_archive.LoadSet.test_load_set_catalog_without_pushed_digest_fails) ... ok
+test_load_set_first_try_namespace (test_ocp_archive.LoadSet.test_load_set_first_try_namespace) ... ok
+test_load_set_good (test_ocp_archive.LoadSet.test_load_set_good) ... ok
+test_load_set_live_shape (test_ocp_archive.LoadSet.test_load_set_live_shape) ... ok
+test_load_set_namespace_set12_mismatch_fails (test_ocp_archive.LoadSet.test_load_set_namespace_set12_mismatch_fails) ... ok
+test_load_set_no_matching_image_fails (test_ocp_archive.LoadSet.test_load_set_no_matching_image_fails) ... ok
+test_load_set_no_ocp_block_fails (test_ocp_archive.LoadSet.test_load_set_no_ocp_block_fails) ... ok
+test_load_set_not_json_fails (test_ocp_archive.LoadSet.test_load_set_not_json_fails) ... ok
+test_load_set_other_repo_refused (test_ocp_archive.LoadSet.test_load_set_other_repo_refused) ... ok
+test_load_set_path_not_in_namespace_fails (test_ocp_archive.LoadSet.test_load_set_path_not_in_namespace_fails) ... ok
+test_load_set_two_matching_images_fails (test_ocp_archive.LoadSet.test_load_set_two_matching_images_fails) ... ok
+test_load_set_uses_r1_namespace (test_ocp_archive.LoadSet.test_load_set_uses_r1_namespace) ... ok
+test_load_set_wrong_shape_fails (test_ocp_archive.LoadSet.test_load_set_wrong_shape_fails) ... ok
+test_nexus_error_passes_through (test_ocp_archive.LoadSet.test_nexus_error_passes_through) ... ok
+test_set_json_too_large_fails (test_ocp_archive.LoadSet.test_set_json_too_large_fails) ... ok
+test_all_listed_stays_whole (test_ocp_archive.NarrowIsc.test_all_listed_stays_whole) ... ok
+test_catalog_uses_approved_digest (test_ocp_archive.NarrowIsc.test_catalog_uses_approved_digest) ... ok
+test_index_digest_differs_is_bad_lock (test_ocp_archive.NarrowIsc.test_index_digest_differs_is_bad_lock) ... ok
+test_input_is_not_changed (test_ocp_archive.NarrowIsc.test_input_is_not_changed) ... ok
+test_lock_names_other_version_of_package (test_ocp_archive.NarrowIsc.test_lock_names_other_version_of_package) ... ok
+test_lock_names_unknown_additional_image (test_ocp_archive.NarrowIsc.test_lock_names_unknown_additional_image) ... ok
+test_lock_names_unknown_package (test_ocp_archive.NarrowIsc.test_lock_names_unknown_package) ... ok
+test_no_additional_images_drops_the_key (test_ocp_archive.NarrowIsc.test_no_additional_images_drops_the_key) ... ok
+test_no_index_digest_is_bad_lock (test_ocp_archive.NarrowIsc.test_no_index_digest_is_bad_lock) ... ok
+test_no_ocp_block_is_bad_lock (test_ocp_archive.NarrowIsc.test_no_ocp_block_is_bad_lock) ... ok
+test_no_packages_drops_the_catalog (test_ocp_archive.NarrowIsc.test_no_packages_drops_the_catalog) ... ok
+test_unlisted_additional_image_left_out (test_ocp_archive.NarrowIsc.test_unlisted_additional_image_left_out) ... ok
+test_unlisted_operator_left_out (test_ocp_archive.NarrowIsc.test_unlisted_operator_left_out) ... ok
+test_custom_sources (test_ocp_archive.RegistriesConf.test_custom_sources) ... ok
+test_prefix_that_breaks_the_file_is_refused (test_ocp_archive.RegistriesConf.test_prefix_that_breaks_the_file_is_refused) ... ok
+test_registries_conf (test_ocp_archive.RegistriesConf.test_registries_conf) ... ok
+test_binary_version_is_the_git_version (test_ocp_archive.ToolsClass.test_binary_version_is_the_git_version) ... ok
+test_binary_version_unknown_is_none (test_ocp_archive.ToolsClass.test_binary_version_unknown_is_none) ... ok
+test_failed_run_is_redacted (test_ocp_archive.ToolsClass.test_failed_run_is_redacted) ... ok
+test_mirror_runs_oc_mirror_with_the_job_settings (test_ocp_archive.ToolsClass.test_mirror_runs_oc_mirror_with_the_job_settings) ... ok
+test_no_cert_dir_means_no_ca_file (test_ocp_archive.ToolsClass.test_no_cert_dir_means_no_ca_file) ... ok
+test_registry_parts_come_from_the_registry (test_ocp_archive.ToolsClass.test_registry_parts_come_from_the_registry) ... ok
+test_timeout_and_missing_binary_fail (test_ocp_archive.ToolsClass.test_timeout_and_missing_binary_fail) ... ok
+test_build_isc_round_trip (test_ocp_copied.CopiesMatchAcquire.test_build_isc_round_trip) ... skipped 'no dmz-acquire here (the release project is seeded alone)'
+test_copies_match_acquire (test_ocp_copied.CopiesMatchAcquire.test_copies_match_acquire) ... skipped 'no dmz-acquire here (the release project is seeded alone)'
+test_error_class_is_the_acquire_one_under_a_new_name (test_ocp_copied.CopiesMatchAcquire.test_error_class_is_the_acquire_one_under_a_new_name) ... skipped 'no dmz-acquire here (the release project is seeded alone)'
+test_a_bad_config_is_a_clear_error_and_no_call_is_made (test_propose_locks.BotConfigTests.test_a_bad_config_is_a_clear_error_and_no_call_is_made) ... ok
+test_a_different_server_url_stops_the_run_before_any_call (test_propose_locks.BotConfigTests.test_a_different_server_url_stops_the_run_before_any_call) ... ok
+test_a_file_that_is_not_json_or_not_there_is_a_clear_error (test_propose_locks.BotConfigTests.test_a_file_that_is_not_json_or_not_there_is_a_clear_error) ... ok
+test_a_job_with_no_gitlab_variables_still_runs (test_propose_locks.BotConfigTests.test_a_job_with_no_gitlab_variables_still_runs) ... ok
+test_bundle_block_read (test_propose_locks.BotConfigTests.test_bundle_block_read)
+P1-F6-S2: the build job's folder and its memory floor come from bot.json, not from variables. ... ok
+test_bundle_block_wrong_is_refused (test_propose_locks.BotConfigTests.test_bundle_block_wrong_is_refused) ... ok
+test_git_gets_no_git_variable_from_the_parent (test_propose_locks.BotConfigTests.test_git_gets_no_git_variable_from_the_parent) ... ok
+test_gitlabs_own_values_with_a_trailing_slash_are_the_same (test_propose_locks.BotConfigTests.test_gitlabs_own_values_with_a_trailing_slash_are_the_same) ... ok
+test_the_default_config_is_the_file_beside_bin (test_propose_locks.BotConfigTests.test_the_default_config_is_the_file_beside_bin) ... ok
+test_the_target_and_the_promotion_url_still_come_from_the_job (test_propose_locks.BotConfigTests.test_the_target_and_the_promotion_url_still_come_from_the_job) ... ok
+test_variables_cannot_change_where_a_client_goes (test_propose_locks.BotConfigTests.test_variables_cannot_change_where_a_client_goes) ... ok
+test_a_dead_edit_does_not_wedge_the_target (test_propose_locks.ClosedMrTests.test_a_dead_edit_does_not_wedge_the_target) ... ok
+test_a_reverted_move_is_not_replayed_after_the_bot_closes_its_mr (test_propose_locks.ClosedMrTests.test_a_reverted_move_is_not_replayed_after_the_bot_closes_its_mr) ... ok
+test_an_edit_on_a_branch_with_no_open_mr_is_dropped (test_propose_locks.ClosedMrTests.test_an_edit_on_a_branch_with_no_open_mr_is_dropped) ... ok
+test_the_edit_is_still_kept_while_its_mr_is_open (test_propose_locks.ClosedMrTests.test_the_edit_is_still_kept_while_its_mr_is_open) ... ok
+test_a_gitlab_fault_fails_the_target (test_propose_locks.FailureTests.test_a_gitlab_fault_fails_the_target) ... ok
+test_a_missing_variable_is_a_config_error (test_propose_locks.FailureTests.test_a_missing_variable_is_a_config_error) ... ok
+test_a_nexus_fault_fails_the_target_and_pushes_nothing (test_propose_locks.FailureTests.test_a_nexus_fault_fails_the_target_and_pushes_nothing) ... ok
+test_force_with_lease_refusal_is_reported (test_propose_locks.FailureTests.test_force_with_lease_refusal_is_reported) ... ok
+test_one_target_fails_others_run (test_propose_locks.FailureTests.test_one_target_fails_others_run) ... ok
+test_store_mismatch_pushes_nothing (test_propose_locks.FailureTests.test_store_mismatch_pushes_nothing) ... ok
+test_the_nexus_password_is_needed_too (test_propose_locks.FailureTests.test_the_nexus_password_is_needed_too) ... ok
+test_a_target_that_checks_red_is_not_pushed (test_propose_locks.FirstRunTests.test_a_target_that_checks_red_is_not_pushed) ... ok
+test_first_run_opens_mr_with_lock (test_propose_locks.FirstRunTests.test_first_run_opens_mr_with_lock) ... ok
+test_the_lock_the_bot_pushes_passes_check_lock (test_propose_locks.FirstRunTests.test_the_lock_the_bot_pushes_passes_check_lock) ... ok
+test_a_branch_that_did_not_move_is_still_deleted (test_propose_locks.LaterRunTests.test_a_branch_that_did_not_move_is_still_deleted) ... ok
+test_a_branch_that_moved_after_the_read_is_not_deleted (test_propose_locks.LaterRunTests.test_a_branch_that_moved_after_the_read_is_not_deleted) ... ok
+test_a_branch_with_no_bot_commit_is_not_overwritten (test_propose_locks.LaterRunTests.test_a_branch_with_no_bot_commit_is_not_overwritten) ... ok
+test_a_failed_delete_says_the_mr_closed_and_the_branch_stayed (test_propose_locks.LaterRunTests.test_a_failed_delete_says_the_mr_closed_and_the_branch_stayed) ... ok
+test_a_run_that_closes_nothing_deletes_nothing (test_propose_locks.LaterRunTests.test_a_run_that_closes_nothing_deletes_nothing) ... ok
+test_branch_is_rebuilt_when_main_moves (test_propose_locks.LaterRunTests.test_branch_is_rebuilt_when_main_moves) ... ok
+test_closing_the_mr_deletes_its_branch (test_propose_locks.LaterRunTests.test_closing_the_mr_deletes_its_branch) ... ok
+test_header_only_change_opens_no_mr (test_propose_locks.LaterRunTests.test_header_only_change_opens_no_mr) ... ok
+test_no_mr_is_opened_for_a_branch_that_main_already_holds (test_propose_locks.LaterRunTests.test_no_mr_is_opened_for_a_branch_that_main_already_holds) ... ok
+test_no_op_run_pushes_nothing (test_propose_locks.LaterRunTests.test_no_op_run_pushes_nothing) ... ok
+test_nothing_changed_closes_mr (test_propose_locks.LaterRunTests.test_nothing_changed_closes_mr) ... ok
+test_second_run_updates_same_mr (test_propose_locks.LaterRunTests.test_second_run_updates_same_mr) ... ok
+test_owner_edit_is_kept (test_propose_locks.OwnerEditTests.test_owner_edit_is_kept) ... ok
+test_owner_edit_is_still_kept_on_the_run_after_that (test_propose_locks.OwnerEditTests.test_owner_edit_is_still_kept_on_the_run_after_that) ... ok
+test_owner_removed_entry_stays_removed (test_propose_locks.OwnerEditTests.test_owner_removed_entry_stays_removed) ... ok
+test_a_trusted_promotion_url_is_linked (test_propose_locks.SecretsAndSettingsTests.test_a_trusted_promotion_url_is_linked) ... ok
+test_ca_file_passed_to_clients (test_propose_locks.SecretsAndSettingsTests.test_ca_file_passed_to_clients) ... ok
+test_no_promotion_url_is_fine (test_propose_locks.SecretsAndSettingsTests.test_no_promotion_url_is_fine) ... ok
+test_other_untrusted_promotion_urls_are_ignored (test_propose_locks.SecretsAndSettingsTests.test_other_untrusted_promotion_urls_are_ignored) ... ok
+test_token_never_logged (test_propose_locks.SecretsAndSettingsTests.test_token_never_logged) ... ok
+test_token_never_logged_when_a_client_error_carries_it (test_propose_locks.SecretsAndSettingsTests.test_token_never_logged_when_a_client_error_carries_it) ... ok
+test_untrusted_promotion_url_is_ignored (test_propose_locks.SecretsAndSettingsTests.test_untrusted_promotion_url_is_ignored) ... ok
+test_a_bad_target_name_fails (test_propose_locks.SelectionTests.test_a_bad_target_name_fails) ... ok
+test_a_blank_variable_means_every_target (test_propose_locks.SelectionTests.test_a_blank_variable_means_every_target) ... ok
+test_a_named_target_that_does_not_exist_fails (test_propose_locks.SelectionTests.test_a_named_target_that_does_not_exist_fails) ... ok
+test_every_target_runs_by_default (test_propose_locks.SelectionTests.test_every_target_runs_by_default) ... ok
+test_only_named_target_with_variable (test_propose_locks.SelectionTests.test_only_named_target_with_variable) ... ok
+test_a_url_under_the_bundle_root_passes (test_repos_proofs.ClosureTests.test_a_url_under_the_bundle_root_passes) ... ok
+test_closure_real_missing_dep_fails (test_repos_proofs.ClosureTests.test_closure_real_missing_dep_fails) ... ok
+test_closure_real_passes (test_repos_proofs.ClosureTests.test_closure_real_passes) ... ok
+test_non_file_url_fails_closure (test_repos_proofs.ClosureTests.test_non_file_url_fails_closure) ... ok
+test_dnf_read_advisory_via_repoquery (test_repos_proofs.DnfReadTests.test_dnf_read_advisory_via_repoquery) ... ok
+test_dnf_read_count_mismatch_fails (test_repos_proofs.DnfReadTests.test_dnf_read_count_mismatch_fails) ... ok
+test_dnf_read_of_a_missing_repo_fails (test_repos_proofs.DnfReadTests.test_dnf_read_of_a_missing_repo_fails) ... ok
+test_dnf_read_passes_the_pinned_options (test_repos_proofs.DnfReadTests.test_dnf_read_passes_the_pinned_options) ... ok
+test_dnf_read_real (test_repos_proofs.DnfReadTests.test_dnf_read_real) ... ok
+test_bad_updateinfo_is_repo_unreadable (test_repos_proofs.RepoTests.test_bad_updateinfo_is_repo_unreadable) ... ok
+test_bad_zstd_is_repo_unreadable (test_repos_proofs.RepoTests.test_bad_zstd_is_repo_unreadable) ... ok
+test_build_repo_real (test_repos_proofs.RepoTests.test_build_repo_real) ... ok
+test_corrupt_gzip_data_is_repo_unreadable (test_repos_proofs.RepoTests.test_corrupt_gzip_data_is_repo_unreadable) ... ok
+test_corrupt_xz_is_repo_unreadable (test_repos_proofs.RepoTests.test_corrupt_xz_is_repo_unreadable) ... ok
+test_createrepo_failure_is_repo_unreadable (test_repos_proofs.RepoTests.test_createrepo_failure_is_repo_unreadable) ... ok
+test_modules_added_unchanged (test_repos_proofs.RepoTests.test_modules_added_unchanged) ... ok
+test_no_metadata_gives_a_plain_repo (test_repos_proofs.RepoTests.test_no_metadata_gives_a_plain_repo) ... ok
+test_truncated_gzip_is_repo_unreadable (test_repos_proofs.RepoTests.test_truncated_gzip_is_repo_unreadable) ... ok
+test_type_filter_applies (test_repos_proofs.RepoTests.test_type_filter_applies) ... ok
+test_unknown_metadata_type_is_refused (test_repos_proofs.RepoTests.test_unknown_metadata_type_is_refused) ... ok
+test_ocp_set_for_other_pins_is_not_approved (test_resolve.OcpFixtureTests.test_ocp_set_for_other_pins_is_not_approved) ... ok
+test_ocp_units_against_s2_fixture (test_resolve.OcpFixtureTests.test_ocp_units_against_s2_fixture) ... ok
+test_two_sets_of_one_pin_newest_wins_and_a_tie_is_ambiguous (test_resolve.OcpFixtureTests.test_two_sets_of_one_pin_newest_wins_and_a_tie_is_ambiguous) ... ok
+test_channel_entry_has_no_pin_to_move (test_resolve.PinTests.test_channel_entry_has_no_pin_to_move) ... ok
+test_digest_pin_moves_to_catalog_digest (test_resolve.PinTests.test_digest_pin_moves_to_catalog_digest) ... ok
+test_pin_moves_to_newest_fully_approved (test_resolve.PinTests.test_pin_moves_to_newest_fully_approved) ... ok
+test_pin_takes_the_newest_approved_not_the_newest (test_resolve.PinTests.test_pin_takes_the_newest_approved_not_the_newest) ... ok
+test_pin_waits_for_held_requires (test_resolve.PinTests.test_pin_waits_for_held_requires) ... ok
+test_pin_waits_for_partial_version (test_resolve.PinTests.test_pin_waits_for_partial_version) ... ok
+test_pin_with_release_keeps_that_form (test_resolve.PinTests.test_pin_with_release_keeps_that_form) ... ok
+test_raw_pin_moves_and_keeps_its_form (test_resolve.PinTests.test_raw_pin_moves_and_keeps_its_form) ... ok
+test_tag_pin_keeps_tag_form (test_resolve.PinTests.test_tag_pin_keeps_tag_form) ... ok
+test_channel_first_time_partial_fails (test_resolve.ResolveEntryTests.test_channel_first_time_partial_fails) ... ok
+test_channel_holds_when_one_unit_waits (test_resolve.ResolveEntryTests.test_channel_holds_when_one_unit_waits) ... ok
+test_channel_image_locks_each_tag (test_resolve.ResolveEntryTests.test_channel_image_locks_each_tag) ... ok
+test_channel_rpm_filters_arch (test_resolve.ResolveEntryTests.test_channel_rpm_filters_arch) ... ok
+test_hold_needs_a_main_entry_for_the_same_channel (test_resolve.ResolveEntryTests.test_hold_needs_a_main_entry_for_the_same_channel) ... ok
+test_image_joined_by_catalog_match (test_resolve.ResolveEntryTests.test_image_joined_by_catalog_match) ... ok
+test_image_other_catalog_entry_not_matched (test_resolve.ResolveEntryTests.test_image_other_catalog_entry_not_matched) ... ok
+test_metadata_newest_is_locked_and_never_waits (test_resolve.ResolveEntryTests.test_metadata_newest_is_locked_and_never_waits) ... ok
+test_nothing_approved_fails (test_resolve.ResolveEntryTests.test_nothing_approved_fails) ... ok
+test_null_catalog_match_not_approved (test_resolve.ResolveEntryTests.test_null_catalog_match_not_approved) ... ok
+test_pinned_entry_holds_at_main_when_a_unit_waits (test_resolve.ResolveEntryTests.test_pinned_entry_holds_at_main_when_a_unit_waits) ... ok
+test_pinned_rpm_locks_both_runner_packages (test_resolve.ResolveEntryTests.test_pinned_rpm_locks_both_runner_packages) ... ok
+test_product_id_none_file_matches_by_name_and_sha (test_resolve.ResolveEntryTests.test_product_id_none_file_matches_by_name_and_sha) ... ok
+test_raw_sha_must_match_catalog (test_resolve.ResolveEntryTests.test_raw_sha_must_match_catalog) ... ok
+test_rpm_version_keeps_the_epoch (test_resolve.ResolveEntryTests.test_rpm_version_keeps_the_epoch) ... ok
+test_same_name_newest_wins (test_resolve.ResolveEntryTests.test_same_name_newest_wins) ... ok
+test_same_name_same_version_is_ambiguous (test_resolve.ResolveEntryTests.test_same_name_same_version_is_ambiguous) ... ok
+test_same_nevra_different_bytes_is_ambiguous (test_resolve.ResolveEntryTests.test_same_nevra_different_bytes_is_ambiguous) ... ok
+test_sha256_match_before_name (test_resolve.ResolveEntryTests.test_sha256_match_before_name) ... ok
+test_stream_mismatch_fails (test_resolve.ResolveEntryTests.test_stream_mismatch_fails) ... ok
+test_two_keys_in_one_entry_is_ambiguous (test_resolve.ResolveEntryTests.test_two_keys_in_one_entry_is_ambiguous) ... ok
+test_unknown_catalog_id_and_pin_not_carried (test_resolve.ResolveEntryTests.test_unknown_catalog_id_and_pin_not_carried) ... ok
+test_unknown_channel_key_fails (test_resolve.ResolveEntryTests.test_unknown_channel_key_fails) ... ok
+test_whole_repo_entry_unsupported (test_resolve.ResolveEntryTests.test_whole_repo_entry_unsupported) ... ok
+test_catalog_loads_the_fixture_entries (test_resolve.UnitTests.test_catalog_loads_the_fixture_entries) ... ok
+test_image_unit_holds_the_catalog_index_digest (test_resolve.UnitTests.test_image_unit_holds_the_catalog_index_digest) ... ok
+test_ocp_value_follows_check_ocp (test_resolve.UnitTests.test_ocp_value_follows_check_ocp) ... ok
+test_sha256_is_set_only_for_raw_files (test_resolve.UnitTests.test_sha256_is_set_only_for_raw_files) ... ok
+test_a_failed_entry_is_reported_and_the_others_still_lock (test_resolve.WholeManifestTests.test_a_failed_entry_is_reported_and_the_others_still_lock) ... ok
+test_absent_catalog_entry_not_locked (test_resolve.WholeManifestTests.test_absent_catalog_entry_not_locked) ... ok
+test_duplicate_manifest_entry_fails (test_resolve.WholeManifestTests.test_duplicate_manifest_entry_fails) ... ok
+test_held_entries_come_from_main (test_resolve.WholeManifestTests.test_held_entries_come_from_main) ... ok
+test_same_inputs_same_bytes (test_resolve.WholeManifestTests.test_same_inputs_same_bytes) ... ok
+test_leading_slash_is_dropped (test_store_check.NexusCopyTests.test_leading_slash_is_dropped) ... ok
+test_search_follows_continuation_token (test_store_check.NexusCopyTests.test_search_follows_continuation_token) ... ok
+test_search_with_an_unreadable_answer_is_a_nexus_error (test_store_check.NexusCopyTests.test_search_with_an_unreadable_answer_is_a_nexus_error) ... ok
+test_the_client_has_no_write_calls (test_store_check.NexusCopyTests.test_the_client_has_no_write_calls) ... ok
+test_the_client_sends_basic_auth_but_never_in_the_target (test_store_check.NexusCopyTests.test_the_client_sends_basic_auth_but_never_in_the_target) ... ok
+test_only_unknown_manifest_or_name_is_not_found (test_store_check.RegistryCopyTests.test_only_unknown_manifest_or_name_is_not_found) ... ok
+test_real_registry_faults_still_raise_nexus_error (test_store_check.RegistryCopyTests.test_real_registry_faults_still_raise_nexus_error) ... ok
+test_skopeo_gets_a_small_environment_not_the_parents (test_store_check.RegistryCopyTests.test_skopeo_gets_a_small_environment_not_the_parents) ... ok
+test_the_ca_file_goes_to_skopeo_as_cert_dir (test_store_check.RegistryCopyTests.test_the_ca_file_goes_to_skopeo_as_cert_dir) ... ok
+test_the_live_name_unknown_text_is_not_found (test_store_check.RegistryCopyTests.test_the_live_name_unknown_text_is_not_found) ... ok
+test_the_password_is_blanked_out_of_a_skopeo_error (test_store_check.RegistryCopyTests.test_the_password_is_blanked_out_of_a_skopeo_error) ... ok
+test_a_file_row_with_no_size_is_a_finding (test_store_check.VerifyTests.test_a_file_row_with_no_size_is_a_finding) ... ok
+test_a_malformed_row_is_a_finding (test_store_check.VerifyTests.test_a_malformed_row_is_a_finding) ... ok
+test_a_metadata_row_with_no_size_is_a_finding (test_store_check.VerifyTests.test_a_metadata_row_with_no_size_is_a_finding) ... ok
+test_a_missing_image_is_a_finding (test_store_check.VerifyTests.test_a_missing_image_is_a_finding) ... ok
+test_a_nexus_fault_raises_and_is_not_a_finding (test_store_check.VerifyTests.test_a_nexus_fault_raises_and_is_not_a_finding) ... ok
+test_a_skopeo_fault_raises_and_is_not_a_finding (test_store_check.VerifyTests.test_a_skopeo_fault_raises_and_is_not_a_finding) ... ok
+test_a_skopeo_timeout_raises (test_store_check.VerifyTests.test_a_skopeo_timeout_raises) ... ok
+test_file_found_with_hash_passes (test_store_check.VerifyTests.test_file_found_with_hash_passes) ... ok
+test_hash_missing_fails (test_store_check.VerifyTests.test_hash_missing_fails) ... ok
+test_image_digest_differs_fails (test_store_check.VerifyTests.test_image_digest_differs_fails) ... ok
+test_image_in_the_wrong_repository_fails_without_skopeo (test_store_check.VerifyTests.test_image_in_the_wrong_repository_fails_without_skopeo) ... ok
+test_image_is_read_by_digest_from_the_named_store_entry (test_store_check.VerifyTests.test_image_is_read_by_digest_from_the_named_store_entry) ... ok
+test_image_tag_must_follow_the_layout (test_store_check.VerifyTests.test_image_tag_must_follow_the_layout) ... ok
+test_metadata_and_gpg_key_are_checked (test_store_check.VerifyTests.test_metadata_and_gpg_key_are_checked) ... ok
+test_ocp_archive_with_a_store_is_checked_like_a_file (test_store_check.VerifyTests.test_ocp_archive_with_a_store_is_checked_like_a_file) ... ok
+test_ocp_set_json_must_be_stored (test_store_check.VerifyTests.test_ocp_set_json_must_be_stored) ... ok
+test_one_hash_is_asked_about_once (test_store_check.VerifyTests.test_one_hash_is_asked_about_once) ... ok
+test_password_never_in_messages (test_store_check.VerifyTests.test_password_never_in_messages) ... ok
+test_path_differs_fails (test_store_check.VerifyTests.test_path_differs_fails) ... ok
+test_size_differs_fails (test_store_check.VerifyTests.test_size_differs_fails) ... ok
+test_wrong_repository_fails_without_asking_nexus (test_store_check.VerifyTests.test_wrong_repository_fails_without_asking_nexus) ... ok
+test_advisory_with_no_package_is_dropped (test_updateinfo.FilterTests.test_advisory_with_no_package_is_dropped) ... ok
+test_any_doctype_refused (test_updateinfo.FilterTests.test_any_doctype_refused) ... ok
+test_broken_xml_raises_value_error (test_updateinfo.FilterTests.test_broken_xml_raises_value_error) ... ok
+test_external_entities_refused (test_updateinfo.FilterTests.test_external_entities_refused) ... ok
+test_keeps_alsa_100744_with_present_package_only (test_updateinfo.FilterTests.test_keeps_alsa_100744_with_present_package_only) ... ok
+test_kept_package_rows_are_unchanged (test_updateinfo.FilterTests.test_kept_package_rows_are_unchanged) ... ok
+test_none_types_keeps_all (test_updateinfo.FilterTests.test_none_types_keeps_all) ... ok
+test_nothing_present_gives_an_empty_valid_file (test_updateinfo.FilterTests.test_nothing_present_gives_an_empty_valid_file) ... ok
+test_output_is_utf8_with_declaration (test_updateinfo.FilterTests.test_output_is_utf8_with_declaration) ... ok
+test_references_and_severity_unchanged (test_updateinfo.FilterTests.test_references_and_severity_unchanged) ... ok
+test_type_filter (test_updateinfo.FilterTests.test_type_filter) ... ok
+test_read_formats (test_updateinfo.ReadTests.test_read_formats) ... ok
+test_zst_failure_raises (test_updateinfo.ReadTests.test_zst_failure_raises) ... ok
+test_empty_epoch_is_zero (test_vercmp.EvrCmp.test_empty_epoch_is_zero) ... ok
+test_evr_epoch_wins (test_vercmp.EvrCmp.test_evr_epoch_wins) ... ok
+test_version_then_release (test_vercmp.EvrCmp.test_version_then_release) ... ok
+test_empty_list_is_an_error (test_vercmp.Newest.test_empty_list_is_an_error) ... ok
+test_newest_by_key (test_vercmp.Newest.test_newest_by_key) ... ok
+test_newest_by_rpm (test_vercmp.Newest.test_newest_by_rpm) ... ok
+test_one_item (test_vercmp.Newest.test_one_item) ... ok
+test_tie_keeps_the_first (test_vercmp.Newest.test_tie_keeps_the_first) ... ok
+test_empty_strings (test_vercmp.RpmVerCmp.test_empty_strings) ... ok
+test_named_pairs (test_vercmp.RpmVerCmp.test_named_pairs) ... ok
+test_non_ascii_digits_are_not_digits (test_vercmp.RpmVerCmp.test_non_ascii_digits_are_not_digits) ... ok
+test_rpmvercmp_table (test_vercmp.RpmVerCmp.test_rpmvercmp_table) ... ok
+test_table_has_20_or_more_pairs (test_vercmp.RpmVerCmp.test_table_has_20_or_more_pairs) ... ok
+test_not_a_version (test_vercmp.VersionKey.test_not_a_version) ... ok
+test_orders_as_numbers (test_vercmp.VersionKey.test_orders_as_numbers) ... ok
+test_single_number (test_vercmp.VersionKey.test_single_number) ... ok
+test_version_key (test_vercmp.VersionKey.test_version_key) ... ok
+test_a_bad_name_never_reaches_git (test_write_media.BuildRecordTests.test_a_bad_name_never_reaches_git) ... ok
+test_a_sealed_record_is_returned (test_write_media.BuildRecordTests.test_a_sealed_record_is_returned) ... ok
+test_record_not_sealed_states (test_write_media.BuildRecordTests.test_record_not_sealed_states) ... ok
+test_a_good_bundle_passes_and_returns_the_manifest (test_write_media.CheckTests.test_a_good_bundle_passes_and_returns_the_manifest) ... ok
+test_empty_folders_in_staging_are_fine (test_write_media.CheckTests.test_empty_folders_in_staging_are_fine) ... ok
+test_listed_file_missing (test_write_media.CheckTests.test_listed_file_missing) ... ok
+test_manifest_hash_differs_from_record (test_write_media.CheckTests.test_manifest_hash_differs_from_record) ... ok
+test_manifest_paths_are_checked (test_write_media.CheckTests.test_manifest_paths_are_checked) ... ok
+test_media_not_empty (test_write_media.CheckTests.test_media_not_empty) ... ok
+test_missing_manifest_or_folder_is_not_sealed (test_write_media.CheckTests.test_missing_manifest_or_folder_is_not_sealed) ... ok
+test_mount_point_escapes_and_neighbours (test_write_media.CheckTests.test_mount_point_escapes_and_neighbours) ... ok
+test_no_space (test_write_media.CheckTests.test_no_space) ... ok
+test_plain_folder_is_no_media (test_write_media.CheckTests.test_plain_folder_is_no_media) ... ok
+test_refused_run_leaves_stale_partial (test_write_media.CheckTests.test_refused_run_leaves_stale_partial) ... ok
+test_staging_extra_file_and_symlink (test_write_media.CheckTests.test_staging_extra_file_and_symlink) ... ok
+test_staging_symlinks_in_place_of_listed_things (test_write_media.CheckTests.test_staging_symlinks_in_place_of_listed_things) ... ok
+test_wrong_media_id (test_write_media.CheckTests.test_wrong_media_id) ... ok
+test_xfs_mount_passes (test_write_media.CheckTests.test_xfs_mount_passes) ... ok
+test_bad_name_is_refused (test_write_media.ErrorAndNameTests.test_bad_name_is_refused) ... ok
+test_codes_are_closed_and_str_has_code_and_message (test_write_media.ErrorAndNameTests.test_codes_are_closed_and_str_has_code_and_message) ... ok
+test_constants (test_write_media.ErrorAndNameTests.test_constants) ... ok
+test_media_mount_equals_the_inventory (test_write_media.ErrorAndNameTests.test_media_mount_equals_the_inventory) ... skipped "the lab's inventory is not beside the seed"
+test_a_failed_clone_is_push_failed_at_once (test_write_media.LedgerTests.test_a_failed_clone_is_push_failed_at_once) ... ok
+test_a_file_fault_is_push_failed (test_write_media.LedgerTests.test_a_file_fault_is_push_failed) ... ok
+test_a_work_folder_fault_is_push_failed (test_write_media.LedgerTests.test_a_work_folder_fault_is_push_failed) ... ok
+test_another_branch_name_is_used_as_given (test_write_media.LedgerTests.test_another_branch_name_is_used_as_given) ... ok
+test_another_git_fault_is_push_failed_at_once (test_write_media.LedgerTests.test_another_git_fault_is_push_failed_at_once) ... ok
+test_one_refusal_then_success_passes_on_try_two (test_write_media.LedgerTests.test_one_refusal_then_success_passes_on_try_two) ... ok
+test_push_retries_then_fails (test_write_media.LedgerTests.test_push_retries_then_fails) ... ok
+test_push_shape (test_write_media.LedgerTests.test_push_shape) ... ok
+test_a_bad_bot_json_is_bad_input (test_write_media.MainTests.test_a_bad_bot_json_is_bad_input) ... ok
+test_a_bad_bundle_name_touches_nothing (test_write_media.MainTests.test_a_bad_bundle_name_touches_nothing) ... ok
+test_a_failure_after_the_rename_prints_the_same_text_and_does_not_push (test_write_media.MainTests.test_a_failure_after_the_rename_prints_the_same_text_and_does_not_push) ... ok
+test_a_git_setup_fault_is_bad_input (test_write_media.MainTests.test_a_git_setup_fault_is_bad_input) ... ok
+test_a_refused_check_stops_before_the_write (test_write_media.MainTests.test_a_refused_check_stops_before_the_write) ... ok
+test_a_trailing_slash_on_the_server_url_is_the_same_address (test_write_media.MainTests.test_a_trailing_slash_on_the_server_url_is_the_same_address) ... ok
+test_a_work_folder_fault_after_a_good_write_is_push_failed_and_says_so (test_write_media.MainTests.test_a_work_folder_fault_after_a_good_write_is_push_failed_and_says_so) ... ok
+test_a_work_folder_fault_at_the_start_is_bad_input (test_write_media.MainTests.test_a_work_folder_fault_at_the_start_is_bad_input) ... ok
+test_an_unexpected_fault_after_a_good_write_says_so_and_hides_its_text (test_write_media.MainTests.test_an_unexpected_fault_after_a_good_write_says_so_and_hides_its_text) ... ok
+test_an_unexpected_fault_before_any_write_is_not_hidden (test_write_media.MainTests.test_an_unexpected_fault_before_any_write_is_not_hidden) ... ok
+test_bad_input_cases (test_write_media.MainTests.test_bad_input_cases) ... ok
+test_end_to_end_with_the_real_media (test_write_media.MainTests.test_end_to_end_with_the_real_media) ... ok
+test_every_code_is_printed_with_exit_1 (test_write_media.MainTests.test_every_code_is_printed_with_exit_1) ... ok
+test_failed_push_after_good_write_says_so (test_write_media.MainTests.test_failed_push_after_good_write_says_so) ... ok
+test_main_a_media_that_detached_after_the_check_writes_nothing (test_write_media.MainTests.test_main_a_media_that_detached_after_the_check_writes_nothing) ... ok
+test_main_an_oserror_from_the_media_side_is_no_media (test_write_media.MainTests.test_main_an_oserror_from_the_media_side_is_no_media) ... ok
+test_main_an_oserror_from_the_staging_walk_is_staging_differs (test_write_media.MainTests.test_main_an_oserror_from_the_staging_walk_is_staging_differs) ... ok
+test_main_checks_before_it_writes (test_write_media.MainTests.test_main_checks_before_it_writes) ... ok
+test_main_prints_next_command (test_write_media.MainTests.test_main_prints_next_command) ... ok
+test_main_pushes_the_record_it_built (test_write_media.MainTests.test_main_pushes_the_record_it_built) ... ok
+test_main_reads_no_endpoint_from_env (test_write_media.MainTests.test_main_reads_no_endpoint_from_env) ... ok
+test_main_refuses_a_changed_server_url (test_write_media.MainTests.test_main_refuses_a_changed_server_url) ... ok
+test_main_removes_its_work_folder (test_write_media.MainTests.test_main_removes_its_work_folder) ... ok
+test_main_runs_the_real_check_before_the_write (test_write_media.MainTests.test_main_runs_the_real_check_before_the_write) ... ok
+test_main_uses_the_right_token_and_user_for_each_git (test_write_media.MainTests.test_main_uses_the_right_token_and_user_for_each_git) ... ok
+test_no_push_after_failure (test_write_media.MainTests.test_no_push_after_failure) ... ok
+test_not_sealed_stops_before_the_media_is_touched (test_write_media.MainTests.test_not_sealed_stops_before_the_media_is_touched) ... ok
+test_the_text_of_a_message_does_not_trigger_r5 (test_write_media.MainTests.test_the_text_of_a_message_does_not_trigger_r5) ... ok
+test_token_never_printed (test_write_media.MainTests.test_token_never_printed) ... ok
+test_each_hostile_manifest_is_refused (test_write_media.ReadManifestTests.test_each_hostile_manifest_is_refused) ... ok
+test_good_manifest_in_file_order (test_write_media.ReadManifestTests.test_good_manifest_in_file_order) ... ok
+test_unreadable_manifest_is_refused (test_write_media.ReadManifestTests.test_unreadable_manifest_is_refused) ... ok
+test_a_bad_name_has_no_record (test_write_media.RecordTests.test_a_bad_name_has_no_record) ... ok
+test_missing_values_are_null (test_write_media.RecordTests.test_missing_values_are_null) ... ok
+test_record_fields (test_write_media.RecordTests.test_record_fields) ... ok
+test_record_shape_checks (test_write_media.RecordTests.test_record_shape_checks) ... ok
+test_the_stamp_is_in_utc (test_write_media.RecordTests.test_the_stamp_is_in_utc) ... ok
+test_a_failure_after_the_rename_says_the_bundle_is_on_the_media (test_write_media.ReviewFixTests.test_a_failure_after_the_rename_says_the_bundle_is_on_the_media) ... ok
+test_a_staging_file_vanishing_during_the_size_sum_is_staging_differs (test_write_media.ReviewFixTests.test_a_staging_file_vanishing_during_the_size_sum_is_staging_differs) ... ok
+test_every_other_failure_leaves_on_media_false (test_write_media.ReviewFixTests.test_every_other_failure_leaves_on_media_false) ... ok
+test_oserror_from_listing_the_media_is_no_media (test_write_media.ReviewFixTests.test_oserror_from_listing_the_media_is_no_media) ... ok
+test_oserror_from_the_media_side_of_check_is_no_media (test_write_media.ReviewFixTests.test_oserror_from_the_media_side_of_check_is_no_media) ... ok
+test_oserror_from_the_staging_walk_is_staging_differs (test_write_media.ReviewFixTests.test_oserror_from_the_staging_walk_is_staging_differs) ... ok
+test_write_rechecks_the_media_id (test_write_media.ReviewFixTests.test_write_rechecks_the_media_id) ... ok
+test_write_rechecks_the_mount (test_write_media.ReviewFixTests.test_write_rechecks_the_mount) ... ok
+test_a_folder_fsync_fault_after_the_rename_keeps_the_checked_bundle (test_write_media.WriteTests.test_a_folder_fsync_fault_after_the_rename_keeps_the_checked_bundle) ... ok
+test_a_listed_file_vanishing_after_check_is_write_failed (test_write_media.WriteTests.test_a_listed_file_vanishing_after_check_is_write_failed) ... ok
+test_a_stale_folder_that_cannot_be_removed_is_write_failed (test_write_media.WriteTests.test_a_stale_folder_that_cannot_be_removed_is_write_failed) ... ok
+test_changed_byte_fails (test_write_media.WriteTests.test_changed_byte_fails) ... ok
+test_each_file_is_synced_and_dropped_from_the_cache (test_write_media.WriteTests.test_each_file_is_synced_and_dropped_from_the_cache) ... ok
+test_failure_removes_partial (test_write_media.WriteTests.test_failure_removes_partial) ... ok
+test_good_write (test_write_media.WriteTests.test_good_write) ... ok
+test_manifest_swapped_is_media_check (test_write_media.WriteTests.test_manifest_swapped_is_media_check) ... ok
+test_sha256sum_failing_to_run_is_media_check (test_write_media.WriteTests.test_sha256sum_failing_to_run_is_media_check) ... ok
+test_stale_same_name_partial_is_removed (test_write_media.WriteTests.test_stale_same_name_partial_is_removed) ... ok
+test_the_copy_reads_in_blocks (test_write_media.WriteTests.test_the_copy_reads_in_blocks) ... ok
+
+----------------------------------------------------------------------
+Ran 812 tests in 35.264s
+
+OK (skipped=45)
+Cleaning up project directory and file based variables
+Job succeeded

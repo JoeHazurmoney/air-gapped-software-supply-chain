@@ -1,0 +1,126 @@
+# step: 11 target_store_read
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/target_store_checks.yml --tags setup,telemetry,memory
+# start: 2026-12-04T04:34:39Z
+# end: 2026-12-04T04:34:51Z
+# rc: 0
+
+
+PLAY [Target store: tgta-import01] *********************************************
+
+TASK [Start with no results, and fix the values every section shares] **********
+ok: [tgta-import01]
+
+TASK [Read the services and the digests of their containers] *******************
+ok: [tgta-import01]
+
+TASK [Look for any caddy-intake unit, Quadlet or container] ********************
+ok: [tgta-import01]
+
+TASK [Read the TCP listeners] **************************************************
+ok: [tgta-import01]
+
+TASK [Read the firewall ports] *************************************************
+ok: [tgta-import01]
+
+TASK [Read every zone in firewalld's permanent config] *************************
+ok: [tgta-import01]
+
+TASK [Which disk holds the Nexus data] *****************************************
+ok: [tgta-import01]
+
+TASK [Check | The host] ********************************************************
+ok: [tgta-import01]
+
+TASK [Read the repositories, users, anonymous setting and active realms] *******
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Read each repository] ****************************************************
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Read each role] **********************************************************
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Check | The repository list] *********************************************
+ok: [tgta-import01 -> localhost]
+
+TASK [Check | Each repository's settings] **************************************
+ok: [tgta-import01 -> localhost] => (item=docker-hosted)
+ok: [tgta-import01 -> localhost] => (item=raw-hosted)
+
+TASK [Check | Each role] *******************************************************
+ok: [tgta-import01 -> localhost] => (item=tgt-import)
+ok: [tgta-import01 -> localhost] => (item=tgt-read)
+
+TASK [Check | The accounts, anonymous access and the realms] *******************
+ok: [tgta-import01 -> localhost]
+
+TASK [Check | Each service account has its role] *******************************
+ok: [tgta-import01 -> localhost] => (item=import)
+
+TASK [Read the available memory] ***********************************************
+ok: [tgta-import01]
+
+TASK [Check | Enough memory is left with Nexus running] ************************
+ok: [tgta-import01]
+
+TASK [Read the Java command line] **********************************************
+ok: [tgta-import01]
+
+TASK [Try CONNECT through the proxy, from inside the Nexus container] **********
+ok: [tgta-import01] => (item=nxrm.telemetry.sonatype.com)
+ok: [tgta-import01] => (item=example.com)
+
+TASK [Read Nexus's HTTP proxy settings and telemetry acknowledgement] **********
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Check | Telemetry is as target_store_telemetry says] *********************
+ok: [tgta-import01]
+
+TASK [Check | CONNECT through the proxy] ***************************************
+ok: [tgta-import01] => (item=nxrm.telemetry.sonatype.com)
+ok: [tgta-import01] => (item=example.com)
+
+TASK [Show the results] ********************************************************
+ok: [tgta-import01] => 
+    msg: |-
+        PASS nexus and caddy-nexus are active, on the pinned digests (got ["nexus active sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d", "caddy-nexus active sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424"])
+        PASS no caddy-intake unit, Quadlet or container exists (units=0 quadlet=0 containers=0)
+        PASS caddy-nexus listens on 443, 5000 (listening: 22 443 5000 53)
+        PASS nothing listens on 8443 or on the Nexus ports 8081 and 8082 (listening: 22 443 5000 53)
+        PASS the enclave zones are in place and none opens 8443 (zones sc-lab, sc-peers, sc-containers; 8443 appears in no zone. The reach checks prove 443 and 5000 from a pilot and the refusal from outside)
+        PASS the Nexus data is on the data disk (label blobstore)
+        PASS exactly the repositories docker-hosted and raw-hosted (got docker-hosted, raw-hosted)
+        PASS no yum repository
+        PASS docker-hosted is docker, write policy ALLOW, strict true, connector 8082, anonymous pull on (got write policy ALLOW, strict true, connector 8082, forceBasicAuth false)
+        PASS raw-hosted is raw, write policy ALLOW_ONCE, strict false (got write policy ALLOW_ONCE, strict false)
+        PASS role tgt-import has exactly: raw-raw-hosted-add, raw-raw-hosted-edit, raw-raw-hosted-read, raw-raw-hosted-browse, raw-raw-hosted-delete, docker-docker-hosted-add, docker-docker-hosted-edit, docker-docker-hosted-read, docker-docker-hosted-browse, docker-docker-hosted-delete (got nx-repository-view-docker-docker-hosted-add, nx-repository-view-docker-docker-hosted-browse, nx-repository-view-docker-docker-hosted-delete, nx-repository-view-docker-docker-hosted-edit, nx-repository-view-docker-docker-hosted-read, nx-repository-view-raw-raw-hosted-add, nx-repository-view-raw-raw-hosted-browse, nx-repository-view-raw-raw-hosted-delete, nx-repository-view-raw-raw-hosted-edit, nx-repository-view-raw-raw-hosted-read)
+        PASS role tgt-read has exactly: raw-raw-hosted-read, raw-raw-hosted-browse, docker-docker-hosted-read, docker-docker-hosted-browse (got nx-repository-view-docker-docker-hosted-browse, nx-repository-view-docker-docker-hosted-read, nx-repository-view-raw-raw-hosted-browse, nx-repository-view-raw-raw-hosted-read)
+        PASS the only accounts are admin, anonymous, import (got admin, anonymous, import)
+        PASS anonymous access is on (got true)
+        PASS the anonymous user has only the roles: tgt-read (got tgt-read)
+        PASS the active realms include: DockerToken (active: NexusAuthenticatingRealm, DockerToken)
+        PASS account import is active with only the role tgt-import (got tgt-import)
+        PASS MemAvailable is at least 800 MB with Nexus running and idle (MemAvailable 2137 MB (nexus active; total 4654, used 2518 MB))
+        PASS telemetry is on for this host, as target_store_telemetry says
+        PASS the Java command line can be read and has the memory flags (ps rc 0)
+        PASS the Java command line has the proxy flags
+        PASS Nexus HTTPS proxy is 10.77.0.10:3128 and enabled (https True 10.77.0.10:3128)
+        PASS the proxy client list has 10.77.0.140 (clients: 10.77.0.131, 10.77.0.140)
+        PASS the mandatory-telemetry notice is acknowledged
+        PASS CONNECT to nxrm.telemetry.sonatype.com through the proxy gives 200 (got 200)
+        PASS CONNECT to example.com through the proxy gives 403 (got 403)
+
+TASK [The verdict] *************************************************************
+ok: [tgta-import01] => 
+    changed: false
+    msg: all 26 checks passed
+
+PLAY RECAP *********************************************************************
+tgta-import01              : ok=25   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

@@ -1,0 +1,483 @@
+---
+# Record one host as built. Included from as_built.yml, play 2, with become. Read-only on the host.
+# Everything is saved on localhost, under as_built_out. Hosts run in parallel, so each writes only its own
+# folders: hosts/<h>, measured/<h>, and the per-host files under .raw/versions.
+#
+# Order matters here:
+#   1. find lists the candidate files (the deny list is passed to find as base-name excludes).
+#   2. as_built_redact.py --filter-paths drops every denied path, BEFORE any slurp.
+#   3. slurp reads what is left, the redactor cleans each file, and only its output is saved.
+# Files the play will not save are still listed in INDEX.tsv, with the reason, so a reader sees the gap.
+# Variables from the play: __nl, __tab, as_built_bootc_hosts, as_built_rpm_hosts, as_built_rootless_users.
+
+# ---- Which files ---------------------------------------------------------------------------------
+
+- name: Files | Plan the folders for this host
+  ansible.builtin.set_fact:
+    __entries: "{{ as_built_files['all'] + (group_names | select('in', as_built_files.keys() | list) | reject('equalto', 'all') | map('extract', as_built_files) | flatten(levels=1)) }}"
+
+# find does not expand a glob in paths, so a folder named by a glob is looked up first.
+- name: Files | Find the folders that a glob names
+  ansible.builtin.find:
+    paths: "{{ item.path }}"
+    patterns: "{{ item.dirs }}"
+    file_type: directory
+    recurse: false
+    # Only folders are listed, so these two do nothing here. Every find carries them, so none can be added without them.
+    excludes: "{{ as_built_deny }}"
+    size: "-{{ as_built_max_bytes }}"
+  loop: "{{ __entries | selectattr('dirs', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.path }}/{{ item.dirs }}"
+  register: __dirs
+  changed_when: false
+  check_mode: false
+
+- name: Files | Start the target list
+  ansible.builtin.set_fact:
+    __targets: []
+
+- name: Files | Add each plain folder
+  ansible.builtin.set_fact:
+    __targets: "{{ __targets + [{'paths': [item.path], 'label': item.path, 'patterns': item.patterns, 'recurse': item.recurse}] }}"
+  loop: "{{ __entries | rejectattr('dirs', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+# With no folder found, the glob itself is the path. find skips it, and INDEX.tsv shows one missing line.
+- name: Files | Add each folder that a glob found
+  ansible.builtin.set_fact:
+    __targets: >-
+      {{ __targets + [{
+        'paths': ((item.files | map(attribute='path') | map('regex_replace', '$', '/' ~ item.item.sub) | list)
+                  or [item.item.path ~ '/' ~ item.item.dirs ~ '/' ~ item.item.sub]),
+        'label': item.item.path ~ '/' ~ item.item.dirs ~ '/' ~ item.item.sub,
+        'patterns': item.item.patterns,
+        'recurse': item.item.recurse}] }}
+  loop: "{{ __dirs.results }}"
+  loop_control:
+    label: "{{ item.item.path }}/{{ item.item.dirs }}"
+
+- name: Files | Find the files to read
+  ansible.builtin.find:
+    paths: "{{ item.paths }}"
+    patterns: "{{ item.patterns }}"
+    recurse: "{{ item.recurse }}"
+    file_type: file
+    excludes: "{{ as_built_deny }}"
+    size: "-{{ as_built_max_bytes }}"
+  loop: "{{ __targets }}"
+  loop_control:
+    label: "{{ item.label }}"
+  register: __found
+  changed_when: false
+  check_mode: false
+
+# A file over the limit is not read. It is listed as too-big, so the gap is visible.
+- name: Files | Find the files over the size limit
+  ansible.builtin.find:
+    paths: "{{ item.paths }}"
+    patterns: "{{ item.patterns }}"
+    recurse: "{{ item.recurse }}"
+    file_type: file
+    excludes: "{{ as_built_deny }}"
+    size: "{{ as_built_max_bytes + 1 }}"
+  loop: "{{ __targets }}"
+  loop_control:
+    label: "{{ item.label }}"
+  register: __found_big
+  changed_when: false
+  check_mode: false
+
+- name: Files | List the paths found
+  ansible.builtin.set_fact:
+    __small: "{{ __found.results | map(attribute='files') | flatten | map(attribute='path') | list }}"
+    __big: "{{ __found_big.results | map(attribute='files') | flatten | map(attribute='path') | unique | sort }}"
+
+- name: Files | List every path found
+  ansible.builtin.set_fact:
+    __all_found: "{{ (__small + __big) | unique | sort }}"
+
+# The redactor's own deny list has the final say. This runs before the first slurp, so a denied
+# file is never read off the host.
+- name: Files | Ask the redactor which paths may be read
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/as_built_redact.py", --filter-paths]
+    stdin: "{{ (__all_found | join(__nl)) ~ __nl }}"
+  delegate_to: localhost
+  become: false
+  register: __filtered
+  changed_when: false
+  check_mode: false
+
+# Windows cannot hold some characters in a name, such as the backslash in a systemd unit named
+# with \x2d. The character list is spelled out, and regex_escape makes it safe inside [ ].
+- name: Files | Set the characters a Windows name cannot hold
+  ansible.builtin.set_fact:
+    __allowed: "{{ __filtered.stdout_lines }}"
+    __bad_chars: ["<", ">", ":", "\"", "|", "?", "*", "\\"]
+
+- name: Files | Find the paths Windows cannot hold
+  ansible.builtin.set_fact:
+    __unsafe: "{{ __allowed | select('search', '[' ~ (__bad_chars | map('regex_escape') | join('')) ~ ']') | list }}"
+
+- name: Files | Choose the files to fetch
+  ansible.builtin.set_fact:
+    __fetch: "{{ __allowed | difference(__big) | difference(__unsafe) | unique | sort }}"
+
+# ---- Fetch, clean, save --------------------------------------------------------------------------
+
+- name: Files | Read each file
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: "{{ __fetch }}"
+  register: __slurped
+  check_mode: false
+  no_log: true
+
+# The redactor reads slurp's base64 itself, so a binary file cannot break a Jinja decode. Exit 3 is a
+# denied path and exit 4 is a private key block or a file that is not text. Both are recorded, not errors.
+- name: Files | Redact each file
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/as_built_redact.py", --path, "{{ item.source }}", --b64]
+    stdin: "{{ item.content ~ __nl }}"
+    stdin_add_newline: false
+  loop: "{{ __slurped.results }}"
+  loop_control:
+    label: "{{ item.source }}"
+  delegate_to: localhost
+  become: false
+  register: __redacted
+  changed_when: false
+  failed_when: __redacted.rc not in [0, 3, 4]
+  check_mode: false
+  no_log: true
+
+- name: Files | Make the host folders
+  ansible.builtin.file:
+    path: "{{ as_built_out }}/{{ item }}/{{ inventory_hostname }}"
+    state: directory
+    mode: "0755"
+  loop: [hosts, measured]
+  delegate_to: localhost
+  become: false
+
+- name: Files | List the saved files
+  ansible.builtin.set_fact:
+    __saved: "{{ __redacted.results | selectattr('rc', 'equalto', 0) | map(attribute='item.source') | list }}"
+
+- name: Files | Make the folders for the saved files
+  ansible.builtin.file:
+    path: "{{ as_built_out }}/hosts/{{ inventory_hostname }}/files{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ __saved | map('dirname') | unique | sort }}"
+  delegate_to: localhost
+  become: false
+
+# Ansible strips the trailing newline from stdout, so one is added back. Every saved file ends in one newline.
+- name: Files | Save each file
+  ansible.builtin.copy:
+    content: "{{ item.stdout }}\n"
+    dest: "{{ as_built_out }}/hosts/{{ inventory_hostname }}/files{{ item.item.source }}"
+    mode: "0644"
+  loop: "{{ __redacted.results | selectattr('rc', 'equalto', 0) | list }}"
+  loop_control:
+    label: "{{ item.item.source }}"
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+# One line per path: <path> TAB <status> TAB <n>. n is the redaction count for a saved file, else 0.
+# A target with no file at all (small or big) gets one missing line, named by its folder.
+- name: Files | Build INDEX.tsv
+  ansible.builtin.set_fact:
+    __index_text: |
+      {% for p in __all_found %}
+      {% if p not in __allowed %}
+      {{ p }}{{ __tab }}refused:denied{{ __tab }}0
+      {% elif p in __big %}
+      {{ p }}{{ __tab }}too-big{{ __tab }}0
+      {% elif p in __unsafe %}
+      {{ p }}{{ __tab }}refused:path{{ __tab }}0
+      {% endif %}
+      {% endfor %}
+      {% for r in __redacted.results %}
+      {% if r.rc == 0 %}
+      {{ r.item.source }}{{ __tab }}saved{{ __tab }}{{ r.stderr | regex_findall('redactions=([0-9]+)') | first | default(0) }}
+      {% elif r.rc == 4 %}
+      {{ r.item.source }}{{ __tab }}refused:content{{ __tab }}0
+      {% elif r.rc == 3 %}
+      {{ r.item.source }}{{ __tab }}refused:denied{{ __tab }}0
+      {% endif %}
+      {% endfor %}
+      {% for f in __found.results %}
+      {% if (f.files | length == 0) and (__found_big.results[loop.index0].files | length == 0) %}
+      {{ f.item.label }}{{ __tab }}missing{{ __tab }}0
+      {% endif %}
+      {% endfor %}
+
+- name: Files | Sort the INDEX.tsv lines
+  ansible.builtin.set_fact:
+    __index_lines: "{{ __index_text.splitlines() | reject('equalto', '') | sort(case_sensitive=true) }}"
+
+- name: Files | Save INDEX.tsv
+  ansible.builtin.copy:
+    content: "{{ __index_lines | join(__nl) }}\n"
+    dest: "{{ as_built_out }}/hosts/{{ inventory_hostname }}/INDEX.tsv"
+    mode: "0644"
+  delegate_to: localhost
+  become: false
+
+# ---- Facts about the host ------------------------------------------------------------------------
+
+- name: Host | Read os-release
+  ansible.builtin.command:
+    argv: [cat, /etc/os-release]
+  register: __osrel
+  changed_when: false
+  check_mode: false
+
+- name: Host | Save os-release
+  ansible.builtin.copy:
+    content: "{{ __osrel.stdout }}\n"
+    dest: "{{ as_built_out }}/hosts/{{ inventory_hostname }}/os-release"
+    mode: "0644"
+  delegate_to: localhost
+  become: false
+
+- name: Host | List the enabled unit files
+  ansible.builtin.command:
+    argv: [systemctl, list-unit-files, --state=enabled, --no-legend, --plain]
+  register: __units
+  changed_when: false
+  check_mode: false
+
+- name: Host | Save units.txt
+  ansible.builtin.copy:
+    content: "{{ __units.stdout_lines | sort | join(__nl) }}\n"
+    dest: "{{ as_built_out }}/hosts/{{ inventory_hostname }}/units.txt"
+    mode: "0644"
+  delegate_to: localhost
+  become: false
+
+# A host with no enclave table, or no nft at all, saves the word absent.
+- name: Host | Read the enclave firewall table
+  ansible.builtin.command:
+    argv: [nft, -s, list, table, inet, sc_enclave]
+  register: __nft
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Host | Save nft-sc_enclave.txt
+  ansible.builtin.copy:
+    content: "{{ __nft.stdout if (__nft.rc | default(1)) == 0 else 'absent' }}\n"
+    dest: "{{ as_built_out }}/hosts/{{ inventory_hostname }}/nft-sc_enclave.txt"
+    mode: "0644"
+  delegate_to: localhost
+  become: false
+
+# ---- Measured values: they change on their own, so they go in measured/, not in the stable files --
+
+- name: Measured | Read the listening ports
+  ansible.builtin.command:
+    argv: [ss, -Htlnup]
+  register: __ss
+  changed_when: false
+  check_mode: false
+
+- name: Measured | Read the disks
+  ansible.builtin.command:
+    argv: [df, -B1, "--output=target,fstype,size,used,avail"]
+  register: __df
+  changed_when: false
+  check_mode: false
+
+- name: Measured | Read the memory
+  ansible.builtin.command:
+    argv: [cat, /proc/meminfo]
+  register: __meminfo
+  changed_when: false
+  check_mode: false
+
+- name: Measured | Is podman installed
+  ansible.builtin.stat:
+    path: /usr/bin/podman
+    get_checksum: false
+  register: __podman
+  check_mode: false
+
+- name: Measured | Read the container use
+  ansible.builtin.command:
+    argv: [podman, stats, --no-stream, --format, json]
+    chdir: /
+  register: __pstats
+  changed_when: false
+  check_mode: false
+  when: __podman.stat.exists
+
+- name: Measured | Sort the ports
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/as_built_norm.py", ports, "-", --out-root, "{{ as_built_out }}", --host, "{{ inventory_hostname }}"]
+    stdin: "{{ __ss.stdout ~ __nl }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+
+- name: Measured | Sort the disks
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/as_built_norm.py", disk, "-", --out-root, "{{ as_built_out }}", --host, "{{ inventory_hostname }}"]
+    stdin: "{{ __df.stdout ~ __nl }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+
+- name: Measured | Sort the memory
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/as_built_norm.py", meminfo, "-", --out-root, "{{ as_built_out }}", --host, "{{ inventory_hostname }}"]
+    stdin: "{{ __meminfo.stdout ~ __nl }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+
+- name: Measured | Sort the container use
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/as_built_norm.py", podman-stats, "-", --out-root, "{{ as_built_out }}", --host, "{{ inventory_hostname }}"]
+    stdin: "{{ __pstats.stdout ~ __nl }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  when: __podman.stat.exists
+
+# ---- Versions: what runs, what booted ------------------------------------------------------------
+# Each host writes its own file under .raw/versions. as_built.yml play 3 merges them once, after every host.
+
+- name: Versions | List the running containers
+  ansible.builtin.command:
+    argv: [podman, ps, --format, json]
+    chdir: /
+  register: __ps_root
+  changed_when: false
+  check_mode: false
+  when: __podman.stat.exists
+
+# inspect output holds each container's environment. no_log keeps it out of any failure message or -v output,
+# so a failed read shows no detail here. To see why, run the same podman command by hand on the host.
+- name: Versions | Inspect the running containers
+  ansible.builtin.command:
+    cmd: "podman container inspect {{ (__ps_root.stdout | from_json or []) | map(attribute='Names') | map('first') | map('quote') | join(' ') }}"
+    chdir: /
+  register: __inspect_root
+  changed_when: false
+  check_mode: false
+  when: __podman.stat.exists and ((__ps_root.stdout | from_json or []) | length > 0)
+  no_log: true
+
+- name: Versions | Sort the running containers
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/as_built_norm.py", containers, "-", --out-root, "{{ as_built_out }}", --host, "{{ inventory_hostname }}", --user, root]
+    stdin: "{{ (__inspect_root.stdout | default('[]')) ~ __nl }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  when: __podman.stat.exists
+  no_log: true
+
+# A rootless user has its own podman. It needs the runtime folder and a working folder that user can enter.
+- name: Versions | Find the rootless users' ids
+  ansible.builtin.command:
+    argv: [id, -u, "{{ item }}"]
+  loop: "{{ as_built_rootless_users.get(inventory_hostname, []) }}"
+  register: __rl_ids
+  changed_when: false
+  check_mode: false
+
+- name: Versions | List the rootless users' containers
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ item.item }}", --, env, "XDG_RUNTIME_DIR=/run/user/{{ item.stdout | trim }}", podman, ps, --format, json]
+    chdir: /
+  loop: "{{ __rl_ids.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: __rl_ps
+  changed_when: false
+  check_mode: false
+
+- name: Versions | Start the rootless list
+  ansible.builtin.set_fact:
+    __rootless: []
+
+- name: Versions | Add each rootless user
+  ansible.builtin.set_fact:
+    __rootless: "{{ __rootless + [{'user': item.item.item, 'uid': item.item.stdout | trim, 'names': ((item.stdout | from_json or []) | map(attribute='Names') | map('first') | list)}] }}"
+  loop: "{{ __rl_ps.results }}"
+  loop_control:
+    label: "{{ item.item.item }}"
+
+- name: Versions | Inspect the rootless users' containers
+  ansible.builtin.command:
+    cmd: "runuser -u {{ item.user }} -- env XDG_RUNTIME_DIR=/run/user/{{ item.uid }} podman container inspect {{ item.names | map('quote') | join(' ') }}"
+    chdir: /
+  loop: "{{ __rootless }}"
+  loop_control:
+    label: "{{ item.user }}"
+  register: __rl_inspect
+  changed_when: false
+  check_mode: false
+  when: item.names | length > 0
+  no_log: true
+
+- name: Versions | Sort the rootless users' containers
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/as_built_norm.py", containers, "-", --out-root, "{{ as_built_out }}", --host, "{{ inventory_hostname }}", --user, "{{ item.item.user }}"]
+    stdin: "{{ (item.stdout | default('[]')) ~ __nl }}"
+  loop: "{{ __rl_inspect.results }}"
+  loop_control:
+    label: "{{ item.item.user }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Versions | Read the bootc status
+  ansible.builtin.command:
+    argv: [bootc, status, --json]
+  register: __bootc
+  changed_when: false
+  check_mode: false
+  when: inventory_hostname in as_built_bootc_hosts
+
+- name: Versions | Sort the bootc status
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ playbook_dir }}/files/as_built_norm.py", bootc, "-", --out-root, "{{ as_built_out }}", --host, "{{ inventory_hostname }}"]
+    stdin: "{{ __bootc.stdout ~ __nl }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+  when: inventory_hostname in as_built_bootc_hosts
+
+# A host with no bootc has its packages listed instead, so what it runs can still be compared.
+- name: Versions | List the installed packages
+  ansible.builtin.command:
+    argv: [rpm, -qa, --qf, "%{NAME}-%{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\n"]
+  register: __rpm
+  changed_when: false
+  check_mode: false
+  when: inventory_hostname in as_built_rpm_hosts
+
+- name: Versions | Save the package list
+  ansible.builtin.copy:
+    content: "{{ __rpm.stdout_lines | sort | join(__nl) }}\n"
+    dest: "{{ as_built_out }}/versions/rpm-{{ inventory_hostname }}.txt"
+    mode: "0644"
+  delegate_to: localhost
+  become: false
+  when: inventory_hostname in as_built_rpm_hosts

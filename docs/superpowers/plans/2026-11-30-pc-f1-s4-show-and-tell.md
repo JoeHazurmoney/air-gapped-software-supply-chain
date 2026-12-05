@@ -115,7 +115,7 @@ All new, under `docs/presentation/`:
 - Produces (`prepare_images.py`): `prepare(vault: Path, out_dir: Path, crops: list[dict]) -> list[Path]`. It crops, saves optimised PNGs, and fails if a source is missing.
 - Produces: the image names Tasks 4 and 5 use. Name each `out` after its source file, minus the number prefix (for example `bump-mr-changes.png`).
 
-- [ ] **Step 1: List every image** the spec's core and backup slides name. Open each source in the vault (`C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/screenshots/`) and look at it. Pick a crop box that keeps the part the slide is about and drops the browser chrome and empty space. Write `crops.json`. Two-image slides get two entries.
+- [ ] **Step 1: List every image** the spec's core and backup slides name. Open each source in the vault (`C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/screenshots/`) and look at it. Pick a crop box that keeps the part the slide is about and drops the browser chrome and empty space. Write `crops.json`. Two-image slides get two entries.
 - [ ] **Step 2: Write the failing tests** in `tests/test_images.py`:
   - `test_every_crop_has_an_image`: each `out` in `crops.json` exists in `img/`.
   - `test_no_unused_images`: every PNG in `img/` is listed in `crops.json`.
@@ -208,7 +208,7 @@ All new, under `docs/presentation/`:
 - [ ] **Step 2: Run the tests:** they fail.
 - [ ] **Step 3: Write `backup.py`** from the spec's "Backup slides" table. Each slide gets a headline (the spec's), up to 5 bullets that explain the visual, the visual, and notes. Use these sources for the detail:
   - The screenshot captions in the vault's `screenshots/Screenshots.md`.
-  - `C:/Users/user/AppData/Local/Temp/claude/c--Users-user-Documents-claude-code-architecture-software-supply-chain/3fe1693a-eada-4e76-bbf3-420194264701/scratchpad/deck-facts.md`.
+  - `C:/Users/joe/AppData/Local/Temp/claude/c--Users-joe-Documents-claude-code-architecture-software-supply-chain/3fe1693a-eada-4e76-bbf3-420194264701/scratchpad/deck-facts.md`.
   - The vault's `plan/phased-plan.md` for B3 to B6 and B26.
   - B27's staircase uses the spec's "The eight steps" table.
 - [ ] **Step 4: Run** `bash docs/presentation/make.sh all`: all tests pass.

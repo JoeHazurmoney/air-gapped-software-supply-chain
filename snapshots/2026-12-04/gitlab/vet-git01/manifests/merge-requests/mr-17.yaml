@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-30T00:02:13.930Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    .gitlab-ci.yml.'
+  iid: 17
+  labels: []
+  merge_commit_sha: 237a40e186a646dc5951f8d95a2ef44868ba4d75
+  merged_at: '2026-11-30T00:02:27.623Z'
+  merged_by:
+    username: root
+  sha: d708f2183dc727b8a8ee5e3a2548069c315a0b75
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'manifests: build-bundle trigger (P1-F6-S2)'
+  web_url: https://10.77.0.130/supply-chain/manifests/-/merge_requests/17
+notes:
+- author:
+    username: root
+  body: mentioned in commit 237a40e186a646dc5951f8d95a2ef44868ba4d75
+  created_at: '2026-11-30T00:02:27.737Z'
+  id: 83
+  resolvable: false
+  system: true
+  type: null

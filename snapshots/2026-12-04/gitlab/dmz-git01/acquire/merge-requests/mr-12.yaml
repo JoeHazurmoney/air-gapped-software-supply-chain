@@ -1,0 +1,33 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-25T14:22:07.793Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    bin/acquire_ocp.py, update bin/drop.py, update bin/README.md, update tests/test_acquire_ocp.py, update
+    tests/test_drop.py, update tests/test_ledger.py.'
+  iid: 12
+  labels: []
+  merge_commit_sha: c2eede202b8fdf34ec59f4cdcba9eae42f936af0
+  merged_at: '2026-11-25T14:26:20.136Z'
+  merged_by:
+    username: root
+  sha: c53efbfed3a0eb645e6cb0e0bc8ca3ddf7d8b221
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: ocp records name their archives (#51)
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/12
+notes:
+- author:
+    username: root
+  body: mentioned in commit c2eede202b8fdf34ec59f4cdcba9eae42f936af0
+  created_at: '2026-11-25T14:26:20.354Z'
+  id: 28
+  resolvable: false
+  system: true
+  type: null

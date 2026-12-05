@@ -1,12 +1,12 @@
 # PC-F1-S4 show-and-tell deck
 
-This folder builds the show-and-tell deck for Phase 1. It tells one story: how a new GitLab runner version (19.6.1) travels from the vendor to a patched server.
+This folder builds the show-and-tell deck for Phase 1. It tells one story: how a new GitLab EE version (19.6.2) travels from the vendor to a patched server.
 
-The deck has 51 slides:
+The deck has 58 slides:
 
 - Slides 1 to 20 are the core talk.
 - Slide 21 is a divider.
-- Slides 22 to 51 are the backup slides, B1 to B30. Each one backs up a core slide with proof.
+- Slides 22 to 58 are the backup slides, B1 to B37. Each one backs up a core slide with proof.
 
 Two files come out of the build, and both are kept in Git:
 
@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File docs/presentation/render.ps1
 | File | What it holds |
 | --- | --- |
 | `deck/core.py` | The 20 core slides: headlines, bullets, speaker notes, layout. |
-| `deck/backup.py` | The divider and the 30 backup slides. |
+| `deck/backup.py` | The divider and the 37 backup slides. |
 | `deck/diagrams.py` | Every diagram, drawn from native PowerPoint shapes. |
 | `deck/primitives.py` | Shared pieces: bullets, images, terminal cards. |
 | `deck/theme.py` | Colors, fonts, sizes and slide geometry. |
@@ -61,7 +61,7 @@ The cropped images are kept in `img/`, so a rebuild does not need the vault.
 
 `make.sh all` runs the tests after the build. They fail if a rule breaks.
 
-- There are exactly 20 core slides, then a divider, then 30 backup slides.
+- There are exactly 20 core slides, then a divider, then 37 backup slides.
 - A headline has 12 words or fewer. A slide has 5 bullets or fewer, and each bullet has 9 words or fewer.
 - Body text is at least 14 pt. Captions and terminal text are at least 12 pt.
 - Every core slide has a visual: an image, a diagram or a terminal card.
@@ -76,4 +76,4 @@ The cropped images are kept in `img/`, so a rebuild does not need the vault.
 
 ## Facts the deck uses
 
-The numbers come from the lab runs of 2026-11-26 to 2026-11-30. Examples are bundle target-a-2026.11-3 (279 files, 7.6 GB) and the Gate 1 trace (16 of 16 links pass). If a number changes, change it in `core.py` or `backup.py` and in the speaker notes together. A test checks some of them.
+The numbers come from the lab runs of 2026-11-26 to 2026-12-04. The core story is the GitLab EE 19.6.2 update of 2026-12-04: bundle target-a-2026.12-1 (293 files, about 10.3 GB), imported on target A with 118 RPMs and 4 images. The November runner 19.6.1 run is in the backups. The Gate 1 trace figure (16 of 16 links pass) comes from the November runs. If a number changes, change it in `core.py` or `backup.py` and in the speaker notes together. A test checks some of them.

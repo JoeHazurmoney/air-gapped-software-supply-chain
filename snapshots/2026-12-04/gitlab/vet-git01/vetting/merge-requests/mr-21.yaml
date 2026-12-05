@@ -1,0 +1,37 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T05:34:59.448Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    .gitlab-ci.yml, update README.md, create bin/approved.py, create bin/followup.py, update bin/gitrepo.py,
+    create bin/image_move.py, create bin/promote.py, create bin/promote_move.py, create bin/promote_services.py,
+    create bin/promo_git.py, create bin/promo_index.py, create bin/qrefs.py, create tests/test_approved.py,
+    update tests/test_ci.py, create tests/test_followup.py, update tests/test_gitrepo.py, create tests/test_image_move.py,
+    update tests/test_nexus.py, create tests/test_promote.py, create tests/test_promo_git.py, create tests/test_promo_index.py,
+    create tests/test_qrefs.py, create tests/fixtures/promotion-entry.schema.json, update tests/fixtures/vetting-record.schema.json.'
+  iid: 21
+  labels: []
+  merge_commit_sha: 871e3f51330d8d4df72275cc28c746683c13b8d6
+  merged_at: '2026-11-29T05:36:58.604Z'
+  merged_by:
+    username: root
+  sha: e019b0f718d9f7f65689eaf5414a41ed3538def8
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'vetting: the promote stage and the approved store (P1-F5-S1)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/21
+notes:
+- author:
+    username: root
+  body: mentioned in commit 871e3f51330d8d4df72275cc28c746683c13b8d6
+  created_at: '2026-11-29T05:36:58.769Z'
+  id: 62
+  resolvable: false
+  system: true
+  type: null

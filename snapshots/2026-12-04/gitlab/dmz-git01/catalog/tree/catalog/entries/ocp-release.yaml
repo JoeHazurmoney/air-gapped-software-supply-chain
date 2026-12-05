@@ -1,0 +1,15 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+# COMMENTED OUT: too big for the lab. About 15 GiB per release (estimate, SIZING.md),
+# and it needs the Red Hat pull secret. Kept so the shape is reviewed with the rest.
+#
+# id: ocp-release
+# description: "OpenShift 4.22 release payload"
+# ecosystem: ocp
+# license: Commercial
+# support_end: 2027-12-31
+# owner: supply-chain
+# source:
+#   oc_mirror_version: 4.22.22
+#   release: {channel: stable-4.22, version: 4.22.22}
+# verification:
+#   method: digest

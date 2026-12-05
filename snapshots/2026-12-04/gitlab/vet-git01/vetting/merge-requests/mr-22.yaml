@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T06:10:07.520Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    bin/followup.py, update tests/test_followup.py.'
+  iid: 22
+  labels: []
+  merge_commit_sha: 361cd46bc57dfe8ae42c59b48797c71f5298d73e
+  merged_at: '2026-11-29T06:12:01.686Z'
+  merged_by:
+    username: root
+  sha: 4e91ace3288309053dd9149c4ce09b29cd8a9c43
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'fix: trigger jobs name the parent pipeline (#142)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/22
+notes:
+- author:
+    username: root
+  body: mentioned in commit 361cd46bc57dfe8ae42c59b48797c71f5298d73e
+  created_at: '2026-11-29T06:12:01.865Z'
+  id: 63
+  resolvable: false
+  system: true
+  type: null

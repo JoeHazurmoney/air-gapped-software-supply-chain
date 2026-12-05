@@ -1,0 +1,36 @@
+# The runners, as they are set up. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+runners:
+- access_level: ref_protected
+  description: acquire01-acquire
+  groups: []
+  id: 3
+  is_shared: false
+  locked: true
+  maintenance_note: null
+  maximum_timeout: null
+  paused: false
+  projects:
+  - path_with_namespace: supply-chain/acquire
+  run_untagged: false
+  runner_type: project_type
+  tag_list:
+  - dmz
+  - acquire
+  version: 19.6.0
+- access_level: not_protected
+  description: dmz-git01-podman
+  groups:
+  - {}
+  id: 1
+  is_shared: false
+  locked: false
+  maintenance_note: null
+  maximum_timeout: null
+  paused: false
+  projects: []
+  run_untagged: true
+  runner_type: group_type
+  tag_list:
+  - podman
+  - dmz
+  version: 19.6.0

@@ -1,0 +1,45 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: vet-dev
+  created_at: '2026-11-29T01:01:17.111Z'
+  description: Exception for one runner finding (P1-F4-S7 live check). Expires 2026-12-29. A Maintainer
+    must merge.
+  iid: 17
+  labels: []
+  merge_commit_sha: 72854262d962805c67c4992dd37914cb7f51e6f8
+  merged_at: '2026-11-29T01:06:47.051Z'
+  merged_by:
+    username: root
+  sha: 8a68cd4fe7728372823ce22e9c27ff719a349cb4
+  source_branch: s7-exception-runner
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: Accept GO-2024-2887 in the runner image for 30 days
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/17
+notes:
+- author:
+    username: vet-dev
+  body: |-
+    added 3 commits
+
+    <ul><li>b4085b2a9edb33e04ce422c055d3222a99015f1e...ea149a5ef2f21cd5861a0173046c014d03f882f7 - 2 commits from branch <code>main</code></li><li>8a68cd4fe7728372823ce22e9c27ff719a349cb4 - Accept GO-2024-2887 in the runner image&#39;s stdlib for 30 days</li></ul>
+
+    [Compare with previous version](/supply-chain/vetting/-/merge_requests/17/diffs?diff_id=176&start_sha=b4085b2a9edb33e04ce422c055d3222a99015f1e)
+  created_at: '2026-11-29T01:05:32.312Z'
+  id: 57
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: mentioned in commit 72854262d962805c67c4992dd37914cb7f51e6f8
+  created_at: '2026-11-29T01:06:47.158Z'
+  id: 58
+  resolvable: false
+  system: true
+  type: null

@@ -1,0 +1,30 @@
+[
+  {
+    "name": "priv-c",
+    "type": "repository-view",
+    "readOnly": true,
+    "repository": "alpha-docker"
+  },
+  {
+    "name": "nx-other",
+    "type": "application",
+    "readOnly": true
+  },
+  {
+    "name": "priv-a",
+    "type": "repository-view",
+    "readOnly": true,
+    "repository": "zeta-raw"
+  },
+  {
+    "name": "nx-all",
+    "type": "application",
+    "readOnly": true
+  },
+  {
+    "name": "priv-b",
+    "type": "repository-view",
+    "readOnly": true,
+    "repository": "zeta-raw"
+  }
+]

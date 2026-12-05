@@ -334,9 +334,8 @@ class TestOnly(unittest.TestCase):
         self.assertEqual(written["data"][1]["bytes"], 5)
 
     def test_only_unknown_id_exits_2(self):
+        # Images and files are measurable by id now (test_measure_only.py); an id that isn't a candidate still exits 2.
         m = mock.Mock()
-        code, _ = self.run_main("oci-b", m)
-        self.assertEqual(code, 2)
         code, _ = self.run_main("nope", m)
         self.assertEqual(code, 2)
         m.assert_not_called()

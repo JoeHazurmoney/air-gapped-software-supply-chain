@@ -1,0 +1,49 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T19:03:00Z",
+    "approved_by": {
+      "policy": "1a58f07626b472e067193791a312068a90fdac75"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 955,
+      "job_id": 779,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+    }
+  },
+  "approved": {
+    "path": "sha256/74fba01b5f6f49e87d9d7f697026b95b17975f22d1a2340bdf1d7c0fbb222e18/repomd.xml.asc",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T18:39:39Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "1a58f07626b472e067193791a312068a90fdac75",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 955,
+    "job_id": 779,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+  },
+  "product_id": "almalinux-10-appstream",
+  "promoted_at": "2026-11-29T19:03:00Z",
+  "record": {
+    "path": "records/sha256/74fba01b5f6f49e87d9d7f697026b95b17975f22d1a2340bdf1d7c0fbb222e18/drop-20261126-177-rpm.cbfc6a8b5ce9844c.json",
+    "sha256": "bded87f1292e9cbd3f41d2b417151f4e12db012b9da285271192ffc6c283e5b0"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "74fba01b5f6f49e87d9d7f697026b95b17975f22d1a2340bdf1d7c0fbb222e18",
+  "size_bytes": 833,
+  "vetting": {
+    "commit": "7f217a52f6695dab2e885f2f5748b3bfa38e945f",
+    "drop": "drop-20261126-177-rpm",
+    "record_path": "records/sha256/74/74fba01b5f6f49e87d9d7f697026b95b17975f22d1a2340bdf1d7c0fbb222e18/drop-20261126-177-rpm/cbfc6a8b5ce9844c.json"
+  }
+}

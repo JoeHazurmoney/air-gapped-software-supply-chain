@@ -69,7 +69,7 @@ The spec and the brief name `acquire_runner.yml` as the place that sets the scop
 The report line, exactly (POSIX sh, no `${!v}`):
 `for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done`
 
-- [ ] **Step 1: Create the test runner.** Copy `C:\Users\user\Documents\claude-code\asc-p1-f2-s8-changed\.superpowers\sdd\2026-11-24-p1-f2-s8-changed\run-tests.sh`. Change `WT` to `/c/Users/user/Documents/claude-code/asc-50-scope-secrets` and every `~/s8-test` to `~/50-scope-secrets-test`. Run `bash <it> acquire` and confirm the existing tests pass.
+- [ ] **Step 1: Create the test runner.** Copy `C:\Users\joe\Documents\claude-code\asc-p1-f2-s8-changed\.superpowers\sdd\2026-11-24-p1-f2-s8-changed\run-tests.sh`. Change `WT` to `/c/Users/joe/Documents/claude-code/asc-50-scope-secrets` and every `~/s8-test` to `~/50-scope-secrets-test`. Run `bash <it> acquire` and confirm the existing tests pass.
 - [ ] **Step 2: Write the failing tests** in `AcquireCiTest`:
   - `test_drop_jobs_name_their_environment`: for each eco, `ci["acquire-"+eco]["environment"] == {"name": "drop/"+eco, "action": "prepare"}`.
   - `test_only_drop_jobs_name_an_environment`: the jobs with an `environment` key are exactly `acquire-oci`, `-rpm`, `-raw`, `-feed`, `-ocp`. `unit-tests` and `fresh-container` have none.

@@ -1,0 +1,335 @@
+# The newest pipelines of this project, with their jobs and bridges. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+pipelines:
+- bridges: []
+  created_at: '2026-12-04T02:56:44.211Z'
+  id: 1342
+  iid: 30
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-04T02:56:44.239Z'
+    duration: 39.232381
+    finished_at: '2026-12-04T02:57:23.868Z'
+    id: 1320
+    name: propose-locks
+    runner:
+      description: vet-git01-release
+    stage: propose
+    started_at: '2026-12-04T02:56:44.636Z'
+    status: success
+    tag_list:
+    - release
+  - allow_failure: true
+    created_at: '2026-12-04T02:56:44.239Z'
+    duration: null
+    finished_at: null
+    id: 1321
+    name: write-media
+    stage: bundle
+    started_at: null
+    status: manual
+    tag_list:
+    - media-write
+  ref: main
+  sha: 6542e5ebab64ac15f1aa63e6134c1ec8ec1ae23c
+  source: pipeline
+  status: success
+  web_url: https://10.77.0.130/supply-chain/release/-/pipelines/1342
+- bridges: []
+  created_at: '2026-12-03T15:56:39.500Z'
+  id: 1302
+  iid: 29
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T15:56:39.527Z'
+    duration: 38.120727
+    finished_at: '2026-12-03T15:57:19.700Z'
+    id: 1228
+    name: propose-locks
+    runner:
+      description: vet-git01-release
+    stage: propose
+    started_at: '2026-12-03T15:56:41.580Z'
+    status: success
+    tag_list:
+    - release
+  - allow_failure: true
+    created_at: '2026-12-03T15:56:39.527Z'
+    duration: null
+    finished_at: null
+    id: 1229
+    name: write-media
+    stage: bundle
+    started_at: null
+    status: manual
+    tag_list:
+    - media-write
+  ref: main
+  sha: 6542e5ebab64ac15f1aa63e6134c1ec8ec1ae23c
+  source: pipeline
+  status: success
+  web_url: https://10.77.0.130/supply-chain/release/-/pipelines/1302
+- bridges: []
+  created_at: '2026-12-03T14:33:13.188Z'
+  id: 1289
+  iid: 28
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T14:33:13.209Z'
+    duration: 45.946697
+    finished_at: '2026-12-03T14:34:01.851Z'
+    id: 1204
+    name: propose-locks
+    runner:
+      description: vet-git01-release
+    stage: propose
+    started_at: '2026-12-03T14:33:15.904Z'
+    status: success
+    tag_list:
+    - release
+  - allow_failure: true
+    created_at: '2026-12-03T14:33:13.209Z'
+    duration: null
+    finished_at: null
+    id: 1208
+    name: write-media
+    stage: bundle
+    started_at: null
+    status: manual
+    tag_list:
+    - media-write
+  ref: main
+  sha: 6542e5ebab64ac15f1aa63e6134c1ec8ec1ae23c
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/release/-/pipelines/1289
+- bridges: []
+  created_at: '2026-12-01T06:13:08.697Z'
+  id: 1264
+  iid: 27
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-01T06:13:08.715Z'
+    duration: 38.692174
+    finished_at: '2026-12-01T06:13:48.632Z'
+    id: 1142
+    name: propose-locks
+    runner:
+      description: vet-git01-release
+    stage: propose
+    started_at: '2026-12-01T06:13:09.940Z'
+    status: success
+    tag_list:
+    - release
+  - allow_failure: true
+    created_at: '2026-12-01T06:13:08.715Z'
+    duration: null
+    finished_at: null
+    id: 1143
+    name: write-media
+    stage: bundle
+    started_at: null
+    status: manual
+    tag_list:
+    - media-write
+  ref: main
+  sha: 6542e5ebab64ac15f1aa63e6134c1ec8ec1ae23c
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/release/-/pipelines/1264
+- bridges: []
+  created_at: '2026-12-01T02:56:47.399Z'
+  id: 1254
+  iid: 26
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-01T02:56:47.427Z'
+    duration: 40.575509
+    finished_at: '2026-12-01T02:57:28.806Z'
+    id: 1116
+    name: propose-locks
+    runner:
+      description: vet-git01-release
+    stage: propose
+    started_at: '2026-12-01T02:56:48.231Z'
+    status: success
+    tag_list:
+    - release
+  - allow_failure: true
+    created_at: '2026-12-01T02:56:47.427Z'
+    duration: null
+    finished_at: null
+    id: 1117
+    name: write-media
+    stage: bundle
+    started_at: null
+    status: manual
+    tag_list:
+    - media-write
+  ref: main
+  sha: 6542e5ebab64ac15f1aa63e6134c1ec8ec1ae23c
+  source: pipeline
+  status: success
+  web_url: https://10.77.0.130/supply-chain/release/-/pipelines/1254
+- bridges: []
+  created_at: '2026-11-30T08:00:44.451Z'
+  id: 1190
+  iid: 25
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T08:00:44.477Z'
+    duration: 108.799868
+    finished_at: '2026-11-30T08:02:35.241Z'
+    id: 960
+    name: build-bundle
+    runner:
+      description: vet-git01-bundle
+    stage: bundle
+    started_at: '2026-11-30T08:00:46.441Z'
+    status: success
+    tag_list:
+    - bundle
+  - allow_failure: true
+    created_at: '2026-11-30T08:00:44.477Z'
+    duration: 58.130653
+    finished_at: '2026-11-30T13:32:13.998Z'
+    id: 961
+    name: write-media
+    runner:
+      description: vet-git01-media
+    stage: bundle
+    started_at: '2026-11-30T13:31:15.867Z'
+    status: success
+    tag_list:
+    - media-write
+  ref: main
+  sha: 6542e5ebab64ac15f1aa63e6134c1ec8ec1ae23c
+  source: pipeline
+  status: success
+  web_url: https://10.77.0.130/supply-chain/release/-/pipelines/1190
+- bridges: []
+  created_at: '2026-11-30T07:35:39.521Z'
+  id: 1185
+  iid: 24
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T07:35:39.552Z'
+    duration: 40.288353
+    finished_at: '2026-11-30T07:36:21.250Z'
+    id: 945
+    name: propose-locks
+    runner:
+      description: vet-git01-release
+    stage: propose
+    started_at: '2026-11-30T07:35:40.961Z'
+    status: success
+    tag_list:
+    - release
+  - allow_failure: true
+    created_at: '2026-11-30T07:35:39.552Z'
+    duration: null
+    finished_at: null
+    id: 946
+    name: write-media
+    stage: bundle
+    started_at: null
+    status: manual
+    tag_list:
+    - media-write
+  ref: main
+  sha: 6542e5ebab64ac15f1aa63e6134c1ec8ec1ae23c
+  source: pipeline
+  status: success
+  web_url: https://10.77.0.130/supply-chain/release/-/pipelines/1185
+- bridges: []
+  created_at: '2026-11-30T06:13:04.651Z'
+  id: 1154
+  iid: 23
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T06:13:04.666Z'
+    duration: 39.074454
+    finished_at: '2026-11-30T06:13:45.741Z'
+    id: 922
+    name: propose-locks
+    runner:
+      description: vet-git01-release
+    stage: propose
+    started_at: '2026-11-30T06:13:06.667Z'
+    status: success
+    tag_list:
+    - release
+  - allow_failure: true
+    created_at: '2026-11-30T06:13:04.666Z'
+    duration: null
+    finished_at: null
+    id: 923
+    name: write-media
+    stage: bundle
+    started_at: null
+    status: manual
+    tag_list:
+    - media-write
+  ref: main
+  sha: 6542e5ebab64ac15f1aa63e6134c1ec8ec1ae23c
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/release/-/pipelines/1154
+- bridges: []
+  created_at: '2026-11-30T05:59:46.754Z'
+  id: 1153
+  iid: 22
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T05:59:46.780Z'
+    duration: 37.221489
+    finished_at: '2026-11-30T06:00:26.015Z'
+    id: 921
+    name: unit-tests
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-30T05:59:48.794Z'
+    status: success
+    tag_list:
+    - podman
+  ref: refs/merge-requests/8/head
+  sha: ed4f3c55f35633d073ae3779d6a99f4ad716a621
+  source: merge_request_event
+  status: success
+  web_url: https://10.77.0.130/supply-chain/release/-/pipelines/1153
+- bridges: []
+  created_at: '2026-11-30T05:00:01.893Z'
+  id: 1149
+  iid: 21
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T05:00:01.910Z'
+    duration: 39.488777
+    finished_at: '2026-11-30T05:00:44.690Z'
+    id: 911
+    name: propose-locks
+    runner:
+      description: vet-git01-release
+    stage: propose
+    started_at: '2026-11-30T05:00:05.201Z'
+    status: success
+    tag_list:
+    - release
+  - allow_failure: true
+    created_at: '2026-11-30T05:00:01.910Z'
+    duration: 55.358317
+    finished_at: '2026-11-30T05:01:45.664Z'
+    id: 912
+    name: write-media
+    runner:
+      description: vet-git01-media
+    stage: bundle
+    started_at: '2026-11-30T05:00:50.306Z'
+    status: success
+    tag_list:
+    - media-write
+  ref: main
+  sha: 8eeb6f24451440faca83b878f5f464fd5d226e4f
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/release/-/pipelines/1149

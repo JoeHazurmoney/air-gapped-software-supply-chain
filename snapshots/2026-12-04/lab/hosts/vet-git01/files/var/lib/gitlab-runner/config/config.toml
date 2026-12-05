@@ -1,0 +1,22 @@
+# Ansible managed
+# GitLab Runner on vet-git01 (vetting enclave). Registered to the supply-chain group.
+concurrent = 1
+check_interval = 0
+shutdown_timeout = 0
+
+[[runners]]
+  name = "vet-git01-podman"
+  url = "https://10.77.0.130"
+  token = "<redacted>"
+  tls-ca-file = "/etc/gitlab-runner/certs/lab-ca.crt"
+  executor = "docker"
+  [runners.docker]
+    host = "unix:///var/run/docker.sock"
+    image = "10.77.0.10:5000/bootstrap/almalinux-10-minimal@sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968"
+    helper_image = "10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62"
+    # Jobs run only images already on this host (pulled by Ansible, by
+    # digest). Nothing is pulled at job time, and there's nowhere to pull from.
+    pull_policy = ["never"]
+    allowed_pull_policies = ["never"]
+    privileged = false
+    volumes = ["/cache"]

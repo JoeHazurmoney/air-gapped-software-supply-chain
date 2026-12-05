@@ -1,6 +1,6 @@
 # P1-F4-S6: vetting starts when the catalog merges (design)
 
-- **Story:** P1-F4-S6, "Vetting starts when the catalog merges". Vault: [P1-F4 Vet](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F4%20Vet.md), section P1-F4-S6. From decision P.18 in [the phased plan](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/phased-plan.md).
+- **Story:** P1-F4-S6, "Vetting starts when the catalog merges". Vault: [P1-F4 Vet](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F4%20Vet.md), section P1-F4-S6. From decision P.18 in [the phased plan](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/phased-plan.md).
 - **Issue:** https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/122
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F1-S5 catalog inward (merged; `catalog-import`, `imports/<drop>.json`, `.dmz-import`); P1-F4-S3 catalog match and wait (branch `86-p1-f4-s3-catalog-match`); P1-F4-S4 vetting record (branch `87-p1-f4-s4-vetting-record`). Both are treated as merged.

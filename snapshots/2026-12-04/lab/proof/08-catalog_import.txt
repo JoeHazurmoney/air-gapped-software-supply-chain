@@ -1,0 +1,385 @@
+# step: 08 catalog_import
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/catalog_import_checks.yml -e s5_pass=setup
+# start: 2026-12-04T04:34:14Z
+# end: 2026-12-04T04:34:19Z
+# rc: 0
+
+
+PLAY [The catalog import meets P1-F1-S5's checks] ******************************
+
+TASK [S5 | Check summary, and what the checks used] ****************************
+ok: [acquire01]
+
+TASK [S5 | The pass is one of the five, and has what it needs] *****************
+ok: [acquire01]
+
+TASK [S5 | Not across 02:00 UTC (resend 01:00 to 02:30 is refused, older 01:20 to 02:30)] ***
+skipping: [acquire01]
+
+TASK [S5 | The projects] *******************************************************
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+
+TASK [S5 | The DMZ acquire project, the vet intake project, the vet catalog project] ***
+ok: [acquire01]
+
+TASK [S5 check 1 | The project access tokens of vet catalog] *******************
+ok: [acquire01 -> localhost]
+
+TASK [S5 check 1 | The one live catalog-import-bot token] **********************
+ok: [acquire01]
+
+TASK [S5 check 1 | Its role in the project] ************************************
+ok: [acquire01 -> localhost]
+
+TASK [S5 check 1 | Protection of vet catalog's main] ***************************
+ok: [acquire01 -> localhost]
+
+TASK [S5 check 1 | No one pushes to main, Maintainer merges, and no force push] ***
+ok: [acquire01] => 
+    changed: false
+    msg: 'vet catalog main: no one pushes (0), Maintainer merges (40), no force push'
+
+TASK [S5 check 1 | The stored token file exists (its content is never read here)] ***
+ok: [acquire01 -> localhost]
+
+TASK [S5 check 1 | It is there] ************************************************
+ok: [acquire01]
+
+TASK [S5 check 1 | GitLab's view of the stored token] **************************
+ok: [acquire01 -> localhost]
+
+TASK [S5 check 1 | catalog-import-bot is active, Developer, with exactly api and write_repository] ***
+ok: [acquire01] => 
+    changed: false
+    msg: 'catalog-import-bot: active, Developer (30), scopes api + write_repository, expires
+        2027-11-25'
+
+TASK [S5 check 1 | Summary] ****************************************************
+ok: [acquire01]
+
+TASK [S5 check 2 | The intake project's variables (values are never shown)] ****
+ok: [acquire01 -> localhost]
+
+TASK [S5 check 2 | The three variables, by key] ********************************
+ok: [acquire01]
+
+TASK [S5 check 2 | Their flags (no values)] ************************************
+ok: [acquire01]
+
+TASK [S5 check 2 | Do the values match what intake_job.yml sets] ***************
+ok: [acquire01]
+
+TASK [S5 check 2 | CATALOG_URL and CATALOG_PROJECT are protected and not masked; CATALOG_TOKEN is protected and masked] ***
+ok: [acquire01] => 
+    changed: false
+    msg: CATALOG_URL, CATALOG_PROJECT (protected, plain) and CATALOG_TOKEN (protected,
+        masked, equals the stored token) are set
+
+TASK [S5 check 2 | Summary] ****************************************************
+ok: [acquire01]
+
+TASK [S5 check 3 | The DMZ pipelines (newest 300)] *****************************
+skipping: [acquire01] => (item=1) 
+skipping: [acquire01] => (item=2) 
+skipping: [acquire01] => (item=3) 
+skipping: [acquire01]
+
+TASK [S5 check 3 | The pipeline that sealed the drop (its number is in the drop's name)] ***
+skipping: [acquire01]
+
+TASK [S5 check 3 | Read it] ****************************************************
+skipping: [acquire01]
+
+TASK [S5 check 3 | The DMZ run's acquire-catalog log has OK sealed <drop>] *****
+skipping: [acquire01]
+
+TASK [S5 check 3 | Summary] ****************************************************
+skipping: [acquire01]
+
+TASK [S5 check 4 | The ledger's records of the drop (the drop's, then its import)] ***
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01]
+
+TASK [S5 check 4 | Parse them] *************************************************
+skipping: [acquire01]
+
+TASK [S5 check 4 | The drop is loaded and its import record is mr-opened] ******
+skipping: [acquire01]
+
+TASK [S5 check 4 | Summary] ****************************************************
+skipping: [acquire01]
+
+TASK [S5 check 5 | A scratch directory] ****************************************
+skipping: [acquire01]
+
+TASK [S5 check 5 | Clone vet catalog (the admin token goes in GIT_CONFIG_*, never argv)] ***
+skipping: [acquire01]
+
+TASK [S5 check 5 | The drop's quarantine index] ********************************
+skipping: [acquire01]
+
+TASK [S5 check 5 | The index names the bundle] *********************************
+skipping: [acquire01]
+
+TASK [S5 check 5 | Download the bundle from quarantine] ************************
+skipping: [acquire01]
+
+TASK [S5 check 5 | The bundle's sha256] ****************************************
+skipping: [acquire01]
+
+TASK [S5 check 5 | Fetch the bundle's main into the clone, then read both trees and the commit message] ***
+skipping: [acquire01]
+
+TASK [S5 check 5 | The MR branch's catalog tree equals the bundle commit's tree, with the right trailers] ***
+skipping: [acquire01]
+
+TASK [S5 check 5 | Summary] ****************************************************
+skipping: [acquire01]
+
+TASK [S5 check 6 | The import MR and its pipelines] ****************************
+[WARNING]: Failed to template loop_control label: '__irec' is undefined
+Origin: /work/lab/playbooks/catalog_import_checks.yml:502:24
+
+500               loop: ["", "/pipelines"]
+501               loop_control:
+502                 label: "!{{ __irec.mr.iid }}{{ item }}"
+                           ^ column 24
+
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01]
+
+TASK [S5 check 6 | The MR is open on its branch and its pipeline passed] *******
+skipping: [acquire01]
+
+TASK [S5 check 6 | Summary] ****************************************************
+skipping: [acquire01]
+
+TASK [S5 check 7 | The DMZ schedules] ******************************************
+skipping: [acquire01]
+
+TASK [S5 check 7 | The nightly schedule's pipelines] ***************************
+skipping: [acquire01]
+
+TASK [S5 check 7 | The newest one that has ended] ******************************
+skipping: [acquire01]
+
+TASK [S5 check 7 | Read it] ****************************************************
+skipping: [acquire01]
+
+TASK [S5 check 7 | The nightly's acquire-catalog log says NOTHING NEW catalog] ***
+skipping: [acquire01]
+
+TASK [S5 check 7 | Summary] ****************************************************
+skipping: [acquire01]
+
+TASK [S5 | The vet intake schedules] *******************************************
+skipping: [acquire01]
+
+TASK [S5 | There is one intake-drop schedule] **********************************
+skipping: [acquire01]
+
+TASK [S5 | Remember the schedule and whether it was active] ********************
+skipping: [acquire01]
+
+TASK [S5 | Set it inactive, so an hourly run can't interleave] *****************
+skipping: [acquire01]
+
+TASK [S5 | No intake pipeline is running, pending or created] ******************
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01]
+
+TASK [S5 | Stop now if one is] *************************************************
+skipping: [acquire01]
+
+TASK [S5 | Open import merge requests of the vet catalog now (the dmz/* branches)] ***
+skipping: [acquire01]
+
+TASK [S5 | Their numbers] ******************************************************
+skipping: [acquire01]
+
+TASK [S5 check 8 | vet main's .dmz-import and the DMZ main commit] *************
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01]
+
+TASK [S5 check 8 | The first import is merged, and the DMZ catalog has not moved since] ***
+skipping: [acquire01]
+
+TASK [S5 check 8 | The DMZ main commit] ****************************************
+skipping: [acquire01]
+
+TASK [S5 check 8 | Play the DMZ drop-checks schedule with RESEND=dmz-catalog] ***
+skipping: [acquire01]
+
+TASK [S5 check 8 | The DMZ run resent the catalog (and sent nothing else but a feed drop)] ***
+skipping: [acquire01]
+
+TASK [S5 check 8 | Keep the resent drop (the intake run overwrites the pipeline facts)] ***
+skipping: [acquire01]
+
+TASK [S5 check 8 | Wait for the resent drop's SHA256SUMS in the intake log summary (up to 3 minutes)] ***
+skipping: [acquire01]
+
+TASK [S5 check 8 | Play the intake schedule on vet-git01 (intake-drop, then catalog-import)] ***
+skipping: [acquire01]
+
+TASK [S5 check 8 | The intake pipeline's catalog-import job] *******************
+skipping: [acquire01]
+
+TASK [S5 check 8 | The import record, and the open import MRs after the run] ***
+skipping: [acquire01]
+
+TASK [S5 check 8 | Their facts] ************************************************
+skipping: [acquire01]
+
+TASK [S5 check 8 | The resent drop is no-change, and no MR opened] *************
+skipping: [acquire01]
+
+TASK [S5 check 8 | Summary] ****************************************************
+skipping: [acquire01]
+
+TASK [Run stamp, the drop's number, the runner user's uid] *********************
+skipping: [acquire01]
+
+TASK [The runner user's uid] ***************************************************
+skipping: [acquire01]
+
+TASK [Uid] *********************************************************************
+skipping: [acquire01]
+
+TASK [S5 check 9 | The last import (.dmz-import on vet main)] ******************
+skipping: [acquire01]
+
+TASK [S5 check 9 | There is a last import] *************************************
+skipping: [acquire01]
+
+TASK [S5 check 9 | A scratch directory] ****************************************
+skipping: [acquire01]
+
+TASK [S5 check 9 | Clone the DMZ catalog with its full history] ****************
+skipping: [acquire01]
+
+TASK [S5 check 9 | The commit before the last import] **************************
+skipping: [acquire01]
+
+TASK [S5 check 9 | It has a catalog/ directory, and it is an ancestor of the last import] ***
+skipping: [acquire01]
+
+TASK [S5 check 9 | Reset the clone's main to the older commit and bundle it (full history)] ***
+skipping: [acquire01]
+
+TASK [S5 check 9 | The bundle's only head is the older commit on refs/heads/main] ***
+skipping: [acquire01]
+
+TASK [S5 check 9 | One head] ***************************************************
+skipping: [acquire01]
+
+TASK [S5 check 9 | Build the test drop (the helper's catalog case)] ************
+skipping: [acquire01]
+
+TASK [S5 check 9 | The drop's upload order ends with SHA256SUMS] ***************
+skipping: [acquire01]
+
+TASK [S5 check 9 | Pack the drop] **********************************************
+skipping: [acquire01]
+
+TASK [S5 check 9 | The staging directory on acquire01 (the runner user's)] *****
+skipping: [acquire01]
+
+TASK [S5 check 9 | Unpack the drop there] **************************************
+skipping: [acquire01]
+
+TASK [S5 check 9 | The password in a 0600 env file for the runner user, and the lab CA] ***
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01]
+
+TASK [S5 check 9 | Upload from the job container on acquire01 (as dmz-intake, from a DMZ address)] ***
+skipping: [acquire01]
+
+TASK [S5 check 9 | Every upload answered 201] **********************************
+skipping: [acquire01]
+
+TASK [S5 check 9 | Wait for the drop's SHA256SUMS in the intake log summary (up to 3 minutes)] ***
+skipping: [acquire01]
+
+TASK [S5 check 9 | Does the dmz/<older commit> branch exist before the run (an earlier import may have left it)] ***
+skipping: [acquire01]
+
+TASK [S5 check 9 | Play the intake schedule on vet-git01 (intake-drop, then catalog-import)] ***
+skipping: [acquire01]
+
+TASK [S5 check 9 | The intake pipeline's catalog-import job] *******************
+skipping: [acquire01]
+
+TASK [S5 check 9 | The import record, the dmz/<commit> branch, and the open import MRs after the run] ***
+skipping: [acquire01]
+
+TASK [S5 check 9 | Their facts] ************************************************
+skipping: [acquire01]
+
+TASK [S5 check 9 | The older drop is refused as not a descendant, and no MR opened] ***
+skipping: [acquire01]
+
+TASK [S5 check 9 | Summary] ****************************************************
+skipping: [acquire01]
+
+TASK [S5 | Summary, one line per check] ****************************************
+ok: [acquire01] => 
+    msg:
+    - 'pass: setup'
+    - 'check 1 OK: catalog-import-bot is active, Developer, scopes api + write_repository,
+        expires 2027-11-25; main: push 0, merge 40, no force push'
+    - 'check 2 OK: CATALOG_URL and CATALOG_PROJECT protected and plain; CATALOG_TOKEN
+        protected, masked, equal to the stored token'
+    - '--- used ---'
+
+TASK [Put the active flag back] ************************************************
+skipping: [acquire01]
+
+TASK [The schedule's variables now] ********************************************
+skipping: [acquire01]
+
+TASK [Clear the schedule's variables] ******************************************
+skipping: [acquire01]
+
+TASK [The schedules now] *******************************************************
+skipping: [acquire01]
+
+TASK [Set none] ****************************************************************
+skipping: [acquire01]
+
+TASK [Read it back] ************************************************************
+skipping: [acquire01]
+
+TASK [It has no variables] *****************************************************
+skipping: [acquire01]
+
+TASK [Remove the env file, the CA copy and the staged drop on acquire01] *******
+skipping: [acquire01] => (item=/home/gitlab-runner/s5-catalog-checks.env) 
+skipping: [acquire01] => (item=/home/gitlab-runner/s5-catalog-checks-ca.crt) 
+skipping: [acquire01] => (item=/home/gitlab-runner/s5-drops-x) 
+skipping: [acquire01]
+
+TASK [Remove the local temp files] *********************************************
+skipping: [acquire01]
+
+TASK [Cleanup | The ledger's record of it] *************************************
+skipping: [acquire01]
+
+TASK [Cleanup | What is in intake-raw] *****************************************
+skipping: [acquire01]
+
+TASK [Cleanup | Delete its files and its log summary when it has no record] ****
+skipping: [acquire01] => (item=(censored due to no_log)) 
+skipping: [acquire01]
+
+PLAY RECAP *********************************************************************
+acquire01                  : ok=21   changed=0    unreachable=0    failed=0    skipped=89   rescued=0    ignored=0   
+

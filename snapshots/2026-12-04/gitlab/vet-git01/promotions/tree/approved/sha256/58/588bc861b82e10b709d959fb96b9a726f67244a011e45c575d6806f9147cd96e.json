@@ -1,0 +1,56 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T16:09:26Z",
+    "approved_by": {
+      "id": 1,
+      "login": "root"
+    },
+    "environment": "promote/approved",
+    "pipeline": {
+      "id": 932,
+      "job_id": 742,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/932"
+    }
+  },
+  "approved": {
+    "path": "sha256/588bc861b82e10b709d959fb96b9a726f67244a011e45c575d6806f9147cd96e/latest.json",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T11:32:34Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "4d0e7d7a29687689458627ec03763f59b3216823",
+    "reasons": [
+      {
+        "code": "NOT_CHECKABLE",
+        "detail": "the checks could not decide: SUPPORTING_FILE",
+        "findings": []
+      }
+    ],
+    "result": "approval",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 932,
+    "job_id": 742,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/932"
+  },
+  "product_id": "grype-db",
+  "promoted_at": "2026-11-29T16:09:26Z",
+  "record": {
+    "path": "records/sha256/588bc861b82e10b709d959fb96b9a726f67244a011e45c575d6806f9147cd96e/drop-20261129-220-feed.943a5371054f4e55.json",
+    "sha256": "cee028eaf8a7041144e1a95328ed728629fb34f235e4304b3f9ced49e108bb09"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "588bc861b82e10b709d959fb96b9a726f67244a011e45c575d6806f9147cd96e",
+  "size_bytes": 251,
+  "vetting": {
+    "commit": "5cec9a1448f1bbf6cfe71357c80e0d0bf9e240e5",
+    "drop": "drop-20261129-220-feed",
+    "record_path": "records/sha256/58/588bc861b82e10b709d959fb96b9a726f67244a011e45c575d6806f9147cd96e/drop-20261129-220-feed/943a5371054f4e55.json"
+  }
+}

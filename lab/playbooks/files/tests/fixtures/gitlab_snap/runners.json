@@ -1,0 +1,77 @@
+[
+ {
+  "active": true,
+  "created_at": "2026-11-21T22:26:39.999Z",
+  "created_by": {
+   "avatar_url": "https://example.invalid/avatar",
+   "id": 1,
+   "locked": false,
+   "name": "Administrator",
+   "public_email": null,
+   "state": "active",
+   "username": "root",
+   "web_url": "https://10.77.0.130/root"
+  },
+  "description": "vet-git01-podman",
+  "id": 1,
+  "ip_address": null,
+  "is_shared": false,
+  "job_execution_status": "idle",
+  "name": null,
+  "online": true,
+  "paused": false,
+  "runner_type": "group_type",
+  "status": "online",
+  "uuid": "01a20038-00ff-7b14-ba1c-db5636a3c869"
+ },
+ {
+  "active": true,
+  "created_at": "2026-11-24T02:47:11.726Z",
+  "created_by": {
+   "avatar_url": "https://example.invalid/avatar",
+   "id": 1,
+   "locked": false,
+   "name": "Administrator",
+   "public_email": null,
+   "state": "active",
+   "username": "root",
+   "web_url": "https://10.77.0.130/root"
+  },
+  "description": "vet-git01-intake",
+  "id": 2,
+  "ip_address": null,
+  "is_shared": false,
+  "job_execution_status": "idle",
+  "name": null,
+  "online": true,
+  "paused": false,
+  "runner_type": "project_type",
+  "status": "online",
+  "uuid": "01a20b73-3e6e-7277-8e4a-64b361c4027f"
+ },
+ {
+  "active": true,
+  "created_at": "2026-11-25T07:55:23.195Z",
+  "created_by": {
+   "avatar_url": "https://example.invalid/avatar",
+   "id": 1,
+   "locked": false,
+   "name": "Administrator",
+   "public_email": null,
+   "state": "active",
+   "username": "root",
+   "web_url": "https://10.77.0.130/root"
+  },
+  "description": "vet-git01-vetting",
+  "id": 3,
+  "ip_address": null,
+  "is_shared": false,
+  "job_execution_status": "idle",
+  "name": null,
+  "online": true,
+  "paused": false,
+  "runner_type": "project_type",
+  "status": "online",
+  "uuid": "01a211b3-c2bb-7933-8e12-aacdf85b3eeb"
+ }
+]

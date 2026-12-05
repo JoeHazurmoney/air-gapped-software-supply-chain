@@ -1,0 +1,26 @@
+# The catalog's working home, in the DMZ GitLab (dmz-git01, P1-F2-S0).
+# Seed copy: lab/playbooks/gitlab_seed.yml puts it at the project's root once.
+# The same checks GitHub CI runs, in the catalog-tools image (group variable
+# CATALOG_TOOLS_IMAGE, set by lab/playbooks/gitlab.yml), plus the dependency
+# closure check (P1-F1-S7). Manifests are not checked here: they live only in
+# the vetting enclave, and the DMZ never holds them.
+validate-catalog:
+  image: $CATALOG_TOOLS_IMAGE
+  tags: [podman]
+  script:
+    - python -m unittest discover -s catalog/tools/tests
+    - python catalog/tools/validate_catalog.py catalog/entries
+    - python catalog/tools/check_closure.py
+
+# When the catalog's main changes and validates, start the acquire pipeline (S8).
+# It acquires only what the ledger says is new, so a catalog change that adds one
+# entry sends just that entry. The trigger needs no runner and no image. The
+# acquire project's protected-main rule accepts source "pipeline"; acquire's
+# jobs read the catalog's main, which is this commit.
+trigger-acquire:
+  needs: [validate-catalog]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+  trigger:
+    project: supply-chain/acquire
+    branch: main

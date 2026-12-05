@@ -1,0 +1,44 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-30T00:00:44.372Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    .gitlab-ci.yml, update README.md, create bin/build_bundle.py, create bin/build_errors.py, create bin/bundle_manifest.py,
+    create bin/fetch.py, update bin/gitops.py, create bin/layers.py, create bin/naming.py, update bin/nexus.py,
+    create bin/oci.py, create bin/ocp_archive.py, create bin/ocp_copied.py, create bin/proofs.py, update
+    bin/propose_locks.py, update bin/registry.py, create bin/repos.py, create bin/updateinfo.py, create
+    schema/bundle-manifest.schema.json, create templates/bundle.md.tmpl, create tests/test_build_bundle.py,
+    create tests/test_build_errors.py, create tests/test_bundle_manifest.py, update tests/test_ci.py,
+    create tests/test_fetch.py, update tests/test_gitops.py, create tests/test_layers.py, create tests/test_naming.py,
+    create tests/test_oci.py, create tests/test_ocp_archive.py, create tests/test_ocp_copied.py, update
+    tests/test_propose_locks.py, create tests/test_repos_proofs.py, create tests/test_updateinfo.py, create
+    tests/fixtures/bundle/almalinux-release-10.3-1.noarch.rpm, create tests/fixtures/bundle/catalog-grype.yaml,
+    create tests/fixtures/bundle/make_fixtures.sh, create tests/fixtures/bundle/modules.yaml, create tests/fixtures/bundle/pkg-a-1.0-1.noarch.rpm,
+    create tests/fixtures/bundle/pkg-b-1.0-1.noarch.rpm, create tests/fixtures/bundle/pkg-c-1.0-1.noarch.rpm,
+    create tests/fixtures/bundle/updateinfo.xml, update bot.json.'
+  iid: 4
+  labels: []
+  merge_commit_sha: 219b1de1e845c4a922703e766f135c48bdbd8d73
+  merged_at: '2026-11-30T00:01:58.924Z'
+  merged_by:
+    username: root
+  sha: f1a22564258773fc3f4feee3b63a354311047889
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'release: full bundle build and OpenShift archive (P1-F6-S2, P1-F6-S4)'
+  web_url: https://10.77.0.130/supply-chain/release/-/merge_requests/4
+notes:
+- author:
+    username: root
+  body: mentioned in commit 219b1de1e845c4a922703e766f135c48bdbd8d73
+  created_at: '2026-11-30T00:01:59.142Z'
+  id: 82
+  resolvable: false
+  system: true
+  type: null

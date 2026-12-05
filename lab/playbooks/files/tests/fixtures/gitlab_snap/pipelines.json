@@ -1,0 +1,41 @@
+[
+ {
+  "created_at": "2026-11-30T20:53:04.201Z",
+  "id": 1228,
+  "iid": 293,
+  "name": null,
+  "project_id": 5,
+  "ref": "main",
+  "sha": "009d8aa589014f07e42ef8446e641cb4285317ec",
+  "source": "schedule",
+  "status": "success",
+  "updated_at": "2026-11-30T20:56:15.725Z",
+  "web_url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1228"
+ },
+ {
+  "created_at": "2026-11-30T19:53:05.867Z",
+  "id": 1225,
+  "iid": 291,
+  "name": null,
+  "project_id": 5,
+  "ref": "main",
+  "sha": "009d8aa589014f07e42ef8446e641cb4285317ec",
+  "source": "schedule",
+  "status": "success",
+  "updated_at": "2026-11-30T19:56:17.590Z",
+  "web_url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1225"
+ },
+ {
+  "created_at": "2026-11-30T18:53:06.074Z",
+  "id": 1222,
+  "iid": 289,
+  "name": null,
+  "project_id": 5,
+  "ref": "main",
+  "sha": "009d8aa589014f07e42ef8446e641cb4285317ec",
+  "source": "schedule",
+  "status": "success",
+  "updated_at": "2026-11-30T18:56:17.645Z",
+  "web_url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1222"
+ }
+]

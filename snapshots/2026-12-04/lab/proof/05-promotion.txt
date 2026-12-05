@@ -1,0 +1,156 @@
+# step: 05 promotion
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags setup,ocp
+# start: 2026-12-04T04:33:36Z
+# end: 2026-12-04T04:34:03Z
+# rc: 0
+
+
+PLAY [The promote stage meets P1-F5-S1's checks] *******************************
+
+TASK [Run stamp] ***************************************************************
+ok: [vet-git01]
+
+TASK [The vetting project] *****************************************************
+ok: [vet-git01]
+
+TASK [Setup | Runners, as admin] ***********************************************
+ok: [vet-git01]
+
+TASK [Setup | Exactly one runner is named vet-git01-promotion] *****************
+ok: [vet-git01]
+
+TASK [Setup | That runner's settings] ******************************************
+ok: [vet-git01]
+
+TASK [Setup | Online, locked, protected refs only, tagged promote-job only, no untagged jobs] ***
+ok: [vet-git01] => 
+    changed: false
+    msg: runner 4 is online, locked, protected-only, tagged promote-job, and belongs to
+        the vetting project
+
+TASK [Setup | The vetting project's variables] *********************************
+ok: [vet-git01]
+
+TASK [Setup | Each one exists once at the scope promote/*, protected, masked as designed] ***
+ok: [vet-git01] => (item=PROMOTION_USER) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        key: PROMOTION_USER
+        masked: false
+    msg: 'PROMOTION_USER: scope promote/*, protected, masked False'
+ok: [vet-git01] => (item=PROMOTION_PASSWORD) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        key: PROMOTION_PASSWORD
+        masked: true
+    msg: 'PROMOTION_PASSWORD: <redacted>'
+ok: [vet-git01] => (item=PROMOTIONS_URL) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        key: PROMOTIONS_URL
+        masked: false
+    msg: 'PROMOTIONS_URL: scope promote/*, protected, masked False'
+ok: [vet-git01] => (item=PROMOTIONS_TOKEN) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        key: PROMOTIONS_TOKEN
+        masked: true
+    msg: 'PROMOTIONS_TOKEN: <redacted>'
+ok: [vet-git01] => (item=BUNDLES_TOKEN) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        key: BUNDLES_TOKEN
+        masked: true
+    msg: 'BUNDLES_TOKEN: <redacted>'
+ok: [vet-git01] => (item=NEXUS_DOCKER_APPROVED) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        key: NEXUS_DOCKER_APPROVED
+        masked: false
+    msg: 'NEXUS_DOCKER_APPROVED: scope promote/*, protected, masked False'
+
+TASK [Setup | PROMOTION_APPROVERS is gone, at every scope] *********************
+ok: [vet-git01]
+
+TASK [Setup | The vetting project's promotion.json on main] ********************
+ok: [vet-git01]
+
+TASK [Setup | promotion.json holds the inventory's approvers and the pinned API address] ***
+ok: [vet-git01]
+
+TASK [Setup | Tasks of the type repository.docker.gc] **************************
+ok: [vet-git01]
+
+TASK [Setup | The one named Docker GC quarantine-docker] ***********************
+ok: [vet-git01]
+
+TASK [Setup | That task in full] ***********************************************
+ok: [vet-git01]
+
+TASK [Setup | It cleans quarantine-docker on schedule 0 25 2 * * ?] ************
+ok: [vet-git01] => 
+    changed: false
+    msg: task 5f9f76a9-6dd7-4b76-a487-9101a17e5025 (repository.docker.gc) exists and is
+        enabled; properties checked
+
+TASK [Setup | main of the promotions project] **********************************
+ok: [vet-git01]
+
+TASK [Setup | Only Maintainers push or merge, no force push] *******************
+ok: [vet-git01] => 
+    changed: false
+    msg: 'promotions main: push 40, merge 40, no force push'
+
+TASK [Setup | The tokens on the promotions and bundles projects] ***************
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+
+TASK [Setup | promotion-bot is a Maintainer with write_repository on promotions, and a Reporter with read_repository on bundles] ***
+ok: [vet-git01] => 
+    changed: false
+    msg: 'promotion-bot: Maintainer (write_repository) on promotions, Reporter (read_repository)
+        on bundles'
+
+TASK [Setup | Each approver's account] *****************************************
+ok: [vet-git01] => (item=(censored due to no_log))
+
+TASK [Setup | Every approver is an active GitLab user] *************************
+ok: [vet-git01] => (item=root)
+
+TASK [Setup | vet-maint] *******************************************************
+ok: [vet-git01]
+
+TASK [Setup | vet-maint's access on the vetting project] ***********************
+ok: [vet-git01]
+
+TASK [Setup | vet-maint's own role in the group, on the vetting project and on promotions] ***
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+
+TASK [Setup | vet-maint is a Maintainer (40) on the vetting project only, and no approver] ***
+ok: [vet-git01] => 
+    changed: false
+    msg: vet-maint is a project Maintainer on the vetting project only (no group role,
+        none on promotions), and not in ['root']
+
+PLAY [The approve job cannot reach Red Hat (P1-F5-S2)] *************************
+
+TASK [Ocp | Probe the lab registry, then Red Hat's two registries, from a vet-tools container] ***
+ok: [vet-git01]
+
+TASK [Ocp | The container ran, the lab registry answered, and Red Hat cannot be reached] ***
+ok: [vet-git01] => 
+    changed: false
+    msg: 'the lab registry answers (HTTP 401); registry.redhat.io: cannot reach; quay.io:
+        cannot reach'
+
+PLAY RECAP *********************************************************************
+vet-git01                  : ok=27   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

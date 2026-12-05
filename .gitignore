@@ -4,7 +4,7 @@ __pycache__/
 # Joe's working documents: kept here locally, copies in iCloud, never committed
 /Architectural Overview.pptx
 /Cross-Enclave Software Supply Chain Architecture.docx
-/Tech_Approach_Mission_System_Refresh.docx
+/Tech_Approach.docx
 /Platform_Backlog_BareMetal_to_Services.md
 
 # Files an end-to-end run (lab/playbooks/e2e_acquire.yml) writes in the lab copy
@@ -12,3 +12,9 @@ __pycache__/
 
 # Facts a Gate 1 walk (lab/playbooks/gate1_trace.yml) saves in the lab copy
 .gate1/
+
+# Work folders a GitLab snapshot (lab/playbooks/gitlab_snapshot.yml) leaves in the lab copy
+.gitlab-snap/
+
+# Capture folders the lab as-built playbook (lab/playbooks/as_built.yml) leaves in the lab copy
+.as-built/

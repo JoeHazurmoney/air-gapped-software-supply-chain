@@ -1,0 +1,92 @@
+[
+ {
+  "allow_failure": false,
+  "commit": {
+   "author_email": "person@example.invalid",
+   "author_name": "Administrator",
+   "authored_date": "2026-11-29T21:34:18.000+00:00",
+   "committed_date": "2026-11-29T21:34:18.000+00:00",
+   "committer_email": "person@example.invalid",
+   "committer_name": "Administrator",
+   "created_at": "2026-11-29T21:34:18.000+00:00",
+   "extended_trailers": {},
+   "id": "009d8aa589014f07e42ef8446e641cb4285317ec",
+   "message": "Merge branch 'seed-update' into 'main'\n\nvetting: count each finding once per ID, package and version (#138)\n\nSee merge request supply-chain/vetting!32",
+   "parent_ids": [
+    "1a58f07626b472e067193791a312068a90fdac75",
+    "3dec0ffc45ad7857f1fd0aac9063b40033792dc0"
+   ],
+   "short_id": "009d8aa5",
+   "title": "Merge branch 'seed-update' into 'main'",
+   "trailers": {},
+   "web_url": "https://10.77.0.130/supply-chain/vetting/-/commit/009d8aa589014f07e42ef8446e641cb4285317ec"
+  },
+  "coverage": null,
+  "created_at": "2026-11-30T20:53:04.220Z",
+  "downstream_pipeline": {
+   "created_at": "2026-11-30T20:56:15.505Z",
+   "id": 1229,
+   "iid": 294,
+   "project_id": 5,
+   "ref": "main",
+   "sha": "009d8aa589014f07e42ef8446e641cb4285317ec",
+   "source": "parent_pipeline",
+   "status": "skipped",
+   "updated_at": "2026-11-30T20:56:15.957Z",
+   "web_url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1229"
+  },
+  "duration": 0.230947,
+  "erased_at": null,
+  "finished_at": "2026-11-30T20:56:15.620Z",
+  "id": 1062,
+  "name": "follow-up",
+  "pipeline": {
+   "created_at": "2026-11-30T20:53:04.201Z",
+   "id": 1228,
+   "iid": 293,
+   "project_id": 5,
+   "ref": "main",
+   "sha": "009d8aa589014f07e42ef8446e641cb4285317ec",
+   "source": "schedule",
+   "status": "success",
+   "updated_at": "2026-11-30T20:56:15.725Z",
+   "web_url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1228"
+  },
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "queued_duration": 0.110172,
+  "ref": "main",
+  "stage": "follow-up",
+  "started_at": "2026-11-30T20:56:15.389Z",
+  "status": "success",
+  "tag": false,
+  "user": {
+   "avatar_url": "https://example.invalid/avatar",
+   "bio": "",
+   "bot": false,
+   "created_at": "2026-11-21T22:14:19.339Z",
+   "discord": "",
+   "followers": 0,
+   "following": 0,
+   "github": "",
+   "id": 1,
+   "job_title": "",
+   "linkedin": "",
+   "local_time": null,
+   "location": "",
+   "locked": false,
+   "name": "Administrator",
+   "organization": "",
+   "pronouns": null,
+   "public_email": null,
+   "state": "active",
+   "twitter": "",
+   "username": "root",
+   "web_url": "https://10.77.0.130/root",
+   "website_url": "",
+   "work_information": null
+  },
+  "web_url": "https://10.77.0.130/supply-chain/vetting/-/jobs/1062"
+ }
+]

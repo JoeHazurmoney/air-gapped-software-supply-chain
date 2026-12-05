@@ -1,0 +1,115 @@
+# Candidate content for the proof of concept, measured by measure.py (story P1-F1-S0).
+# Metadata only: nothing here is downloaded. `enabled: false` entries are the
+# "commented out" big items: measured (where possible) so their cost is visible,
+# but left out of the active set. The catalog (P1-F1-S2) is written from this.
+budget_gib: 25          # a single drop must stay under this
+copies_on_disk: 4       # DMZ workspace, vetting store, bundle staging + media, target store
+
+# The images whose rpm databases every RPM closure is resolved against (issue #46): both builds of the
+# catalog's almalinux-bootc-10.3 entry. The pilot installs the older build and upgrades to the newer, so a
+# package only one build has must still be carried. Each RPM entry is measured against each build and
+# the record holds the union (Taylor, 2026-11-25). Moving a pin means re-measuring every RPM entry
+# (`catalog/sizing/run.sh --rpm-only`).
+baseline:
+  images:
+    - "quay.io/almalinuxorg/almalinux-bootc:10.3-20261117@sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8"
+    - "quay.io/almalinuxorg/almalinux-bootc:10.3-20261121@sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2"
+
+rpm:
+  # Entries that pin exact builds in the catalog list those builds here (a test checks it); the advisory
+  # pair's nginx stays a bare name. Resolved inside an AlmaLinux 10.3 container: each entry's packages plus every
+  # dependency a minimal system doesn't already have (dnf download --resolve --url).
+  - id: almalinux-10-baseos
+    repos: [baseos]
+    packages: [tree-2.1.0-8.el10.x86_64, jq-1.7.1-13.el10_3.x86_64]   # exact builds, as the catalog entry pins them
+  - id: almalinux-10-appstream
+    repos: [appstream]
+    packages: [nginx]
+    # Advisory pair: carry the fixed build AND the build before it, so the pilot
+    # can be installed at the old one and patched from a bundle (P1-F8-S1).
+    advisory_pair: ALSA-2026:100744     # nginx, Critical
+  - id: almalinux-10-crb
+    repos: [crb]
+    packages: [libyaml-devel-0.2.5-16.el10.x86_64]   # needs libyaml from BaseOS: proves cross-repo deps
+  - id: epel-10
+    repos: [epel]
+    repo_urls: {epel: "https://dl.fedoraproject.org/pub/epel/10.3/Everything/x86_64/"}
+    packages: [htop-3.3.0-5.el10_0.x86_64, ncdu-1.22-1.el10_1.x86_64]
+  - id: gitlab-ee-rpm
+    repos: [gitlab-ee]
+    repo_urls: {gitlab-ee: "https://packages.gitlab.com/gitlab/gitlab-ee/el/10/x86_64/"}
+    packages: [gitlab-ee-19.6.1-ee.0.el10.x86_64]
+  - id: gitlab-runner-rpm
+    repos: [gitlab-runner]
+    repo_urls: {gitlab-runner: "https://packages.gitlab.com/runner/gitlab-runner/el/10/x86_64/"}
+    # The catalog's build. Moving to a newer one is its own bump (S7), not a side effect of a re-measure.
+    packages: [gitlab-runner-19.6.1-1.x86_64, gitlab-runner-helper-images-19.6.1-1.noarch]
+
+  # Off: what carrying a whole repo costs. Every package in the repo's primary.xml, one snapshot.
+  # Turn it on only during a proof (the live proof of #82); it is off in the normal active set.
+  - id: almalinux-10-baseos-snapshot
+    enabled: false
+    whole_repo_url: "https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/"
+  # Off: what a full mirror would cost. All versions of every package.
+  - id: epel-10-full-reposync
+    enabled: false
+    full_repos: [epel]
+    repo_urls: {epel: "https://dl.fedoraproject.org/pub/epel/10.3/Everything/x86_64/"}
+
+oci:
+  # Measured for linux/amd64 only; layers shared between images are counted once.
+  - id: gitlab-ee-image
+    ref: docker.io/gitlab/gitlab-ee:19.6.1-ee.0
+  - id: gitlab-runner-image
+    ref: docker.io/gitlab/gitlab-runner:v19.6.1
+  - id: almalinux-bootc-10.3
+    # Two builds: the bootc pilot installs the older and upgrades to the newer (P1-F8-S3).
+    # 10.3 replaced the 10.2 pair (P1-F1-S2): 10.2 support ended 2026-11-16 when 10.3 shipped.
+    # The first 10.3 build and the newest, so the upgrade changes real layers.
+    refs:
+      - quay.io/almalinuxorg/almalinux-bootc:10.3-20261117
+      - quay.io/almalinuxorg/almalinux-bootc:10.3-20261121
+
+raw:
+  - id: syft
+    url: https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz
+  - id: grype
+    url: https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_linux_amd64.tar.gz
+  - id: trivy
+    url: https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz
+  - id: grype-db
+    # Rebuilt daily at a new name (the listing at grype.anchore.io names it); size is one day's measurement.
+    estimate_mib: 198
+    note: "estimate: vulnerability-db_v6 archive, 207,137,785 bytes on 2026-11-22"
+  - id: ansible-community-general
+    # Galaxy refuses HEAD on artifacts (403); its API publishes size and sha256.
+    galaxy: community/general/14.0.1
+  - id: oc-mirror-client
+    url: https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/4.22.22/oc-mirror.rhel9.tar.gz
+  - id: clamav-db
+    # database.clamav.net refuses generic HTTP clients (403); the vendor's tools
+    # (freshclam, cvdupdate) must fetch it. Size is a measurement of 2026-11-22 (112.8 MB).
+    estimate_mib: 107.5745
+    note: "estimate: main.cvd + daily.cvd + bytecode.cvd; fetched with ClamAV's cvdupdate at acquire time"
+
+ocp:
+  # Needs the Red Hat credential (registry.redhat.io). It exists: with REGISTRY_AUTH_FILE set,
+  # measure.py runs `oc-mirror --v2 --dry-run` for each enabled entry. Disabled entries
+  # keep their estimates and are never dry-run.
+  - id: ocp-operators
+    channel: stable-4.22
+    operators:
+      - {catalog: "registry.redhat.io/redhat/redhat-operator-index:v4.22@sha256:3fe5bd1af7d48416025234ad02f549b0e16e68032aa08d6a631cbbb1ee6662c3", name: file-integrity-operator, channel: stable, version: 1.5.0}
+    additional_images: ["registry.access.redhat.com/ubi10/ubi-minimal:10.3-1795196920@sha256:d63890a635f8f19177bce1775f74f587a47f4456844f1392456c4e3673a48753"]
+    estimate_gib: 2
+  - id: ocp-operators-docx-examples
+    enabled: false
+    operators:
+      - {catalog: registry.redhat.io/redhat/redhat-operator-index:v4.22, name: openshift-gitops-operator}
+      - {catalog: registry.redhat.io/redhat/redhat-operator-index:v4.22, name: kubevirt-hyperconverged}
+    estimate_gib: 12
+  - id: ocp-release
+    enabled: false
+    channel: stable-4.22
+    release: 4.22.22
+    estimate_gib: 15    # Red Hat 4.17 docs ~12 GB; OCPSTRAT-2407 ~15 GB per release

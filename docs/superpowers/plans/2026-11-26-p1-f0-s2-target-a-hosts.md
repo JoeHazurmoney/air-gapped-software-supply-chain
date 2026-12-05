@@ -87,7 +87,7 @@ Most likely first. Each line has its test in the task named.
   - `norm_mac(s: str) -> str`: lowercase hex with colons, from either form.
   - Group name `target_a` (Task 3 and S3 rely on it).
 
-- [ ] **Step 1: Write `run-tests.sh`.** Model it on `C:/Users/user/Documents/claude-code/asc-57-drop-evidence/.superpowers/sdd/2026-11-24-57-drop-evidence/run-tests.sh`. `WT=/c/Users/user/Documents/claude-code/asc-88-p1-f0-s2-target-a-hosts`; remote dir `~/88-target-a-hosts-test`; tar `lab/inventory lab/hyperv lab/tests`; image `ACQ` as in the model; one target, `lab`, that runs `python3 -m unittest discover -s lab/tests` with `-w /t`.
+- [ ] **Step 1: Write `run-tests.sh`.** Model it on `C:/Users/joe/Documents/claude-code/asc-57-drop-evidence/.superpowers/sdd/2026-11-24-57-drop-evidence/run-tests.sh`. `WT=/c/Users/joe/Documents/claude-code/asc-88-p1-f0-s2-target-a-hosts`; remote dir `~/88-target-a-hosts-test`; tar `lab/inventory lab/hyperv lab/tests`; image `ACQ` as in the model; one target, `lab`, that runs `python3 -m unittest discover -s lab/tests` with `-w /t`.
 
 - [ ] **Step 2: Write the failing tests** in `lab/tests/test_lab_hosts.py` (class `LabHostsTest(unittest.TestCase)`):
   - `test_parsers_find_every_host`: `len(parse_presets()) >= len(load_pxe_hosts())`; `len(parse_lab_vms()) >= 5`; `parse_presets()["acquire01"]["MemoryGB"] == 2`.
@@ -208,7 +208,7 @@ Most likely first. Each line has its test in the task named.
 **Files:** `docs/as-built/05-lab-and-operations.md`, `lab/README.md` (only if Task 5 changed a fact), and the vault notes below.
 
 - [ ] **Step 1: As-built.** In "What was proven", the S2 results: both hosts installed from presets, the checks green on a second run, the data disk survives a reboot, and the measured memory. Replace the sample `lab_health.yml` table with the six-host one from Task 5. Run `python docs/as-built/check_pages.py`. Commit `docs(as-built): record the target A hosts (#88)`.
-- [ ] **Step 2: Vault** (under `C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/`):
+- [ ] **Step 2: Vault** (under `C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/`):
   - `implementation-notes.md`: a `## P1-F0-S2 Target A hosts (<date>)` section with decisions, the runbook as executed, issues hit, the result, story seeds and doc divergences. Add two rows to the As-built inventory table.
   - `screenshots/Screenshots.md`: under P1-F0-S2, the Task 5 check output as text (`isolated.yml` second run, the Hyper-V adapter list, `lab_health.yml`). No secrets.
   - `plan/features/P1-F0 Lab enclaves and transfer media.md`: S2's status, issue #88 and record link.

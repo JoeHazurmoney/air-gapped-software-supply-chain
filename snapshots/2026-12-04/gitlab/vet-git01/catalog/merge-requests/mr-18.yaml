@@ -1,0 +1,48 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-25T04:35:23.892Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: create
+    catalog/CHANGING.md, update catalog/README.md, update catalog/SIZING.md, update catalog/entries/clamav-db.yaml,
+    create catalog/entries/grype-db.yaml, create catalog/entries/grype.yaml, update catalog/entries/oc-mirror-client.yaml,
+    update catalog/entries/ocp-operators.yaml, update catalog/entries/syft.yaml, create catalog/schema/acquisition-record.schema.json,
+    update catalog/schema/catalog-entry.schema.json, update catalog/sizing/candidates.yaml, update catalog/sizing/measure.py,
+    update catalog/sizing/measured.json, create catalog/tools/check_closure.py, update catalog/tools/Containerfile,
+    create catalog/tools/tests/test_check_closure.py, create catalog/tools/tests/test_measure_ocp.py,
+    create catalog/tools/tests/test_record_schema.py, update catalog/tools/tests/test_validate_catalog.py.'
+  iid: 18
+  labels: []
+  merge_commit_sha: e0f14800f86693443c30b3481c514bfd0e816eac
+  merged_at: '2026-11-25T04:36:04.796Z'
+  merged_by:
+    username: root
+  sha: bd5515f3921490c9c3fa8740417c63bec7818fba
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: sync from the DMZ catalog (dmz main 326d1f80ab74, after P1-F2-S8 check 3)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/18
+notes:
+- author:
+    username: root
+  body: <p>changed title from <code class="idiff">catalog:</code> to <code class="idiff">catalog:<span
+    class="idiff left right addition"> sync from the DMZ catalog (dmz main 326d1f80ab74, after P1-F2-S8
+    check 3)</span></code></p>
+  created_at: '2026-11-25T04:36:04.441Z'
+  id: 6
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: mentioned in commit e0f14800f86693443c30b3481c514bfd0e816eac
+  created_at: '2026-11-25T04:36:04.977Z'
+  id: 7
+  resolvable: false
+  system: true
+  type: null

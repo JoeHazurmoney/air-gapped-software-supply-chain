@@ -1,6 +1,6 @@
 # P1-F6-S4: per-target OpenShift archive from the approved registry (design)
 
-- **Story:** P1-F6-S4, per-target OpenShift archive from the approved registry. Vault: [P1-F6 Bundle build](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F6%20Bundle%20build.md), section P1-F6-S4.
+- **Story:** P1-F6-S4, per-target OpenShift archive from the approved registry. Vault: [P1-F6 Bundle build](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F6%20Bundle%20build.md), section P1-F6-S4.
 - **Issue:** #155
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - *Changed at pre-flight (2026-11-29): the enclave spike (Task 2) ran 2026-11-29 and the result is GO, accepted the same day. The fallback in section 5 is not built. This story is built on branch `155-p1-f6-s4-ocp-archive`, stacked on `154-p1-f6-s2-full-bundle`, and its PR is based there. Its live proof runs in one session with P1-F6-S2's.*

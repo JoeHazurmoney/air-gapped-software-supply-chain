@@ -1,0 +1,53 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T19:02:44Z",
+    "approved_by": {
+      "policy": "1a58f07626b472e067193791a312068a90fdac75"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 955,
+      "job_id": 779,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+    }
+  },
+  "approved": {
+    "path": "sha256/3d6b063efbeebc471ca773b9e4ccb5067873caf2318bc83d72f59fa4eb1ff54e/htop-3.3.0-5.el10_0.x86_64.rpm",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T18:39:39Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "1a58f07626b472e067193791a312068a90fdac75",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "gpg_key": {
+    "path": "sha256/de390fc168eae5ab2852e9e93d34a0b9ddf05cf9ce90ee28d97de26a4b1f6b93/gpg-key.asc",
+    "sha256": "de390fc168eae5ab2852e9e93d34a0b9ddf05cf9ce90ee28d97de26a4b1f6b93"
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 955,
+    "job_id": 779,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/955"
+  },
+  "product_id": "epel-10",
+  "promoted_at": "2026-11-29T19:02:44Z",
+  "record": {
+    "path": "records/sha256/3d6b063efbeebc471ca773b9e4ccb5067873caf2318bc83d72f59fa4eb1ff54e/drop-20261126-177-rpm.1e8848c7eae7accc.json",
+    "sha256": "7fb571e899b9f0e66b12ffb16f685675b21eb5664aa35928df3fc50bf21f1b1d"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "3d6b063efbeebc471ca773b9e4ccb5067873caf2318bc83d72f59fa4eb1ff54e",
+  "size_bytes": 201029,
+  "vetting": {
+    "commit": "7f217a52f6695dab2e885f2f5748b3bfa38e945f",
+    "drop": "drop-20261126-177-rpm",
+    "record_path": "records/sha256/3d/3d6b063efbeebc471ca773b9e4ccb5067873caf2318bc83d72f59fa4eb1ff54e/drop-20261126-177-rpm/1e8848c7eae7accc.json"
+  }
+}

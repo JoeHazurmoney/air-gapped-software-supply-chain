@@ -14,7 +14,7 @@ A second command, `ocp-load`, then serves the bundle's OpenShift images from the
 - The lowest `MemAvailable` was 2,058,132 kB, during closure.
 - A second run said `already-imported`.
 
-The first run failed with `NOT_CLOSED`, and the fix is the Closure paragraph below. The full table is on [page 06 of the as-built pages](../../docs/as-built/06-target-a-store.md).
+The first run failed with `NOT_CLOSED`, and the fix is the Closure paragraph below. The full table is on [page 06 of the as-built pages](../../docs/03-as-built/06-target-a-store.md).
 
 ## The operator's three steps
 
@@ -59,22 +59,33 @@ flowchart TB
 
 ```mermaid
 stateDiagram-v2
+  [*] --> Stopped: wrapper pre-check fails
   [*] --> Verify
   Verify --> Refused: a check fails
   Verify --> AlreadyImported: same name and hash
   Verify --> Load
-  Load --> Rollback: a fault
+  Load --> Rollback: LOAD_FAILED or READBACK_MISMATCH
   Load --> Closure
   Closure --> Rollback: NOT_CLOSED
   Closure --> Commit
-  Commit --> Rollback: a fault
-  Commit --> Imported
-  Rollback --> Failed
+  Commit --> Rollback: COMMIT_FAILED
+  Commit --> AliasCheck: record says imported
+  AliasCheck --> Imported: caddy serves the new alias
+  AliasCheck --> AliasRestored: caddy fails, old alias put back
+  AliasCheck --> AliasNotRestored: old alias not put back
+  Rollback --> Failed: store is as before
+  Rollback --> RollbackIncomplete: leftovers in the store
+  Stopped --> [*]
   Refused --> [*]
   AlreadyImported --> [*]
-  Failed --> [*]
   Imported --> [*]
+  Failed --> [*]
+  RollbackIncomplete --> [*]
+  AliasRestored --> [*]
+  AliasNotRestored --> [*]
 ```
+
+`Stopped` is the wrapper's five no-code messages. `AliasCheck` is the wrapper restarting caddy and fetching each `repomd.xml`. `AliasRestored` and `AliasNotRestored` are the two wrapper-side `COMMIT_FAILED` cases (see "When the commit fails"). The operator's table for each state is in [the runbook](../../docs/04-runbooks/import-a-bundle-at-a-target.md#what-the-import-goes-through).
 
 **Three programs.**
 - The wrapper, `/var/usrlocal/sbin/import-bundle`, is Bash. It mounts the media, starts the containers, restarts caddy and writes the journal line. It reads no JSON, and the host has no Python.
@@ -174,9 +185,9 @@ Or run the usual command inside `tmux`.
 
 ## Loading OpenShift content
 
-`ocp-load <bundle>` is a second command on the same host. It runs after `import-bundle` says `imported`. It loads the bundle's OpenShift archive into target A's registry with oc-mirror, disk to mirror, and no internet. It then checks what oc-mirror wrote and publishes the cluster files. The operator's steps are in [the runbook](../../docs/runbooks/load-openshift-content.md). The design is in [the story's spec](../../docs/superpowers/specs/2026-11-30-p1-f8-s5-openshift-serve-design.md). Step 28 of [lab/README.md](../README.md) is the run guide.
+`ocp-load <bundle>` is a second command on the same host. It runs after `import-bundle` says `imported`. It loads the bundle's OpenShift archive into target A's registry with oc-mirror, disk to mirror, and no internet. It then checks what oc-mirror wrote and publishes the cluster files. The operator's steps are in [the runbook](../../docs/04-runbooks/load-openshift-content.md). The design is in [the story's spec](../../docs/superpowers/specs/2026-11-30-p1-f8-s5-openshift-serve-design.md). Step 28 of [lab/README.md](../README.md) is the run guide.
 
-**Status.** Built, unit-tested and proven live on 2026-11-30, on bundle `target-a-2026.11-4`. The load took 39 seconds and served four images. [Page 09 of the as-built pages](../../docs/as-built/09-pilots-and-gate-1.md) holds the numbers.
+**Status.** Built, unit-tested and proven live on 2026-11-30, on bundle `target-a-2026.11-4`. The load took 39 seconds and served four images. [Page 09 of the as-built pages](../../docs/03-as-built/09-pilots-and-gate-1.md) holds the numbers.
 
 ```bash
 sudo systemd-run --wait --pty /var/usrlocal/sbin/ocp-load target-a-2026.11-4

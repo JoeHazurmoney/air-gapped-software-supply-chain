@@ -66,9 +66,13 @@ oci:
     # Two builds: the bootc pilot installs the older and upgrades to the newer (P1-F8-S3).
     # 10.3 replaced the 10.2 pair (P1-F1-S2): 10.2 support ended 2026-11-16 when 10.3 shipped.
     # The first 10.3 build and the newest, so the upgrade changes real layers.
+    # The newest build stays last: Renovate moves the second line, and the finisher moves baseline.images[1] with it.
     refs:
       - quay.io/almalinuxorg/almalinux-bootc:10.3-20261117
       - quay.io/almalinuxorg/almalinux-bootc:10.3-20261121
+  - id: renovate-image
+    # The DMZ catalog's update bot (P1-F1-S10). Renovate bumps this tag like any other image.
+    ref: ghcr.io/renovatebot/renovate:44.256.0
 
 raw:
   - id: syft

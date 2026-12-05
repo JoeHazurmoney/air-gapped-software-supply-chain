@@ -1,0 +1,76 @@
+# gitleaks config for scan.sh. It keeps every default rule.
+title = "lab snapshot scan"
+
+[extend]
+useDefault = true
+
+# Snapshot records are full of sha256 values (image digests, file hashes). The generic
+# rules flag them as keys. Only a whole 64-character lowercase hex value is skipped, so a
+# longer string that merely contains one still counts. The known-values check in
+# known_values.py still looks for the lab's own secrets, hex or not.
+[[allowlists]]
+description = "a whole sha256 hex value"
+regexes = ['''^[a-f0-9]{64}$''']
+
+# Add a reviewed entry only after reading the finding's file and rule (never its line), and say
+# in a comment why it is safe. Use a line pattern only, never `paths`: in gitleaks v8.30.1 a
+# `paths` match skips the whole file, even with condition = "AND". See README.md.
+#
+# The entries below were reviewed on 2026-12-04, after run 1 of PC-F1-S1 (#186). Each one is a
+# made-up test fixture in a lab repo's unit tests, and each pattern fits only that fixture's
+# shape: the exact code around it, plus a marker inside the value ("secret", or the base64 of
+# "fake"). None matched a lab secret in the known-values check, which compares against the real
+# secrets and has no allow-list. The same lines live in this repo under lab/seed/, so the
+# GitLab copies and their history carry them too.
+
+# Why: the acquire ledger test builds a fake CI job token to check the auth header.
+[[allowlists]]
+description = "acquire tests/test_ledger.py fake job token"
+regexTarget = "line"
+regexes = ['''^\s*token = "glcbt-[^"]*(?i:secret)[^"]*"\s*$''']
+
+# Why: a fake registry auth file, whose base64 starts with "fake", and a fake token.
+[[allowlists]]
+description = "acquire tests/test_acquire_ocp.py fake auth file and token"
+regexTarget = "line"
+regexes = [
+  '''^\s*FAKE_CRED = b'\{"auths":\{"[^"]*":\{"auth":"ZmFrZS[A-Za-z0-9+/=]*"\}\}\}'\s*$''',
+  '''^\s*token = "tok-[^"]*(?i:secret)[^"]*"\s*$''',
+]
+
+# Why: a fake GitLab token, and fake tokens that prove main() never prints them.
+[[allowlists]]
+description = "intake tests/test_catalog_import.py fake tokens"
+regexTarget = "line"
+regexes = [
+  '''^\s*TOKEN = "glpat-[^"]*(?i:secret)[^"]*"\s*$''',
+  '''^\s*secrets = \{"CATALOG_TOKEN": "tok-[^"]*", "BUNDLES_TOKEN": "tok-[^"]*",''',
+]
+
+# Why: a fake Nexus password for the bundle build tests.
+[[allowlists]]
+description = "release tests/test_build_bundle.py fake Nexus password"
+regexTarget = "line"
+regexes = ['''^\s*PASSWORD = "nx-[^"]*(?i:secret)[^"]*"\s*$''']
+
+# Why: the RPM package lists in the lab snapshot (versions/rpm-<host>.txt). A package name such
+# as "almalinux-gpg-keys" holds the word "key", so the generic-api-key rule flags it. It was
+# reviewed on 2026-12-04, after the first scan of PC-F1-S2 (#187), which flagged seven lines in
+# two lists. The pattern fits only a whole line shaped like an RPM name: name, "-", an epoch and
+# colon, a version, "-", a release, ".", and a known architecture. The epoch colon and the
+# architecture ending are the marker inside the value, and a real key does not have them. The
+# known-values check, which has no allow-list, still looks for every real lab secret.
+[[allowlists]]
+description = "RPM package names in versions/rpm-<host>.txt"
+regexTarget = "line"
+regexes = ['''^\s*[A-Za-z0-9._+-]+-[0-9]+:[A-Za-z0-9._+~^]+-[A-Za-z0-9._+~^]+\.(x86_64|noarch|i686|aarch64|src)\s*$''']
+
+# Why: the rebuild guide (docs/05-rebuild/07-openshift-and-vetting.md) shows the shape of a
+# registry auth file. The value is made up: its base64 starts with "fake" and decodes to
+# fake-user and fake-token. The pattern fits only that whole line: the code span, the registry
+# name, a value that starts with "ZmFrZS", and the page's own secret-scan:allow comment. A real
+# auth value does not start that way, so it is still found. Added on 2026-12-04 (#227).
+[[allowlists]]
+description = "rebuild guide's made-up registry auth example"
+regexTarget = "line"
+regexes = ['''^\s*`\{"auths": \{"registry\.redhat\.io": \{"auth": "ZmFrZS[A-Za-z0-9+/=]*"\}\}\}` <!-- secret-scan:allow: [^>]*-->\s*$''']

@@ -1,0 +1,413 @@
+[
+  {
+    "AutomaticStartAction": "Nothing",
+    "AutomaticStartDelay": 0,
+    "AutomaticStopAction": "ShutDown",
+    "CheckpointType": "Standard",
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\supply-chain\\acquire01\\acquire01.vhdx",
+        "Size": 214748364800,
+        "VhdType": "Dynamic"
+      }
+    ],
+    "DvdDrives": [],
+    "DynamicMemoryEnabled": false,
+    "ExposeVirtualizationExtensions": false,
+    "Firmware": {
+      "BootOrder": [
+        "Other:File",
+        "Network:bootc-lab",
+        "Disk:%USERPROFILE%\\HyperV\\supply-chain\\acquire01\\acquire01.vhdx",
+        "Network:Default Switch"
+      ],
+      "SecureBoot": "On",
+      "SecureBootTemplate": "MicrosoftUEFICertificateAuthority"
+    },
+    "Generation": 2,
+    "MemoryMaximum": 1099511627776,
+    "MemoryMinimum": 536870912,
+    "MemoryStartup": 2147483648,
+    "Name": "acquire01",
+    "NetworkAdapters": [
+      {
+        "DynamicMacAddressEnabled": false,
+        "MacAddress": "020077000078",
+        "Name": "lab",
+        "SwitchName": "bootc-lab"
+      },
+      {
+        "DynamicMacAddressEnabled": false,
+        "MacAddress": "020077010078",
+        "Name": "uplink",
+        "SwitchName": "Default Switch"
+      }
+    ],
+    "Path": "%USERPROFILE%\\HyperV\\supply-chain\\acquire01",
+    "ProcessorCount": 2,
+    "Version": "12.0"
+  },
+  {
+    "AutomaticStartAction": "Nothing",
+    "AutomaticStartDelay": 0,
+    "AutomaticStopAction": "ShutDown",
+    "CheckpointType": "Standard",
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\bootc-lab\\bootc-lab-pxe\\bootc-lab-pxe.vhdx",
+        "Size": 128849018880,
+        "VhdType": "Dynamic"
+      }
+    ],
+    "DvdDrives": [
+      {
+        "ControllerLocation": 1,
+        "ControllerNumber": 0,
+        "Path": "%USERPROFILE%\\HyperV\\bootc-lab\\bootc-lab-pxe\\bootc-lab-pxe-seed.iso"
+      }
+    ],
+    "DynamicMemoryEnabled": false,
+    "ExposeVirtualizationExtensions": false,
+    "Firmware": {
+      "BootOrder": [
+        "Other:File",
+        "Disk:%USERPROFILE%\\HyperV\\bootc-lab\\bootc-lab-pxe\\bootc-lab-pxe.vhdx",
+        "Network:Default Switch",
+        "Network:bootc-lab",
+        "Dvd:%USERPROFILE%\\HyperV\\bootc-lab\\bootc-lab-pxe\\bootc-lab-pxe-seed.iso"
+      ],
+      "SecureBoot": "On",
+      "SecureBootTemplate": "MicrosoftUEFICertificateAuthority"
+    },
+    "Generation": 2,
+    "MemoryMaximum": 1099511627776,
+    "MemoryMinimum": 536870912,
+    "MemoryStartup": 4294967296,
+    "Name": "bootc-lab-pxe",
+    "NetworkAdapters": [
+      {
+        "DynamicMacAddressEnabled": false,
+        "MacAddress": "020077000010",
+        "Name": "lab",
+        "SwitchName": "bootc-lab"
+      },
+      {
+        "DynamicMacAddressEnabled": false,
+        "MacAddress": "02007700000A",
+        "Name": "uplink",
+        "SwitchName": "Default Switch"
+      }
+    ],
+    "Path": "%USERPROFILE%\\HyperV\\bootc-lab\\bootc-lab-pxe",
+    "ProcessorCount": 4,
+    "Version": "12.0"
+  },
+  {
+    "AutomaticStartAction": "Nothing",
+    "AutomaticStartDelay": 0,
+    "AutomaticStopAction": "ShutDown",
+    "CheckpointType": "Standard",
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\supply-chain\\dmz-git01\\dmz-git01.vhdx",
+        "Size": 107374182400,
+        "VhdType": "Dynamic"
+      }
+    ],
+    "DvdDrives": [],
+    "DynamicMemoryEnabled": false,
+    "ExposeVirtualizationExtensions": false,
+    "Firmware": {
+      "BootOrder": [
+        "Other:File",
+        "Network:bootc-lab",
+        "Disk:%USERPROFILE%\\HyperV\\supply-chain\\dmz-git01\\dmz-git01.vhdx"
+      ],
+      "SecureBoot": "On",
+      "SecureBootTemplate": "MicrosoftUEFICertificateAuthority"
+    },
+    "Generation": 2,
+    "MemoryMaximum": 1099511627776,
+    "MemoryMinimum": 536870912,
+    "MemoryStartup": 6442450944,
+    "Name": "dmz-git01",
+    "NetworkAdapters": [
+      {
+        "DynamicMacAddressEnabled": false,
+        "MacAddress": "020077000079",
+        "Name": "lab",
+        "SwitchName": "bootc-lab"
+      }
+    ],
+    "Path": "%USERPROFILE%\\HyperV\\supply-chain\\dmz-git01",
+    "ProcessorCount": 2,
+    "Version": "12.0"
+  },
+  {
+    "AutomaticStartAction": "Nothing",
+    "AutomaticStartDelay": 0,
+    "AutomaticStopAction": "ShutDown",
+    "CheckpointType": "Standard",
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\supply-chain\\tgta-import01\\tgta-import01.vhdx",
+        "Size": 64424509440,
+        "VhdType": "Dynamic"
+      },
+      {
+        "ControllerLocation": 1,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\supply-chain\\tgta-import01\\tgta-import01-data.vhdx",
+        "Size": 107374182400,
+        "VhdType": "Dynamic"
+      },
+      {
+        "ControllerLocation": 2,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\supply-chain\\media\\m2.vhdx",
+        "Size": 68719476736,
+        "VhdType": "Dynamic"
+      }
+    ],
+    "DvdDrives": [],
+    "DynamicMemoryEnabled": false,
+    "ExposeVirtualizationExtensions": false,
+    "Firmware": {
+      "BootOrder": [
+        "Other:File",
+        "Network:bootc-lab",
+        "Disk:%USERPROFILE%\\HyperV\\supply-chain\\tgta-import01\\tgta-import01.vhdx",
+        "Disk:%USERPROFILE%\\HyperV\\supply-chain\\tgta-import01\\tgta-import01-data.vhdx",
+        "Disk:%USERPROFILE%\\HyperV\\supply-chain\\media\\m2.vhdx"
+      ],
+      "SecureBoot": "On",
+      "SecureBootTemplate": "MicrosoftUEFICertificateAuthority"
+    },
+    "Generation": 2,
+    "MemoryMaximum": 1099511627776,
+    "MemoryMinimum": 536870912,
+    "MemoryStartup": 5368709120,
+    "Name": "tgta-import01",
+    "NetworkAdapters": [
+      {
+        "DynamicMacAddressEnabled": false,
+        "MacAddress": "02007700008C",
+        "Name": "lab",
+        "SwitchName": "bootc-lab"
+      }
+    ],
+    "Path": "%USERPROFILE%\\HyperV\\supply-chain\\tgta-import01",
+    "ProcessorCount": 2,
+    "Version": "12.0"
+  },
+  {
+    "AutomaticStartAction": "Nothing",
+    "AutomaticStartDelay": 0,
+    "AutomaticStopAction": "ShutDown",
+    "CheckpointType": "Standard",
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\supply-chain\\tgta-pilot01\\tgta-pilot01.vhdx",
+        "Size": 42949672960,
+        "VhdType": "Dynamic"
+      }
+    ],
+    "DvdDrives": [],
+    "DynamicMemoryEnabled": false,
+    "ExposeVirtualizationExtensions": false,
+    "Firmware": {
+      "BootOrder": [
+        "Other:File",
+        "Network:bootc-lab",
+        "Disk:%USERPROFILE%\\HyperV\\supply-chain\\tgta-pilot01\\tgta-pilot01.vhdx"
+      ],
+      "SecureBoot": "On",
+      "SecureBootTemplate": "MicrosoftUEFICertificateAuthority"
+    },
+    "Generation": 2,
+    "MemoryMaximum": 1099511627776,
+    "MemoryMinimum": 536870912,
+    "MemoryStartup": 2147483648,
+    "Name": "tgta-pilot01",
+    "NetworkAdapters": [
+      {
+        "DynamicMacAddressEnabled": false,
+        "MacAddress": "02007700008D",
+        "Name": "lab",
+        "SwitchName": "bootc-lab"
+      }
+    ],
+    "Path": "%USERPROFILE%\\HyperV\\supply-chain\\tgta-pilot01",
+    "ProcessorCount": 2,
+    "Version": "12.0"
+  },
+  {
+    "AutomaticStartAction": "Nothing",
+    "AutomaticStartDelay": 0,
+    "AutomaticStopAction": "ShutDown",
+    "CheckpointType": "Standard",
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\supply-chain\\tgta-pilot02\\tgta-pilot02.vhdx",
+        "Size": 42949672960,
+        "VhdType": "Dynamic"
+      }
+    ],
+    "DvdDrives": [],
+    "DynamicMemoryEnabled": false,
+    "ExposeVirtualizationExtensions": false,
+    "Firmware": {
+      "BootOrder": [
+        "Other:File",
+        "Network:bootc-lab",
+        "Disk:%USERPROFILE%\\HyperV\\supply-chain\\tgta-pilot02\\tgta-pilot02.vhdx"
+      ],
+      "SecureBoot": "On",
+      "SecureBootTemplate": "MicrosoftUEFICertificateAuthority"
+    },
+    "Generation": 2,
+    "MemoryMaximum": 1099511627776,
+    "MemoryMinimum": 536870912,
+    "MemoryStartup": 2147483648,
+    "Name": "tgta-pilot02",
+    "NetworkAdapters": [
+      {
+        "DynamicMacAddressEnabled": false,
+        "MacAddress": "02007700008E",
+        "Name": "lab",
+        "SwitchName": "bootc-lab"
+      }
+    ],
+    "Path": "%USERPROFILE%\\HyperV\\supply-chain\\tgta-pilot02",
+    "ProcessorCount": 2,
+    "Version": "12.0"
+  },
+  {
+    "AutomaticStartAction": "Nothing",
+    "AutomaticStartDelay": 0,
+    "AutomaticStopAction": "ShutDown",
+    "CheckpointType": "Standard",
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\supply-chain\\vet-git01\\vet-git01.vhdx",
+        "Size": 107374182400,
+        "VhdType": "Dynamic"
+      }
+    ],
+    "DvdDrives": [],
+    "DynamicMemoryEnabled": false,
+    "ExposeVirtualizationExtensions": false,
+    "Firmware": {
+      "BootOrder": [
+        "Other:File",
+        "Network:bootc-lab",
+        "Disk:%USERPROFILE%\\HyperV\\supply-chain\\vet-git01\\vet-git01.vhdx"
+      ],
+      "SecureBoot": "On",
+      "SecureBootTemplate": "MicrosoftUEFICertificateAuthority"
+    },
+    "Generation": 2,
+    "MemoryMaximum": 1099511627776,
+    "MemoryMinimum": 536870912,
+    "MemoryStartup": 7516192768,
+    "Name": "vet-git01",
+    "NetworkAdapters": [
+      {
+        "DynamicMacAddressEnabled": false,
+        "MacAddress": "020077000082",
+        "Name": "lab",
+        "SwitchName": "bootc-lab"
+      }
+    ],
+    "Path": "%USERPROFILE%\\HyperV\\supply-chain\\vet-git01",
+    "ProcessorCount": 2,
+    "Version": "12.0"
+  },
+  {
+    "AutomaticStartAction": "Nothing",
+    "AutomaticStartDelay": 0,
+    "AutomaticStopAction": "ShutDown",
+    "CheckpointType": "Standard",
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\supply-chain\\vet-store01\\vet-store01.vhdx",
+        "Size": 64424509440,
+        "VhdType": "Dynamic"
+      },
+      {
+        "ControllerLocation": 1,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "LogicalSectorSize": 512,
+        "Path": "%USERPROFILE%\\HyperV\\supply-chain\\vet-store01\\vet-store01-data.vhdx",
+        "Size": 214748364800,
+        "VhdType": "Dynamic"
+      }
+    ],
+    "DvdDrives": [],
+    "DynamicMemoryEnabled": false,
+    "ExposeVirtualizationExtensions": false,
+    "Firmware": {
+      "BootOrder": [
+        "Other:File",
+        "Network:bootc-lab",
+        "Disk:%USERPROFILE%\\HyperV\\supply-chain\\vet-store01\\vet-store01.vhdx",
+        "Disk:%USERPROFILE%\\HyperV\\supply-chain\\vet-store01\\vet-store01-data.vhdx"
+      ],
+      "SecureBoot": "On",
+      "SecureBootTemplate": "MicrosoftUEFICertificateAuthority"
+    },
+    "Generation": 2,
+    "MemoryMaximum": 1099511627776,
+    "MemoryMinimum": 536870912,
+    "MemoryStartup": 6442450944,
+    "Name": "vet-store01",
+    "NetworkAdapters": [
+      {
+        "DynamicMacAddressEnabled": false,
+        "MacAddress": "020077000083",
+        "Name": "lab",
+        "SwitchName": "bootc-lab"
+      }
+    ],
+    "Path": "%USERPROFILE%\\HyperV\\supply-chain\\vet-store01",
+    "ProcessorCount": 2,
+    "Version": "12.0"
+  }
+]

@@ -1,0 +1,66 @@
+[
+  {
+    "currentState": "WAITING",
+    "lastRun": "2026-12-04T01:00:00.005+00:00",
+    "lastRunResult": "OK",
+    "message": "Run repository cleanup",
+    "name": "Cleanup service",
+    "nextRun": "2026-12-05T01:00:00.000+00:00"
+  },
+  {
+    "currentState": "WAITING",
+    "lastRun": "2026-12-04T05:00:00.012+00:00",
+    "lastRunResult": "OK",
+    "message": "Cleanup unused docker blobs from nexus",
+    "name": "Cleanup unused docker blobs from nexus",
+    "nextRun": "2026-12-04T05:30:00.000+00:00"
+  },
+  {
+    "currentState": "WAITING",
+    "lastRun": "2026-12-04T05:00:00.006+00:00",
+    "lastRunResult": "OK",
+    "message": "Cleanup unused raw blobs from nexus",
+    "name": "Cleanup unused raw blobs from nexus",
+    "nextRun": "2026-12-04T05:30:00.000+00:00"
+  },
+  {
+    "currentState": "WAITING",
+    "lastRun": "2026-12-04T02:30:00.009+00:00",
+    "lastRunResult": "OK",
+    "message": "Compacting [default]",
+    "name": "Compact blob store default",
+    "nextRun": "2026-12-05T02:30:00.000+00:00"
+  },
+  {
+    "currentState": "WAITING",
+    "lastRun": "2026-12-04T02:25:00.005+00:00",
+    "lastRunResult": "OK",
+    "message": "Docker - Delete unused manifests and images",
+    "name": "Docker GC quarantine-docker",
+    "nextRun": "2026-12-05T02:25:00.000+00:00"
+  },
+  {
+    "currentState": "WAITING",
+    "lastRun": "2026-12-04T00:00:00.020+00:00",
+    "lastRunResult": "OK",
+    "message": "Proactively refresh ECR authorization tokens",
+    "name": "ECR Token Refresh",
+    "nextRun": "2026-12-04T06:00:00.000+00:00"
+  },
+  {
+    "currentState": "WAITING",
+    "lastRun": "2026-12-03T14:31:28.883+00:00",
+    "lastRunResult": "OK",
+    "message": "Auto enabling Health Check for all proxy repositories",
+    "name": "Malicious Risk On Disk - Auto enable Health Check for proxy repositories on startup",
+    "nextRun": "2026-12-04T14:31:28.876+00:00"
+  },
+  {
+    "currentState": "WAITING",
+    "lastRun": "2026-12-03T14:30:59.081+00:00",
+    "lastRunResult": "OK",
+    "message": "Scheduling repository evaluation jobs",
+    "name": "Repository Evaluation Scheduler",
+    "nextRun": "2026-12-04T12:00:00.000+00:00"
+  }
+]

@@ -1,0 +1,8 @@
+[
+  {
+    "Name": "gitlab-runner",
+    "ImageName": "registry.example:5000/bootstrap/gitlab-runner@sha256:3333333333333333333333333333333333333333333333333333333333333333",
+    "ImageDigest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+    "Image": "idfake3"
+  }
+]

@@ -1,0 +1,32 @@
+# Ansible managed
+# caddy-nexus: TLS (lab CA certificate) in front of Nexus. Request bodies
+# are not size-limited (Caddy's default). Requests from the DMZ hosts
+# (nexus_refused_sources, from the inventory) get 403 on every site before any
+# proxying: the DMZ reaches Nexus only through caddy-intake. remote_ip is the
+# TCP peer, which request headers can't change.
+{
+	admin off
+}
+
+:443 {
+	tls /etc/caddy/tls/caddy-nexus.crt /etc/caddy/tls/caddy-nexus.key
+	@dmz remote_ip 10.77.0.120 10.77.0.121
+	respond @dmz "Forbidden" 403
+	reverse_proxy nexus:8081
+}
+
+# quarantine-docker
+:5002 {
+	tls /etc/caddy/tls/caddy-nexus.crt /etc/caddy/tls/caddy-nexus.key
+	@dmz remote_ip 10.77.0.120 10.77.0.121
+	respond @dmz "Forbidden" 403
+	reverse_proxy nexus:8082
+}
+
+# approved-docker
+:5003 {
+	tls /etc/caddy/tls/caddy-nexus.crt /etc/caddy/tls/caddy-nexus.key
+	@dmz remote_ip 10.77.0.120 10.77.0.121
+	respond @dmz "Forbidden" 403
+	reverse_proxy nexus:8083
+}

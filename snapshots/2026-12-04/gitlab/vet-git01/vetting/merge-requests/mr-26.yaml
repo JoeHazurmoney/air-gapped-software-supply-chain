@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T08:36:38.850Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    promotion.json.'
+  iid: 26
+  labels: []
+  merge_commit_sha: 4d0e7d7a29687689458627ec03763f59b3216823
+  merged_at: '2026-11-29T08:38:43.309Z'
+  merged_by:
+    username: root
+  sha: 0132ab184d4bfcf7ab015ba050b5a6a0dc03259e
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'vetting: promotion.json ends in a real newline (#142)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/26
+notes:
+- author:
+    username: root
+  body: mentioned in commit 4d0e7d7a29687689458627ec03763f59b3216823
+  created_at: '2026-11-29T08:38:43.491Z'
+  id: 67
+  resolvable: false
+  system: true
+  type: null

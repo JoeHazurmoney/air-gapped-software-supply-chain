@@ -134,5 +134,10 @@
   {"story": "P1-F7-S2", "name": "02-nexus-bundle-tree", "site": "tgta", "path": "/#browse/browse:raw-hosted:repos%2Ftarget-a-2026.11-3", "mode": "top"},
   {"story": "P1-F7-S2", "name": "03-negative-hash-mismatch", "site": "file", "path": "/P1-F7-S2/negative.html", "mode": "full"},
   {"story": "P1-F8-S4", "name": "02-first-lock-mr", "site": "vet", "path": "/supply-chain/manifests/-/merge_requests/15", "mode": "top"},
-  {"story": "P1-F8-S4", "name": "03-nginx-vetting-record", "site": "vet", "path": "/supply-chain/bundles/-/blob/vetting/records/sha256/54/54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352/drop-20261126-177-rpm/6bfa16c03fa79f9c.json", "mode": "top"}
+  {"story": "P1-F8-S4", "name": "03-nginx-vetting-record", "site": "vet", "path": "/supply-chain/bundles/-/blob/vetting/records/sha256/54/54ace29d647584a006bed6dffef4dbb0f67440ffeb0b00cad800c7ce88aec352/drop-20261126-177-rpm/6bfa16c03fa79f9c.json", "mode": "top"},
+  {"story": "PC-F1-S1", "name": "01-dmz-acquire-pipeline", "site": "dmz", "path": "/supply-chain/acquire/-/pipelines/311", "mode": "top"},
+  {"story": "PC-F1-S1", "name": "02-vet-manifests-protected-branches", "site": "vet", "path": "/supply-chain/manifests/-/settings/repository", "mode": "top", "click": "Protected branches", "scroll_to": "Protected branches"},
+  {"story": "P1-F1-S10", "name": "01-renovate-mr-list", "site": "dmz", "path": "/supply-chain/catalog/-/merge_requests?scope=all&state=opened", "mode": "top"},
+  {"story": "P1-F1-S10", "name": "02-finished-mr-diff", "site": "dmz", "path": "/supply-chain/catalog/-/merge_requests/43/diffs", "mode": "top"},
+  {"story": "P1-F1-S10", "name": "03-renovate-coverage-table", "site": "dmz", "path": "/supply-chain/catalog/-/blob/main/catalog/RENOVATE.md", "scroll_to": "What Renovate can find", "mode": "top"}
 ]

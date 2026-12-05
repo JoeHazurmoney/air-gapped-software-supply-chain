@@ -1,0 +1,19 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+id: gitlab-ee-image
+description: "GitLab EE container image"
+ecosystem: oci
+license: LicenseRef-GitLab-EE
+support_end: 2027-02-18
+owner: supply-chain
+size_bytes: 1544109696
+notes: >-
+  linux/amd64 manifest: sha256:99ccafa84e79e0979226a2476930ded6c71fb72454da8f1a82c4e4255aa6f776.
+  support_end: GitLab maintains a monthly release until the third release after it (19.9, due
+  2027-02-18 per endoflife.date).
+source:
+  images:
+    - docker.io/gitlab/gitlab-ee:19.6.1-ee.0@sha256:3ea1e051cad5ed3cd4d8cee955414a76a85e9e7d124cc23bbe0a06e4fb3475d7
+  platforms: [linux/amd64]
+verification:
+  method: digest
+  description: "GitLab doesn't sign this image; the digest (a multi-arch manifest list) is the pin."

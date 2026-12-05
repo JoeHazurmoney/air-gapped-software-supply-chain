@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ansible managed (lab/playbooks/enclave_firewall.yml, P1-F0-S4) -->
+<policy target="ACCEPT">
+  <short>sc-peers-fwd</short>
+  <description>Forwarded traffic (podman's published ports are DNAT) from sc-peers gets the same answer as traffic to the host.</description>
+  <ingress-zone name="sc-peers"/>
+  <egress-zone name="ANY"/>
+</policy>

@@ -1,0 +1,15 @@
+[Unit]
+Description=Enclave rules for published container ports (P1-F0-S4)
+Documentation=file:///etc/nftables/sc-enclave.nft
+After=firewalld.service
+
+[Service]
+# Ansible managed (lab/playbooks/enclave_firewall.yml)
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables/sc-enclave.nft
+ExecReload=/usr/sbin/nft -f /etc/nftables/sc-enclave.nft
+ExecStop=-/usr/sbin/nft delete table inet sc_enclave
+
+[Install]
+WantedBy=multi-user.target

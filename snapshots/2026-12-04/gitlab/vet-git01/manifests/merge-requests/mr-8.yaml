@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-26T14:38:47.807Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    target-a.yaml.'
+  iid: 8
+  labels: []
+  merge_commit_sha: 286b40b510606615ccadec62a1c64f8d37182e47
+  merged_at: '2026-11-26T14:40:35.485Z'
+  merged_by:
+    username: root
+  sha: 0a349cbc246fa1de158e11619d0807fe9a692686
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'manifests: target A pins the OpenShift operator index (P1-F1-S7)'
+  web_url: https://10.77.0.130/supply-chain/manifests/-/merge_requests/8
+notes:
+- author:
+    username: root
+  body: mentioned in commit 286b40b510606615ccadec62a1c64f8d37182e47
+  created_at: '2026-11-26T14:40:35.585Z'
+  id: 22
+  resolvable: false
+  system: true
+  type: null

@@ -1,0 +1,386 @@
+---
+# Record the lab as built (PC-F1-S2, #187): configs, ports, disks, memory, what runs, what booted, and each
+# Nexus store's settings. Run it from the PXE VM, as gate1_trace.yml is run (README step 2 copies lab/ first):
+#   lab/run-tools.sh ansible-playbook lab/playbooks/as_built.yml
+#   ... -e as_built_out=/work/.as-built/<name>        keep the record in a folder you choose
+#   ... -e as_built_hosts=vet-store01                 record one host, or a group, and not the default
+# Vars: as_built_out (default /work/.as-built/<UTC stamp>, inside the tools container) and as_built_hosts
+# (default supply_chain:pxe_servers).
+#
+# The play only reads. Everything it saves goes under as_built_out on the PXE VM. Nothing changes on a
+# lab host, and no secret is saved: every file goes through files/as_built_redact.py first, and a denied
+# path is dropped before it is read. Plays, in order:
+#   0  localhost       the window check, the output folder, run.json, and the list of image pins
+#   1  tgta-import01   the idle check, saved as idle-before.txt
+#   2  as_built_hosts  files, facts, measured values, and what runs and what booted, per host
+#   3  localhost       merge the per-host version files, then read each Nexus store's settings
+#   4  localhost       ask the registries about the pins and each host's booted tag, then compare
+#   5  tgta-import01   the idle check again, saved as idle-after.txt
+#   6  localhost       end time, remove the raw folder, print what needs a look
+# tgta-import01 is read only after an idle check passes, and checked again at the end. A busy station
+# stops the play, because a read during an import would record moving data.
+# No run in the quiet window: play 0 refuses to start from 01:25 to 02:34 UTC, so a run (about 15 minutes)
+# cannot reach 01:40. Reads are fine in the vet quiet slots, so this play does not wait for them.
+# Helpers run with `python3 -I` on localhost only, never on a lab host.
+
+- name: "As built | Check the window, make the output folder, read the image pins"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  check_mode: false   # reads only, so a --check run reads the real state too
+  module_defaults: &local_defaults
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      timeout: 60
+  tasks:
+    # First, before any read. The lab window is 01:40 to 02:35 UTC. A start after 01:25 is refused, so a run
+    # that takes a while cannot run into it.
+    - name: Window | Not within 15 minutes of the quiet window (01:40 to 02:35 UTC)
+      vars:
+        __hm: "{{ now(utc=true, fmt='%H%M') }}"
+      ansible.builtin.assert:
+        that: not (__hm >= '0125' and __hm <= '0234')
+        fail_msg: "It is {{ __hm }} UTC. A run now could reach the quiet window (01:40 to 02:35 UTC). Run it after 02:35."
+        quiet: true
+
+    # Two tasks, because a fact set in one task is not visible to the others in the same task.
+    - name: Folder | Take the start stamp
+      ansible.builtin.set_fact:
+        as_built_stamp: "{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}"
+
+    - name: Folder | Pick the output folder
+      ansible.builtin.set_fact:
+        as_built_out: "{{ as_built_out | default('/work/.as-built/' ~ as_built_stamp) }}"
+
+    - name: Folder | Make the folders every later play writes into
+      ansible.builtin.file:
+        path: "{{ as_built_out }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [measured/tgta-import01, versions, hosts]
+
+    - name: Run | Read the Ansible version
+      ansible.builtin.command:
+        argv: [ansible, --version]
+      register: __ansible_version
+      changed_when: false
+      check_mode: false
+
+    - name: Run | Note the start
+      ansible.builtin.set_fact:
+        as_built_run:
+          stamp: "{{ as_built_stamp }}"
+          started: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
+          ansible: "{{ __ansible_version.stdout_lines | first }}"
+
+    - name: Run | Save run.json
+      ansible.builtin.copy:
+        content: "{{ as_built_run | to_nice_json }}\n"
+        dest: "{{ as_built_out }}/measured/run.json"
+        mode: "0644"
+
+    - name: Pins | Read the image pins from the repo
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -I
+          - "{{ playbook_dir }}/files/as_built_versions.py"
+          - pins
+          - --all-yml
+          - "{{ playbook_dir }}/../inventory/group_vars/all.yml"
+          - --fetch-roles
+          - "{{ playbook_dir }}/../fetch-roles.sh"
+          - --out
+          - "{{ as_built_out }}/versions/pins.json"
+      changed_when: false
+      check_mode: false
+
+
+- name: "As built | Idle check on the import station, before the read"
+  hosts: tgta-import01
+  become: true
+  gather_facts: false
+  check_mode: false
+  vars:
+    as_built_out: "{{ hostvars['localhost'].as_built_out }}"
+  tasks:
+    - name: Idle before | Run the check and save idle-before.txt
+      ansible.builtin.include_tasks: tasks/import_idle.yml
+      vars:
+        __idle_save: measured/tgta-import01/idle-before.txt
+
+
+- name: "As built | Record each host"
+  hosts: "{{ as_built_hosts | default('supply_chain:pxe_servers') }}"
+  become: true
+  gather_facts: false
+  check_mode: false
+  vars_files:
+    - files/as_built_files.yml
+  vars:
+    as_built_out: "{{ hostvars['localhost'].as_built_out }}"
+    # One real newline and one real tab. Ansible leaves a Jinja '\n' as two characters, so these are set here.
+    # YAML turns the double-quoted escapes into the characters themselves.
+    __nl: "\n"
+    __tab: "\t"
+    # Which hosts boot a bootc image, and which are plain package hosts. From the Task 2b probe.
+    as_built_bootc_hosts: [acquire01, dmz-git01, vet-git01, vet-store01, tgta-import01, tgta-pilot02]
+    as_built_rpm_hosts: [tgta-pilot01, bootc-lab-pxe]
+    # Rootless podman exists only for the runner user on acquire01.
+    as_built_rootless_users:
+      acquire01: [gitlab-runner]
+  tasks:
+    - name: Host | Record this host
+      ansible.builtin.include_tasks: tasks/as_built_host.yml
+
+
+- name: "As built | Merge the version files, then read the Nexus stores"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  check_mode: false
+  module_defaults: *local_defaults
+  vars:
+    as_built_out: "{{ hostvars['localhost'].as_built_out }}"
+  tasks:
+    # Hosts ran in parallel, so each wrote a file of its own. This merges them once, after every host.
+    - name: Versions | Merge the per-host files into running.json and bootc.json
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -I
+          - "{{ playbook_dir }}/files/as_built_norm.py"
+          - aggregate
+          - "{{ as_built_out }}/.raw/versions"
+          - --out-root
+          - "{{ as_built_out }}"
+      changed_when: false
+      check_mode: false
+
+    - name: Nexus | Read each store
+      ansible.builtin.include_tasks: tasks/as_built_nexus.yml
+      loop: "{{ groups['nexus_servers'] + groups['target_stores'] }}"
+      loop_control:
+        loop_var: __store
+
+
+- name: "As built | Ask the registries about the pins and the booted tags"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  check_mode: false
+  module_defaults: *local_defaults
+  vars:
+    as_built_out: "{{ hostvars['localhost'].as_built_out }}"
+    # The registry answers 404 unless it is sent all four manifest types (the Task 2b probe).
+    __accept: >-
+      application/vnd.oci.image.manifest.v1+json,
+      application/vnd.oci.image.index.v1+json,
+      application/vnd.docker.distribution.manifest.v2+json,
+      application/vnd.docker.distribution.manifest.list.v2+json
+    # Target A's registry allows anonymous reads of a manifest. Its /v2/ root needs a login and is never asked.
+    __target_a_registry: "{{ hostvars[groups['target_stores'][0]].import_registry }}"
+  tasks:
+    # The lab registry needs a login. Check the password file first, before the first read.
+    - name: Registry | Is the registry password file there
+      ansible.builtin.stat:
+        path: "{{ lab_secrets_dir }}/registry-password"
+        get_checksum: false
+      register: __registry_pw
+      check_mode: false
+
+    - name: Registry | The registry password file exists
+      ansible.builtin.assert:
+        that: __registry_pw.stat.exists
+        fail_msg: >-
+          The registry password file {{ lab_secrets_dir }}/registry-password is missing. The lab registry needs a
+          login to answer a manifest read. Restore the lab secrets and run again.
+        quiet: true
+
+    - name: Registry | Load the pins and the booted images
+      ansible.builtin.set_fact:
+        __pins: "{{ lookup('ansible.builtin.file', as_built_out ~ '/versions/pins.json') | from_json }}"
+        __bootc: "{{ lookup('ansible.builtin.file', as_built_out ~ '/versions/bootc.json') | from_json }}"
+
+    - name: Registry | Start the answers
+      ansible.builtin.set_fact:
+        __tag_specs: []
+        __reg_pins: {}
+        __reg_tags: {}
+
+    # Every pin, built or not, is at /v2/bootstrap/<repo>/manifests/<digest> in the lab registry.
+    - name: Registry | Read each pin by digest
+      ansible.builtin.uri:
+        url: "https://{{ lab_registry }}/v2/{{ bootstrap_registry_namespace }}/{{ item.value.repo }}/manifests/{{ item.value.digest }}"
+        method: GET
+        url_username: bootc
+        url_password: "{{ lookup('ansible.builtin.file', lab_secrets_dir ~ '/registry-password') | trim }}"
+        force_basic_auth: true
+        headers:
+          Accept: "{{ __accept }}"
+        status_code: [200, 404]
+      loop: "{{ __pins.images | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: __pin_reads
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Registry | Note each pin's answer
+      ansible.builtin.set_fact:
+        __reg_pins: "{{ __reg_pins | combine({item.item.key: {'status': item.status}}) }}"
+      loop: "{{ __pin_reads.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
+    # The booted ref looks like <registry>/<repo>:<tag>. Only the two registries in the lab are asked.
+    - name: Registry | Plan the tag reads
+      vars:
+        __ref: "{{ item.value.booted.ref }}"
+        __rest: "{{ __ref.split('/')[1:] | join('/') }}"
+        __name: "{{ __rest.split('@')[0] }}"
+      ansible.builtin.set_fact:
+        __tag_specs: >-
+          {{ __tag_specs + [{
+            'host': item.key,
+            'ref': __ref,
+            'registry': __ref.split('/')[0],
+            'repo': __name.split(':')[0],
+            'reference': (__rest.split('@')[1] if '@' in __rest else (__name.split(':')[1] if ':' in __name else 'latest'))}] }}
+      loop: "{{ __bootc | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: (item.value.booted.ref | default('', true)) | length > 0
+
+    - name: Registry | Read each booted tag on the lab registry
+      ansible.builtin.uri:
+        url: "https://{{ item.registry }}/v2/{{ item.repo }}/manifests/{{ item.reference }}"
+        method: GET
+        url_username: bootc
+        url_password: "{{ lookup('ansible.builtin.file', lab_secrets_dir ~ '/registry-password') | trim }}"
+        force_basic_auth: true
+        headers:
+          Accept: "{{ __accept }}"
+        status_code: [200, 404]
+      loop: "{{ __tag_specs | selectattr('registry', 'equalto', lab_registry) | list }}"
+      loop_control:
+        label: "{{ item.host }}"
+      register: __tag_lab
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Registry | Read each booted tag on target A's registry
+      ansible.builtin.uri:
+        url: "https://{{ item.registry }}/v2/{{ item.repo }}/manifests/{{ item.reference }}"
+        method: GET
+        headers:
+          Accept: "{{ __accept }}"
+        status_code: [200, 404]
+      loop: "{{ __tag_specs | selectattr('registry', 'equalto', __target_a_registry) | list }}"
+      loop_control:
+        label: "{{ item.host }}"
+      register: __tag_a
+      changed_when: false
+      check_mode: false
+
+    - name: Registry | Note each tag's answer
+      ansible.builtin.set_fact:
+        __reg_tags: "{{ __reg_tags | combine({item.item.host: {'ref': item.item.ref, 'status': item.status, 'digest': item.docker_content_digest | default(''), 'media_type': (item.content_type | default('')).split(';')[0]}}) }}"
+      loop: "{{ __tag_lab.results + __tag_a.results }}"
+      loop_control:
+        label: "{{ item.item.host }}"
+
+    - name: Registry | Save registry.json
+      ansible.builtin.copy:
+        content: "{{ {'pins': __reg_pins, 'tags': __reg_tags} | to_nice_json }}\n"
+        dest: "{{ as_built_out }}/versions/registry.json"
+        mode: "0644"
+
+    # compare always exits 0. It writes compare.rc, and the last play prints it.
+    - name: Versions | Compare what runs with the pins and the registry
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -I
+          - "{{ playbook_dir }}/files/as_built_versions.py"
+          - compare
+          - --root
+          - "{{ as_built_out }}"
+      changed_when: false
+      check_mode: false
+
+
+- name: "As built | Idle check on the import station, after the read"
+  hosts: tgta-import01
+  become: true
+  gather_facts: false
+  check_mode: false
+  vars:
+    as_built_out: "{{ hostvars['localhost'].as_built_out }}"
+  tasks:
+    - name: Idle after | Run the check and save idle-after.txt
+      ansible.builtin.include_tasks: tasks/import_idle.yml
+      vars:
+        __idle_save: measured/tgta-import01/idle-after.txt
+
+
+- name: "As built | Wrap up and print what needs a look"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  check_mode: false
+  vars:
+    as_built_out: "{{ hostvars['localhost'].as_built_out }}"
+    __tab: "\t"
+  tasks:
+    - name: Run | Note the end
+      ansible.builtin.set_fact:
+        as_built_run: "{{ as_built_run | combine({'ended': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ')}) }}"
+
+    - name: Run | Save run.json with the end time
+      ansible.builtin.copy:
+        content: "{{ as_built_run | to_nice_json }}\n"
+        dest: "{{ as_built_out }}/measured/run.json"
+        mode: "0644"
+
+    # The raw answers were only inputs for the normalizer. Only the sorted files are the record.
+    - name: Run | Remove the raw folder
+      ansible.builtin.file:
+        path: "{{ as_built_out }}/.raw"
+        state: absent
+
+    - name: Report | Start the list of files that were not saved
+      ansible.builtin.set_fact:
+        __not_saved: []
+
+    # fileglob only expands the file name, never a folder in the middle of the path. It looked for a
+    # folder named "*", warned, and skipped, so the summary said "none" while INDEX.tsv had missing lines.
+    - name: Report | Find the INDEX.tsv of every host
+      ansible.builtin.find:
+        paths: "{{ as_built_out }}/hosts"
+        patterns: INDEX.tsv
+        recurse: true
+      check_mode: false
+      register: __index_files
+
+    - name: Report | Add the INDEX.tsv lines that are not saved
+      ansible.builtin.set_fact:
+        __not_saved: "{{ __not_saved + (lookup('ansible.builtin.file', item).splitlines() | reject('search', __tab ~ 'saved' ~ __tab) | map('regex_replace', '^', (item | dirname | basename) ~ ': ') | list) }}"
+      loop: "{{ __index_files.files | map(attribute='path') | sort }}"
+      loop_control:
+        label: "{{ item | dirname | basename }}"
+
+    - name: Report | Print what needs a look
+      vars:
+        __compare: "{{ lookup('ansible.builtin.file', as_built_out ~ '/versions/compare.txt').splitlines() }}"
+      ansible.builtin.debug:
+        msg:
+          - "Record saved in: {{ as_built_out }}"
+          - "compare.rc: {{ lookup('ansible.builtin.file', as_built_out ~ '/versions/compare.rc') | trim }} (1 means a DRIFT or MISSING line)"
+          - "Version lines that are not a pass:"
+          - "{{ __compare | reject('match', '^(MATCH|IN-REGISTRY|IDLE|CURRENT|ROLES) ') | list or ['none'] }}"
+          - "Files that were not saved (host: path, reason, count):"
+          - "{{ __not_saved or ['none'] }}"

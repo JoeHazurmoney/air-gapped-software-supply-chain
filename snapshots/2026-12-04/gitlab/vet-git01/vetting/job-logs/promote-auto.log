@@ -1,0 +1,314 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on vet-git01-promotion GbzvTPiWr, system ID: r_bU4tyf9jGRZZ
+  UUID: 01a225ca-4952-7f73-859d-91098f8975ce
+Preparing the "docker" executor
+Using Docker executor with image 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201
+Using docker image sha256:323507bf84348a36d04fe1acc7d1733fd5138005fb4ab5610c093ba0e109d179 for 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201 with digest 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-gbzvtpiwr-project-5-concurrent-0 via 5798d6731224...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M8ZK2RZR8GVP8Y6XJ2NSJ6S7
+Fetching changes with git depth set to 20...
+Initialized empty Git repository in /builds/supply-chain/vetting/.git/
+Created fresh repository.
+Checking out 009d8aa5 as detached HEAD (ref is main)...
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201
+Using docker image sha256:323507bf84348a36d04fe1acc7d1733fd5138005fb4ab5610c093ba0e109d179 for 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201 with digest 10.77.0.10:5000/bootstrap/vet-tools@sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201 ...
+$ python3 bin/promote.py auto
+KEEP 00221c59085f needed by drop-20261124-78
+ALREADY_APPROVED 00221c59085f file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 0818ae10c8f3 needed by drop-20261124-78
+ALREADY_APPROVED 0818ae10c8f3 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 0a91f03c8a56 needed by drop-20261124-78
+ALREADY_APPROVED 0a91f03c8a56 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 0b2182d229f4 needed by drop-20261124-78
+ALREADY_APPROVED 0b2182d229f4 file clamav-db from drop-20261129-218-feed
+KEEP 0b2182d229f4 needed by drop-20261124-78
+ALREADY_APPROVED 0b2182d229f4 file clamav-db from drop-20261129-219-feed
+KEEP 0b2182d229f4 needed by drop-20261124-78
+ALREADY_APPROVED 0b2182d229f4 file clamav-db from drop-20261129-220-feed
+KEEP 0b2182d229f4 needed by drop-20261124-78
+ALREADY_APPROVED 0b2182d229f4 file clamav-db from drop-20261130-221-feed
+KEEP 0b2182d229f4 needed by drop-20261124-78
+ALREADY_APPROVED 0b2182d229f4 file clamav-db from drop-20261130-222-feed
+KEEP 0b2182d229f4 needed by drop-20261124-78
+ALREADY_APPROVED 0b2182d229f4 file clamav-db from drop-20261130-223-feed
+KEEP 0b2182d229f4 needed by drop-20261124-78
+ALREADY_APPROVED 0b2182d229f4 file clamav-db from drop-20261201-224-feed
+KEEP 0b2182d229f4 needed by drop-20261124-78
+ALREADY_APPROVED 0b2182d229f4 file clamav-db from drop-20261203-225-feed
+KEEP 0b2182d229f4 needed by drop-20261124-78
+ALREADY_APPROVED 0b2182d229f4 file clamav-db from drop-20261204-226-feed
+KEEP 0d57f34c52e5 needed by drop-20261124-78
+ALREADY_APPROVED 0d57f34c52e5 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 0ea87a1ed52e needed by drop-20261124-78
+ALREADY_APPROVED 0ea87a1ed52e file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 13317073fc75 needed by drop-20261124-78
+ALREADY_APPROVED 13317073fc75 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 178b05e114dd needed by drop-20261124-78
+ALREADY_APPROVED 178b05e114dd file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 1b540d06f1b3 needed by drop-20261124-78
+ALREADY_APPROVED 1b540d06f1b3 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 1c7a64f05cf2 needed by drop-20261124-78
+ALREADY_APPROVED 1c7a64f05cf2 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 1c80846cd751 needed by drop-20261124-78
+ALREADY_APPROVED 1c80846cd751 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 1e62a2a981ac needed by drop-20261124-78
+ALREADY_APPROVED 1e62a2a981ac file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 20a9f2b8c608 needed by drop-20261124-78
+ALREADY_APPROVED 20a9f2b8c608 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 228b63c3604b needed by drop-20261124-78
+ALREADY_APPROVED 228b63c3604b file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 2570ca7448e8 needed by drop-20261124-78
+ALREADY_APPROVED 2570ca7448e8 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 2588ff2f5e03 needed by drop-20261124-78
+ALREADY_APPROVED 2588ff2f5e03 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 25e458783083 needed by drop-20261124-78
+ALREADY_APPROVED 25e458783083 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 260f92316899 needed by drop-20261124-78
+ALREADY_APPROVED 260f92316899 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 28f643273a72 needed by drop-20261124-78
+ALREADY_APPROVED 28f643273a72 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 2a09877a0cb8 needed by drop-20261124-78
+ALREADY_APPROVED 2a09877a0cb8 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 2a84c28ccb0a needed by drop-20261124-78
+ALREADY_APPROVED 2a84c28ccb0a file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 2de69efbe711 needed by drop-20261124-78
+ALREADY_APPROVED 2de69efbe711 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 2fe04d10b167 needed by drop-20261124-78
+ALREADY_APPROVED 2fe04d10b167 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 311e23e2aab0 needed by drop-20261124-78
+ALREADY_APPROVED 311e23e2aab0 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 34c8c2c80221 needed by drop-20261124-78
+ALREADY_APPROVED 34c8c2c80221 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 371701469ff4 needed by drop-20261124-78
+ALREADY_APPROVED 371701469ff4 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 3a4cb41e150d needed by drop-20261124-78
+ALREADY_APPROVED 3a4cb41e150d file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 3c23ebc3c23a needed by drop-20261124-78
+ALREADY_APPROVED 3c23ebc3c23a file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 3d6b063efbee needed by drop-20261124-78
+ALREADY_APPROVED 3d6b063efbee file epel-10 from drop-20261126-177-rpm
+KEEP 401c216173a6 needed by drop-20261124-78
+ALREADY_APPROVED 401c216173a6 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 4120a3251a2e needed by drop-20261124-78
+ALREADY_APPROVED 4120a3251a2e file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 4315983d0367 needed by drop-20261124-78
+ALREADY_APPROVED 4315983d0367 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 48d35217133b needed by drop-20261124-78
+ALREADY_APPROVED 48d35217133b file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 49e8e4357d64 needed by drop-20261124-78
+ALREADY_APPROVED 49e8e4357d64 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 4aa9265cf303 needed by drop-20261124-78
+ALREADY_APPROVED 4aa9265cf303 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 4cd1f28afbdd needed by drop-20261124-78
+ALREADY_APPROVED 4cd1f28afbdd file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 4e904e1999f4 needed by drop-20261124-78
+ALREADY_APPROVED 4e904e1999f4 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 4eaa9fd20bb3 needed by drop-20261124-78
+ALREADY_APPROVED 4eaa9fd20bb3 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 4ef1fcb82575 needed by drop-20261124-78
+ALREADY_APPROVED 4ef1fcb82575 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 5094ce1cca6f needed by drop-20261124-78
+ALREADY_APPROVED 5094ce1cca6f file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 5e22e0d39a15 needed by drop-20261124-78
+ALREADY_APPROVED 5e22e0d39a15 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 5f2f8b16042f needed by drop-20261124-78
+ALREADY_APPROVED 5f2f8b16042f file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 61793deb5203 needed by drop-20261124-78
+ALREADY_APPROVED 61793deb5203 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 627d5845af04 needed by drop-20261124-78
+ALREADY_APPROVED 627d5845af04 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 66928989cb9e needed by drop-20261124-78
+ALREADY_APPROVED 66928989cb9e file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 66a8681b5596 needed by drop-20261124-78
+ALREADY_APPROVED 66a8681b5596 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 6812dec84019 needed by drop-20261124-78
+ALREADY_APPROVED 6812dec84019 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 6c7f4606c522 needed by drop-20261124-78
+ALREADY_APPROVED 6c7f4606c522 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 6d4aa01f219e needed by drop-20261124-78
+ALREADY_APPROVED 6d4aa01f219e file clamav-db from drop-20261129-218-feed
+KEEP 6d4aa01f219e needed by drop-20261124-78
+ALREADY_APPROVED 6d4aa01f219e file clamav-db from drop-20261129-219-feed
+KEEP 6d4aa01f219e needed by drop-20261124-78
+ALREADY_APPROVED 6d4aa01f219e file clamav-db from drop-20261129-220-feed
+KEEP 6d4aa01f219e needed by drop-20261124-78
+ALREADY_APPROVED 6d4aa01f219e file clamav-db from drop-20261130-221-feed
+KEEP 6d4aa01f219e needed by drop-20261124-78
+ALREADY_APPROVED 6d4aa01f219e file clamav-db from drop-20261130-222-feed
+KEEP 6d4aa01f219e needed by drop-20261124-78
+ALREADY_APPROVED 6d4aa01f219e file clamav-db from drop-20261130-223-feed
+KEEP 6d4aa01f219e needed by drop-20261124-78
+ALREADY_APPROVED 6d4aa01f219e file clamav-db from drop-20261201-224-feed
+KEEP 6d4aa01f219e needed by drop-20261124-78
+ALREADY_APPROVED 6d4aa01f219e file clamav-db from drop-20261203-225-feed
+KEEP 6d4aa01f219e needed by drop-20261124-78
+ALREADY_APPROVED 6d4aa01f219e file clamav-db from drop-20261204-226-feed
+KEEP 72fe60ed7d94 needed by drop-20261124-78
+ALREADY_APPROVED 72fe60ed7d94 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 74cba7eb2aaa needed by drop-20261124-78
+ALREADY_APPROVED 74cba7eb2aaa file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 7696783c9ba2 needed by drop-20261124-78
+ALREADY_APPROVED 7696783c9ba2 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 7b99d763a393 needed by drop-20261124-78
+ALREADY_APPROVED 7b99d763a393 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 7c061ab0a4dd needed by drop-20261124-78
+ALREADY_APPROVED 7c061ab0a4dd file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 7f673ad99f77 needed by drop-20261124-78
+ALREADY_APPROVED 7f673ad99f77 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 7fa4d3084928 needed by drop-20261124-78
+ALREADY_APPROVED 7fa4d3084928 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 816291784a33 needed by drop-20261124-78
+ALREADY_APPROVED 816291784a33 file ansible-community-general from drop-20261128-202-raw
+KEEP 86ff6d860a32 needed by drop-20261124-78
+ALREADY_APPROVED 86ff6d860a32 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 87cd1b01ea5c needed by drop-20261124-78
+ALREADY_APPROVED 87cd1b01ea5c file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 8bc1b5b749e8 needed by drop-20261124-78
+ALREADY_APPROVED 8bc1b5b749e8 file epel-10 from drop-20261126-177-rpm
+KEEP 8bd5f0ce2871 needed by drop-20261124-78
+ALREADY_APPROVED 8bd5f0ce2871 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 8c62e7a0490f needed by drop-20261124-78
+ALREADY_APPROVED 8c62e7a0490f file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 8ebf19143566 needed by drop-20261124-78
+ALREADY_APPROVED 8ebf19143566 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 8fecea7bf099 needed by drop-20261124-78
+ALREADY_APPROVED 8fecea7bf099 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 93da3932faa6 needed by drop-20261124-78
+ALREADY_APPROVED 93da3932faa6 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 992ebfec1320 needed by drop-20261124-78
+ALREADY_APPROVED 992ebfec1320 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 9be41847f886 needed by drop-20261124-78
+ALREADY_APPROVED 9be41847f886 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP 9efef99f4b33 needed by drop-20261124-78
+ALREADY_APPROVED 9efef99f4b33 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP 9f3f1c35ecaa needed by drop-20261124-78
+ALREADY_APPROVED 9f3f1c35ecaa file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP a28d2ca6529a needed by drop-20261124-78
+ALREADY_APPROVED a28d2ca6529a file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP a332100b9e71 needed by drop-20261124-78
+ALREADY_APPROVED a332100b9e71 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP a52f78ce58e4 needed by drop-20261124-78
+ALREADY_APPROVED a52f78ce58e4 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP a79c0b3a191a needed by drop-20261124-78
+ALREADY_APPROVED a79c0b3a191a file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP a9e4f3346a6e needed by drop-20261124-78
+ALREADY_APPROVED a9e4f3346a6e file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP ac231f7af0fa needed by drop-20261124-78
+ALREADY_APPROVED ac231f7af0fa file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP ae7f5a2daf8f needed by drop-20261124-78
+ALREADY_APPROVED ae7f5a2daf8f file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP af8bf13bd5ea needed by drop-20261124-78
+ALREADY_APPROVED af8bf13bd5ea file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP b3aee0f405b0 needed by drop-20261124-78
+ALREADY_APPROVED b3aee0f405b0 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP b4853b345959 needed by drop-20261124-78
+ALREADY_APPROVED b4853b345959 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP b5b273f38b6b needed by drop-20261124-78
+ALREADY_APPROVED b5b273f38b6b file almalinux-10-crb from drop-20261126-177-rpm
+KEEP bb93b0d66ab6 needed by drop-20261124-78
+ALREADY_APPROVED bb93b0d66ab6 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP bbad35d8b0d0 needed by drop-20261124-78
+ALREADY_APPROVED bbad35d8b0d0 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP bd6ca26d98a0 needed by drop-20261124-78
+ALREADY_APPROVED bd6ca26d98a0 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP bf0af33a89f2 needed by drop-20261124-78
+ALREADY_APPROVED bf0af33a89f2 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP c17fc22826e6 needed by drop-20261124-78
+ALREADY_APPROVED c17fc22826e6 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP c6687505e3de needed by drop-20261124-78
+ALREADY_APPROVED c6687505e3de file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP c757e16b96fd needed by drop-20261124-78
+ALREADY_APPROVED c757e16b96fd file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP c8667a07d1b3 needed by drop-20261124-78
+ALREADY_APPROVED c8667a07d1b3 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP cd8a57fa43ea needed by drop-20261124-78
+ALREADY_APPROVED cd8a57fa43ea file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP cf4ebf49353d needed by drop-20261124-78
+ALREADY_APPROVED cf4ebf49353d file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP d15b62e90f81 needed by drop-20261124-78
+ALREADY_APPROVED d15b62e90f81 file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP d3c7074b151f needed by drop-20261124-78
+ALREADY_APPROVED d3c7074b151f file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP d51b663b352b needed by drop-20261124-78
+ALREADY_APPROVED d51b663b352b file almalinux-10-baseos from drop-20261126-177-rpm
+KEEP d55038b64cc6 needed by drop-20261124-78
+ALREADY_APPROVED d55038b64cc6 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP d76cdc5474b8 needed by drop-20261124-78
+ALREADY_APPROVED d76cdc5474b8 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP d81719bd35a0 needed by drop-20261124-78
+ALREADY_APPROVED d81719bd35a0 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP d920b1612bfb needed by drop-20261124-78
+ALREADY_APPROVED d920b1612bfb file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP d971303987c0 needed by drop-20261124-78
+ALREADY_APPROVED d971303987c0 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP e17497fb6084 needed by drop-20261124-78
+ALREADY_APPROVED e17497fb6084 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP e381715ca083 needed by drop-20261124-78
+ALREADY_APPROVED e381715ca083 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP e6c0e01f8d01 needed by drop-20261124-78
+ALREADY_APPROVED e6c0e01f8d01 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP f1d6ac4ccce3 needed by drop-20261124-78
+ALREADY_APPROVED f1d6ac4ccce3 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP f31ab167489a needed by drop-20261124-78
+ALREADY_APPROVED f31ab167489a file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP f45408b3fecf needed by drop-20261124-78
+ALREADY_APPROVED f45408b3fecf file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP f65456625bbd needed by drop-20261124-78
+ALREADY_APPROVED f65456625bbd file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP f67705171349 needed by drop-20261124-78
+ALREADY_APPROVED f67705171349 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP f7053c5aa064 needed by drop-20261124-78
+ALREADY_APPROVED f7053c5aa064 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP f75fdad502e0 needed by drop-20261124-78
+ALREADY_APPROVED f75fdad502e0 file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP f8ba8f4202ec needed by drop-20261124-78
+ALREADY_APPROVED f8ba8f4202ec file almalinux-10-appstream from drop-20261126-177-rpm
+KEEP fb1ce05e33fb needed by drop-20261124-78
+ALREADY_APPROVED fb1ce05e33fb file almalinux-10-appstream from drop-20261126-177-rpm
+WAITING 2ee723fb27de file - needs a person (NOT_CHECKABLE)
+WAITING 3030378cd771 file grype-db needs a person (NOT_CHECKABLE)
+WAITING 3030378cd771 file grype-db needs a person (NOT_CHECKABLE)
+WAITING 329028e86507 file - needs a person (NOT_CHECKABLE)
+WAITING 40d5df239d51 file gitlab-ee-rpm needs a person (NOT_CHECKABLE)
+WAITING 588bc861b82e file grype-db needs a person (NOT_CHECKABLE)
+WAITING 588bc861b82e file grype-db needs a person (NOT_CHECKABLE)
+WAITING 588bc861b82e file grype-db needs a person (NOT_CHECKABLE)
+WAITING 8c2c94dad30a file - needs a person (NOT_CHECKABLE)
+WAITING 93ca664d02b2 file grype-db needs a person (NOT_CHECKABLE)
+WAITING 93ca664d02b2 file grype-db needs a person (NOT_CHECKABLE)
+WAITING 93ca664d02b2 file grype-db needs a person (NOT_CHECKABLE)
+WAITING 93ca664d02b2 file grype-db needs a person (NOT_CHECKABLE)
+WAITING 9aff68632dbe file grype-db needs a person (NOT_CHECKABLE)
+WAITING 9e92d32078b8 file gitlab-ee-rpm needs a person (CRITICAL,HIGH_FIXABLE)
+WAITING c19941901176 file epel-10 needs a person (NOT_CHECKABLE)
+WAITING c3190350676e file grype-db needs a person (NOT_CHECKABLE)
+WAITING c3190350676e file grype-db needs a person (NOT_CHECKABLE)
+WAITING c9a56ab96bee file grype-db needs a person (NOT_CHECKABLE)
+Uploading artifacts for successful job
+Uploading artifacts...
+waiting.json: found 1 matching artifact files and directories 
+follow-up.yml: found 1 matching artifact files and directories 
+promote-report.json: found 1 matching artifact files and directories 
+Uploading artifacts as "archive" to coordinator... 201 Created  correlation_id=01M8ZK43ESN3HYZ2REGA1C6MEA id=1325 status=201 token=[REDACTED]
+Uploading artifacts...
+WARNING: promote.env: no matching files. Ensure that the artifact path is relative to the working directory (/builds/supply-chain/vetting) 
+ERROR: No files to upload                          
+Cleaning up project directory and file based variables
+Job succeeded

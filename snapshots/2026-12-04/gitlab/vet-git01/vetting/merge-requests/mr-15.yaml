@@ -1,0 +1,34 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T00:33:18.913Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: create
+    vuln-exceptions.json, create bin/issues.py, create bin/policy.py, update bin/records.py, update bin/vet_drops.py,
+    create tests/test_exceptions_file.py, create tests/test_issues.py, create tests/test_policy.py, update
+    tests/test_records.py, update tests/test_run.py, update tests/test_wd2l_copy.py.'
+  iid: 15
+  labels: []
+  merge_commit_sha: d628e5b7ae2748f26c873c66403c74f09a4bf2db
+  merged_at: '2026-11-29T00:33:50.553Z'
+  merged_by:
+    username: root
+  sha: da1d1dce9e1ced9c7b31cf07bc110bce75f90a13
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/15
+notes:
+- author:
+    username: root
+  body: mentioned in commit d628e5b7ae2748f26c873c66403c74f09a4bf2db
+  created_at: '2026-11-29T00:33:50.734Z'
+  id: 54
+  resolvable: false
+  system: true
+  type: null

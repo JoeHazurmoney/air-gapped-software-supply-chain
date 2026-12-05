@@ -1,7 +1,8 @@
-"""The divider and the 30 backup slides (B1 to B30), with their speaker notes.
+"""The divider and the 37 backup slides (B1 to B37), with their speaker notes.
 
 Each backup slide supports one core slide and still follows the deck's rules: one idea,
-a headline, at most five bullets and a visual. B29 and B30 support no single slide.
+a headline, at most five bullets and a visual. B36 and B37 support no single slide.
+The slides sit in the order of the core slide they support.
 """
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from deck.primitives import (
     _style_run,
     _textbox,
     add_bullets,
+    add_callout,
     add_image,
     add_slide,
     add_table,
@@ -35,7 +37,7 @@ WIDE_BULLETS = Box(0.6, 2.1, 3.4, 4.75)
 WIDE = Box(4.15, 2.1, 8.58, 4.75)
 MIDDLE_DOT = "·"
 
-# B28's counts are written in as constants, so the build stays offline and reproducible
+# B35's counts are written in as constants, so the build stays offline and reproducible
 # (controller ruling R7). Re-count them before a later talk.
 #   PRS_MERGED: `gh pr list --state merged` count, 2026-12-01T02:51Z (the evening of 2026-11-30).
 #   STORIES_DONE: the Phase 1 stories in the Kanban "done" lane, 2026-11-30.
@@ -94,7 +96,7 @@ Takeaway: The backup slides hold the detail, if you want it.
     _style_run(run, 24, COLORS["ink"])
 
 
-# ------------------------------------------------------------------ B1 to B8
+# ------------------------------------------------------------------ slides 2 to 6
 
 
 def b01(prs) -> None:
@@ -300,7 +302,7 @@ Takeaway: Each account can do one job, and nothing more.
               caption="Nexus roles: the five supply-chain service roles")
 
 
-# ------------------------------------------------------------------ B9 to B13
+# ------------------------------------------------------------------ slides 8 and 9
 
 
 def b09(prs) -> None:
@@ -351,7 +353,7 @@ These records travel with the drop, and vetting reads them later.
 
 Takeaway: Every file arrives with its own paper trail.
 """
-    slide = _new(prs, 11, 9, "An acquisition record: what, from where, how checked", notes)
+    slide = _new(prs, 15, 9, "An acquisition record: what, from where, how checked", notes)
     add_bullets(slide, [
         "One record per package and metadata file",
         "What it is, and where it came from",
@@ -382,7 +384,7 @@ The ledger lives on a protected branch called sent, so nobody can quietly rewrit
 
 Takeaway: Only what changed crosses, so each run stays small.
 """
-    slide = _new(prs, 12, 9, "Only what changed crosses", notes)
+    slide = _new(prs, 16, 9, "Only what changed crosses", notes)
     add_bullets(slide, [
         "Acquire commits a ledger after each run",
         "It lists the pins and their sha256",
@@ -402,7 +404,7 @@ Later, in the approved store, OpenShift content always waits for a person to app
 
 Takeaway: OpenShift gets no shortcut.
 """
-    slide = _new(prs, 13, 9, "OpenShift content takes the same path", notes)
+    slide = _new(prs, 17, 9, "OpenShift content takes the same path", notes)
     add_bullets(slide, [
         "Pinned by digest, one operator",
         "30 images in one 4.91 GiB archive",
@@ -413,7 +415,7 @@ Takeaway: OpenShift gets no shortcut.
               caption="Acquire job: 30 images in one archive, by oc-mirror")
 
 
-# ------------------------------------------------------------------ B14 to B19
+# ------------------------------------------------------------------ slides 10 to 13
 
 
 def b14(prs) -> None:
@@ -424,7 +426,7 @@ Then we sent the drop again. The second record says loaded, with no reasons. A d
 
 Takeaway: A bad drop is refused whole, and one re-send fixes it.
 """
-    slide = _new(prs, 14, 10, "A bad drop is refused, then fixed with one resend", notes)
+    slide = _new(prs, 18, 10, "A bad drop is refused, then fixed with one resend", notes)
     add_bullets(slide, [
         "A test deleted one file from a drop",
         "Top: the first send, status rejected",
@@ -443,7 +445,7 @@ The item is blocked, so it is not promoted.
 
 Takeaway: Malware is caught and blocked inside vetting.
 """
-    slide = _new(prs, 15, 11, "Malware is caught", notes)
+    slide = _new(prs, 19, 11, "Malware is caught", notes)
     add_bullets(slide, [
         "EICAR is a harmless standard test file",
         "ClamAV found Eicar-Test-Signature",
@@ -463,7 +465,7 @@ The verdict is rejected. Passing one check is not enough. A file must pass them 
 
 Takeaway: If it is not in the catalog, it does not get in.
 """
-    slide = _new(prs, 16, 11, "Anything not in the catalog is rejected", notes)
+    slide = _new(prs, 20, 11, "Anything not in the catalog is rejected", notes)
     add_bullets(slide, [
         "A test file was added to a drop",
         "The malware scan passed",
@@ -483,7 +485,7 @@ The page also names the scan database and how old it is. That tells the reviewer
 
 Takeaway: One page gives the reviewer what they need to decide.
 """
-    slide = _new(prs, 17, 11, "The reviewer page and the bill of materials", notes)
+    slide = _new(prs, 21, 11, "The reviewer page and the bill of materials", notes)
     add_bullets(slide, [
         "One page per drop",
         "SBOM: a parts list for the software",
@@ -504,7 +506,7 @@ Changing a rule takes a merge request. The second picture shows a Developer on o
 
 Takeaway: Rules are in Git, and only the right person can change them.
 """
-    slide = _new(prs, 18, 12, "The promotion rules, and who can change them", notes)
+    slide = _new(prs, 22, 12, "The promotion rules, and who can change them", notes)
     add_bullets(slide, [
         "Promotion rules live in Git",
         "Only a Maintainer can merge a rule change",
@@ -524,7 +526,7 @@ That is the point. The target's owner learns about the gap before any bundle is 
 
 Takeaway: Red means a pinned version left the catalog.
 """
-    slide = _new(prs, 19, 13, "Red means a pinned version left the catalog", notes)
+    slide = _new(prs, 24, 13, "Red means a pinned version left the catalog", notes)
     add_image(slide, _img("manifests-job-pinned-not-in-catalog.png"),
               Box(0.6, 2.1, 12.13, 3.25),
               caption="The manifests job on target A: two PINNED_NOT_IN_CATALOG errors")
@@ -535,7 +537,7 @@ Takeaway: Red means a pinned version left the catalog.
     ], box=Box(0.6, 5.4, 12.13, 1.45), size=BULLET_PT)
 
 
-# ------------------------------------------------------------------ B20 to B23
+# ------------------------------------------------------------------ slides 14 and 15
 
 
 def b20(prs) -> None:
@@ -546,7 +548,7 @@ The bootc images already hold both. Package hosts do not, so the bundle needs th
 
 Takeaway: Missing dependencies are caught before the crossing, not after.
 """
-    slide = _new(prs, 20, 14, "Missing dependencies are caught before the crossing", notes)
+    slide = _new(prs, 26, 14, "Missing dependencies are caught before the crossing", notes)
     add_bullets(slide, [
         "Closure: every dependency is in the set",
         "The bootc images already hold both",
@@ -570,23 +572,24 @@ Takeaway: Missing dependencies are caught before the crossing, not after.
 
 def b21(prs) -> None:
     notes = """
-This backs up slide 14 too. A locked runner writes the bundle to the media. The log shows 279 files, 7.6 GB, then sha256sum passing and MEDIA OK.
-The transfer record names the hash of the bundle manifest. The custody log uses the same hash, and its verify check passed.
+This backs up slide 14 too. A locked bundle is written to the media. The log shows 293 files and about 10.3 GB, then sha256sum passing and MEDIA OK.
+The transfer record names the hash of the bundle manifest. The custody log names the same hash when the media moves.
 So the same fingerprint follows the media from vetting to the target.
+The first write try failed on a missing variable before it touched the media, so we ran it again.
 
 Takeaway: One hash ties the media's whole journey together.
 """
-    slide = _new(prs, 21, 14, "The media's chain of custody", notes)
+    slide = _new(prs, 27, 14, "The media's chain of custody", notes)
     add_bullets(slide, [
-        "A locked runner writes the media",
-        "279 files, 7.6 GB, checked with sha256sum",
-        "MEDIA OK in 18 seconds",
+        "A locked bundle is written to the media",
+        "293 files, 10.3 GB, checked with sha256sum",
         "The transfer record names the manifest hash",
         "The custody log uses the same hash",
-    ], size=BULLET_PT)
-    add_image(slide, _img("write-media-job-log-inset.png"), Box(V.left, V.top, V.width, 2.8),
-              caption="Write-media log: 279 files, checksum passed, MEDIA OK")
-    add_image(slide, _img("transfer-record-inset.png"), Box(V.left, V.top + 3.0, 6.9, 1.65),
+    ], box=WIDE_BULLETS, size=BULLET_PT)
+    add_image(slide, _img("s5-write-media-log-inset.png"), Box(WIDE.left, WIDE.top, WIDE.width, 1.6),
+              caption="Write-media log: 293 files, checksum passed, MEDIA OK")
+    add_image(slide, _img("s5-transfer-record-inset.png"),
+              Box(WIDE.left, WIDE.top + 1.7, WIDE.width, 3.0),
               caption="The transfer record")
 
 
@@ -598,7 +601,7 @@ We ran a similar test on the OpenShift archive. A changed isc.yaml gives OCP_HAS
 
 Takeaway: A single changed byte stops the import.
 """
-    slide = _new(prs, 22, 15, "One changed byte, and the import refuses it", notes)
+    slide = _new(prs, 28, 15, "One changed byte, and the import refuses it", notes)
     add_bullets(slide, [
         "One byte was changed on the media",
         "Import refuses before writing anything",
@@ -618,7 +621,7 @@ The recap shows 25 tasks ok, 2 changed, and none failed. After that we upgraded 
 
 Takeaway: Image hosts upgrade and roll back with no new download.
 """
-    slide = _new(prs, 23, 15, "Image hosts upgrade and roll back", notes)
+    slide = _new(prs, 29, 15, "Image hosts upgrade and roll back", notes)
     add_bullets(slide, [
         "A rollback boots the older image",
         "No pull happens after the rollback",
@@ -639,7 +642,7 @@ Takeaway: Image hosts upgrade and roll back with no new download.
         title="tgta-pilot02, the rollback run")
 
 
-# ------------------------------------------------------------------ B24 to B28
+# ------------------------------------------------------------------ slides 16 to 19
 
 
 def b24(prs) -> None:
@@ -650,7 +653,7 @@ On the third walk, all 16 passed. The result line says TRACE OK, 16 of 16.
 
 Takeaway: Every link between a file and its vendor is checked.
 """
-    slide = _new(prs, 24, 16, "The 16 links, one by one", notes)
+    slide = _new(prs, 31, 16, "The 16 links, one by one", notes)
     # The same eight names as core slide 16, so the two slides agree.
     steps = ["Host", "Store", "Import", "Lock", "Manifest", "Vetting", "Acquire", "Key"]
     links = [f"L{i} {name}" for i, name in enumerate(steps, start=1)]
@@ -671,7 +674,7 @@ Phase 2 fixes each of these, and I have drafted stories for them.
 
 Takeaway: Gate 1 proves the path works. Phase 2 makes it trustworthy.
 """
-    slide = _new(prs, 25, 16, "What Gate 1 doesn't prove yet", notes)
+    slide = _new(prs, 32, 16, "What Gate 1 doesn't prove yet", notes)
     add_table(
         slide,
         ["Not proven yet", "How Phase 2 fixes it"],
@@ -700,7 +703,7 @@ The lab's nightly run is only for testing the proof of concept. A catalog merge 
 
 Takeaway: Fetch and vet on a rhythm, and release when ready.
 """
-    slide = _new(prs, 26, 17, "Cadence: fetch and vet weekly, release when ready", notes)
+    slide = _new(prs, 33, 17, "Cadence: fetch and vet weekly, release when ready", notes)
     add_bullets(slide, [
         "Production acquires and vets weekly",
         "Vetted patches wait, ready to bundle",
@@ -720,7 +723,7 @@ In all, that makes 50 stories.
 
 Takeaway: Eight steps, 50 small stories, and every one is done.
 """
-    slide = _new(prs, 27, 19, "The eight steps, feature by feature", notes)
+    slide = _new(prs, 34, 19, "The eight steps, feature by feature", notes)
     add_table(
         slide,
         ["Step", "Feature", "Stories", "What was built"],
@@ -753,7 +756,7 @@ I counted these on 30 November 2026, so recount before a later talk.
 
 Takeaway: This is a lot of real work, done in a small lab.
 """
-    slide = _new(prs, 28, 19, "By the numbers", notes)
+    slide = _new(prs, 35, 19, "By the numbers", notes)
     diagrams.stat_tiles(slide, Box(FULL_BOX.left, FULL_BOX.top, FULL_BOX.width, 4.0), [
         (str(PRS_MERGED), "pull requests merged"),
         (str(STORIES_DONE), "Phase 1 stories done"),
@@ -768,7 +771,7 @@ Takeaway: This is a lot of real work, done in a small lab.
     _style_run(run, 14, COLORS["muted"])
 
 
-# ------------------------------------------------------------------ B29 and B30
+# ------------------------------------------------------------------ B36 and B37
 
 
 def b29(prs) -> None:
@@ -780,7 +783,7 @@ This slide supports no single core slide, so use it whenever someone asks about 
 
 Takeaway: Testing the real thing found problems that reading the docs did not.
 """
-    slide = _new(prs, 29, None, "What the lab taught us", notes)
+    slide = _new(prs, 36, None, "What the lab taught us", notes)
     add_table(
         slide,
         ["What we found", "What we did"],
@@ -811,7 +814,7 @@ If a word on a slide is unclear, come back here. No term is too basic to ask abo
 
 Takeaway: Plain words first, and jargon second.
 """
-    slide = _new(prs, 30, None, "Glossary", notes)
+    slide = _new(prs, 37, None, "Glossary", notes)
     add_table(
         slide,
         ["Term", "What it means"],
@@ -834,15 +837,208 @@ Takeaway: Plain words first, and jargon second.
     _table_pt(slide, 15)
 
 
+# ------------------------------------------------------------------ the automation (GitLab EE 19.6.2)
+
+
+def b_renovate(prs) -> None:
+    notes = """
+This backs up slide 8. Renovate runs on the DMZ's GitLab, once a day at 15:00 UTC. Nobody has to remember to look for updates.
+When it finds one, it opens a merge request for each catalog entry. Here it opened 43 for the RPM and 44 for the image.
+It never merges its own requests. Our team rule is that reviewers merge a catalog bump only once the release is 14 days old. Security fixes may go sooner.
+This saves work: nobody watches vendor sites, and every change is a reviewed merge request.
+
+Takeaway: A bot finds the updates, and people decide when they go in.
+"""
+    slide = _new(prs, 11, 8, "Renovate checks for updates every day", notes)
+    add_bullets(slide, [
+        "Runs daily at 15:00 UTC",
+        "One merge request per catalog entry",
+        "Renovate never merges its own",
+        "14-day rule; security fixes may go sooner",
+        "Nobody watches vendor sites",
+    ], box=WIDE_BULLETS, size=BULLET_PT)
+    add_image(slide, _img("s5-renovate-schedule-inset.png"), Box(WIDE.left, WIDE.top, WIDE.width, 2.1),
+              caption="The schedule on the DMZ catalog: renovate (daily), 0 15 * * * UTC")
+    add_image(slide, _img("s5-open-mrs-inset.png"), Box(WIDE.left, WIDE.top + 2.3, WIDE.width, 1.55),
+              caption="The result: !44 for the image and !43 for the RPM")
+
+
+def b_finisher(prs) -> None:
+    notes = """
+This backs up slide 8. Renovate can only change the version. A second job, the finisher, downloads the new release and measures it.
+It writes the measured values into the merge request, so nobody types a size.
+Then it leaves a note for the reviewer. The note lists what a person still checks: the support end date, the licence and the signing key. Renovate can't see any of them.
+For this patch, all three stayed the same. The finisher measures, and a person judges.
+
+Takeaway: The bot does the measuring, and a person does the judging.
+"""
+    slide = _new(prs, 12, 8, "The finisher measures, then writes the note", notes)
+    add_bullets(slide, [
+        "Renovate changes the version",
+        "The finisher downloads and measures",
+        "It writes size and measured.json",
+        "It leaves a note for the reviewer",
+        "Support end, licence, key stay human",
+    ], box=WIDE_BULLETS, size=BULLET_PT)
+    add_image(slide, _img("s5-finish-log-inset.png"), Box(WIDE.left, WIDE.top, WIDE.width, 1.4),
+              caption="finish-bumps log: FINISH done for the image and the RPM")
+    add_image(slide, _img("s5-finisher-note-inset.png"),
+              Box(WIDE.left, WIDE.top + 1.5, WIDE.width, 3.2),
+              caption="The note on the merge request: what a person still does")
+
+
+def b_two_mrs(prs) -> None:
+    notes = """
+This backs up slide 8. Renovate opened two merge requests: 43 for the RPM and 44 for the image. Both change the same sizing files.
+When 43 merged, 44 conflicted. Renovate won't rebase a branch someone else changed, so a person ticked the rebase box.
+Renovate then rebased the branch, and the finisher measured the image again.
+Nobody fixed the conflict by hand, and the numbers stayed true.
+
+Takeaway: A conflict costs one tick, not a hand edit.
+"""
+    slide = _new(prs, 13, 8, "Two merge requests, one conflict, one rebase", notes)
+    add_bullets(slide, [
+        "!43 (RPM) merged first, at 13:11",
+        "!44 (image) then conflicted",
+        "Both touch the same sizing files",
+        "A person ticked the rebase box",
+        "Renovate rebased; the image was measured again",
+    ], box=WIDE_BULLETS, size=BULLET_PT)
+    add_image(slide, _img("s5-mr44-overview-inset.png"), Box(WIDE.left, WIDE.top, WIDE.width, 1.75),
+              caption="MR !44 before: the rebase rule and the unticked box")
+    add_image(slide, _img("s5-mr44-rebased-inset.png"),
+              Box(WIDE.left, WIDE.top + 1.85, WIDE.width, 1.75),
+              caption="After the tick: Renovate added 6 commits")
+
+
+def b_runner_bump(prs) -> None:
+    notes = """
+This backs up slide 8. The first time we ran the path, in November, the update was gitlab-runner 19.6.1. This is merge request 23, from November 26.
+The pipeline found 16 active entries and no errors. It also checked the dependencies of the package entries, 148 in all, and none were missing.
+The new size and digest came from a script, not from typing. Renovate came later and now opens these requests for us.
+The slides before this one used GitLab EE 19.6.2 instead.
+
+Takeaway: The first run proved the checks, and the bot now starts the next one.
+"""
+    slide = _new(prs, 14, 8, "The first run: gitlab-runner 19.6.1 in November", notes)
+    add_bullets(slide, [
+        "First run: November 26",
+        "Runner 19.6.0 to 19.6.1",
+        "Merge request !23",
+        "Pipeline: 16 entries, 0 errors",
+        "148 dependencies found, none missing",
+    ], box=WIDE_BULLETS, size=BULLET_PT)
+    add_image(slide, _img("runner-bump-mr-header-inset.png"),
+              Box(WIDE.left, WIDE.top, WIDE.width, 1.2),
+              caption="Merge request !23: catalog, gitlab-runner 19.6.1")
+    add_image(slide, _img("runner-bump-mr-diff-inset.png"),
+              Box(WIDE.left, WIDE.top + 1.3, WIDE.width, 3.25),
+              caption="The image entry: new size and digest, measured by a script")
+
+
+def b_image_approval(prs) -> None:
+    notes = """
+This backs up slide 12. The container image did not pass on its own. Its record listed Critical findings, fixable High findings, secret hits and a layer the scanner could not fully check.
+Rules in Git sent it to a person. The secret hits were SSH host keys built into the image and test strings.
+Joe approved the image as is, for the lab only, to finish the walk. The log shows it promoted, and the decision is recorded.
+Every other waiting item stayed waiting.
+
+Takeaway: The rules stopped it, and a named person decided.
+"""
+    slide = _new(prs, 23, 12, "A person approves the risky image", notes)
+    add_table(
+        slide,
+        ["Reason on the record", "What it means"],
+        [
+            ["NOT_CHECKABLE", "The scanner hit its size limit on one large layer"],
+            ["CRITICAL", "17 findings"],
+            ["HIGH_FIXABLE", "107 findings with a fix"],
+            ["SECRET", "21 hits: built-in SSH host keys and test strings"],
+        ],
+        Box(0.6, 2.1, 4.4, 3.9),
+        col_widths=[1.7, 2.7],
+    )
+    _table_pt(slide, 14)
+    right = Box(5.13, 2.1, 7.6, 1.4)
+    add_image(slide, _img("s5-vet-drops-image-inset.png"), right,
+              caption="vet-drops: the image drop needs approval (approval=1)")
+    add_image(slide, _img("s5-approve-image-log-inset.png"),
+              Box(right.left, 3.6, right.width, 1.4),
+              caption="approve-promotion: PROMOTED gitlab-ee-image")
+    add_callout(slide, "Joe approved it, lab only. Rules stopped it; a named person decided.",
+                Box(right.left + 0.3, 5.2, right.width - 0.6, 0.8), color="target")
+
+
+def b_manifest_bot(prs) -> None:
+    notes = """
+This backs up slide 13. The manifest bot opens one lock merge request per target. The first, merge request 15, locked target A on November 29.
+On December 4 it found nothing to change, because GitLab EE was not in target A's manifest. Today a new product needs a hand-built lock.
+Issue 223 adds an owner path, called relock. Required approvals on lock and exception changes are planned too, on licensed GitLab. Both are planned for Phase 1.
+Check-lock re-resolves every entry, so even a hand-built lock is checked.
+
+Takeaway: Nobody types versions or digests, and every lock is re-checked.
+"""
+    slide = _new(prs, 25, 13, "The bot builds the lock; check-lock re-checks it", notes)
+    add_bullets(slide, [
+        "One lock MR per target, from the bot",
+        "check-lock re-resolves every entry",
+        "Gap: owners can't add new products yet",
+        "Planned: owner relock and required approvals",
+    ], box=WIDE_BULLETS, size=BULLET_PT)
+    add_image(slide, _img("first-lock-mr-inset.png"),
+              Box(WIDE.left, WIDE.top, WIDE.width, 1.95),
+              caption="MR !15, November 29: the bot's lock for target A")
+    add_image(slide, _img("s5-manifest-bot-run-inset.png"),
+              Box(WIDE.left, WIDE.top + 2.03, WIDE.width, 0.75),
+              caption="December 4: nothing to change for target A")
+    add_image(slide, _img("s5-check-lock-log-inset.png"),
+              Box(WIDE.left, WIDE.top + 2.86, WIDE.width, 1.7),
+              caption="check-lock on MR !19: commits match the lock")
+
+
+def b_runner_import(prs) -> None:
+    notes = """
+This backs up slide 15. The first time we ran the path, in November, the update was gitlab-runner 19.6.1. After the import, tgta-pilot01 installed it with dnf.
+The card shows the end of that install. It added 68 packages, 575 MB in all, and every one came from the local store.
+The pilot has no internet link, and dnf could see only our four local repos.
+That install used bundle 2026.11-4, a later bundle that added the tar package. The import above it used bundle 2026.11-3. Its curl error was one readiness try during a restart.
+
+Takeaway: The first run installed 68 packages, all from the local store.
+"""
+    slide = _new(prs, 30, 15, "The first run installed 68 packages from the local store", notes)
+    add_bullets(slide, [
+        "First run, in November: runner 19.6.1",
+        "tgta-pilot01 has no internet link",
+        "dnf saw only four local repos",
+        "68 packages, 575 MB, all local",
+    ], box=WIDE_BULLETS, size=BULLET_PT)
+    add_image(slide, _img("import-terminal-inset.png"),
+              Box(WIDE.left, WIDE.top, WIDE.width, 2.6),
+              caption="Import on tgta-import01: checked, loaded, committed")
+    add_terminal(slide, [
+        "===== 13:59:11 3 dnf install gitlab-runner-19.6.1-1",
+        "tgta-pilot01 | CHANGED | rc=0 >>",
+        "Transaction Summary",
+        "Install  68 Packages",
+        "Total download size: 575 M",
+        "Complete!",
+    ], Box(WIDE.left, WIDE.top + 2.75, WIDE.width, 2.0), size=13,
+        title="tgta-pilot01, bundle target-a-2026.11-4")
+
+
 SLIDES = [
     b01, b02, b03, b04, b05, b06, b07, b08, b09, b10,
-    b11, b12, b13, b14, b15, b16, b17, b18, b19, b20,
-    b21, b22, b23, b24, b25, b26, b27, b28, b29, b30,
+    b_renovate, b_finisher, b_two_mrs, b_runner_bump,
+    b11, b12, b13, b14, b15, b16, b17, b18,
+    b_image_approval,
+    b19, b_manifest_bot,
+    b20, b21, b22, b23, b_runner_import,
+    b24, b25, b26, b27, b28, b29, b30,
 ]
 
 
 def build_backup(prs) -> None:
-    """Add the divider, then backup slides B1 to B30."""
+    """Add the divider, then backup slides B1 to B37."""
     divider(prs)
     for build in SLIDES:
         build(prs)
