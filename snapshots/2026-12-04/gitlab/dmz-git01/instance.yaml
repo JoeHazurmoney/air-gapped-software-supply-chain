@@ -1,0 +1,94 @@
+# The GitLab version, instance variables, users and tokens, no values. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+instance_variables: []
+tokens:
+- active: true
+  created_at: '2026-11-22T14:45:14.593Z'
+  expires_at: '2027-11-22'
+  id: 1
+  name: ansible
+  revoked: false
+  scopes:
+  - api
+  user_id: 1
+- active: false
+  created_at: '2026-11-22T14:46:55.130Z'
+  expires_at: '2026-11-24'
+  id: 2
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-22T14:55:15.464Z'
+  expires_at: '2026-11-24'
+  id: 3
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-22T15:39:12.465Z'
+  expires_at: '2026-11-24'
+  id: 4
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-22T15:51:44.328Z'
+  expires_at: '2026-11-24'
+  id: 5
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-23T13:46:58.662Z'
+  expires_at: '2026-11-25'
+  id: 6
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-23T14:35:22.077Z'
+  expires_at: '2026-11-25'
+  id: 7
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+- active: false
+  created_at: '2026-11-28T07:34:16.140Z'
+  expires_at: '2026-11-30'
+  id: 8
+  name: gitlab-checks
+  revoked: true
+  scopes:
+  - api
+  user_id: 2
+users:
+- bot: true
+  is_admin: false
+  name: GitLab Duo
+  state: active
+  username: GitLabDuo
+- bot: false
+  is_admin: false
+  name: DMZ developer (checks)
+  state: active
+  username: dmz-dev
+- bot: false
+  is_admin: true
+  name: Administrator
+  state: active
+  username: root
+version:
+  revision: 6ec1905561e
+  version: 19.6.1

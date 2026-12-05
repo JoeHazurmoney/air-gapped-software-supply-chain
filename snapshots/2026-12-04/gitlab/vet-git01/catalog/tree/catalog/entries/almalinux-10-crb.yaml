@@ -1,0 +1,23 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+id: almalinux-10-crb
+description: "AlmaLinux 10.3 CRB, representative subset"
+ecosystem: rpm
+license: LicenseRef-per-package
+support_end: 2035-05-31
+owner: supply-chain
+requires: [almalinux-10-baseos]
+size_bytes: 170910
+notes: >-
+  libyaml-devel needs pkgconf from BaseOS and libyaml (already on every host), so this subset
+  proves dependencies across repos. 10.3 is the current minor release. When 10.4 ships, this
+  tree moves to https://vault.almalinux.org/10.3/ (10.2 is there now); change repo_url then
+  (lesson I1.1).
+source:
+  repo_url: https://repo.almalinux.org/almalinux/10.3/CRB/x86_64/os/
+  packages:
+    # picks: libyaml-devel, with their dependencies from this repo
+    - libyaml-devel-0.2.5-16.el10.x86_64
+verification:
+  method: gpg
+  gpg_fingerprint: EE6DB7B98F5BF5EDD9DA0DE5DEE5C11CC2A1E572
+  gpg_key_url: https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-10

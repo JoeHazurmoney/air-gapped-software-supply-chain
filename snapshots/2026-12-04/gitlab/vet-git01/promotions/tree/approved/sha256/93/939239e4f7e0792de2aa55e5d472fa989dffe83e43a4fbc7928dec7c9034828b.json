@@ -1,0 +1,112 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T06:35:49Z",
+    "approved_by": {
+      "id": 1,
+      "login": "root"
+    },
+    "environment": "promote/approved",
+    "pipeline": {
+      "id": 865,
+      "job_id": 610,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/865"
+    }
+  },
+  "approved": {
+    "ref": "gitlab-runner-image",
+    "repository": "approved-docker",
+    "tag": "939239e4f7e0792d"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T01:07:58Z",
+    "exceptions_sha256": "adcb3da5568263b51ed81385330ba8556d1d262925999b5ec74e7448b48ef00c",
+    "policy_commit": "72854262d962805c67c4992dd37914cb7f51e6f8",
+    "reasons": [
+      {
+        "code": "CRITICAL",
+        "detail": "4 Critical finding(s) with a fix",
+        "findings": [
+          "GO-2026-6612 stdlib go1.22.2",
+          "GO-2025-3563 stdlib go1.22.2",
+          "GO-2026-4337 stdlib go1.22.2",
+          "GO-2026-6604 stdlib go1.22.2"
+        ]
+      },
+      {
+        "code": "HIGH_FIXABLE",
+        "detail": "36 High finding(s) with a fix",
+        "findings": [
+          "GO-2026-4341 stdlib go1.22.2",
+          "GO-2026-5026 stdlib go1.22.2",
+          "GO-2024-2963 stdlib go1.22.2",
+          "GO-2024-3106 stdlib go1.22.2",
+          "GO-2024-3107 stdlib go1.22.2",
+          "GO-2026-4981 stdlib go1.22.2",
+          "GO-2026-4977 stdlib go1.22.2",
+          "GO-2026-4986 stdlib go1.22.2",
+          "GO-2026-6603 stdlib go1.22.2",
+          "GO-2026-4918 stdlib go1.22.2",
+          "GO-2025-4006 stdlib go1.22.2",
+          "GO-2025-4009 stdlib go1.22.2",
+          "GO-2026-4601 stdlib go1.22.2",
+          "GO-2026-6611 stdlib go1.22.2",
+          "GO-2026-6617 stdlib go1.22.2",
+          "GO-2026-6607 stdlib go1.22.2",
+          "GO-2026-6608 stdlib go1.22.2",
+          "GO-2026-6609 stdlib go1.22.2",
+          "GO-2026-6605 stdlib go1.22.2",
+          "GO-2026-6613 stdlib go1.22.2",
+          "GO-2026-4947 stdlib go1.22.2",
+          "GO-2026-4870 stdlib go1.22.2",
+          "GO-2026-4971 stdlib go1.22.2",
+          "GO-2026-6088 stdlib go1.22.2",
+          "GO-2026-6089 stdlib go1.22.2",
+          "GO-2026-5972 stdlib go1.22.2",
+          "GO-2026-6090 stdlib go1.22.2",
+          "GO-2026-5038 stdlib go1.22.2",
+          "GO-2026-5037 stdlib go1.22.2",
+          "GO-2026-6610 stdlib go1.22.2",
+          "GO-2025-4007 stdlib go1.22.2",
+          "GO-2025-4155 stdlib go1.22.2",
+          "GO-2025-3849 stdlib go1.22.2",
+          "GO-2025-4013 stdlib go1.22.2",
+          "GO-2026-4946 stdlib go1.22.2",
+          "GO-2026-4970 stdlib go1.22.2"
+        ]
+      }
+    ],
+    "result": "approval",
+    "waived": [
+      {
+        "approved_by": "taylor",
+        "expires": "2026-12-29",
+        "id": "GO-2024-2887",
+        "package": "stdlib"
+      }
+    ]
+  },
+  "kind": "image",
+  "pipeline": {
+    "id": 865,
+    "job_id": 610,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/865"
+  },
+  "platform": "linux/amd64",
+  "product_id": "gitlab-runner-image",
+  "promoted_at": "2026-11-29T06:35:49Z",
+  "record": {
+    "path": "records/sha256/939239e4f7e0792de2aa55e5d472fa989dffe83e43a4fbc7928dec7c9034828b/drop-20261126-180-oci.f55926f80abdb836.json",
+    "sha256": "b9c0b2c308d1196efe504df2f56250353a273c8e145c2cc10fcd05303ac9e242"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "939239e4f7e0792de2aa55e5d472fa989dffe83e43a4fbc7928dec7c9034828b",
+  "size_bytes": 120525585,
+  "vetting": {
+    "commit": "44610279b578247cb6022963c50ce478511f8057",
+    "drop": "drop-20261126-180-oci",
+    "record_path": "records/sha256/93/939239e4f7e0792de2aa55e5d472fa989dffe83e43a4fbc7928dec7c9034828b/drop-20261126-180-oci/f55926f80abdb836.json"
+  }
+}

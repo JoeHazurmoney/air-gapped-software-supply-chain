@@ -66,7 +66,7 @@
   - S4's verdict path `vetting/<drop>.json` and record path `records/sha256/<xx>/<hex>/<drop>/` on bundles' `vetting` branch, each with `catalog_commit`.
   - `lab/inventory/host_vars/vet-git01.yml`: the `catalog` seed has sources `catalog` and `lab/seed/catalog`.
   - `lab/seed/vetting/bin/clamscan.py`: `ClamScan.__init__(tools, db_dir, tempdir, min_mb, room=…, limits=…, oom=…)` and the `room() < min_mb` check in `_run` (Task 3 builds on them).
-- [ ] **Step 4: Write the runner.** Copy `C:/Users/user/Documents/claude-code/asc-86-p1-f4-s3-catalog-match/.superpowers/sdd/2026-11-26-p1-f4-s3-catalog-match/run-tests.sh`. Change `WT` to this story's worktree, and `~/86-catalog-match-test` to `~/<n>-vetting-on-merge-test`. Re-read the `vet-tools`, `acquire-tools` and `intake-tools` tags from `lab/inventory/group_vars/all.yml`.
+- [ ] **Step 4: Write the runner.** Copy `C:/Users/joe/Documents/claude-code/asc-86-p1-f4-s3-catalog-match/.superpowers/sdd/2026-11-26-p1-f4-s3-catalog-match/run-tests.sh`. Change `WT` to this story's worktree, and `~/86-catalog-match-test` to `~/<n>-vetting-on-merge-test`. Re-read the `vet-tools`, `acquire-tools` and `intake-tools` tags from `lab/inventory/group_vars/all.yml`.
 - [ ] **Step 5: Baseline.** `bash <runner> vetting`, then `bash <runner> acquire`. Expected: PASS. If not, stop and report.
 
 ### Task 2: The CI rules and their tests
@@ -144,7 +144,7 @@
 
 **Files:**
 - Modify: `lab/seed/vetting/README.md` (who starts a run), `catalog/CHANGING.md` (after step 8: "merging the import starts vetting; check its pipeline"), `lab/README.md` (one line), `docs/as-built/04-vetting-recheck.md` (the trigger, and "What was proven"), `cross-enclave-architecture.md` (the vetting trigger in the flow).
-- Vault: [implementation-notes](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md), a P1-F4-S6 section: the minutes from merge to start, the drops released, and the calls.
+- Vault: [implementation-notes](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md), a P1-F4-S6 section: the minutes from merge to start, the drops released, and the calls.
 
 - [ ] **Step 1: Write** the docs above. Say why, not what the YAML says.
 - [ ] **Step 2: Check.** `python docs/as-built/check_pages.py`. Expected: exit 0. `bash <runner> all`. Expected: PASS.

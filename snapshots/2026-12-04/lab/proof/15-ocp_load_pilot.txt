@@ -1,0 +1,147 @@
+# step: 15 ocp_load_pilot
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/ocp_load_checks.yml --tags pilot --limit tgta-pilot02
+# start: 2026-12-04T04:35:55Z
+# end: 2026-12-04T04:36:05Z
+# rc: 0
+
+
+PLAY [ocp-load checks: the store] **********************************************
+skipping: no hosts matched
+
+PLAY [ocp-load checks: a pilot] ************************************************
+
+TASK [Start with no results] ***************************************************
+ok: [tgta-pilot02]
+
+TASK [The target store's inventory name] ***************************************
+ok: [tgta-pilot02]
+
+TASK [List the import state files on the target store] *************************
+ok: [tgta-pilot02 -> tgta-import01(10.77.0.140)]
+
+TASK [Read each import state file] *********************************************
+ok: [tgta-pilot02 -> tgta-import01(10.77.0.140)] => (item=target-a-2026.11-3.json)
+ok: [tgta-pilot02 -> tgta-import01] => (item=target-a-2026.11-4.json)
+
+TASK [Pick the newest imported bundle] *****************************************
+ok: [tgta-pilot02 -> localhost]
+
+TASK [Keep the bundle name] ****************************************************
+ok: [tgta-pilot02]
+
+TASK [Name the registry] *******************************************************
+ok: [tgta-pilot02]
+
+TASK [Read: the bundle's manifest] *********************************************
+ok: [tgta-pilot02]
+
+TASK [What the manifest says] **************************************************
+ok: [tgta-pilot02]
+
+TASK [Read: load-record.json, with no login] ***********************************
+ok: [tgta-pilot02]
+
+TASK [Keep the image references] ***********************************************
+ok: [tgta-pilot02]
+
+TASK [Read: the raw manifest of each image, by digest] *************************
+ok: [tgta-pilot02] => (item=ocp/compliance/openshift-file-integrity-operator-bundle@sha256:bafc11174a80529da7f954f1636d3b3f83e4de63c445210293b20eee04527a3b)
+ok: [tgta-pilot02] => (item=ocp/compliance/openshift-file-integrity-rhel8-operator@sha256:ffbe68cc2b7266123019f1f68341908d40ad78a9a941e168b78d3933083ade1e)
+ok: [tgta-pilot02] => (item=ocp/redhat/redhat-operator-index@sha256:ab60b0eaec341f13a11666bf8b53aebbb96c98f88bedc185910807a77ef64dfc)
+ok: [tgta-pilot02] => (item=ocp/ubi10/ubi-minimal@sha256:d63890a635f8f19177bce1775f74f587a47f4456844f1392456c4e3673a48753)
+
+TASK [Check | The record can be read, and counts every image] ******************
+ok: [tgta-pilot02]
+
+TASK [Check | Each image's manifest hashes to the digest in its reference] *****
+ok: [tgta-pilot02] => (item=ocp/compliance/openshift-file-integrity-operator-bundle@sha256:bafc11174a80529da7f954f1636d3b3f83e4de63c445210293b20eee04527a3b)
+ok: [tgta-pilot02] => (item=ocp/compliance/openshift-file-integrity-rhel8-operator@sha256:ffbe68cc2b7266123019f1f68341908d40ad78a9a941e168b78d3933083ade1e)
+ok: [tgta-pilot02] => (item=ocp/redhat/redhat-operator-index@sha256:ab60b0eaec341f13a11666bf8b53aebbb96c98f88bedc185910807a77ef64dfc)
+ok: [tgta-pilot02] => (item=ocp/ubi10/ubi-minimal@sha256:d63890a635f8f19177bce1775f74f587a47f4456844f1392456c4e3673a48753)
+
+TASK [Read: the bundle image, as a service owner would inspect it] *************
+ok: [tgta-pilot02]
+
+TASK [Show the bundle image] ***************************************************
+ok: [tgta-pilot02] => 
+    msg: |-
+        {
+            "Name": "10.77.0.140:5000/ocp/compliance/openshift-file-integrity-operator-bundle",
+            "Digest": "sha256:bafc11174a80529da7f954f1636d3b3f83e4de63c445210293b20eee04527a3b",
+            "RepoTags": [
+                "sha256-bafc11174a80529da7f954f1636d3b3f83e4de63c445210293b20eee04527a3b",
+                "sha256-bafc11174a80529da7f954f1636d3b3f83e4de63c445210293b20eee04527a3b.sig"
+            ],
+            "Created": "2026-09-24T22:59:25.020176685Z",
+            "DockerVersion": "",
+            "Labels": {
+                "License": "GPLv2+",
+                "architecture": "x86_64",
+                "build-date": "2026-09-24T22:58:48Z",
+                "com.redhat.component": "openshift-file-integrity-operator-bundle-container",
+                "com.redhat.delivery.appregistry": "false",
+                "com.redhat.delivery.operator.bundle": "true",
+                "com.redhat.openshift.versions": "v4.10",
+                "cpe": "cpe:/a:redhat:openshift_file_integrity_operator:1::el9",
+                "description": "File Integrity Operator",
+                "distribution-scope": "public",
+                "io.buildah.version": "1.44.0",
+                "io.k8s.description": "File Integrity Operator",
+                "io.k8s.display-name": "File Integrity Operator",
+                "io.openshift.maintainer.product": "OpenShift Container Platform",
+                "io.openshift.tags": "openshift,security,compliance,integrity",
+                "maintainer": "Infrastructure Security and Compliance Team \u003cisc-team@redhat.com\u003e",
+                "name": "compliance/openshift-file-integrity-operator-bundle",
+                "operators.operatorframework.io.bundle.channel.default.v1": "stable",
+                "operators.operatorframework.io.bundle.channels.v1": "stable",
+                "operators.operatorframework.io.bundle.manifests.v1": "manifests/",
+                "operators.operatorframework.io.bundle.mediatype.v1": "registry+v1",
+                "operators.operatorframework.io.bundle.metadata.v1": "metadata/",
+                "operators.operatorframework.io.bundle.package.v1": "file-integrity-operator",
+                "org.opencontainers.image.created": "2026-09-24T22:58:48Z",
+                "org.opencontainers.image.revision": "6c632f2c38c3a47c69ee3d0134cfe95c95976061",
+                "release": "1.5.0",
+                "summary": "OpenShift File Integrity Operator",
+                "url": "https://github.com/openshift/file-integrity-operator",
+                "vcs-ref": "6c632f2c38c3a47c69ee3d0134cfe95c95976061",
+                "vcs-type": "git",
+                "vendor": "Red Hat, Inc.",
+                "version": "1.5.0"
+            },
+            "Architecture": "amd64",
+            "Os": "linux",
+            "Layers": [
+                "sha256:3257fe1a333912296218c7e5861e0fc4cd2b8b30de859458484fc4686f977b59"
+            ],
+            "LayersData": [
+                {
+                    "MIMEType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+                    "Digest": "sha256:3257fe1a333912296218c7e5861e0fc4cd2b8b30de859458484fc4686f977b59",
+                    "Size": 20285,
+                    "Annotations": null
+                }
+            ],
+            "Env": [
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            ]
+        }
+
+TASK [Show the results] ********************************************************
+ok: [tgta-pilot02] => 
+    msg: |-
+        PASS the pilot reads load-record.json with no login (HTTP 200)
+        PASS the record lists as many images as ocp.image_count (4) (4 references)
+        PASS every reference is on the registry 10.77.0.140:5000
+        PASS the manifest of ocp/compliance/openshift-file-integrity-operator-bundle@sha256:bafc11174a80529da7f954f1636d3b3f83e4de63c445210293b20eee04527a3b hashes to its digest (rc 0, got sha256:bafc11174a80529da7f954f1636d3b3f83e4de63c445210293b20eee04527a3b)
+        PASS the manifest of ocp/compliance/openshift-file-integrity-rhel8-operator@sha256:ffbe68cc2b7266123019f1f68341908d40ad78a9a941e168b78d3933083ade1e hashes to its digest (rc 0, got sha256:ffbe68cc2b7266123019f1f68341908d40ad78a9a941e168b78d3933083ade1e)
+        PASS the manifest of ocp/redhat/redhat-operator-index@sha256:ab60b0eaec341f13a11666bf8b53aebbb96c98f88bedc185910807a77ef64dfc hashes to its digest (rc 0, got sha256:ab60b0eaec341f13a11666bf8b53aebbb96c98f88bedc185910807a77ef64dfc)
+        PASS the manifest of ocp/ubi10/ubi-minimal@sha256:d63890a635f8f19177bce1775f74f587a47f4456844f1392456c4e3673a48753 hashes to its digest (rc 0, got sha256:d63890a635f8f19177bce1775f74f587a47f4456844f1392456c4e3673a48753)
+
+TASK [The verdict] *************************************************************
+ok: [tgta-pilot02] => 
+    changed: false
+    msg: all 7 checks passed
+
+PLAY RECAP *********************************************************************
+tgta-pilot02               : ok=18   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

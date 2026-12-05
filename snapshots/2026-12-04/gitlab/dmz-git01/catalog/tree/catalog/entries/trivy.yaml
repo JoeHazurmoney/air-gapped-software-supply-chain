@@ -1,0 +1,26 @@
+# Catalog entry (story P1-F4-S5). Schema and rules: catalog/README.md.
+id: trivy
+description: "Trivy secret scanner, linux amd64 release archive (the vetting enclave's image secret scan)"
+ecosystem: raw
+license: Apache-2.0
+support_end: 2027-05-28
+owner: supply-chain
+size_bytes: 52714130
+notes: >-
+  The vetting enclave's secret scanner for image layers (P1-F4-S5). Only its secret scan is used
+  in Phase 1; Trivy as a vulnerability scanner stays in Phase 2. Aqua publishes no support
+  policy for it that this entry relies on; support_end is the date to check for a newer release.
+  The checksums file is signed keyless with Sigstore (the bundle at checksums_bundle_url). The
+  acquire job checks it with cosign against the identity and issuer below. Then it checks the
+  archive's line in it against the pin. Unlike syft and grype, Trivy's signer identity names the
+  release tag (reusable-release.yaml@refs/tags/v0.76.2), so moving to a new version changes the
+  identity too.
+source:
+  url: https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz
+  checksums_url: https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_checksums.txt
+  checksums_bundle_url: https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_checksums.txt.sigstore.json
+verification:
+  method: sha256
+  sha256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+  identity: https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v0.76.2
+  issuer: https://token.actions.githubusercontent.com

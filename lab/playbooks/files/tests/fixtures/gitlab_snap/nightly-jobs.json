@@ -1,0 +1,437 @@
+[
+ {
+  "allow_failure": false,
+  "archived": false,
+  "artifacts": [
+   {
+    "file_format": "zip",
+    "file_type": "archive",
+    "filename": "artifacts.zip",
+    "size": 496
+   },
+   {
+    "file_format": "gzip",
+    "file_type": "metadata",
+    "filename": "metadata.gz",
+    "size": 186
+   },
+   {
+    "file_format": null,
+    "file_type": "trace",
+    "filename": "job.log",
+    "size": 10094
+   }
+  ],
+  "artifacts_expire_at": "2027-01-29T02:04:07.702Z",
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 496
+  },
+  "commit": {
+   "author_email": "person@example.invalid",
+   "author_name": "Administrator",
+   "authored_date": "2026-11-28T17:57:49.000+00:00",
+   "committed_date": "2026-11-28T17:57:49.000+00:00",
+   "committer_email": "person@example.invalid",
+   "committer_name": "Administrator",
+   "created_at": "2026-11-28T17:57:49.000+00:00",
+   "extended_trailers": {},
+   "id": "09852af7c5afc59b2960eea210aebdf9358de506",
+   "message": "Merge branch 'seed-update' into 'main'\n\nUpdate from the GitHub repo\n\nSee merge request supply-chain/acquire!18",
+   "parent_ids": [
+    "729838122e50c3752e522f01543277b811cea332",
+    "ae8f709a349a362c35586ac3ed0e5651533660f1"
+   ],
+   "short_id": "09852af7",
+   "title": "Merge branch 'seed-update' into 'main'",
+   "trailers": {},
+   "web_url": "https://10.77.0.121/supply-chain/acquire/-/commit/09852af7c5afc59b2960eea210aebdf9358de506"
+  },
+  "coverage": null,
+  "created_at": "2026-11-30T02:03:08.163Z",
+  "duration": 2.569601,
+  "erased_at": null,
+  "finished_at": "2026-11-30T02:04:08.141Z",
+  "id": 1235,
+  "name": "acquire-catalog",
+  "pipeline": {
+   "created_at": "2026-11-30T02:03:08.141Z",
+   "id": 301,
+   "iid": 221,
+   "project_id": 2,
+   "ref": "main",
+   "sha": "09852af7c5afc59b2960eea210aebdf9358de506",
+   "source": "schedule",
+   "status": "success",
+   "updated_at": "2026-11-30T02:04:08.219Z",
+   "web_url": "https://10.77.0.121/supply-chain/acquire/-/pipelines/301"
+  },
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "queued_duration": 35.146798,
+  "ref": "main",
+  "runner": {
+   "active": true,
+   "created_at": "2026-11-22T15:47:12.470Z",
+   "created_by": {
+    "avatar_url": "https://example.invalid/avatar",
+    "id": 1,
+    "locked": false,
+    "name": "Administrator",
+    "public_email": null,
+    "state": "active",
+    "username": "root",
+    "web_url": "https://10.77.0.121/root"
+   },
+   "description": "acquire01-acquire",
+   "id": 3,
+   "ip_address": null,
+   "is_shared": false,
+   "job_execution_status": "idle",
+   "name": null,
+   "online": true,
+   "paused": false,
+   "runner_type": "project_type",
+   "status": "online"
+  },
+  "runner_manager": {
+   "architecture": "amd64",
+   "contacted_at": "2026-11-30T20:42:45.713Z",
+   "created_at": "2026-11-22T15:47:17.499Z",
+   "id": 5,
+   "ip_address": "10.77.0.120",
+   "job_execution_status": "idle",
+   "platform": "linux",
+   "revision": "9e4c6b50",
+   "status": "online",
+   "system_id": "r_plENL1icLVBn",
+   "version": "19.6.0"
+  },
+  "stage": "acquire",
+  "started_at": "2026-11-30T02:04:05.571Z",
+  "status": "success",
+  "tag": false,
+  "tag_list": [
+   "acquire",
+   "dmz"
+  ],
+  "user": {
+   "avatar_url": "https://example.invalid/avatar",
+   "bio": "",
+   "bot": false,
+   "created_at": "2026-11-22T14:42:54.404Z",
+   "discord": "",
+   "followers": 0,
+   "following": 0,
+   "github": "",
+   "id": 1,
+   "job_title": "",
+   "linkedin": "",
+   "local_time": null,
+   "location": "",
+   "locked": false,
+   "name": "Administrator",
+   "organization": "",
+   "pronouns": null,
+   "public_email": null,
+   "state": "active",
+   "twitter": "",
+   "username": "root",
+   "web_url": "https://10.77.0.121/root",
+   "website_url": "",
+   "work_information": null
+  },
+  "web_url": "https://10.77.0.121/supply-chain/acquire/-/jobs/1235"
+ },
+ {
+  "allow_failure": false,
+  "archived": false,
+  "artifacts": [
+   {
+    "file_format": "zip",
+    "file_type": "archive",
+    "filename": "artifacts.zip",
+    "size": 756
+   },
+   {
+    "file_format": "gzip",
+    "file_type": "metadata",
+    "filename": "metadata.gz",
+    "size": 211
+   },
+   {
+    "file_format": null,
+    "file_type": "trace",
+    "filename": "job.log",
+    "size": 10946
+   }
+  ],
+  "artifacts_expire_at": "2027-01-29T02:04:04.641Z",
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 756
+  },
+  "commit": {
+   "author_email": "person@example.invalid",
+   "author_name": "Administrator",
+   "authored_date": "2026-11-28T17:57:49.000+00:00",
+   "committed_date": "2026-11-28T17:57:49.000+00:00",
+   "committer_email": "person@example.invalid",
+   "committer_name": "Administrator",
+   "created_at": "2026-11-28T17:57:49.000+00:00",
+   "extended_trailers": {},
+   "id": "09852af7c5afc59b2960eea210aebdf9358de506",
+   "message": "Merge branch 'seed-update' into 'main'\n\nUpdate from the GitHub repo\n\nSee merge request supply-chain/acquire!18",
+   "parent_ids": [
+    "729838122e50c3752e522f01543277b811cea332",
+    "ae8f709a349a362c35586ac3ed0e5651533660f1"
+   ],
+   "short_id": "09852af7",
+   "title": "Merge branch 'seed-update' into 'main'",
+   "trailers": {},
+   "web_url": "https://10.77.0.121/supply-chain/acquire/-/commit/09852af7c5afc59b2960eea210aebdf9358de506"
+  },
+  "coverage": null,
+  "created_at": "2026-11-30T02:03:08.163Z",
+  "duration": 2.491927,
+  "erased_at": null,
+  "finished_at": "2026-11-30T02:04:05.065Z",
+  "id": 1234,
+  "name": "acquire-ocp",
+  "pipeline": {
+   "created_at": "2026-11-30T02:03:08.141Z",
+   "id": 301,
+   "iid": 221,
+   "project_id": 2,
+   "ref": "main",
+   "sha": "09852af7c5afc59b2960eea210aebdf9358de506",
+   "source": "schedule",
+   "status": "success",
+   "updated_at": "2026-11-30T02:04:08.219Z",
+   "web_url": "https://10.77.0.121/supply-chain/acquire/-/pipelines/301"
+  },
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "queued_duration": 32.187487,
+  "ref": "main",
+  "runner": {
+   "active": true,
+   "created_at": "2026-11-22T15:47:12.470Z",
+   "created_by": {
+    "avatar_url": "https://example.invalid/avatar",
+    "id": 1,
+    "locked": false,
+    "name": "Administrator",
+    "public_email": null,
+    "state": "active",
+    "username": "root",
+    "web_url": "https://10.77.0.121/root"
+   },
+   "description": "acquire01-acquire",
+   "id": 3,
+   "ip_address": null,
+   "is_shared": false,
+   "job_execution_status": "idle",
+   "name": null,
+   "online": true,
+   "paused": false,
+   "runner_type": "project_type",
+   "status": "online"
+  },
+  "runner_manager": {
+   "architecture": "amd64",
+   "contacted_at": "2026-11-30T20:42:45.713Z",
+   "created_at": "2026-11-22T15:47:17.499Z",
+   "id": 5,
+   "ip_address": "10.77.0.120",
+   "job_execution_status": "idle",
+   "platform": "linux",
+   "revision": "9e4c6b50",
+   "status": "online",
+   "system_id": "r_plENL1icLVBn",
+   "version": "19.6.0"
+  },
+  "stage": "acquire",
+  "started_at": "2026-11-30T02:04:02.574Z",
+  "status": "success",
+  "tag": false,
+  "tag_list": [
+   "acquire",
+   "dmz"
+  ],
+  "user": {
+   "avatar_url": "https://example.invalid/avatar",
+   "bio": "",
+   "bot": false,
+   "created_at": "2026-11-22T14:42:54.404Z",
+   "discord": "",
+   "followers": 0,
+   "following": 0,
+   "github": "",
+   "id": 1,
+   "job_title": "",
+   "linkedin": "",
+   "local_time": null,
+   "location": "",
+   "locked": false,
+   "name": "Administrator",
+   "organization": "",
+   "pronouns": null,
+   "public_email": null,
+   "state": "active",
+   "twitter": "",
+   "username": "root",
+   "web_url": "https://10.77.0.121/root",
+   "website_url": "",
+   "work_information": null
+  },
+  "web_url": "https://10.77.0.121/supply-chain/acquire/-/jobs/1234"
+ },
+ {
+  "allow_failure": false,
+  "archived": false,
+  "artifacts": [
+   {
+    "file_format": "zip",
+    "file_type": "archive",
+    "filename": "artifacts.zip",
+    "size": 6185
+   },
+   {
+    "file_format": "gzip",
+    "file_type": "metadata",
+    "filename": "metadata.gz",
+    "size": 453
+   },
+   {
+    "file_format": null,
+    "file_type": "trace",
+    "filename": "job.log",
+    "size": 11376
+   }
+  ],
+  "artifacts_expire_at": "2027-01-29T02:04:02.100Z",
+  "artifacts_file": {
+   "filename": "artifacts.zip",
+   "size": 6185
+  },
+  "commit": {
+   "author_email": "person@example.invalid",
+   "author_name": "Administrator",
+   "authored_date": "2026-11-28T17:57:49.000+00:00",
+   "committed_date": "2026-11-28T17:57:49.000+00:00",
+   "committer_email": "person@example.invalid",
+   "committer_name": "Administrator",
+   "created_at": "2026-11-28T17:57:49.000+00:00",
+   "extended_trailers": {},
+   "id": "09852af7c5afc59b2960eea210aebdf9358de506",
+   "message": "Merge branch 'seed-update' into 'main'\n\nUpdate from the GitHub repo\n\nSee merge request supply-chain/acquire!18",
+   "parent_ids": [
+    "729838122e50c3752e522f01543277b811cea332",
+    "ae8f709a349a362c35586ac3ed0e5651533660f1"
+   ],
+   "short_id": "09852af7",
+   "title": "Merge branch 'seed-update' into 'main'",
+   "trailers": {},
+   "web_url": "https://10.77.0.121/supply-chain/acquire/-/commit/09852af7c5afc59b2960eea210aebdf9358de506"
+  },
+  "coverage": null,
+  "created_at": "2026-11-30T02:03:08.163Z",
+  "duration": 20.394375,
+  "erased_at": null,
+  "finished_at": "2026-11-30T02:04:02.519Z",
+  "id": 1233,
+  "name": "acquire-feed",
+  "pipeline": {
+   "created_at": "2026-11-30T02:03:08.141Z",
+   "id": 301,
+   "iid": 221,
+   "project_id": 2,
+   "ref": "main",
+   "sha": "09852af7c5afc59b2960eea210aebdf9358de506",
+   "source": "schedule",
+   "status": "success",
+   "updated_at": "2026-11-30T02:04:08.219Z",
+   "web_url": "https://10.77.0.121/supply-chain/acquire/-/pipelines/301"
+  },
+  "project": {
+   "ci_job_token_scope_enabled": false
+  },
+  "queued_duration": 11.79276,
+  "ref": "main",
+  "runner": {
+   "active": true,
+   "created_at": "2026-11-22T15:47:12.470Z",
+   "created_by": {
+    "avatar_url": "https://example.invalid/avatar",
+    "id": 1,
+    "locked": false,
+    "name": "Administrator",
+    "public_email": null,
+    "state": "active",
+    "username": "root",
+    "web_url": "https://10.77.0.121/root"
+   },
+   "description": "acquire01-acquire",
+   "id": 3,
+   "ip_address": null,
+   "is_shared": false,
+   "job_execution_status": "idle",
+   "name": null,
+   "online": true,
+   "paused": false,
+   "runner_type": "project_type",
+   "status": "online"
+  },
+  "runner_manager": {
+   "architecture": "amd64",
+   "contacted_at": "2026-11-30T20:42:45.713Z",
+   "created_at": "2026-11-22T15:47:17.499Z",
+   "id": 5,
+   "ip_address": "10.77.0.120",
+   "job_execution_status": "idle",
+   "platform": "linux",
+   "revision": "9e4c6b50",
+   "status": "online",
+   "system_id": "r_plENL1icLVBn",
+   "version": "19.6.0"
+  },
+  "stage": "acquire",
+  "started_at": "2026-11-30T02:03:42.124Z",
+  "status": "success",
+  "tag": false,
+  "tag_list": [
+   "acquire",
+   "dmz"
+  ],
+  "user": {
+   "avatar_url": "https://example.invalid/avatar",
+   "bio": "",
+   "bot": false,
+   "created_at": "2026-11-22T14:42:54.404Z",
+   "discord": "",
+   "followers": 0,
+   "following": 0,
+   "github": "",
+   "id": 1,
+   "job_title": "",
+   "linkedin": "",
+   "local_time": null,
+   "location": "",
+   "locked": false,
+   "name": "Administrator",
+   "organization": "",
+   "pronouns": null,
+   "public_email": null,
+   "state": "active",
+   "twitter": "",
+   "username": "root",
+   "web_url": "https://10.77.0.121/root",
+   "website_url": "",
+   "work_information": null
+  },
+  "web_url": "https://10.77.0.121/supply-chain/acquire/-/jobs/1233"
+ }
+]

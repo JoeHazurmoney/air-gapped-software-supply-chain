@@ -3,8 +3,9 @@
 One entry per product the program may use. The DMZ acquire job pulls only what
 the catalog lists, from the source it names, and verifies it the way the entry
 says. The vetting enclave keeps its own reviewed copy and rejects anything that
-isn't in it. Design: [cross-enclave-architecture.md](../cross-enclave-architecture.md),
-"Control plane". To add a product, start with [ADDING.md](ADDING.md).
+isn't in it. Design: [cross-enclave-architecture.md](../docs/02-design/02-architecture.md#the-control-plane-in-brief),
+"Control plane". To add a product, start with [ADDING.md](ADDING.md). For a new version, check
+[RENOVATE.md](RENOVATE.md) first: Renovate may have opened the merge request already.
 
 | Path | What |
 |---|---|
@@ -19,6 +20,7 @@ isn't in it. Design: [cross-enclave-architecture.md](../cross-enclave-architectu
 | `tools/validate_manifest.py` | Checks a system manifest against the catalog |
 | `tools/check_closure.py` | Every package in a measured RPM dependency closure is carried by an active entry |
 | `SIZING.md`, `sizing/` | Measured size of every candidate (story P1-F1-S0) |
+| `RENOVATE.md` | What Renovate can and can't find for the DMZ catalog, its limits, how to work a Renovate MR, and how to add a product to its watch list (story P1-F1-S10) |
 | `CHANGING.md` | **Work instructions:** a new version or a new product, from the DMZ GitLab (the catalog's working home) to the enclave's manifests |
 
 ## An entry
@@ -152,7 +154,7 @@ Not carried: raw `sha256` files, `clamav-db` (a `.cvd` holds its own signature) 
 already a file). An `oci` image with `cosign-keyless` carries only its `index-manifest`. Many projects, such as syft
 and grype, sign keyless with Sigstore. Checking that offline needs a trust root and a transparency-log bundle that
 Phase 1 doesn't build. So the enclave checks those images by hash only and marks the signature not checkable.
-That fits the trust work in Phase 2. Only new drops carry evidence: see `docs/drops-downstream.md`.
+That fits the trust work in Phase 2. Only new drops carry evidence: see `docs/superpowers/history/phase-1-pages/drops-downstream.md`.
 
 A `raw` record has `size_bytes`. The product file's record has no `metadata_type`; the files that vouch
 for it do: `checksums`, `checksums-signature` (the Sigstore bundle or the signed copy) and `listing`.

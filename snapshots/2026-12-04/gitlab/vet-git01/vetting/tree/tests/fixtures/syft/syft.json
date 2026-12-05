@@ -1,0 +1,1 @@
+{"artifacts": [], "artifactRelationships": [], "files": [], "source": {"id": "x", "name": "oci", "type": "image"}, "distro": {"id": "ubuntu", "versionID": "24.04"}, "descriptor": {"name": "syft", "version": "1.57.2"}, "schema": {"version": "16.0.0"}}

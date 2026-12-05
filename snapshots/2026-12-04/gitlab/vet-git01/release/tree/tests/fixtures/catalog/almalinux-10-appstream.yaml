@@ -1,0 +1,19 @@
+# Cut down from catalog/entries/almalinux-10-appstream.yaml: the nginx pair and one noarch package.
+id: almalinux-10-appstream
+description: "AlmaLinux 10.3 AppStream, representative subset with an advisory pair"
+ecosystem: rpm
+license: LicenseRef-per-package
+support_end: 2035-05-31
+owner: supply-chain
+size_bytes: 19964510
+source:
+  repo_url: https://repo.almalinux.org/almalinux/10.3/AppStream/x86_64/os/
+  packages:
+    - almalinux-logos-httpd-100.4-1.el10_2.noarch
+    - nginx-2:1.26.3-16.el10_3.1.alma.3.x86_64  # before ALSA-2026:100744
+    - nginx-2:1.26.3-16.el10_3.3.alma.1.x86_64
+    - nginx-filesystem-2:1.26.3-16.el10_3.1.alma.3.noarch  # before ALSA-2026:100744
+    - nginx-filesystem-2:1.26.3-16.el10_3.3.alma.1.noarch
+verification:
+  method: gpg
+  gpg_fingerprint: EE6DB7B98F5BF5EDD9DA0DE5DEE5C11CC2A1E572

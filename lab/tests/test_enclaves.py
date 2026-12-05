@@ -427,7 +427,7 @@ class ChecksTest(unittest.TestCase):
 
 # ---- Task 6: the policy document
 
-POLICY_MD = ROOT / "docs" / "policy" / "dmz-to-vetting-firewall.md"
+POLICY_MD = ROOT / "docs" / "06-reference" / "firewall-policy.md"
 IP_RE = re.compile(r"\b\d+\.\d+\.\d+\.\d+\b")
 
 

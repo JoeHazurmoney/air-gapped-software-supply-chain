@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ansible managed (lab/playbooks/enclave_firewall.yml, P1-F0-S4) -->
+<zone target="ACCEPT">
+  <short>sc-peers</short>
+  <description>Sources this host trusts fully: its own enclave and management. Written and loaded before the lab NIC moves to sc-lab, so management is never cut off.</description>
+  <source address="10.77.0.10/32"/>
+</zone>

@@ -1,0 +1,61 @@
+# Renovate proposes catalog updates in the DMZ (P1-F1-S10, #203).
+# Seed copy: lab/playbooks/gitlab_seed.yml puts it at the project's root once.
+#
+# Two jobs, in order, once a day from the schedule (15:00 UTC):
+#   renovate       looks for newer releases and opens one merge request per catalog entry
+#                  on the catalog (branch renovate/<entry id>)
+#   finish-bumps   measures each of those releases and writes the facts into the entry
+# A person reviews and merges every request. Nothing here merges anything.
+#
+# Like the acquire pipeline, it runs only from the protected main: on its schedule or by hand
+# ("Run pipeline"). A push to this project starts nothing. acquire01's second runner (tags dmz,
+# renovate) also takes jobs from protected branches only, and it allows only the two images below,
+# by digest. The images come from the variables RENOVATE_IMAGE and ACQUIRE_TOOLS_IMAGE and the
+# token from RENOVATE_TOKEN; lab/playbooks/renovate_bot.yml sets all three.
+workflow:
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+        && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web")
+
+default:
+  tags: [dmz, renovate]
+
+stages: [renovate, finish]
+
+# The job's own start-up script would run before ours, so the entrypoint is cleared.
+# CI_SERVER_TLS_CA_FILE is the lab CA, which the runner sets because it trusts it. Node reads it
+# through NODE_EXTRA_CA_CERTS. Renovate also runs git, and git reads it through GIT_SSL_CAINFO.
+renovate:
+  stage: renovate
+  image:
+    name: $RENOVATE_IMAGE
+    entrypoint: [""]
+  resource_group: renovate
+  variables:
+    RENOVATE_CONFIG_FILE: $CI_PROJECT_DIR/config.js
+    NODE_EXTRA_CA_CERTS: $CI_SERVER_TLS_CA_FILE
+    GIT_SSL_CAINFO: $CI_SERVER_TLS_CA_FILE
+    LOG_LEVEL: info
+  script:
+    - renovate
+
+# finish-bumps needs the catalog's own tools, so it clones supply-chain/catalog (not this project).
+# The token goes in a git header through the environment. It is not in the URL, a file or a log.
+# No line here prints it, and nothing turns on shell tracing. The clone is a full one: the finisher
+# fetches each renovate/* branch itself and needs their history.
+finish-bumps:
+  stage: finish
+  image: $ACQUIRE_TOOLS_IMAGE
+  needs: [renovate]
+  resource_group: renovate
+  variables:
+    GIT_SSL_CAINFO: $CI_SERVER_TLS_CA_FILE
+    GIT_TERMINAL_PROMPT: "0"
+  script:
+    - auth=$(printf 'oauth2:%s' "$RENOVATE_TOKEN" | base64 -w0)
+    - 'export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $auth"'
+    - git clone --quiet "$CI_SERVER_URL/supply-chain/catalog.git" "$CI_PROJECT_DIR/catalog-clone"
+    - unset auth GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+    - cd "$CI_PROJECT_DIR/catalog-clone"
+    - python3 catalog/tools/finish_bump.py --repo . --api "$CI_API_V4_URL" --project supply-chain/catalog

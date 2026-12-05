@@ -1,0 +1,2 @@
+LibClamAV Error: cli_cvdparse: Not a CVD file
+ERROR: cvdinfo: Can't read/parse CVD header of text.cvd

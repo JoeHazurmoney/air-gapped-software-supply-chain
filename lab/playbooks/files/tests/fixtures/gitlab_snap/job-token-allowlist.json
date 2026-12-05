@@ -1,0 +1,30 @@
+[
+ {
+  "avatar_url": null,
+  "created_at": "2026-11-25T07:54:37.250Z",
+  "description": "Vetting job: check each loaded drop against the catalog (P1-F4-S1)",
+  "http_url_to_repo": "https://10.77.0.130/supply-chain/vetting.git",
+  "id": 5,
+  "last_activity_at": "2026-11-29T21:31:31.028Z",
+  "name": "vetting",
+  "name_with_namespace": "supply-chain / vetting",
+  "namespace": {
+   "avatar_url": null,
+   "full_path": "supply-chain",
+   "id": 2,
+   "kind": "group",
+   "name": "supply-chain",
+   "parent_id": null,
+   "path": "supply-chain",
+   "web_url": "https://10.77.0.130/groups/supply-chain"
+  },
+  "path": "vetting",
+  "path_with_namespace": "supply-chain/vetting",
+  "ssh_url_to_repo": "ssh://git@10.77.0.130:2222/supply-chain/vetting.git",
+  "star_count": 0,
+  "tag_list": [],
+  "topics": [],
+  "visibility": "private",
+  "web_url": "https://10.77.0.130/supply-chain/vetting"
+ }
+]

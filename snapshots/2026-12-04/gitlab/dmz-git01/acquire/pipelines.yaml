@@ -1,0 +1,1222 @@
+# The newest pipelines of this project, with their jobs and bridges. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+pipelines:
+- bridges: []
+  created_at: '2026-12-04T02:03:07.462Z'
+  id: 311
+  iid: 226
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-04T02:03:07.479Z'
+    duration: 2.642713
+    finished_at: '2026-12-04T02:04:08.342Z'
+    id: 1282
+    name: acquire-catalog
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-04T02:04:05.699Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-04T02:03:07.479Z'
+    duration: 20.004748
+    finished_at: '2026-12-04T02:04:02.640Z'
+    id: 1280
+    name: acquire-feed
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-04T02:03:42.636Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-04T02:03:07.479Z'
+    duration: 2.575603
+    finished_at: '2026-12-04T02:03:36.212Z'
+    id: 1277
+    name: acquire-oci
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-04T02:03:33.636Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-04T02:03:07.479Z'
+    duration: 2.499672
+    finished_at: '2026-12-04T02:04:05.197Z'
+    id: 1281
+    name: acquire-ocp
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-04T02:04:02.697Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-04T02:03:07.479Z'
+    duration: 2.528715
+    finished_at: '2026-12-04T02:03:42.160Z'
+    id: 1279
+    name: acquire-raw
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-04T02:03:39.631Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-04T02:03:07.479Z'
+    duration: 2.615069
+    finished_at: '2026-12-04T02:03:39.252Z'
+    id: 1278
+    name: acquire-rpm
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-04T02:03:36.637Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-04T02:03:07.479Z'
+    duration: 1.705851
+    finished_at: '2026-12-04T02:03:11.314Z'
+    id: 1275
+    name: fresh-container
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-12-04T02:03:09.608Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-04T02:03:07.479Z'
+    duration: 17.986595
+    finished_at: '2026-12-04T02:03:30.578Z'
+    id: 1276
+    name: unit-tests
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-12-04T02:03:12.592Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: schedule
+  status: success
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/311
+- bridges: []
+  created_at: '2026-12-03T14:33:08.044Z'
+  id: 310
+  iid: 225
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T14:33:08.067Z'
+    duration: 2.452245
+    finished_at: '2026-12-03T14:34:11.395Z'
+    id: 1274
+    name: acquire-catalog
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-03T14:34:08.942Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-03T14:33:08.067Z'
+    duration: 21.579751
+    finished_at: '2026-12-03T14:34:05.892Z'
+    id: 1272
+    name: acquire-feed
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-03T14:33:44.313Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-03T14:33:08.067Z'
+    duration: 2.985283
+    finished_at: '2026-12-03T14:33:38.254Z'
+    id: 1269
+    name: acquire-oci
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-03T14:33:35.269Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-03T14:33:08.067Z'
+    duration: 2.539684
+    finished_at: '2026-12-03T14:34:08.493Z'
+    id: 1273
+    name: acquire-ocp
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-03T14:34:05.954Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-03T14:33:08.067Z'
+    duration: 2.612016
+    finished_at: '2026-12-03T14:33:43.923Z'
+    id: 1271
+    name: acquire-raw
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-03T14:33:41.311Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-03T14:33:08.067Z'
+    duration: 2.771652
+    finished_at: '2026-12-03T14:33:41.091Z'
+    id: 1270
+    name: acquire-rpm
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-03T14:33:38.320Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-03T14:33:08.067Z'
+    duration: 2.185845
+    finished_at: '2026-12-03T14:33:13.300Z'
+    id: 1267
+    name: fresh-container
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-12-03T14:33:11.114Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-03T14:33:08.067Z'
+    duration: 18.174028
+    finished_at: '2026-12-03T14:33:32.221Z'
+    id: 1268
+    name: unit-tests
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-12-03T14:33:14.047Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: schedule
+  status: success
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/310
+- bridges: []
+  created_at: '2026-12-01T02:03:05.486Z'
+  id: 309
+  iid: 224
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-01T02:03:05.505Z'
+    duration: 2.61042
+    finished_at: '2026-12-01T02:04:05.242Z'
+    id: 1266
+    name: acquire-catalog
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-01T02:04:02.632Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-01T02:03:05.505Z'
+    duration: 18.931253
+    finished_at: '2026-12-01T02:03:59.581Z'
+    id: 1264
+    name: acquire-feed
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-01T02:03:40.650Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-01T02:03:05.505Z'
+    duration: 2.698468
+    finished_at: '2026-12-01T02:03:34.347Z'
+    id: 1261
+    name: acquire-oci
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-01T02:03:31.649Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-01T02:03:05.505Z'
+    duration: 2.586958
+    finished_at: '2026-12-01T02:04:02.240Z'
+    id: 1265
+    name: acquire-ocp
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-01T02:03:59.653Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-01T02:03:05.505Z'
+    duration: 2.475781
+    finished_at: '2026-12-01T02:03:40.128Z'
+    id: 1263
+    name: acquire-raw
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-01T02:03:37.652Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-01T02:03:05.505Z'
+    duration: 2.754968
+    finished_at: '2026-12-01T02:03:37.409Z'
+    id: 1262
+    name: acquire-rpm
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-12-01T02:03:34.654Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-01T02:03:05.505Z'
+    duration: 1.868718
+    finished_at: '2026-12-01T02:03:08.883Z'
+    id: 1259
+    name: fresh-container
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-12-01T02:03:07.014Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-12-01T02:03:05.505Z'
+    duration: 18.600727
+    finished_at: '2026-12-01T02:03:28.597Z'
+    id: 1260
+    name: unit-tests
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-12-01T02:03:09.996Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: schedule
+  status: success
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/309
+- bridges: []
+  created_at: '2026-11-30T06:41:55.816Z'
+  id: 308
+  iid: 223
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T06:41:55.834Z'
+    duration: 2.942185
+    finished_at: '2026-11-30T06:43:03.606Z'
+    id: 1258
+    name: acquire-catalog
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:43:00.664Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:41:55.834Z'
+    duration: 20.819671
+    finished_at: '2026-11-30T06:42:57.588Z'
+    id: 1256
+    name: acquire-feed
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:42:36.769Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:41:55.834Z'
+    duration: 2.530874
+    finished_at: '2026-11-30T06:42:25.801Z'
+    id: 1253
+    name: acquire-oci
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:42:23.270Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:41:55.834Z'
+    duration: 2.847956
+    finished_at: '2026-11-30T06:43:00.552Z'
+    id: 1257
+    name: acquire-ocp
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:42:57.704Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:41:55.834Z'
+    duration: 2.421824
+    finished_at: '2026-11-30T06:42:36.210Z'
+    id: 1255
+    name: acquire-raw
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:42:33.789Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:41:55.834Z'
+    duration: 7.451173
+    finished_at: '2026-11-30T06:42:33.719Z'
+    id: 1254
+    name: acquire-rpm
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:42:26.268Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:41:55.834Z'
+    duration: 1.611394
+    finished_at: '2026-11-30T06:41:58.318Z'
+    id: 1251
+    name: fresh-container
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-30T06:41:56.706Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:41:55.834Z'
+    duration: 20.512624
+    finished_at: '2026-11-30T06:42:20.217Z'
+    id: 1252
+    name: unit-tests
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-30T06:41:59.704Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: pipeline
+  status: success
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/308
+- bridges: []
+  created_at: '2026-11-30T06:38:55.064Z'
+  id: 305
+  iid: 222
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T06:38:55.081Z'
+    duration: 3.083473
+    finished_at: '2026-11-30T06:39:59.634Z'
+    id: 1247
+    name: acquire-catalog
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:39:56.550Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:38:55.081Z'
+    duration: 21.901582
+    finished_at: '2026-11-30T06:39:53.499Z'
+    id: 1245
+    name: acquire-feed
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:39:31.597Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:38:55.081Z'
+    duration: 2.507299
+    finished_at: '2026-11-30T06:39:25.103Z'
+    id: 1242
+    name: acquire-oci
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:39:22.596Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:38:55.081Z'
+    duration: 2.446747
+    finished_at: '2026-11-30T06:39:56.006Z'
+    id: 1246
+    name: acquire-ocp
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:39:53.560Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:38:55.081Z'
+    duration: 2.438843
+    finished_at: '2026-11-30T06:39:31.035Z'
+    id: 1244
+    name: acquire-raw
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:39:28.597Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:38:55.081Z'
+    duration: 2.829062
+    finished_at: '2026-11-30T06:39:28.435Z'
+    id: 1243
+    name: acquire-rpm
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T06:39:25.605Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:38:55.081Z'
+    duration: 1.662165
+    finished_at: '2026-11-30T06:38:58.870Z'
+    id: 1240
+    name: fresh-container
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-30T06:38:57.208Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T06:38:55.081Z'
+    duration: 19.332092
+    finished_at: '2026-11-30T06:39:19.542Z'
+    id: 1241
+    name: unit-tests
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-30T06:39:00.209Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: pipeline
+  status: success
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/305
+- bridges: []
+  created_at: '2026-11-30T02:03:08.141Z'
+  id: 301
+  iid: 221
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T02:03:08.163Z'
+    duration: 2.569601
+    finished_at: '2026-11-30T02:04:08.141Z'
+    id: 1235
+    name: acquire-catalog
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T02:04:05.571Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T02:03:08.163Z'
+    duration: 20.394375
+    finished_at: '2026-11-30T02:04:02.519Z'
+    id: 1233
+    name: acquire-feed
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T02:03:42.124Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T02:03:08.163Z'
+    duration: 2.546574
+    finished_at: '2026-11-30T02:03:35.674Z'
+    id: 1230
+    name: acquire-oci
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T02:03:33.127Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T02:03:08.163Z'
+    duration: 2.491927
+    finished_at: '2026-11-30T02:04:05.065Z'
+    id: 1234
+    name: acquire-ocp
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T02:04:02.574Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T02:03:08.163Z'
+    duration: 2.709341
+    finished_at: '2026-11-30T02:03:41.836Z'
+    id: 1232
+    name: acquire-raw
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T02:03:39.127Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T02:03:08.163Z'
+    duration: 2.864483
+    finished_at: '2026-11-30T02:03:38.989Z'
+    id: 1231
+    name: acquire-rpm
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-30T02:03:36.124Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T02:03:08.163Z'
+    duration: 1.672547
+    finished_at: '2026-11-30T02:03:10.530Z'
+    id: 1228
+    name: fresh-container
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-30T02:03:08.858Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-30T02:03:08.163Z'
+    duration: 18.237464
+    finished_at: '2026-11-30T02:03:30.074Z'
+    id: 1229
+    name: unit-tests
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-30T02:03:11.836Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: schedule
+  status: success
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/301
+- bridges: []
+  created_at: '2026-11-29T11:07:50.502Z'
+  id: 300
+  iid: 220
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:50.523Z'
+    duration: 3.107079
+    finished_at: '2026-11-29T11:08:49.905Z'
+    id: 1227
+    name: acquire-catalog
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T11:08:46.798Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:50.523Z'
+    duration: 19.103958
+    finished_at: '2026-11-29T11:08:43.748Z'
+    id: 1225
+    name: acquire-feed
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T11:08:24.644Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:50.523Z'
+    duration: 2.898289
+    finished_at: '2026-11-29T11:08:18.547Z'
+    id: 1222
+    name: acquire-oci
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T11:08:15.649Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:50.523Z'
+    duration: 2.615816
+    finished_at: '2026-11-29T11:08:46.419Z'
+    id: 1226
+    name: acquire-ocp
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T11:08:43.804Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:50.523Z'
+    duration: 2.574553
+    finished_at: '2026-11-29T11:08:24.222Z'
+    id: 1224
+    name: acquire-raw
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T11:08:21.648Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:50.523Z'
+    duration: 2.779846
+    finished_at: '2026-11-29T11:08:21.430Z'
+    id: 1223
+    name: acquire-rpm
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T11:08:18.650Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:50.523Z'
+    duration: 1.840112
+    finished_at: '2026-11-29T11:07:53.586Z'
+    id: 1220
+    name: fresh-container
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-29T11:07:51.746Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:50.523Z'
+    duration: 17.856437
+    finished_at: '2026-11-29T11:08:12.592Z'
+    id: 1221
+    name: unit-tests
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-29T11:07:54.735Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: pipeline
+  status: success
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/300
+- bridges: []
+  created_at: '2026-11-29T05:16:10.186Z'
+  id: 297
+  iid: 219
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T05:16:10.204Z'
+    duration: 3.032392
+    finished_at: '2026-11-29T05:17:11.751Z'
+    id: 1216
+    name: acquire-catalog
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T05:17:08.719Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T05:16:10.204Z'
+    duration: 20.55118
+    finished_at: '2026-11-29T05:17:05.659Z'
+    id: 1214
+    name: acquire-feed
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T05:16:45.108Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T05:16:10.204Z'
+    duration: 2.504923
+    finished_at: '2026-11-29T05:16:38.613Z'
+    id: 1211
+    name: acquire-oci
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T05:16:36.108Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T05:16:10.204Z'
+    duration: 2.412735
+    finished_at: '2026-11-29T05:17:08.149Z'
+    id: 1215
+    name: acquire-ocp
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T05:17:05.737Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T05:16:10.204Z'
+    duration: 2.513016
+    finished_at: '2026-11-29T05:16:44.638Z'
+    id: 1213
+    name: acquire-raw
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T05:16:42.125Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T05:16:10.204Z'
+    duration: 2.546949
+    finished_at: '2026-11-29T05:16:41.656Z'
+    id: 1212
+    name: acquire-rpm
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T05:16:39.110Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T05:16:10.204Z'
+    duration: 1.726925
+    finished_at: '2026-11-29T05:16:12.932Z'
+    id: 1209
+    name: fresh-container
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-29T05:16:11.206Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T05:16:10.204Z'
+    duration: 18.855029
+    finished_at: '2026-11-29T05:16:33.058Z'
+    id: 1210
+    name: unit-tests
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-29T05:16:14.203Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: pipeline
+  status: success
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/297
+- bridges: []
+  created_at: '2026-11-29T02:03:06.602Z'
+  id: 294
+  iid: 218
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T02:03:06.619Z'
+    duration: 2.536942
+    finished_at: '2026-11-29T02:04:08.276Z'
+    id: 1205
+    name: acquire-catalog
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T02:04:05.739Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T02:03:06.619Z'
+    duration: 21.732437
+    finished_at: '2026-11-29T02:04:02.662Z'
+    id: 1203
+    name: acquire-feed
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T02:03:40.930Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T02:03:06.619Z'
+    duration: 2.534636
+    finished_at: '2026-11-29T02:03:34.467Z'
+    id: 1200
+    name: acquire-oci
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T02:03:31.932Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T02:03:06.619Z'
+    duration: 2.495328
+    finished_at: '2026-11-29T02:04:05.212Z'
+    id: 1204
+    name: acquire-ocp
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T02:04:02.717Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T02:03:06.619Z'
+    duration: 2.433178
+    finished_at: '2026-11-29T02:03:40.363Z'
+    id: 1202
+    name: acquire-raw
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T02:03:37.930Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T02:03:06.619Z'
+    duration: 2.611183
+    finished_at: '2026-11-29T02:03:37.539Z'
+    id: 1201
+    name: acquire-rpm
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-29T02:03:34.928Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T02:03:06.619Z'
+    duration: 1.668966
+    finished_at: '2026-11-29T02:03:10.083Z'
+    id: 1198
+    name: fresh-container
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-29T02:03:08.414Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-29T02:03:06.619Z'
+    duration: 17.475754
+    finished_at: '2026-11-29T02:03:28.881Z'
+    id: 1199
+    name: unit-tests
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-29T02:03:11.406Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: schedule
+  status: success
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/294
+- bridges: []
+  created_at: '2026-11-28T17:58:00.572Z'
+  id: 293
+  iid: 217
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-28T17:58:00.591Z'
+    duration: 3.075565
+    finished_at: '2026-11-28T17:59:09.185Z'
+    id: 1197
+    name: acquire-catalog
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-28T17:59:06.110Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-28T17:58:00.591Z'
+    duration: 20.902197
+    finished_at: '2026-11-28T17:59:03.058Z'
+    id: 1195
+    name: acquire-feed
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-28T17:58:42.155Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-28T17:58:00.591Z'
+    duration: 2.619197
+    finished_at: '2026-11-28T17:58:31.762Z'
+    id: 1192
+    name: acquire-oci
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-28T17:58:29.143Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-28T17:58:00.591Z'
+    duration: 2.547348
+    finished_at: '2026-11-28T17:59:05.655Z'
+    id: 1196
+    name: acquire-ocp
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-28T17:59:03.108Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-28T17:58:00.591Z'
+    duration: 6.950176
+    finished_at: '2026-11-28T17:58:42.100Z'
+    id: 1194
+    name: acquire-raw
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-28T17:58:35.149Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-28T17:58:00.591Z'
+    duration: 2.562738
+    finished_at: '2026-11-28T17:58:34.706Z'
+    id: 1193
+    name: acquire-rpm
+    runner:
+      description: acquire01-acquire
+    stage: acquire
+    started_at: '2026-11-28T17:58:32.144Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-28T17:58:00.591Z'
+    duration: 1.710485
+    finished_at: '2026-11-28T17:58:04.417Z'
+    id: 1190
+    name: fresh-container
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-28T17:58:02.707Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  - allow_failure: false
+    created_at: '2026-11-28T17:58:00.591Z'
+    duration: 20.388888
+    finished_at: '2026-11-28T17:58:26.094Z'
+    id: 1191
+    name: unit-tests
+    runner:
+      description: acquire01-acquire
+    stage: preflight
+    started_at: '2026-11-28T17:58:05.706Z'
+    status: success
+    tag_list:
+    - acquire
+    - dmz
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: pipeline
+  status: success
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/293

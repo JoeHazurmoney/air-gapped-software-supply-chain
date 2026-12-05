@@ -1,0 +1,20 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "oci-dir",
+  "creationInfo": {"created": "2026-11-28T06:00:00Z", "creators": ["Tool: syft-1.0.0"]},
+  "packages": [
+    {"SPDXID": "SPDXRef-Image", "name": "example-image", "versionInfo": "sha256:0000", "primaryPackagePurpose": "CONTAINER",
+     "checksums": [{"algorithm": "SHA256", "checksumValue": "1111111111111111111111111111111111111111111111111111111111111111"}]},
+    {"SPDXID": "SPDXRef-Package-curl", "name": "curl", "versionInfo": "8.5.0-2", "supplier": "Organization: Ubuntu",
+     "licenseDeclared": "curl",
+     "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:deb/ubuntu/curl@8.5.0-2"}]},
+    {"SPDXID": "SPDXRef-Package-evil", "name": "<script>alert(1)</script>", "versionInfo": "1.0\"><img src=x onerror=alert(2)>",
+     "supplier": "Organization: <b>Evil</b>"}
+  ],
+  "relationships": [
+    {"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-Image"},
+    {"spdxElementId": "SPDXRef-Image", "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-curl"},
+    {"spdxElementId": "SPDXRef-Image", "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-evil"}
+  ]
+}

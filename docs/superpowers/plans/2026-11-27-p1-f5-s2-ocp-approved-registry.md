@@ -109,8 +109,8 @@ The table of where each finding landed is in `.superpowers/sdd/2026-11-27-p1-f5-
 All live steps follow the time windows in Global Constraints: nothing at :47 to :58 or :17 to :30 on vet-git01 or vet-store01, and nothing from 01:40 to 02:35 UTC. Run `lab/hyperv/lab-running-jobs.sh` first and wait if a job runs.
 
 - [ ] **Step 1: The stack (C19).** `git fetch`. Confirm S1 is in this branch's ancestry: `git merge-base --is-ancestor 2fc9208 HEAD` exits 0. Don't merge `origin/main`. After PR #145 merges, run this step again and rebase.
-- [ ] **Step 2: Write the runner (Ruling H).** Copy `C:/Users/user/Documents/claude-code/asc-146-p1-f1-s8-manifest-bot/.superpowers/sdd/2026-11-27-p1-f1-s8-manifest-bot/run-tests.sh` into `.superpowers/sdd/2026-11-27-p1-f5-s2-ocp-approved-registry/run-tests.sh`. That folder is git-excluded, so the runner is never committed. Change it:
-  - `WT` is `/c/Users/user/Documents/claude-code/asc-147-p1-f5-s2-ocp-approved`;
+- [ ] **Step 2: Write the runner (Ruling H).** Copy `C:/Users/joe/Documents/claude-code/asc-146-p1-f1-s8-manifest-bot/.superpowers/sdd/2026-11-27-p1-f1-s8-manifest-bot/run-tests.sh` into `.superpowers/sdd/2026-11-27-p1-f5-s2-ocp-approved-registry/run-tests.sh`. That folder is git-excluded, so the runner is never committed. Change it:
+  - `WT` is `/c/Users/joe/Documents/claude-code/asc-147-p1-f5-s2-ocp-approved`;
   - the remote folder prefix is `147-ocp-approved-test` (the `TD` variable and the comments);
   - remove the `release` target, the `REL` variable, the `lab/images/release-tools` part of the `tar` line, and the `release` words in the usage comment;
   - change the issue number in the header to #147.

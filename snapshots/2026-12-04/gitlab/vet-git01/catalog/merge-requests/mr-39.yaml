@@ -1,0 +1,43 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  created_at: '2026-11-28T12:45:49.843Z'
+  description: |-
+    Imports the DMZ catalog at `228f2e51525f970b14ed452bf49169a3e3875902` from drop `drop-20261128-204-catalog`.
+
+    The new commit descends from the last imported DMZ commit `828fa83d8229bcdc549d7753fa043ee194eb8f22`.
+
+    DMZ commits since then, newest first:
+
+        228f2e51525f Administrator: Merge branch 'e2e/20261128T123654Z' into 'main'
+        016237fbcd1b Administrator: catalog: re-send the ocp pin after a failed mirror (P1-F2-S7 e2e)
+        760f61162a9b Administrator: Merge branch 'e2e/20261128T123047Z' into 'main'
+        fb56b81f790b Administrator: catalog: move ocp-operators to the current v4.22 index (P1-F2-S7 e2e)
+
+    The `.dmz-import` file records this commit as the baseline, so a squash merge is safe.
+  iid: 39
+  labels: []
+  merge_commit_sha: 67759457dc3bc2b25638538869d083d24da4f630
+  merged_at: '2026-11-28T16:07:47.882Z'
+  merged_by:
+    username: root
+  sha: 599ccb6c97936fae72d2d26eafde4106c47d17e1
+  source_branch: dmz/228f2e51525f
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 228f2e51525f (drop-20261128-204-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/39
+notes:
+- author:
+    username: root
+  body: mentioned in commit 67759457dc3bc2b25638538869d083d24da4f630
+  created_at: '2026-11-28T16:07:47.978Z'
+  id: 46
+  resolvable: false
+  system: true
+  type: null

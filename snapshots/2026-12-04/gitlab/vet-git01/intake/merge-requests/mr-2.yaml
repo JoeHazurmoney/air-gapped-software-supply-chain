@@ -1,0 +1,33 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-24T04:46:19.370Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    README.md, update bin/intake_drop.py, update bin/ledger.py, update bin/verify.py, update tests/test_ledger.py,
+    update tests/test_plan.py, update tests/test_run.py, update tests/test_verify.py.'
+  iid: 2
+  labels: []
+  merge_commit_sha: 0833c48652f200ab2409dd692465cba9acf58b5e
+  merged_at: '2026-11-24T04:46:36.081Z'
+  merged_by:
+    username: root
+  sha: 4691594c81adb94d21afc3cd89103bcd27e81327
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'intake:'
+  web_url: https://10.77.0.130/supply-chain/intake/-/merge_requests/2
+notes:
+- author:
+    username: root
+  body: mentioned in commit 0833c48652f200ab2409dd692465cba9acf58b5e
+  created_at: '2026-11-24T04:46:36.252Z'
+  id: 4
+  resolvable: false
+  system: true
+  type: null

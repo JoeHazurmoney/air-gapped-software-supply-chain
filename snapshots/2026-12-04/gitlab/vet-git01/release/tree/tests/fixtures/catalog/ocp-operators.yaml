@@ -1,0 +1,17 @@
+# Cut down from catalog/entries/ocp-operators.yaml (comments left out).
+id: ocp-operators
+description: "OpenShift operators, filtered index: one small operator"
+ecosystem: ocp
+license: Commercial
+support_end: 2027-12-31
+owner: supply-chain
+source:
+  oc_mirror_version: 4.22.22
+  operators:
+    catalog: registry.redhat.io/redhat/redhat-operator-index:v4.22@sha256:3fe5bd1af7d48416025234ad02f549b0e16e68032aa08d6a631cbbb1ee6662c3
+    packages:
+      - {name: file-integrity-operator, channel: stable, version: 1.5.0}
+  additional_images:
+    - registry.access.redhat.com/ubi10/ubi-minimal:10.3-1795196920@sha256:d63890a635f8f19177bce1775f74f587a47f4456844f1392456c4e3673a48753
+verification:
+  method: digest

@@ -1,0 +1,13 @@
+# Cut down from catalog/entries/ansible-community-general.yaml (notes left out).
+id: ansible-community-general
+description: "Ansible collection community.general 14.0.1"
+ecosystem: raw
+license: GPL-3.0-or-later
+support_end: 2027-05-21
+owner: supply-chain
+size_bytes: 2722575
+source:
+  url: https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/artifacts/community-general-14.0.1.tar.gz
+verification:
+  method: sha256
+  sha256: 816291784a3369a888119a6a5d00593beec44d919605ac6553b0a54274470beb

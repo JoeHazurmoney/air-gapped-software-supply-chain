@@ -1,0 +1,22 @@
+[
+  {
+    "name": "zeta",
+    "type": "File",
+    "unavailable": false,
+    "blobCount": 12,
+    "totalSizeInBytes": 4096,
+    "availableSpaceInBytes": 999999,
+    "softQuota": null,
+    "globalDistributionEnabled": false
+  },
+  {
+    "name": "default",
+    "type": "File",
+    "unavailable": false,
+    "blobCount": 7,
+    "totalSizeInBytes": 2048,
+    "availableSpaceInBytes": 888888,
+    "softQuota": null,
+    "globalDistributionEnabled": false
+  }
+]

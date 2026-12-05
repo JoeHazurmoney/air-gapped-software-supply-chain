@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-25T04:33:39.375Z'
+  description: Opened by lab/playbooks/acquire_changed_checks.yml. A merge starts the acquire pipeline,
+    which should send only ocp-operators and the feeds.
+  iid: 17
+  labels: []
+  merge_commit_sha: 326d1f80ab7451df2550ee8ae9365fc61bc27e44
+  merged_at: '2026-11-25T04:34:07.889Z'
+  merged_by:
+    username: root
+  sha: 9b8a87ae2f9603498e6786a1a26dfeca64ff0a34
+  source_branch: s8-check-20261125043338
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'test: move ocp-operators for P1-F2-S8 check 3'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/17
+notes:
+- author:
+    username: root
+  body: mentioned in commit 326d1f80ab7451df2550ee8ae9365fc61bc27e44
+  created_at: '2026-11-25T04:34:08.447Z'
+  id: 26
+  resolvable: false
+  system: true
+  type: null

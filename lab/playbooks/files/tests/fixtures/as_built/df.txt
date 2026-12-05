@@ -1,0 +1,10 @@
+Mounted on     Type       1B-blocks        Used        Avail
+/              xfs      53660876800  4096000000  49564876800
+/dev           devtmpfs     4096000           0     4096000
+/dev/shm       tmpfs     2013265920           0  2013265920
+/boot          xfs       1063256064   300000000   763256064
+/run           tmpfs      805306368     9000000   796306368
+/sysroot       composefs   10000000    10000000           0
+/var           xfs      21474836480  1073741824 20401094656
+/var/lib/containers/storage/overlay overlay 53660876800 4096000000 49564876800
+/usr/share/snap squashfs 100000 100000 0

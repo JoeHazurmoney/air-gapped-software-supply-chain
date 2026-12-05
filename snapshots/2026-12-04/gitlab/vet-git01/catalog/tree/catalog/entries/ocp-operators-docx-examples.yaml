@@ -1,0 +1,20 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+# COMMENTED OUT: the operators the design doc's manifest example names. About 12 GiB
+# (estimate, SIZING.md); kubevirt-hyperconverged alone is over the 3 GB limit for the
+# lab. ocp-operators carries one small operator instead.
+#
+# id: ocp-operators-docx-examples
+# description: "OpenShift GitOps and OpenShift Virtualization operators"
+# ecosystem: ocp
+# license: Commercial
+# support_end: 2027-12-31
+# owner: supply-chain
+# source:
+#   oc_mirror_version: 4.22.22
+#   operators:
+#     catalog: registry.redhat.io/redhat/redhat-operator-index:v4.22@sha256:<pending>
+#     packages:
+#       - {name: openshift-gitops-operator, channel: <pending>, version: <pending>}
+#       - {name: kubevirt-hyperconverged, channel: <pending>, version: <pending>}
+# verification:
+#   method: digest

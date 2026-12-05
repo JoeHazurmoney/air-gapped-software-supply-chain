@@ -1,0 +1,56 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-28T18:00:40.289Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    .gitlab-ci.yml, update README.md, create bin/analyse.py, update bin/checks.py, update bin/gitrepo.py,
+    update bin/records.py, update bin/registry.py, create bin/reports.py, create bin/sbom.py, update bin/stage.py,
+    update bin/tools.py, update bin/vet_drops.py, create bin/vuln_db.py, create bin/wd2l/sbom_report.py,
+    create bin/wd2l/vuln_gate.py, create tests/test_analyse.py, update tests/test_ci.py, update tests/test_gitrepo.py,
+    create tests/test_real_tools.py, update tests/test_records.py, update tests/test_registry.py, create
+    tests/test_reports.py, update tests/test_run.py, create tests/test_sbom.py, update tests/test_stage.py,
+    update tests/test_tools.py, create tests/test_tool_pins.py, create tests/test_trivy_real.py, create
+    tests/test_vuln_db.py, create tests/test_wd2l_copy.py, update tests/fixtures/vetting-record.schema.json,
+    create tests/fixtures/grype/grype-rpm-no-matches.json, create tests/fixtures/grype/grype-ubuntu-image.json,
+    create tests/fixtures/page/cdx.json, create tests/fixtures/page/grype.json, create tests/fixtures/page/spdx.json,
+    create tests/fixtures/syft/cdx.json, create tests/fixtures/syft/spdx.json, create tests/fixtures/syft/syft.json,
+    create tests/fixtures/trivy/trivy-clean.json, create tests/fixtures/trivy/trivy-secret-masked.json.'
+  iid: 11
+  labels: []
+  merge_commit_sha: 38a829dba203d3214cfbf0840f374307ed758679
+  merged_at: '2026-11-28T18:31:41.643Z'
+  merged_by:
+    username: root
+  sha: 73cfcac58b55b991b36a9fa68eecbe3aab1fd43b
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/11
+notes:
+- author:
+    username: root
+  body: |-
+    added 1 commit
+
+    <ul><li>73cfcac58b55b991b36a9fa68eecbe3aab1fd43b - Update from the GitHub repo</li></ul>
+
+    [Compare with previous version](/supply-chain/vetting/-/merge_requests/11/diffs?diff_id=154&start_sha=cdb6450f4298c8a3f53ae77dbb7330a96978be66)
+  created_at: '2026-11-28T18:06:01.408Z'
+  id: 48
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: mentioned in commit 38a829dba203d3214cfbf0840f374307ed758679
+  created_at: '2026-11-28T18:31:41.805Z'
+  id: 50
+  resolvable: false
+  system: true
+  type: null

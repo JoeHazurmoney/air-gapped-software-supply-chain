@@ -1,0 +1,107 @@
+# step: 09 acquire_snapshot
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/acquire_snapshot_checks.yml -e snapshot_entry=almalinux-10-baseos-snapshot -e snapshot_pipeline=243
+# start: 2026-12-04T04:34:19Z
+# end: 2026-12-04T04:34:25Z
+# rc: 0
+
+
+PLAY [A whole-repo snapshot meets P1-F2-S9's checks S1 to S5] ******************
+
+TASK [The entry and the pipeline ids were given] *******************************
+ok: [acquire01] => 
+    changed: false
+    msg: 'almalinux-10-baseos-snapshot: pipelines 243'
+
+TASK [Project] *****************************************************************
+ok: [acquire01 -> localhost]
+
+TASK [Project | answered] ******************************************************
+ok: [acquire01]
+
+TASK [Each pipeline's jobs] ****************************************************
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Each pipeline's jobs | answered, and each has an acquire-rpm job] ********
+ok: [acquire01]
+
+TASK [The acquire-rpm jobs] ****************************************************
+ok: [acquire01]
+
+TASK [Their logs] **************************************************************
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Their logs | answered] ***************************************************
+ok: [acquire01]
+
+TASK [Logs as plain lines, in pipeline order] **********************************
+[WARNING]: WorkerProcess for [acquire01/TASK: Logs as plain lines, in pipeline order] errantly sent data directly to stderr instead of using Display:
+    /usr/local/lib/python3.14/site-packages/ansible/plugins/filter/core.py:215: FutureWarning: Possible nested set at position 2
+      _re = re.compile(pattern, flags=flags)
+
+ok: [acquire01]
+
+TASK [A scratch directory on the controller] ***********************************
+ok: [acquire01 -> localhost]
+
+TASK [Each acquire-rpm job's artifacts] ****************************************
+ok: [acquire01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Each acquire-rpm job's artifacts | answered] *****************************
+ok: [acquire01 -> localhost]
+
+TASK [The entry's records, its pins and SHA256SUMS, from each archive] *********
+ok: [acquire01 -> localhost] => (item=job 944)
+
+TASK [Remove the scratch directory] ********************************************
+ok: [acquire01 -> localhost]
+
+TASK [Each run's entry data, in pipeline order] ********************************
+ok: [acquire01]
+
+TASK [S1 | The acquire-rpm job succeeded, with no ERROR line, and every file was acquired and verified] ***
+[WARNING]: Found variable using reserved name 'roles'.
+Origin: /work/lab/playbooks/acquire_snapshot_checks.yml:246:9
+
+244         snap: "{{ pkgs + meta }}"
+245         pins: "{{ d.pins }}"
+246         roles: "{{ ev | map(attribute='evidence_role') | sort | list }}"
+            ^ column 9
+
+ok: [acquire01] => (item=run 1: pipeline 243) => 
+    ansible_loop_var: i
+    changed: false
+    i: 0
+    msg: 'run 1: pipeline 243, job 944 success; 1126 of 1126 files acquired and verified,
+        no ERROR line'
+
+TASK [S2 | Every record names the one snapshot, signed with a pinned key; the pins match the package records one to one] ***
+ok: [acquire01] => (item=run 1: pipeline 243) => 
+    ansible_loop_var: i
+    changed: false
+    i: 0
+    msg: 'run 1: 1121 packages, 4 metadata files (primary, repomd, repomd-signature, updateinfo),
+        1 key files, all pinned-key against repomd.xml revision 1795696728; 1121 pins
+        equal the package records'
+
+TASK [S3 | SHA256SUMS lists every record's file, by sha256 and drop_path] ******
+ok: [acquire01] => (item=run 1: pipeline 243) => 
+    ansible_loop_var: i
+    changed: false
+    i: 0
+    msg: 'run 1: SHA256SUMS (2252 lines) lists all 1126 files of almalinux-10-baseos-snapshot'
+
+TASK [S4 | Run 2 carries the metadata and the keys again, skipped only run 1's pins, and sent none of them (exactly, when the repo is unchanged)] ***
+skipping: [acquire01]
+
+TASK [S4 | Say plainly when the repo changed between the runs] *****************
+skipping: [acquire01]
+
+TASK [S5 | Each job's run time and the drop's size (nothing is asserted)] ******
+ok: [acquire01] => (item=run 1: pipeline 243) => 
+    msg: 'run 1 (pipeline 243, job 944): acquire-rpm ran 243 s (4.0 min, started 2026-11-28T02:38:49.421Z,
+        finished 2026-11-28T02:42:52.055Z); the entry''s drop is 1126 files, 4409980096
+        bytes (4.41 GB); the job''s whole drop is 1126 records, 4409980096 bytes'
+
+PLAY RECAP *********************************************************************
+acquire01                  : ok=19   changed=0    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+

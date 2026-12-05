@@ -1,0 +1,2 @@
+LibClamAV Error: cli_cvdparse: Can't parse the builder name
+ERROR: cvdinfo: Can't read/parse CVD header of trunc.cvd

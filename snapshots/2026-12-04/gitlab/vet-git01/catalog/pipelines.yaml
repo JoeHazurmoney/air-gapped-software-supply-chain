@@ -1,0 +1,276 @@
+# The newest pipelines of this project, with their jobs and bridges. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+pipelines:
+- bridges:
+  - allow_failure: false
+    created_at: '2026-11-30T07:30:41.944Z'
+    downstream_pipeline:
+      id: 1167
+    duration: 292.99418
+    finished_at: '2026-11-30T07:35:38.489Z'
+    id: 936
+    name: trigger-vetting
+    stage: test
+    started_at: '2026-11-30T07:30:45.495Z'
+    status: success
+  created_at: '2026-11-30T07:30:41.908Z'
+  id: 1166
+  iid: 70
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T07:30:41.944Z'
+    duration: 3.085597
+    finished_at: '2026-11-30T07:30:45.319Z'
+    id: 935
+    name: validate-catalog
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-30T07:30:42.233Z'
+    status: success
+    tag_list:
+    - podman
+  ref: main
+  sha: 4c8175291b69273b8bd25513faa667a292dd067f
+  source: push
+  status: success
+  web_url: https://10.77.0.130/supply-chain/catalog/-/pipelines/1166
+- bridges: []
+  created_at: '2026-11-30T07:23:51.203Z'
+  id: 1164
+  iid: 69
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T07:23:51.262Z'
+    duration: 3.403423
+    finished_at: '2026-11-30T07:23:57.114Z'
+    id: 934
+    name: validate-catalog
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-30T07:23:53.711Z'
+    status: success
+    tag_list:
+    - podman
+  ref: dmz/fa31d5dcb4f1
+  sha: 16a97708eb366737ad4eef389d18dcf16b9cc78a
+  source: push
+  status: success
+  web_url: https://10.77.0.130/supply-chain/catalog/-/pipelines/1164
+- bridges:
+  - allow_failure: false
+    created_at: '2026-11-29T11:30:31.742Z'
+    downstream_pipeline:
+      id: 904
+    duration: 150.591008
+    finished_at: '2026-11-29T11:33:05.980Z'
+    id: 687
+    name: trigger-vetting
+    stage: test
+    started_at: '2026-11-29T11:30:35.389Z'
+    status: success
+  created_at: '2026-11-29T11:30:31.720Z'
+  id: 903
+  iid: 68
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T11:30:31.742Z'
+    duration: 3.025706
+    finished_at: '2026-11-29T11:30:35.228Z'
+    id: 686
+    name: validate-catalog
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-29T11:30:32.202Z'
+    status: success
+    tag_list:
+    - podman
+  ref: main
+  sha: f5ec0ede689b4f7e5ab99673ee55cde835153b53
+  source: push
+  status: success
+  web_url: https://10.77.0.130/supply-chain/catalog/-/pipelines/903
+- bridges: []
+  created_at: '2026-11-29T11:23:56.342Z'
+  id: 901
+  iid: 67
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T11:23:56.400Z'
+    duration: 3.492807
+    finished_at: '2026-11-29T11:24:02.063Z'
+    id: 685
+    name: validate-catalog
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-29T11:23:58.571Z'
+    status: success
+    tag_list:
+    - podman
+  ref: dmz/8d6116147998
+  sha: 6293f88a1db710a0e772b22170f94ece87b7cc9b
+  source: push
+  status: success
+  web_url: https://10.77.0.130/supply-chain/catalog/-/pipelines/901
+- bridges:
+  - allow_failure: false
+    created_at: '2026-11-29T05:33:26.591Z'
+    downstream_pipeline:
+      id: 837
+    duration: 48.653933
+    finished_at: '2026-11-29T05:34:19.339Z'
+    id: 579
+    name: trigger-vetting
+    stage: test
+    started_at: '2026-11-29T05:33:30.685Z'
+    status: success
+  created_at: '2026-11-29T05:33:26.563Z'
+  id: 836
+  iid: 66
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T05:33:26.591Z'
+    duration: 2.99861
+    finished_at: '2026-11-29T05:33:30.498Z'
+    id: 578
+    name: validate-catalog
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-29T05:33:27.499Z'
+    status: success
+    tag_list:
+    - podman
+  ref: main
+  sha: 202494cb2732ab609806cb64efdaee4ad3692737
+  source: push
+  status: success
+  web_url: https://10.77.0.130/supply-chain/catalog/-/pipelines/836
+- bridges: []
+  created_at: '2026-11-29T05:23:54.219Z'
+  id: 834
+  iid: 65
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T05:23:54.292Z'
+    duration: 3.397804
+    finished_at: '2026-11-29T05:24:00.273Z'
+    id: 577
+    name: validate-catalog
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-29T05:23:56.875Z'
+    status: success
+    tag_list:
+    - podman
+  ref: dmz/83d93eaf539b
+  sha: c559b89592cdf64cc313b781fb26ca72cf88dae7
+  source: push
+  status: success
+  web_url: https://10.77.0.130/supply-chain/catalog/-/pipelines/834
+- bridges: []
+  created_at: '2026-11-29T00:34:52.005Z'
+  id: 804
+  iid: 64
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T00:34:52.065Z'
+    duration: 1.629973
+    finished_at: '2026-11-29T00:34:56.367Z'
+    id: 550
+    name: validate-catalog
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-29T00:34:54.737Z'
+    status: failed
+    tag_list:
+    - podman
+  ref: check-mr-20261129003445
+  sha: 15c0cb29a25d73a3aaf6b1d46cada614f636175a
+  source: push
+  status: failed
+  web_url: https://10.77.0.130/supply-chain/catalog/-/pipelines/804
+- bridges: []
+  created_at: '2026-11-29T00:33:57.702Z'
+  id: 802
+  iid: 63
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T00:33:57.760Z'
+    duration: 1.59144
+    finished_at: '2026-11-29T00:34:02.317Z'
+    id: 548
+    name: validate-catalog
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-29T00:34:00.726Z'
+    status: failed
+    tag_list:
+    - podman
+  ref: check-mr-20261129003351
+  sha: af2a6cbb0d40af1b8c4b75afb2d3edfde73aa6f4
+  source: push
+  status: failed
+  web_url: https://10.77.0.130/supply-chain/catalog/-/pipelines/802
+- bridges:
+  - allow_failure: false
+    created_at: '2026-11-28T18:31:18.577Z'
+    downstream_pipeline:
+      id: 774
+    duration: 57.85847
+    finished_at: '2026-11-28T18:32:22.602Z'
+    id: 519
+    name: trigger-vetting
+    stage: test
+    started_at: '2026-11-28T18:31:24.743Z'
+    status: success
+  created_at: '2026-11-28T18:31:18.549Z'
+  id: 773
+  iid: 62
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-28T18:31:18.577Z'
+    duration: 2.999287
+    finished_at: '2026-11-28T18:31:24.565Z'
+    id: 518
+    name: validate-catalog
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-28T18:31:21.566Z'
+    status: success
+    tag_list:
+    - podman
+  ref: main
+  sha: 97e8477b8b26a2c8eeaf0ad07b7e8361313abcad
+  source: push
+  status: success
+  web_url: https://10.77.0.130/supply-chain/catalog/-/pipelines/773
+- bridges: []
+  created_at: '2026-11-28T18:23:55.413Z'
+  id: 771
+  iid: 61
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-28T18:23:55.472Z'
+    duration: 3.00641
+    finished_at: '2026-11-28T18:24:00.432Z'
+    id: 517
+    name: validate-catalog
+    runner:
+      description: vet-git01-podman
+    stage: test
+    started_at: '2026-11-28T18:23:57.426Z'
+    status: success
+    tag_list:
+    - podman
+  ref: dmz/8a1fbe316f75
+  sha: 286d78c6335c400f7a3e266c3809d3df2894ce07
+  source: push
+  status: success
+  web_url: https://10.77.0.130/supply-chain/catalog/-/pipelines/771

@@ -1,0 +1,91 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  created_at: '2026-11-26T14:23:51.377Z'
+  description: |-
+    Imports the DMZ catalog at `a0dc60b068ba022c370e0dff06c6d74e89c047f3` from drop `drop-20261126-160-catalog`.
+
+    This is the first import, no ancestry check was possible: main has no `.dmz-import` file yet.
+    Read the diff for any drift between the two copies of the catalog.
+
+    DMZ commits, newest first:
+
+        a0dc60b068ba Administrator: Merge branch 's7-ocp-pin-202611261326' into 'main'
+        25ffdcc6adbc Claude Code (lab, for Taylor): tools: a manifest can pin an ocp entry by its operator index digest (P1-F1-S7, #16)
+        c7b7c14cbb77 Administrator: Merge branch 's5-schema-202611260432' into 'main'
+        dbe418adca2f Claude Code (lab, for Taylor): schema: ecosystem catalog, method git-bundle, a reserved ID (P1-F1-S5, #56)
+        d3b3ba09ebf1 Administrator: Merge branch 'seed-update' into 'main'
+        0571b7fec2de Administrator: ocp records name their archives (#51)
+        5a92299348d2 Administrator: Merge branch 'seed-update' into 'main'
+        027d5cdf2c42 Administrator: catalog: re-measure ocp-operators at the moved index pin (2fa59008)
+        326d1f80ab74 Administrator: Merge branch 's8-check-20261125043338' into 'main'
+        9b8a87ae2f96 Administrator: test: move ocp-operators for P1-F2-S8 check 3
+        71fbaae19d87 Administrator: Merge branch 'seed-update' into 'main'
+        6cb3dc32e464 Administrator: catalog:
+        409a13c52b7c Administrator: Merge branch 'seed-update' into 'main'
+        90b46e549cbb Administrator: Update from the GitHub repo
+        4322dfe9a5a8 Administrator: Merge branch 'seed-update' into 'main'
+        c56ca6701785 Administrator: Import rpm only where it's used, so the catalog CI can import measure.py (P1-F2-S6)
+        af475f2f032c Administrator: Update from the GitHub repo
+        6a81e1b9ed84 Administrator: Merge branch 'seed-update' into 'main'
+        c96048aedff3 Administrator: acquire: final-review fixes for the drop (P1-F2-S5, #41)
+        e4b59cd7d35e Administrator: Merge branch 'seed-update' into 'main'
+        d2fe9121e03f Administrator: catalog: drop_path and the primary metadata type (P1-F2-S5, #41)
+        88d51ba2ab17 Administrator: Merge branch 'seed-update' into 'main'
+        095f81043c08 Administrator: Update from the GitHub repo
+        029f694b98dd Administrator: Merge branch 'seed-update' into 'main'
+        d424ee9fbb4d Administrator: Update from the GitHub repo
+        758c20aea82d Administrator: Merge branch 'seed-update' into 'main'
+        170a9c0f507d Administrator: P1-F2-S2: acquire container images by digest
+        a5ee24691808 Administrator: Merge branch 'seed' into 'main'
+        91de3e7d7357 Administrator: Seed the DMZ catalog from GitHub (bootstrap, P1-F2-S0)
+        2ec2722b4a95 Administrator: Initial commit
+
+    The `.dmz-import` file records this commit as the baseline, so a squash merge is safe.
+  iid: 23
+  labels: []
+  merge_commit_sha: d1eb0a04fd7c217986274c329617a4de43e2100b
+  merged_at: '2026-11-26T14:37:59.131Z'
+  merged_by:
+    username: root
+  sha: 2ddb41c1532f9c66558e5e119398345e1837572f
+  source_branch: dmz/a0dc60b068ba
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog a0dc60b068ba (drop-20261126-160-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/23
+notes:
+- author:
+    username: root
+  body: mentioned in merge request !24
+  created_at: '2026-11-26T14:33:24.177Z'
+  id: 18
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: |-
+    added 3 commits
+
+    <ul><li>f43f9dc29db383911a1f032f1c194941928024d7...e9bd598e427f35660a7912c1569bf4a6c0774e55 - 2 commits from branch <code>main</code></li><li>2ddb41c1532f9c66558e5e119398345e1837572f - catalog: import DMZ catalog a0dc60b068ba (drop-20261126-160-catalog)</li></ul>
+
+    [Compare with previous version](/supply-chain/catalog/-/merge_requests/23/diffs?diff_id=88&start_sha=f43f9dc29db383911a1f032f1c194941928024d7)
+  created_at: '2026-11-26T14:37:11.557Z'
+  id: 20
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: mentioned in commit d1eb0a04fd7c217986274c329617a4de43e2100b
+  created_at: '2026-11-26T14:37:59.264Z'
+  id: 21
+  resolvable: false
+  system: true
+  type: null

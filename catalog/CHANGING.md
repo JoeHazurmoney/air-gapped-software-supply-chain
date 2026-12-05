@@ -16,6 +16,7 @@ Some steps are manual stand-ins for parts not built yet. Each one says which sto
 | ~~Carry the DMZ catalog's change to the enclave's GitLab as a patch, from Windows~~ | Replaced by P1-F1-S5: the catalog crosses in its own drop, and a job opens the import MR (step 8). The patch stays as a fallback. |
 | Acquired content stays on acquire01 | P1-F3, crossing 1 and quarantine |
 | Move the manifest's pins by hand (steps 9 and 10) | P1-F1-S8, the manifest bot. Built and live in the lab; no real bump has gone through it yet. |
+| Find the new release and edit `candidates.yaml` (steps 1 to 4, for 13 products) | P1-F1-S10, Renovate. It opens the MR and the finishing job measures it. A person still reviews and merges. See [RENOVATE.md](RENOVATE.md). |
 
 ## The flow at a glance
 
@@ -106,6 +107,19 @@ After that, open the tunnel each session.
 
 ## A. A new version of a product
 
+**Start from a Renovate MR when there is one (P1-F1-S10).** Renovate watches 13 products and
+opens an MR on the DMZ catalog when a newer release ships. A finishing job then does steps 3 and 4
+for you: it measures the release and writes the entry's size, digest and checksum. Open the MR
+and follow ["Work a Renovate MR"](RENOVATE.md#work-a-renovate-mr). That page lists what you still do:
+set `support_end`, add any dependency the closure check names, and check the licence and key.
+Then merge, and carry on from step 7's "What the merge starts" and step 8.
+
+**Keep the hand steps below for everything Renovate can't find.** That means the entries its
+table marks "No" (the AlmaLinux AppStream advisory pair, oc-mirror, the OpenShift sets and the
+Snort rules), a new product, and a minor release such as AlmaLinux 10.3 to 10.4. They are also the
+fallback when a Renovate MR fails or has not opened yet. [RENOVATE.md](RENOVATE.md) has the full
+coverage table and the limits.
+
 The example throughout is gitlab-runner moving from 19.6.0 to a newer release, written as 19.7.0.
 The real run, on 2026-11-26, went to 19.6.1 (see "Tested so far"). That one
 touches two entries: `gitlab-runner-rpm` (the RPMs) and `gitlab-runner-image` (the container
@@ -118,11 +132,14 @@ image). The same steps apply to any entry; the commands for each ecosystem are i
   - gitlab-runner: `https://gitlab.com/gitlab-org/gitlab-runner/-/releases`
   - images: the registry's tags. Use the **versioned tag**, never `latest`.
   - Galaxy, GitHub releases: the vendor's API.
+- Check the **release date**. Take a release only once it is at least 14 days old, because
+  bad builds and tampering usually come to light in the first days. A security fix may go
+  sooner: name its advisory in the MR. The rule is in [RENOVATE.md](RENOVATE.md).
 - Find the new **support end**. For GitLab, endoflife.date: a monthly release is maintained
   until the third release after it ships. If the vendor publishes no date, use six months
   from today, and say so in `notes`.
 
-**Done when:** you have the exact version and its support end date.
+**Done when:** you have the exact version, its release date and its support end date.
 
 ### 2. Point the sizing candidate at it (Windows, editor)
 
@@ -484,6 +501,8 @@ Edit single file**. Change the pin, e.g. `pinned: 19.6.0` → `pinned: 19.7.0` f
 branch**, and start a merge request. The pipeline must pass before the MR can merge.
 
 **Done when:** the MR is merged and `main`'s pipeline is green again.
+
+**Adding a product the manifest doesn't list yet.** This route doesn't work once the manifest has a lock. The edit changes the manifest's hash, so `check-lock` fails with `LOCK_STALE`. The bot won't help either, because it adopts edits only on its own branch. Until [#223](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/223) adds a supported path, the lock must be built with the bot's resolver code, as in #216 (manifests !19).
 
 ---
 

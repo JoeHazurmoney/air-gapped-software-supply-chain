@@ -1271,6 +1271,24 @@
   "detail": "almalinux-bootc:10.3-20261117 855 MiB; almalinux-bootc:10.3-20261121 855 MiB"
  },
  {
+  "id": "renovate-image",
+  "ecosystem": "oci",
+  "enabled": true,
+  "images": [
+   {
+    "ref": "ghcr.io/renovatebot/renovate:44.256.0",
+    "digest": "sha256:cc6ccdcfbb697d84cdf0d9fdc49bae3f3817a0af1cf93d95b574929968fe867c",
+    "amd64_digest": "sha256:662b94b29e59cc568feec138b3a95ae160c186dde996ad6bd7c32120efe1ece2",
+    "layers": 13,
+    "bytes": 449334061,
+    "new_bytes": 449334061
+   }
+  ],
+  "bytes": 449334061,
+  "method": "skopeo inspect (linux/amd64), shared layers counted once",
+  "detail": "renovate:44.256.0 429 MiB"
+ },
+ {
   "id": "syft",
   "ecosystem": "raw",
   "enabled": true,

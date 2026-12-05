@@ -1,0 +1,2 @@
+# Catalog files are read on Linux hosts: keep LF on every checkout
+* text=auto eol=lf

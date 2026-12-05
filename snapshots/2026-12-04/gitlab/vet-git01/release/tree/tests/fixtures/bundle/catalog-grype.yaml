@@ -1,0 +1,17 @@
+# Cut down from catalog/entries/grype.yaml (notes left out).
+id: grype
+description: "Grype vulnerability scanner, linux amd64 release archive (the vetting enclave's scanner)"
+ecosystem: raw
+license: Apache-2.0
+support_end: 2027-05-21
+owner: supply-chain
+size_bytes: 32723797
+source:
+  url: https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_linux_amd64.tar.gz
+  checksums_url: https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_checksums.txt
+  checksums_bundle_url: https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_checksums.txt.sigstore.json
+verification:
+  method: sha256
+  sha256: f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
+  identity: https://github.com/anchore/grype/.github/workflows/release.yaml@refs/heads/main
+  issuer: https://token.actions.githubusercontent.com

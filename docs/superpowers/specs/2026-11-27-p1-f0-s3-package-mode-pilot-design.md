@@ -1,6 +1,6 @@
 # P1-F0-S3: the package-mode pilot host (design)
 
-- **Story:** P1-F0-S3 Package-mode pilot host, [P1-F0 in the vault](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F0%20Lab%20enclaves%20and%20transfer%20media.md)
+- **Story:** P1-F0-S3 Package-mode pilot host, [P1-F0 in the vault](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F0%20Lab%20enclaves%20and%20transfer%20media.md)
 - **Issue:** [#105](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/105)
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F0-S2 target A hosts (done, PR #92, `44fd3e1`); #91 (the install disk by SCSI slot, `os_disk_slot0`); P1-F1-S2 (the nginx advisory pair); #46 (the closure checker). bootc-airgap at pin `eb78bdd` (`lab/fetch-roles.sh`), with no change and no pin move.

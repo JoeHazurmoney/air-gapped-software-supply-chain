@@ -1,0 +1,153 @@
+---
+# Renovate's token and variables on dmz-git01 (P1-F1-S10, #203). Renovate and the finish-bumps
+# job both act on the catalog as one bot. This makes the bot and gives its token to the job:
+#   - the project access token `renovate-bot` on supply-chain/catalog: role Developer (30), scopes
+#     api and write_repository, 364 days (exactly 365 can pass GitLab's maximum and give a 400).
+#     Developer can push renovate/* branches and open and comment on merge requests. It can't
+#     merge to main, so Joe still merges every request. The token is kept in
+#     renovate_bot_token_file (host_vars/dmz-git01.yml), in the lab secrets folder on the control
+#     node, and is made again only when GitLab refuses it (tasks/gitlab_bot_token.yml).
+#   - three CI variables on supply-chain/renovate:
+#       RENOVATE_TOKEN       the token. env_var, protected, masked, raw.
+#       RENOVATE_IMAGE       the renovate image, by digest (not a secret)
+#       ACQUIRE_TOOLS_IMAGE  the acquire-tools image, by digest (not a secret)
+#     The two images are what acquire01's second runner allows (acquire_runner.yml).
+# The token is protected, so only a pipeline on a protected ref (main) gets it.
+# Lab order:
+#   1. lab/run-tools.sh ansible-playbook lab/playbooks/gitlab.yml --limit dmz-git01  # makes the renovate project
+#   2. lab/run-tools.sh ansible-playbook lab/playbooks/renovate_bot.yml               # this playbook
+#   3. lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_seed.yml --limit dmz-git01  # config.js and the CI file
+#   4. lab/run-tools.sh ansible-playbook lab/playbooks/acquire_runner.yml             # runner and schedule
+# Idempotent: a second run reports changed=0. To rotate the token, run it again with
+#   -e renovate_rotate=true
+# That forgets the stored token, makes a new one, revokes the old one and updates the variable.
+# No task that holds, sends or compares the token shows it (no_log). That also hides an API error, so a
+# failure that says only "censored" is easiest to read in GitLab's own log on dmz-git01.
+- name: Renovate's bot token and CI variables on dmz-git01
+  hosts: dmz-git01
+  gather_facts: false
+  vars:
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __catalog_path: "{{ (gitlab_group ~ '/catalog') | replace('/', '%2F') }}"
+    __renovate_path: "{{ (gitlab_group ~ '/' ~ hostvars[groups['acquire'] | first].renovate_runner_project) | replace('/', '%2F') }}"
+    # This play runs on dmz-git01, which is not in group acquire, so the acquire-tools image is
+    # read from an acquire host
+    __acquire_tools_image: "{{ hostvars[groups['acquire'] | first].acquire_job_image }}"
+    # The renovate project's CI variables. type: env_var | file.
+    __ci_vars:
+      - {key: RENOVATE_TOKEN, value: "{{ __bot_token }}", type: env_var, protected: true, masked: true}
+      - {key: RENOVATE_IMAGE, value: "{{ renovate_job_image }}", type: env_var, protected: false, masked: false}
+      - {key: ACQUIRE_TOOLS_IMAGE, value: "{{ __acquire_tools_image }}", type: env_var, protected: false, masked: false}
+  tasks:
+    - name: API (control node)
+      delegate_to: localhost
+      become: false
+      module_defaults:
+        ansible.builtin.uri:
+          ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+          validate_certs: true
+          headers:
+            PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+          body_format: json
+          timeout: 60
+      block:
+        - name: Project {{ gitlab_group }}/catalog
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog_path }}"
+          register: __catalog
+
+        - name: Project {{ gitlab_group }}/{{ hostvars[groups['acquire'] | first].renovate_runner_project }}
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __renovate_path }}"
+            status_code: [200, 404]
+          register: __renovate
+
+        - name: The renovate project exists
+          ansible.builtin.assert:
+            that: __renovate.status == 200
+            fail_msg: >-
+              {{ gitlab_group }}/{{ hostvars[groups['acquire'] | first].renovate_runner_project }} is not on
+              {{ inventory_hostname }}. Run gitlab.yml --limit {{ inventory_hostname }} first: it makes
+              the projects in gitlab_projects.
+            quiet: true
+
+        # Only with -e renovate_rotate=true. The next task then makes a new token and revokes the old.
+        - name: Forget the stored bot token (rotation)
+          ansible.builtin.file:
+            path: "{{ renovate_bot_token_file }}"
+            state: absent
+          when: renovate_rotate | default(false) | bool
+          no_log: true
+
+        - name: The renovate bot token (catalog project)
+          ansible.builtin.include_tasks: tasks/gitlab_bot_token.yml
+          vars:
+            __bt:
+              project_id: "{{ __catalog.json.id }}"
+              name: "{{ renovate_bot }}"
+              scopes: [api, write_repository]
+              access_level: 30
+              file: "{{ renovate_bot_token_file }}"
+
+        - name: Keep the renovate bot token
+          ansible.builtin.set_fact:
+            __bot_token: "{{ __bot_token_value }}"
+          no_log: true
+
+        # The stored token may be a live one that someone made with the wrong role. GitLab tells a
+        # project access token its own role on the project it belongs to.
+        - name: The token reaches the catalog as a Developer
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __catalog.json.id }}"
+            headers:
+              PRIVATE-TOKEN: "{{ __bot_token }}"
+          register: __as_bot
+          no_log: true
+
+        # Only a yes or no leaves the token's reply, so the assert below can say what to do
+        - name: Is the token a Developer on the catalog
+          ansible.builtin.set_fact:
+            __is_developer: "{{ (__as_bot.json.permissions.project_access.access_level | default(0)) == 30 }}"
+          no_log: true
+
+        - name: The token is a Developer on the catalog (30)
+          ansible.builtin.assert:
+            that: __is_developer | bool
+            fail_msg: >-
+              The stored renovate bot token is not a Developer (30) on the catalog.
+              Run this playbook again with -e renovate_rotate=true.
+            quiet: true
+
+        - name: Read the renovate project's CI variables
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __renovate.json.id }}/variables?per_page=100"
+          register: __vars_now
+          no_log: true
+
+        - name: CI variable
+          vars:
+            __have: "{{ __vars_now.json | selectattr('key', 'equalto', item.key) | list }}"
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __renovate.json.id }}/variables{{ ('/' ~ item.key) if __have else '' }}"
+            method: "{{ 'PUT' if __have else 'POST' }}"
+            body: >-
+              {{ {'key': item.key, 'value': item.value | string, 'protected': item.protected,
+                  'masked': item.masked, 'variable_type': item.type, 'raw': true} }}
+            status_code: [200, 201]
+          loop: "{{ __ci_vars }}"
+          loop_control:
+            label: "{{ item.key }}"
+          when: >-
+            not __have
+            or (__have[0].value | trim) != (item.value | string | trim)
+            or __have[0].protected != item.protected
+            or __have[0].masked != item.masked
+            or __have[0].variable_type != item.type
+          changed_when: true
+          no_log: true
+
+        - name: Summary
+          ansible.builtin.debug:
+            msg:
+              - "{{ renovate_bot }} (Developer; api, write_repository) on {{ gitlab_group }}/catalog; token kept in the lab secrets folder"
+              - "variables on {{ gitlab_group }}/{{ hostvars[groups['acquire'] | first].renovate_runner_project }}: RENOVATE_TOKEN (masked, protected), RENOVATE_IMAGE, ACQUIRE_TOOLS_IMAGE"

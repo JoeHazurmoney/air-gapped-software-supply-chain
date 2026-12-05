@@ -1,0 +1,28 @@
+[
+  {
+    "userId": "svc-two",
+    "source": "default",
+    "status": "active",
+    "readOnly": false,
+    "roles": [
+      "sc-custom"
+    ],
+    "externalRoles": [],
+    "emailAddress": "two@example.invalid",
+    "firstName": "Made",
+    "lastName": "Up"
+  },
+  {
+    "userId": "admin",
+    "source": "default",
+    "status": "active",
+    "readOnly": false,
+    "roles": [
+      "nx-admin"
+    ],
+    "externalRoles": [],
+    "emailAddress": "admin@example.invalid",
+    "firstName": "Admin",
+    "lastName": "User"
+  }
+]

@@ -1,0 +1,41 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-26T17:38:42.619Z'
+  description: |-
+    Target A pins gitlab-runner 19.6.0, which the reviewed catalog no longer carries: `main`'s pipeline (#369) fails with `PINNED_NOT_IN_CATALOG` for both runner entries. This moves both pins to 19.6.1, which the catalog took in through import MR catalog!26 (`catalog/CHANGING.md` step 10).
+
+    | Entry | Before | After |
+    |---|---|---|
+    | `gitlab-runner-rpm` | `19.6.0` | `19.6.1` |
+    | `gitlab-runner-image` | `v19.6.0` | `v19.6.1` |
+
+    Expected: this MR's pipeline passes, and `main` is green after the merge.
+
+    Opened by Claude Code for Taylor, as target A's owner (GitHub issue #16). Once P1-F1-S8 is built, a bot opens this MR.
+  iid: 12
+  labels: []
+  merge_commit_sha: cf296b1f81fff910b9564e75de6654fb291ef0ed
+  merged_at: '2026-11-26T18:22:08.896Z'
+  merged_by:
+    username: root
+  sha: 03184050dc665136350f8dd348aa30e17224ec93
+  source_branch: target-a-runner-19.6.1
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'target-a: move the runner pins to 19.6.1'
+  web_url: https://10.77.0.130/supply-chain/manifests/-/merge_requests/12
+notes:
+- author:
+    username: root
+  body: mentioned in commit cf296b1f81fff910b9564e75de6654fb291ef0ed
+  created_at: '2026-11-26T18:22:09.065Z'
+  id: 26
+  resolvable: false
+  system: true
+  type: null

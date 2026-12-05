@@ -1,0 +1,266 @@
+# The merge requests kept for this project, newest first. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+merge_requests:
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 45
+  merged_at: '2026-11-30T07:30:41.496Z'
+  merged_by:
+    username: root
+  source_branch: dmz/fa31d5dcb4f1
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog fa31d5dcb4f1 (drop-20261130-223-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/45
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 44
+  merged_at: '2026-11-29T11:30:31.315Z'
+  merged_by:
+    username: root
+  source_branch: dmz/8d6116147998
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 8d6116147998 (drop-20261129-220-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/44
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 43
+  merged_at: '2026-11-29T05:33:26.245Z'
+  merged_by:
+    username: root
+  source_branch: dmz/83d93eaf539b
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 83d93eaf539b (drop-20261129-219-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/43
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 40
+  merged_at: '2026-11-28T18:31:18.127Z'
+  merged_by:
+    username: root
+  source_branch: dmz/8a1fbe316f75
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 8a1fbe316f75 (drop-20261128-217-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/40
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 39
+  merged_at: '2026-11-28T16:07:47.882Z'
+  merged_by:
+    username: root
+  source_branch: dmz/228f2e51525f
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 228f2e51525f (drop-20261128-204-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/39
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 38
+  merged_at: '2026-11-28T12:00:13.174Z'
+  merged_by:
+    username: root
+  source_branch: dmz/828fa83d8229
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 828fa83d8229 (drop-20261128-201-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/38
+- author:
+    username: root
+  iid: 37
+  merged_at: '2026-11-28T11:34:51.387Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: trigger vetting on merge (P1-F4-S6)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/37
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 36
+  merged_at: '2026-11-28T11:32:30.509Z'
+  merged_by:
+    username: root
+  source_branch: dmz/acf4b64ccd17
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog acf4b64ccd17 (drop-20261128-200-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/36
+- author:
+    username: root
+  iid: 34
+  merged_at: '2026-11-28T05:35:52.053Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: scan exceptions and pin_raw, ahead of the import (P1-F1-S9)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/34
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 33
+  merged_at: '2026-11-28T05:36:51.034Z'
+  merged_by:
+    username: root
+  source_branch: dmz/715c5bca7c0e
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 715c5bca7c0e (drop-20261128-193-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/33
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 32
+  merged_at: '2026-11-28T03:37:58.308Z'
+  merged_by:
+    username: root
+  source_branch: dmz/69d16832134c
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 69d16832134c (drop-20261128-187-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/32
+- author:
+    username: root
+  iid: 31
+  merged_at: '2026-11-28T03:03:40.626Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: whole-repo entries, the metadata key and the BaseOS snapshot, ahead of the import (P1-F2-S9)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/31
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 30
+  merged_at: '2026-11-28T03:04:30.494Z'
+  merged_by:
+    username: root
+  source_branch: dmz/b16235bd91c3
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog b16235bd91c3 (drop-20261128-185-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/30
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 29
+  merged_at: '2026-11-27T22:31:26.263Z'
+  merged_by:
+    username: root
+  source_branch: dmz/100f9f04c231
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 100f9f04c231 (drop-20261127-182-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/29
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 28
+  merged_at: '2026-11-26T22:02:59.205Z'
+  merged_by:
+    username: root
+  source_branch: dmz/0a2000970e2b
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 0a2000970e2b (drop-20261126-179-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/28
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 26
+  merged_at: '2026-11-26T17:14:36.539Z'
+  merged_by:
+    username: root
+  source_branch: dmz/b51b63f8ee98
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog b51b63f8ee98 (drop-20261126-162-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/26
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 25
+  merged_at: '2026-11-26T15:54:20.217Z'
+  merged_by:
+    username: root
+  source_branch: dmz/7e0f7ae9afd9
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 7e0f7ae9afd9 (drop-20261126-161-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/25
+- author:
+    username: root
+  iid: 24
+  merged_at: '2026-11-26T14:36:40.066Z'
+  merged_by:
+    username: root
+  source_branch: s5-ci-ca-202611261433
+  state: merged
+  target_branch: main
+  title: 'ci: the import arm trusts the lab CA when it fetches main (P1-F1-S5, #56)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/24
+- author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  iid: 23
+  merged_at: '2026-11-26T14:37:59.131Z'
+  merged_by:
+    username: root
+  source_branch: dmz/a0dc60b068ba
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog a0dc60b068ba (drop-20261126-160-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/23
+- author:
+    username: root
+  iid: 22
+  merged_at: '2026-11-26T13:12:24.014Z'
+  merged_by:
+    username: root
+  source_branch: s5-ci-202611260434
+  state: merged
+  target_branch: main
+  title: 'ci: import MRs from the DMZ validate with main''s tools (P1-F1-S5, #56)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/22
+- author:
+    username: root
+  iid: 21
+  merged_at: '2026-11-25T14:27:47.548Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: ocp records name their archives (#51)
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/21
+- author:
+    username: root
+  iid: 19
+  merged_at: '2026-11-25T06:18:43.859Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: re-measure ocp-operators at the moved index pin (from dmz main 5a92299348d2)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/19
+- author:
+    username: root
+  iid: 18
+  merged_at: '2026-11-25T04:36:04.796Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: sync from the DMZ catalog (dmz main 326d1f80ab74, after P1-F2-S8 check 3)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/18
+- author:
+    username: root
+  iid: 6
+  merged_at: '2026-11-22T00:03:25.445Z'
+  merged_by:
+    username: root
+  source_branch: seed
+  state: merged
+  target_branch: main
+  title: Seed the reviewed catalog from GitHub (bootstrap, P1-F1-S4; P1-F1-S5 replaces this)
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/6

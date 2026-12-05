@@ -1,0 +1,11 @@
+tcp *:80 httpd
+tcp 0.0.0.0:22 sshd
+tcp 10.77.0.10:3128 squid
+tcp [::]:22 sshd
+udp *:69 systemd
+udp *:51079 squid
+udp 0.0.0.0:67 dnsmasq
+udp 0.0.0.0:123 chronyd
+udp 0.0.0.0:36758 squid
+udp 127.0.0.1:323 chronyd
+udp [::1]:323 chronyd

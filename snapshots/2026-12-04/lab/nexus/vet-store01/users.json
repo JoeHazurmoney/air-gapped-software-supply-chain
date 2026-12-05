@@ -1,0 +1,82 @@
+[
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "nx-admin"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "admin"
+  },
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "nx-anonymous"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "anonymous"
+  },
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "sc-bundle"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "bundle"
+  },
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "sc-dmz-intake"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "dmz-intake"
+  },
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "sc-intake-job"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "intake-job"
+  },
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "sc-intake-logger"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "intake-logger"
+  },
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "sc-promotion"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "promotion"
+  },
+  {
+    "externalRoles": [],
+    "readOnly": false,
+    "roles": [
+      "sc-vetting"
+    ],
+    "source": "default",
+    "status": "active",
+    "userId": "vetting"
+  }
+]

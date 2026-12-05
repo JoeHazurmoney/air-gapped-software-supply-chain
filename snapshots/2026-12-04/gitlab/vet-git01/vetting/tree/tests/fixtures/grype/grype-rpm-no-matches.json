@@ -1,0 +1,6 @@
+{
+  "matches": [],
+  "source": {"type": "syft-json", "target": {"userInput": "sbom:/work/syft.json"}},
+  "distro": {"name": "almalinux", "version": "10", "idLike": ["rhel", "fedora"]},
+  "descriptor": {"name": "grype", "version": "0.122.1"}
+}

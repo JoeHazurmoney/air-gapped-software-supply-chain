@@ -1,6 +1,6 @@
 # P1-F7-S1: target local store (design)
 
-- **Story:** P1-F7-S1, target local store. Vault: [P1-F7 Target import and serve](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F7%20Target%20import%20and%20serve.md), section P1-F7-S1.
+- **Story:** P1-F7-S1, target local store. Vault: [P1-F7 Target import and serve](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F7%20Target%20import%20and%20serve.md), section P1-F7-S1.
 - **Issue:** #107, https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/107
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F0-S2 (tgta-import01 and its 100 GB data disk; `docs/superpowers/specs/2026-11-26-p1-f0-s2-target-a-hosts-design.md`), P1-F3-S1 (Nexus CE 3.98.3 on vet-store01; `lab/playbooks/nexus.yml`), #33 (the telemetry proxy) and #52 (the secrets key).

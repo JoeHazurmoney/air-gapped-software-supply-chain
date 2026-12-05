@@ -1,0 +1,10 @@
+/etc/containers/systemd/users/1001/gitlab-runner.container	saved	0
+/etc/firewalld/firewalld.conf	saved	0
+/etc/firewalld/policies/sc-containers-fwd.xml	saved	0
+/etc/firewalld/policies/sc-lab-fwd.xml	saved	0
+/etc/firewalld/policies/sc-peers-fwd.xml	saved	0
+/etc/firewalld/zones/sc-containers.xml	saved	0
+/etc/firewalld/zones/sc-lab.xml	saved	0
+/etc/firewalld/zones/sc-peers.xml	saved	0
+/etc/systemd/system/sc-enclave-nft.service	saved	0
+/home/gitlab-runner/runner/config.toml	saved	1

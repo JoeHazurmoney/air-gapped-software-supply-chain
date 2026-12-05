@@ -1,0 +1,598 @@
+# step: 02 enclave
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/enclave_checks.yml --skip-tags route
+# start: 2026-12-04T04:31:18Z
+# end: 2026-12-04T04:33:08Z
+# rc: 0
+
+
+PLAY [What the firewall should let through] ************************************
+
+TASK [Exempt host is named and left out] ***************************************
+skipping: [acquire01]
+skipping: [tgta-pilot01]
+ok: [tgta-pilot02] => 
+    msg: EXEMPT tgta-pilot02
+skipping: [dmz-git01]
+skipping: [vet-git01]
+skipping: [vet-store01]
+skipping: [tgta-import01]
+
+TASK [Checked hosts] ***********************************************************
+skipping: [tgta-pilot02]
+changed: [acquire01]
+changed: [tgta-pilot01]
+changed: [vet-git01]
+changed: [dmz-git01]
+changed: [vet-store01]
+changed: [tgta-import01]
+
+TASK [__expect for this source] ************************************************
+skipping: [tgta-pilot02]
+ok: [acquire01]
+ok: [tgta-pilot01]
+ok: [vet-git01]
+ok: [vet-store01]
+ok: [dmz-git01]
+ok: [tgta-import01]
+
+PLAY [From acquire01 (the DMZ uplink host)] ************************************
+
+TASK [Probe table inputs] ******************************************************
+ok: [acquire01]
+
+TASK [Probe from acquire01] ****************************************************
+ok: [acquire01]
+
+TASK [Rows] ********************************************************************
+ok: [acquire01]
+
+TASK [Probe table] *************************************************************
+ok: [acquire01] => 
+    msg: |-
+        src acquire01: dst, port, result (the firewall should let it through: yes/no)
+        acquire01 -> vet-store01    port 22    blocked (No route to host) no
+        acquire01 -> vet-store01    port 80    blocked (No route to host) no
+        acquire01 -> vet-store01    port 443   blocked (No route to host) no
+        acquire01 -> vet-store01    port 2222  blocked (No route to host) no
+        acquire01 -> vet-store01    port 3128  blocked (No route to host) no
+        acquire01 -> vet-store01    port 5000  blocked (No route to host) no
+        acquire01 -> vet-store01    port 5002  blocked (No route to host) no
+        acquire01 -> vet-store01    port 5003  blocked (No route to host) no
+        acquire01 -> vet-store01    port 8081  blocked (No route to host) no
+        acquire01 -> vet-store01    port 8443  open                       yes
+        acquire01 -> vet-store01    port 9090  blocked (No route to host) no
+        acquire01 -> vet-store01    port 60999 blocked (No route to host) no
+        acquire01 -> dmz-git01      port 22    blocked (No route to host) no
+        acquire01 -> dmz-git01      port 80    blocked (No route to host) no
+        acquire01 -> dmz-git01      port 443   open                       yes
+        acquire01 -> dmz-git01      port 2222  blocked (No route to host) no
+        acquire01 -> dmz-git01      port 3128  blocked (No route to host) no
+        acquire01 -> dmz-git01      port 5000  blocked (No route to host) no
+        acquire01 -> dmz-git01      port 5002  blocked (No route to host) no
+        acquire01 -> dmz-git01      port 5003  blocked (No route to host) no
+        acquire01 -> dmz-git01      port 8081  blocked (No route to host) no
+        acquire01 -> dmz-git01      port 8443  blocked (No route to host) no
+        acquire01 -> dmz-git01      port 9090  blocked (No route to host) no
+        acquire01 -> dmz-git01      port 60999 blocked (No route to host) no
+        acquire01 -> tgta-import01  port 22    blocked (No route to host) no
+        acquire01 -> tgta-import01  port 80    blocked (No route to host) no
+        acquire01 -> tgta-import01  port 443   blocked (No route to host) no
+        acquire01 -> tgta-import01  port 2222  blocked (No route to host) no
+        acquire01 -> tgta-import01  port 3128  blocked (No route to host) no
+        acquire01 -> tgta-import01  port 5000  blocked (No route to host) no
+        acquire01 -> tgta-import01  port 5002  blocked (No route to host) no
+        acquire01 -> tgta-import01  port 5003  blocked (No route to host) no
+        acquire01 -> tgta-import01  port 8081  blocked (No route to host) no
+        acquire01 -> tgta-import01  port 8443  blocked (No route to host) no
+        acquire01 -> tgta-import01  port 9090  blocked (No route to host) no
+        acquire01 -> tgta-import01  port 60999 blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 22    blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 80    blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 443   blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 2222  blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 3128  blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 5000  blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 5002  blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 5003  blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 8081  blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 8443  blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 9090  blocked (No route to host) no
+        acquire01 -> tgta-pilot01   port 60999 blocked (No route to host) no
+        acquire01 -> vet-git01      port 22    blocked (No route to host) no
+        acquire01 -> vet-git01      port 80    blocked (No route to host) no
+        acquire01 -> vet-git01      port 443   blocked (No route to host) no
+        acquire01 -> vet-git01      port 2222  blocked (No route to host) no
+        acquire01 -> vet-git01      port 3128  blocked (No route to host) no
+        acquire01 -> vet-git01      port 5000  blocked (No route to host) no
+        acquire01 -> vet-git01      port 5002  blocked (No route to host) no
+        acquire01 -> vet-git01      port 5003  blocked (No route to host) no
+        acquire01 -> vet-git01      port 8081  blocked (No route to host) no
+        acquire01 -> vet-git01      port 8443  blocked (No route to host) no
+        acquire01 -> vet-git01      port 9090  blocked (No route to host) no
+        acquire01 -> vet-git01      port 60999 blocked (No route to host) no
+
+TASK [The table matches the rules] *********************************************
+ok: [acquire01]
+
+PLAY [From acquire01, routed through vet-store01 to the nexus network] *********
+
+PLAY [From dmz-git01] **********************************************************
+
+TASK [Probe table inputs] ******************************************************
+ok: [dmz-git01]
+
+TASK [Probe from dmz-git01] ****************************************************
+ok: [dmz-git01]
+
+TASK [Rows] ********************************************************************
+ok: [dmz-git01]
+
+TASK [Probe table] *************************************************************
+ok: [dmz-git01] => 
+    msg: |-
+        src dmz-git01: dst, port, result (the firewall should let it through: yes/no)
+        dmz-git01 -> vet-store01    port 22    blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 80    blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 443   blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 2222  blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 3128  blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 5000  blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 5002  blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 5003  blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 8081  blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 8443  blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 9090  blocked (No route to host) no
+        dmz-git01 -> vet-store01    port 60999 blocked (No route to host) no
+        dmz-git01 -> acquire01      port 22    open                       yes
+        dmz-git01 -> acquire01      port 80    refused                    yes
+        dmz-git01 -> acquire01      port 443   refused                    yes
+        dmz-git01 -> acquire01      port 2222  refused                    yes
+        dmz-git01 -> acquire01      port 3128  refused                    yes
+        dmz-git01 -> acquire01      port 5000  refused                    yes
+        dmz-git01 -> acquire01      port 5002  refused                    yes
+        dmz-git01 -> acquire01      port 5003  refused                    yes
+        dmz-git01 -> acquire01      port 8081  refused                    yes
+        dmz-git01 -> acquire01      port 8443  refused                    yes
+        dmz-git01 -> acquire01      port 9090  refused                    yes
+        dmz-git01 -> acquire01      port 60999 refused                    yes
+        dmz-git01 -> tgta-import01  port 22    blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 80    blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 443   blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 2222  blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 3128  blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 5000  blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 5002  blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 5003  blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 8081  blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 8443  blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 9090  blocked (No route to host) no
+        dmz-git01 -> tgta-import01  port 60999 blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 22    blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 80    blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 443   blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 2222  blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 3128  blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 5000  blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 5002  blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 5003  blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 8081  blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 8443  blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 9090  blocked (No route to host) no
+        dmz-git01 -> tgta-pilot01   port 60999 blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 22    blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 80    blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 443   blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 2222  blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 3128  blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 5000  blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 5002  blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 5003  blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 8081  blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 8443  blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 9090  blocked (No route to host) no
+        dmz-git01 -> vet-git01      port 60999 blocked (No route to host) no
+
+TASK [The table matches the rules] *********************************************
+ok: [dmz-git01]
+
+PLAY [From the vetting enclave] ************************************************
+
+TASK [Probe table inputs] ******************************************************
+ok: [vet-git01]
+ok: [vet-store01]
+
+TASK [Probe from vet-git01] ****************************************************
+ok: [vet-git01]
+ok: [vet-store01]
+
+TASK [Rows] ********************************************************************
+ok: [vet-git01]
+ok: [vet-store01]
+
+TASK [Probe table] *************************************************************
+ok: [vet-git01] => 
+    msg: |-
+        src vet-git01: dst, port, result (the firewall should let it through: yes/no)
+        vet-git01 -> vet-store01    port 22    open                       yes
+        vet-git01 -> vet-store01    port 80    refused                    yes
+        vet-git01 -> vet-store01    port 443   open                       yes
+        vet-git01 -> vet-store01    port 2222  refused                    yes
+        vet-git01 -> vet-store01    port 3128  refused                    yes
+        vet-git01 -> vet-store01    port 5000  refused                    yes
+        vet-git01 -> vet-store01    port 5002  open                       yes
+        vet-git01 -> vet-store01    port 5003  open                       yes
+        vet-git01 -> vet-store01    port 8081  refused                    yes
+        vet-git01 -> vet-store01    port 8443  open                       yes
+        vet-git01 -> vet-store01    port 9090  refused                    yes
+        vet-git01 -> vet-store01    port 60999 refused                    yes
+        vet-git01 -> dmz-git01      port 22    blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 80    blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 443   blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 2222  blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 3128  blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 5000  blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 5002  blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 5003  blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 8081  blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 8443  blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 9090  blocked (No route to host) no
+        vet-git01 -> dmz-git01      port 60999 blocked (No route to host) no
+        vet-git01 -> acquire01      port 22    blocked (No route to host) no
+        vet-git01 -> acquire01      port 80    blocked (No route to host) no
+        vet-git01 -> acquire01      port 443   blocked (No route to host) no
+        vet-git01 -> acquire01      port 2222  blocked (No route to host) no
+        vet-git01 -> acquire01      port 3128  blocked (No route to host) no
+        vet-git01 -> acquire01      port 5000  blocked (No route to host) no
+        vet-git01 -> acquire01      port 5002  blocked (No route to host) no
+        vet-git01 -> acquire01      port 5003  blocked (No route to host) no
+        vet-git01 -> acquire01      port 8081  blocked (No route to host) no
+        vet-git01 -> acquire01      port 8443  blocked (No route to host) no
+        vet-git01 -> acquire01      port 9090  blocked (No route to host) no
+        vet-git01 -> acquire01      port 60999 blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 22    blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 80    blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 443   blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 2222  blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 3128  blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 5000  blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 5002  blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 5003  blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 8081  blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 8443  blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 9090  blocked (No route to host) no
+        vet-git01 -> tgta-import01  port 60999 blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 22    blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 80    blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 443   blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 2222  blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 3128  blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 5000  blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 5002  blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 5003  blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 8081  blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 8443  blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 9090  blocked (No route to host) no
+        vet-git01 -> tgta-pilot01   port 60999 blocked (No route to host) no
+ok: [vet-store01] => 
+    msg: |-
+        src vet-store01: dst, port, result (the firewall should let it through: yes/no)
+        vet-store01 -> dmz-git01      port 22    blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 80    blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 443   blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 2222  blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 3128  blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 5000  blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 5002  blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 5003  blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 8081  blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 8443  blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 9090  blocked (No route to host) no
+        vet-store01 -> dmz-git01      port 60999 blocked (No route to host) no
+        vet-store01 -> acquire01      port 22    blocked (No route to host) no
+        vet-store01 -> acquire01      port 80    blocked (No route to host) no
+        vet-store01 -> acquire01      port 443   blocked (No route to host) no
+        vet-store01 -> acquire01      port 2222  blocked (No route to host) no
+        vet-store01 -> acquire01      port 3128  blocked (No route to host) no
+        vet-store01 -> acquire01      port 5000  blocked (No route to host) no
+        vet-store01 -> acquire01      port 5002  blocked (No route to host) no
+        vet-store01 -> acquire01      port 5003  blocked (No route to host) no
+        vet-store01 -> acquire01      port 8081  blocked (No route to host) no
+        vet-store01 -> acquire01      port 8443  blocked (No route to host) no
+        vet-store01 -> acquire01      port 9090  blocked (No route to host) no
+        vet-store01 -> acquire01      port 60999 blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 22    blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 80    blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 443   blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 2222  blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 3128  blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 5000  blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 5002  blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 5003  blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 8081  blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 8443  blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 9090  blocked (No route to host) no
+        vet-store01 -> tgta-import01  port 60999 blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 22    blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 80    blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 443   blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 2222  blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 3128  blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 5000  blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 5002  blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 5003  blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 8081  blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 8443  blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 9090  blocked (No route to host) no
+        vet-store01 -> tgta-pilot01   port 60999 blocked (No route to host) no
+        vet-store01 -> vet-git01      port 22    open                       yes
+        vet-store01 -> vet-git01      port 80    open                       yes
+        vet-store01 -> vet-git01      port 443   open                       yes
+        vet-store01 -> vet-git01      port 2222  open                       yes
+        vet-store01 -> vet-git01      port 3128  refused                    yes
+        vet-store01 -> vet-git01      port 5000  refused                    yes
+        vet-store01 -> vet-git01      port 5002  refused                    yes
+        vet-store01 -> vet-git01      port 5003  refused                    yes
+        vet-store01 -> vet-git01      port 8081  refused                    yes
+        vet-store01 -> vet-git01      port 8443  refused                    yes
+        vet-store01 -> vet-git01      port 9090  refused                    yes
+        vet-store01 -> vet-git01      port 60999 refused                    yes
+
+TASK [The table matches the rules] *********************************************
+ok: [vet-git01]
+ok: [vet-store01]
+
+PLAY [From target A] ***********************************************************
+
+TASK [Probe table inputs] ******************************************************
+ok: [tgta-pilot01]
+ok: [tgta-import01]
+
+TASK [Probe from tgta-pilot01] *************************************************
+ok: [tgta-pilot01]
+ok: [tgta-import01]
+
+TASK [Rows] ********************************************************************
+ok: [tgta-pilot01]
+ok: [tgta-import01]
+
+TASK [Probe table] *************************************************************
+ok: [tgta-pilot01] => 
+    msg: |-
+        src tgta-pilot01: dst, port, result (the firewall should let it through: yes/no)
+        tgta-pilot01 -> vet-store01    port 22    blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 80    blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 443   blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 2222  blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 3128  blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 5000  blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 5002  blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 5003  blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 8081  blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 8443  blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 9090  blocked (No route to host) no
+        tgta-pilot01 -> vet-store01    port 60999 blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 22    blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 80    blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 443   blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 2222  blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 3128  blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 5000  blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 5002  blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 5003  blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 8081  blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 8443  blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 9090  blocked (No route to host) no
+        tgta-pilot01 -> dmz-git01      port 60999 blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 22    blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 80    blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 443   blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 2222  blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 3128  blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 5000  blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 5002  blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 5003  blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 8081  blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 8443  blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 9090  blocked (No route to host) no
+        tgta-pilot01 -> acquire01      port 60999 blocked (No route to host) no
+        tgta-pilot01 -> tgta-import01  port 22    open                       yes
+        tgta-pilot01 -> tgta-import01  port 80    refused                    yes
+        tgta-pilot01 -> tgta-import01  port 443   open                       yes
+        tgta-pilot01 -> tgta-import01  port 2222  refused                    yes
+        tgta-pilot01 -> tgta-import01  port 3128  refused                    yes
+        tgta-pilot01 -> tgta-import01  port 5000  open                       yes
+        tgta-pilot01 -> tgta-import01  port 5002  refused                    yes
+        tgta-pilot01 -> tgta-import01  port 5003  refused                    yes
+        tgta-pilot01 -> tgta-import01  port 8081  refused                    yes
+        tgta-pilot01 -> tgta-import01  port 8443  refused                    yes
+        tgta-pilot01 -> tgta-import01  port 9090  refused                    yes
+        tgta-pilot01 -> tgta-import01  port 60999 refused                    yes
+        tgta-pilot01 -> vet-git01      port 22    blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 80    blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 443   blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 2222  blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 3128  blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 5000  blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 5002  blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 5003  blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 8081  blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 8443  blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 9090  blocked (No route to host) no
+        tgta-pilot01 -> vet-git01      port 60999 blocked (No route to host) no
+ok: [tgta-import01] => 
+    msg: |-
+        src tgta-import01: dst, port, result (the firewall should let it through: yes/no)
+        tgta-import01 -> vet-store01    port 22    blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 80    blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 443   blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 2222  blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 3128  blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 5000  blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 5002  blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 5003  blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 8081  blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 8443  blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 9090  blocked (No route to host) no
+        tgta-import01 -> vet-store01    port 60999 blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 22    blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 80    blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 443   blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 2222  blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 3128  blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 5000  blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 5002  blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 5003  blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 8081  blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 8443  blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 9090  blocked (No route to host) no
+        tgta-import01 -> dmz-git01      port 60999 blocked (No route to host) no
+        tgta-import01 -> acquire01      port 22    blocked (No route to host) no
+        tgta-import01 -> acquire01      port 80    blocked (No route to host) no
+        tgta-import01 -> acquire01      port 443   blocked (No route to host) no
+        tgta-import01 -> acquire01      port 2222  blocked (No route to host) no
+        tgta-import01 -> acquire01      port 3128  blocked (No route to host) no
+        tgta-import01 -> acquire01      port 5000  blocked (No route to host) no
+        tgta-import01 -> acquire01      port 5002  blocked (No route to host) no
+        tgta-import01 -> acquire01      port 5003  blocked (No route to host) no
+        tgta-import01 -> acquire01      port 8081  blocked (No route to host) no
+        tgta-import01 -> acquire01      port 8443  blocked (No route to host) no
+        tgta-import01 -> acquire01      port 9090  blocked (No route to host) no
+        tgta-import01 -> acquire01      port 60999 blocked (No route to host) no
+        tgta-import01 -> tgta-pilot01   port 22    open                       yes
+        tgta-import01 -> tgta-pilot01   port 80    refused                    yes
+        tgta-import01 -> tgta-pilot01   port 443   refused                    yes
+        tgta-import01 -> tgta-pilot01   port 2222  refused                    yes
+        tgta-import01 -> tgta-pilot01   port 3128  refused                    yes
+        tgta-import01 -> tgta-pilot01   port 5000  refused                    yes
+        tgta-import01 -> tgta-pilot01   port 5002  refused                    yes
+        tgta-import01 -> tgta-pilot01   port 5003  refused                    yes
+        tgta-import01 -> tgta-pilot01   port 8081  refused                    yes
+        tgta-import01 -> tgta-pilot01   port 8443  refused                    yes
+        tgta-import01 -> tgta-pilot01   port 9090  refused                    yes
+        tgta-import01 -> tgta-pilot01   port 60999 refused                    yes
+        tgta-import01 -> vet-git01      port 22    blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 80    blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 443   blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 2222  blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 3128  blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 5000  blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 5002  blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 5003  blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 8081  blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 8443  blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 9090  blocked (No route to host) no
+        tgta-import01 -> vet-git01      port 60999 blocked (No route to host) no
+
+TASK [The table matches the rules] *********************************************
+ok: [tgta-pilot01]
+ok: [tgta-import01]
+
+PLAY [From management (the provisioning VM)] ***********************************
+
+TASK [SSH to every checked host, and every other port to see it is not refused by the firewall] ***
+ok: [localhost]
+
+TASK [Management gets through everywhere, and SSH answers on every host] *******
+ok: [localhost]
+
+TASK [Management probe table] **************************************************
+ok: [localhost] => 
+    msg: |-
+        from bootc-lab-pxe (10.77.0.10)
+        bootc-lab-pxe -> 10.77.0.120 port 22    open
+        bootc-lab-pxe -> 10.77.0.120 port 80    refused
+        bootc-lab-pxe -> 10.77.0.120 port 443   refused
+        bootc-lab-pxe -> 10.77.0.120 port 2222  refused
+        bootc-lab-pxe -> 10.77.0.120 port 3128  refused
+        bootc-lab-pxe -> 10.77.0.120 port 5000  refused
+        bootc-lab-pxe -> 10.77.0.120 port 5002  refused
+        bootc-lab-pxe -> 10.77.0.120 port 5003  refused
+        bootc-lab-pxe -> 10.77.0.120 port 8081  refused
+        bootc-lab-pxe -> 10.77.0.120 port 8443  refused
+        bootc-lab-pxe -> 10.77.0.120 port 9090  refused
+        bootc-lab-pxe -> 10.77.0.120 port 60999 refused
+        bootc-lab-pxe -> 10.77.0.141 port 22    open
+        bootc-lab-pxe -> 10.77.0.141 port 80    refused
+        bootc-lab-pxe -> 10.77.0.141 port 443   refused
+        bootc-lab-pxe -> 10.77.0.141 port 2222  refused
+        bootc-lab-pxe -> 10.77.0.141 port 3128  refused
+        bootc-lab-pxe -> 10.77.0.141 port 5000  refused
+        bootc-lab-pxe -> 10.77.0.141 port 5002  refused
+        bootc-lab-pxe -> 10.77.0.141 port 5003  refused
+        bootc-lab-pxe -> 10.77.0.141 port 8081  refused
+        bootc-lab-pxe -> 10.77.0.141 port 8443  refused
+        bootc-lab-pxe -> 10.77.0.141 port 9090  refused
+        bootc-lab-pxe -> 10.77.0.141 port 60999 refused
+        bootc-lab-pxe -> 10.77.0.130 port 22    open
+        bootc-lab-pxe -> 10.77.0.130 port 80    open
+        bootc-lab-pxe -> 10.77.0.130 port 443   open
+        bootc-lab-pxe -> 10.77.0.130 port 2222  open
+        bootc-lab-pxe -> 10.77.0.130 port 3128  refused
+        bootc-lab-pxe -> 10.77.0.130 port 5000  refused
+        bootc-lab-pxe -> 10.77.0.130 port 5002  refused
+        bootc-lab-pxe -> 10.77.0.130 port 5003  refused
+        bootc-lab-pxe -> 10.77.0.130 port 8081  refused
+        bootc-lab-pxe -> 10.77.0.130 port 8443  refused
+        bootc-lab-pxe -> 10.77.0.130 port 9090  refused
+        bootc-lab-pxe -> 10.77.0.130 port 60999 refused
+        bootc-lab-pxe -> 10.77.0.121 port 22    open
+        bootc-lab-pxe -> 10.77.0.121 port 80    open
+        bootc-lab-pxe -> 10.77.0.121 port 443   open
+        bootc-lab-pxe -> 10.77.0.121 port 2222  open
+        bootc-lab-pxe -> 10.77.0.121 port 3128  refused
+        bootc-lab-pxe -> 10.77.0.121 port 5000  refused
+        bootc-lab-pxe -> 10.77.0.121 port 5002  refused
+        bootc-lab-pxe -> 10.77.0.121 port 5003  refused
+        bootc-lab-pxe -> 10.77.0.121 port 8081  refused
+        bootc-lab-pxe -> 10.77.0.121 port 8443  refused
+        bootc-lab-pxe -> 10.77.0.121 port 9090  refused
+        bootc-lab-pxe -> 10.77.0.121 port 60999 refused
+        bootc-lab-pxe -> 10.77.0.131 port 22    open
+        bootc-lab-pxe -> 10.77.0.131 port 80    refused
+        bootc-lab-pxe -> 10.77.0.131 port 443   open
+        bootc-lab-pxe -> 10.77.0.131 port 2222  refused
+        bootc-lab-pxe -> 10.77.0.131 port 3128  refused
+        bootc-lab-pxe -> 10.77.0.131 port 5000  refused
+        bootc-lab-pxe -> 10.77.0.131 port 5002  open
+        bootc-lab-pxe -> 10.77.0.131 port 5003  open
+        bootc-lab-pxe -> 10.77.0.131 port 8081  refused
+        bootc-lab-pxe -> 10.77.0.131 port 8443  open
+        bootc-lab-pxe -> 10.77.0.131 port 9090  refused
+        bootc-lab-pxe -> 10.77.0.131 port 60999 refused
+        bootc-lab-pxe -> 10.77.0.140 port 22    open
+        bootc-lab-pxe -> 10.77.0.140 port 80    refused
+        bootc-lab-pxe -> 10.77.0.140 port 443   open
+        bootc-lab-pxe -> 10.77.0.140 port 2222  refused
+        bootc-lab-pxe -> 10.77.0.140 port 3128  refused
+        bootc-lab-pxe -> 10.77.0.140 port 5000  open
+        bootc-lab-pxe -> 10.77.0.140 port 5002  refused
+        bootc-lab-pxe -> 10.77.0.140 port 5003  refused
+        bootc-lab-pxe -> 10.77.0.140 port 8081  refused
+        bootc-lab-pxe -> 10.77.0.140 port 8443  refused
+        bootc-lab-pxe -> 10.77.0.140 port 9090  refused
+        bootc-lab-pxe -> 10.77.0.140 port 60999 refused
+
+PLAY [The refusals were logged] ************************************************
+
+TASK [LogDenied is on] *********************************************************
+ok: [vet-store01]
+ok: [vet-git01]
+
+TASK [Kernel log lines from acquire01 since the start of this run] *************
+ok: [vet-store01]
+ok: [vet-git01]
+
+TASK [Each host logged refusals from the DMZ] **********************************
+ok: [vet-git01]
+ok: [vet-store01]
+
+PLAY RECAP *********************************************************************
+acquire01                  : ok=7    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+dmz-git01                  : ok=7    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+localhost                  : ok=3    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+tgta-import01              : ok=7    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+tgta-pilot01               : ok=7    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+tgta-pilot02               : ok=1    changed=0    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+vet-git01                  : ok=10   changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+vet-store01                : ok=10   changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+

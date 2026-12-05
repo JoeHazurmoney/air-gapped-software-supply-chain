@@ -129,7 +129,7 @@
 
 - [ ] **Step 1:** Add S2 to `docs/as-built/07-pilots-and-gate-1.md`. Add the policy to `cross-enclave-architecture.md` (target stage, "only vetted images"). One line in `lab/README.md`. `python docs/as-built/check_pages.py`. Expected: exit 0.
 - [ ] **Step 2: Commit** `docs: images pulled by digest from target A's registry (#TBD)`.
-- [ ] **Step 3:** Add a P1-F8-S2 section to the vault's [implementation-notes](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): Task 1's Nexus error form, the digests, the calls. Run `python docs/superpowers/sync_to_vault.py`.
+- [ ] **Step 3:** Add a P1-F8-S2 section to the vault's [implementation-notes](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): Task 1's Nexus error form, the digests, the calls. Run `python docs/superpowers/sync_to_vault.py`.
 - [ ] **Step 4:** Push. `gh pr create --base main --title "feat(lab): pull images by digest from target A's registry" --body-file <file>`. The body has `Closes #TBD` and ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 
 ## Self-review

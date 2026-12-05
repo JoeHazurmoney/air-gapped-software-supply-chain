@@ -1,0 +1,14 @@
+/etc/caddy-nexus/Caddyfile	saved	0
+/etc/caddy-nexus/alias.caddy	saved	0
+/etc/containers/systemd/caddy-nexus.container	saved	0
+/etc/containers/systemd/nexus.container	saved	0
+/etc/containers/systemd/nexus.network	saved	0
+/etc/firewalld/firewalld.conf	saved	0
+/etc/firewalld/policies/sc-containers-fwd.xml	saved	0
+/etc/firewalld/policies/sc-lab-fwd.xml	saved	0
+/etc/firewalld/policies/sc-peers-fwd.xml	saved	0
+/etc/firewalld/zones/sc-containers.xml	saved	0
+/etc/firewalld/zones/sc-lab.xml	saved	0
+/etc/firewalld/zones/sc-peers.xml	saved	0
+/etc/systemd/system/run-media-transfer.mount	saved	0
+/etc/systemd/system/sc-enclave-nft.service	saved	0

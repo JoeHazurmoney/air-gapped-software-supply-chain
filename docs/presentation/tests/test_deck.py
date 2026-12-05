@@ -9,16 +9,17 @@ from pptx.util import Emu
 from deck.theme import COLORS, SLIDE_H_IN, SLIDE_W_IN
 
 CORE_COUNT = 20
-BACKUP_COUNT = 30
+BACKUP_COUNT = 37
 MIN_BACKUP_NOTES_WORDS = 40
 MAX_BACKUP_NOTES_WORDS = 120
 MIN_BODY_PT = 14
 MIN_SMALL_PT = 12
-# Backup slide number -> the core slide it supports. B29 and B30 support none.
+# Backup slide number -> the core slide it supports. B36 and B37 support none.
 BACKUP_SUPPORTS = {
-    1: 2, 2: 3, 3: 4, 4: 4, 5: 5, 6: 5, 7: 5, 8: 6, 9: 8, 10: 8, 11: 9, 12: 9, 13: 9,
-    14: 10, 15: 11, 16: 11, 17: 11, 18: 12, 19: 13, 20: 14, 21: 14, 22: 15, 23: 15,
-    24: 16, 25: 16, 26: 17, 27: 19, 28: 19,
+    1: 2, 2: 3, 3: 4, 4: 4, 5: 5, 6: 5, 7: 5, 8: 6, 9: 8, 10: 8, 11: 8, 12: 8, 13: 8,
+    14: 8, 15: 9, 16: 9, 17: 9, 18: 10, 19: 11, 20: 11, 21: 11, 22: 12, 23: 12, 24: 13,
+    25: 13, 26: 14, 27: 14, 28: 15, 29: 15, 30: 15, 31: 16, 32: 16, 33: 17, 34: 19,
+    35: 19,
 }
 MAX_HEADLINE_WORDS = 12
 MAX_BULLETS = 5
@@ -72,6 +73,13 @@ def divider_index(prs):
 def backup_slides(prs):
     """The slides after the divider."""
     return list(prs.slides)[divider_index(prs) + 1:]
+
+
+def backup_by_headline(prs, headline):
+    """The one backup slide with this headline (the tests don't depend on slide numbers)."""
+    found = [s for s in backup_slides(prs) if headline_of(s) == headline]
+    assert len(found) == 1, f"expected one backup slide headlined {headline!r}"
+    return found[0]
 
 
 def walk(shapes):
@@ -297,8 +305,22 @@ def test_backup_headlines_follow_the_spec(prs):
     heads = [headline_of(s) for s in backup_slides(prs)]
     assert heads[0] == "Each risk, and the check that removes it"
     assert heads[9] == "Adding a new product takes about 3 minutes of typing"
-    assert heads[27] == "By the numbers"
-    assert heads[29] == "Glossary"
+    assert heads[34] == "By the numbers"
+    assert heads[35] == "What the lab taught us"
+    assert heads[36] == "Glossary"
+    # The automation slides added with the GitLab EE 19.6.2 example, each under the slide it backs up.
+    automation = {
+        "Renovate checks for updates every day": 8,
+        "The finisher measures, then writes the note": 8,
+        "Two merge requests, one conflict, one rebase": 8,
+        "The first run: gitlab-runner 19.6.1 in November": 8,
+        "A person approves the risky image": 12,
+        "The bot builds the lock; check-lock re-checks it": 13,
+        "The first run installed 68 packages from the local store": 15,
+    }
+    for headline, core in automation.items():
+        slide = backup_by_headline(prs, headline)
+        assert named(slide.shapes, "act")[0].text_frame.text == f"Backup · supports slide {core}"
 
 
 def test_backup_text_is_never_tiny(prs):
@@ -321,7 +343,7 @@ def test_backup_text_is_never_tiny(prs):
 
 
 def test_b24_draws_all_16_links(prs):
-    slide = backup_slides(prs)[23]
+    slide = backup_by_headline(prs, "The 16 links, one by one")
     group = named(slide.shapes, "visual:trace_chain")
     assert len(group) == 1
     links = [s for s in group[0].shapes if s.name.startswith("link:")]
@@ -338,13 +360,13 @@ def test_b24_link_names_match_core_slide_16(prs):
     core = link_names(core_slides(prs)[15])
     assert [t.split(" ", 1)[1] for t in core[:8]] == [
         "Host", "Store", "Import", "Lock", "Manifest", "Vetting", "Acquire", "Key"]
-    backup = link_names(backup_slides(prs)[23])
+    backup = link_names(backup_by_headline(prs, "The 16 links, one by one"))
     assert backup[:8] == core
     assert backup[8:] == [f"B{t[1:]}" for t in core]
 
 
 def test_b23_is_a_short_terminal_card(prs):
-    slide = backup_slides(prs)[22]
+    slide = backup_by_headline(prs, "Image hosts upgrade and roll back")
     group = named(slide.shapes, "visual:terminal")
     assert len(group) == 1
     text = next(s for s in group[0].shapes if s.name == "terminal:text")
@@ -354,12 +376,12 @@ def test_b23_is_a_short_terminal_card(prs):
 
 
 def test_b28_numbers(prs):
-    text = all_text(backup_slides(prs)[27])
+    text = all_text(backup_by_headline(prs, "By the numbers"))
     for expected in ("80", "50", "8", "279", "7.6 GB", "7 s"):
         assert expected in text, f"B28 misses {expected!r}"
 
 
-def test_b29_and_b30_have_no_supported_slide(prs):
+def test_b36_and_b37_have_no_supported_slide(prs):
     slides = backup_slides(prs)
-    for n in (29, 30):
+    for n in (36, 37):
         assert "supports" not in named(slides[n - 1].shapes, "act")[0].text_frame.text

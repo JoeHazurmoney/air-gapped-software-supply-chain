@@ -1,6 +1,6 @@
 # P1-F8-S2: Container image consumed from the target registry (design)
 
-- **Story:** P1-F8-S2, "Container image consumed from the target registry". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S2.
+- **Story:** P1-F8-S2, "Container image consumed from the target registry". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S2.
 - **Issue:** #TBD (created when the build starts).
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers".
 - **Builds on:** P1-F7-S1 target store and P1-F7-S2 import station (G6); P1-F6-S2 full bundle and P1-F1-S8 lock file (G5); P1-F0-S2 target hosts (done, #88); P1-F8-S1 (this group), for the as-built page and the helper folder. All but P1-F0-S2 are designed in batch #103 and not merged.

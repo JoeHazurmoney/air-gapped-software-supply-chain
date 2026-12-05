@@ -1,0 +1,179 @@
+# System manifests in the vetting enclave (GitLab supply-chain/manifests).
+# Seed copy: lab/playbooks/gitlab_seed.yml puts it at the project's root once.
+#
+# Every manifest is validated against the REVIEWED catalog: main of
+# supply-chain/catalog, cloned with the job token, and validated with that
+# catalog's own validator, so the tooling is reviewed too. An unknown product
+# ID, a missing required entry or a pinned version the catalog doesn't carry
+# fails the job, and the project only merges MRs whose pipeline passed.
+#
+# The lock files (P1-F1-S8, #146). Each manifest has a lock, lockfiles/<target>.resolved.yaml,
+# which the manifest bot proposes by merge request (supply-chain/release). check-lock runs the
+# release project's own checker on every MR and on main, so a hand-edited or stale lock can
+# never merge. It uses the job token only: no secret reaches an MR pipeline.
+#
+# The bundle button (P1-F6-S2). On main, a manual job `build-bundle:<target>` starts a full bundle
+# build in the release project, from the lock as it is on this commit. See the end of this file.
+#
+# Pipelines that another pipeline starts (source "pipeline") run only the two bridge jobs at
+# the end. The vetting project's promote stage starts one when it promoted something. No other
+# job runs for them. Workflow rules keep the other branches' pipelines out too: an MR gets its
+# merge request pipeline, and main gets its own.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+variables:
+  CATALOG_PROJECT: supply-chain/catalog
+  RELEASE_PROJECT: supply-chain/release
+  PROMOTIONS_PROJECT: supply-chain/promotions
+  BUNDLES_PROJECT: supply-chain/bundles
+
+stages: [test, relock, propose, bundle]
+
+validate-manifests:
+  stage: test
+  image: $CATALOG_TOOLS_IMAGE
+  tags: [podman]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "pipeline"
+  script:
+    - >-
+      git -c http.sslCAInfo="$CI_SERVER_TLS_CA_FILE" clone --quiet --depth 1 --branch main
+      "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CATALOG_PROJECT}.git" /tmp/catalog
+    - echo "reviewed catalog $CATALOG_PROJECT at $(git -C /tmp/catalog rev-parse --short HEAD)"
+    - python /tmp/catalog/catalog/tools/validate_manifest.py --catalog /tmp/catalog/catalog/entries *.yaml
+
+# Check each manifest's lock, with the release project's checker, against the reviewed catalog,
+# the approved index and the vetting records. Four clones, all by job token:
+#   release     main     the checker (bin/check_lock.py)
+#   catalog     main     the reviewed entries, in catalog/entries
+#   promotions  main     the approved index
+#   bundles     vetting  the vetting records. The history is whole, because the index names a
+#                        record by the commit that wrote it.
+# In a merge request (LOCK_MODE mr) it also takes this project's main, and passes main's lock
+# files. Without them a missing lock would pass. A missing lock passes only for a target that
+# main has no lock for either: the first lock.
+# On main it runs in build mode: the lock must exist, match the manifest, and name only content
+# that is approved. It does not ask whether the lock is as new as it could be. New approved
+# content makes the lock older than it could be, and that must not turn main red. The bot's
+# next merge request moves it. Until a target's first lock merges, main fails with NO_LOCK for it.
+check-lock:
+  stage: test
+  image: $RELEASE_TOOLS_IMAGE
+  tags: [podman]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      variables:
+        LOCK_MODE: mr
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "pipeline"
+      variables:
+        LOCK_MODE: build
+  script:
+    - |
+      clone() {  # project, branch, folder, depth option
+        git -c http.sslCAInfo="$CI_SERVER_TLS_CA_FILE" clone --quiet --single-branch --branch "$2" $4 \
+          "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/$1.git" "$3"
+      }
+      clone "$RELEASE_PROJECT" main /tmp/release --depth=1
+      clone "$CATALOG_PROJECT" main /tmp/catalog --depth=1
+      clone "$PROMOTIONS_PROJECT" main /tmp/promotions --depth=1
+      clone "$BUNDLES_PROJECT" vetting /tmp/bundles
+      for repo in release catalog promotions bundles; do
+        echo "$repo at $(git -C /tmp/$repo rev-parse --short HEAD)"
+      done
+      main_lock_dir=""
+      if [ "$LOCK_MODE" = mr ]; then
+        clone "$CI_PROJECT_PATH" main /tmp/main --depth=1
+        main_lock_dir="--main-lock-dir /tmp/main/lockfiles"
+      fi
+      python3 /tmp/release/bin/check_lock.py --catalog /tmp/catalog/catalog/entries \
+        --index /tmp/promotions --records /tmp/bundles $main_lock_dir --mode "$LOCK_MODE" *.yaml
+
+# The relock button of a bot's merge request. It starts the release project's propose-locks for
+# this one target, and the bot rebuilds the branch and the lock. Only on the bot's branches, and
+# only by hand. A manual job that may fail never holds the merge request. relock-target runs by
+# itself on those branches: it only cuts the target out of the branch name.
+# Whoever clicks it needs the Developer role on supply-chain/release, and the job token must be
+# on that project's allowlist. A trigger variable that names itself is not expanded, so the
+# target travels under another name (RELOCK_TARGET, from the job before).
+relock-target:
+  stage: relock
+  image: $RELEASE_TOOLS_IMAGE
+  tags: [podman]
+  rules:
+    - if: >-
+        $CI_PIPELINE_SOURCE == "merge_request_event"
+        && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^manifest-bot\/[A-Za-z0-9][A-Za-z0-9._-]*$/
+  script:
+    - echo "RELOCK_TARGET=${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME#manifest-bot/}" > relock.env
+    - cat relock.env
+  artifacts:
+    reports:
+      dotenv: relock.env
+
+relock:
+  stage: relock
+  needs: [relock-target]
+  rules:
+    - if: >-
+        $CI_PIPELINE_SOURCE == "merge_request_event"
+        && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^manifest-bot\/[A-Za-z0-9][A-Za-z0-9._-]*$/
+      when: manual
+      # A manual job set in rules defaults to allow_failure false. That blocks the pipeline, and
+      # manifests merges only on a passing one. Live: MR !15's pipeline 1093 sat "blocked".
+      allow_failure: true
+  variables:
+    MANIFEST_BOT_TARGET: $RELOCK_TARGET
+  trigger:
+    project: supply-chain/release
+    branch: main
+
+# The promotion bridge. The vetting project's promote stage starts a pipeline here, with
+# PROMOTED_COMMIT (the head of the approved index) and PROMOTED_FROM (the vetting pipeline's URL).
+# It starts the bot, which opens a merge request for each target that has something new.
+# The bridge runs only when PROMOTED_COMMIT is a commit: 40 lowercase hex digits (D4).
+# An approve that promotes nothing sends the literal text "$PROMOTED_COMMIT" (seen live in
+# pipeline 866), and a trigger for it would fail. propose-locks-skipped takes that case.
+propose-locks:
+  stage: propose
+  rules:
+    - if: >-
+        $CI_PIPELINE_SOURCE == "pipeline" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+        && $PROMOTED_COMMIT =~ /^[0-9a-f]{40}$/
+  variables:
+    PROMOTION_PIPELINE_URL: $PROMOTED_FROM
+  trigger:
+    project: supply-chain/release
+    branch: main
+
+propose-locks-skipped:
+  stage: propose
+  image: $RELEASE_TOOLS_IMAGE
+  tags: [podman]
+  rules:
+    - if: >-
+        $CI_PIPELINE_SOURCE == "pipeline" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+        && $PROMOTED_COMMIT !~ /^[0-9a-f]{40}$/
+  script:
+    - echo "No locks proposed. PROMOTED_COMMIT is '$PROMOTED_COMMIT', not a commit, so nothing was promoted. The bot runs at 06:10 UTC anyway."
+
+# Build a full bundle from this target's merged lock. A manual job on main, one block for each target,
+# added by hand. The release project's build-bundle job runs as the person who clicks, so they need
+# the Maintainer role there (a target's owner is only Reporter). The lock is the one at LOCK_COMMIT, and
+# the build refuses a commit that is not on main. allow_failure: true, because a manual job set in rules
+# blocks the pipeline without it (the relock lesson, MR !15).
+build-bundle:target-a:
+  stage: bundle
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE != "pipeline"
+      when: manual
+      allow_failure: true
+  variables:
+    BUNDLE_TARGET: target-a
+    LOCK_COMMIT: $CI_COMMIT_SHA
+  trigger:
+    project: supply-chain/release
+    branch: main

@@ -1,0 +1,4 @@
+tcp 0.0.0.0:22 sshd
+tcp [::]:22 sshd
+udp 127.0.0.1:323 chronyd
+udp [::1]:323 chronyd

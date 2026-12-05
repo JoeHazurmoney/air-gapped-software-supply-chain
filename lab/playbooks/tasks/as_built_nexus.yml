@@ -1,0 +1,138 @@
+---
+# Read one Nexus store's settings over its REST API and sort them with as_built_norm.py.
+# Included once per store from as_built.yml, on localhost. Input: __store, the inventory host name.
+# GET only. The admin password is read from the store's own password file and never printed or saved.
+# Facts set here (__nx_*) are reset on every pass, because set_fact outlives the include.
+
+# The password lookup would make a new password if the file were missing. Check first, so a
+# missing file stops the play with a clear message and the lab is left as it was.
+- name: "Nexus {{ __store }} | Is the admin password file there"
+  ansible.builtin.stat:
+    path: "{{ hostvars[__store].nexus_admin_password_file }}"
+    get_checksum: false
+  register: __nx_pw
+  check_mode: false
+
+- name: "Nexus {{ __store }} | The admin password file exists"
+  ansible.builtin.assert:
+    that: __nx_pw.stat.exists
+    fail_msg: >-
+      The admin password file {{ hostvars[__store].nexus_admin_password_file }} for {{ __store }} is missing.
+      Without it the lookup would make a new password. Restore the lab secrets and run again.
+    quiet: true
+
+- name: "Nexus {{ __store }} | Plan the reads"
+  ansible.builtin.set_fact:
+    __nx_api: "{{ hostvars[__store].nexus_api }}"
+    __nx_raw: "{{ as_built_out }}/.raw/nexus/{{ __store }}"
+    # The names are the file names the normalizer expects. cleanup-policies is 404 on Nexus CE, and that is fine.
+    __nx_specs:
+      - {name: repositories, path: repositorySettings}
+      - {name: blobstores, path: blobstores}
+      - {name: cleanup-policies, path: cleanup-policies}
+      - {name: content-selectors, path: security/content-selectors}
+      - {name: roles, path: security/roles}
+      - {name: privileges, path: security/privileges}
+      - {name: users, path: security/users}
+      - {name: realms, path: security/realms/active}
+      - {name: anonymous, path: security/anonymous}
+      - {name: tasks, path: tasks}
+      - {name: routing-rules, path: routing-rules}
+    __nx_blob_specs: []
+
+- name: "Nexus {{ __store }} | Make the raw folder"
+  ansible.builtin.file:
+    path: "{{ as_built_out }}/.raw/nexus/{{ __store }}"
+    state: directory
+    mode: "0700"
+
+- name: "Nexus {{ __store }} | Read the settings"
+  ansible.builtin.uri:
+    url: "{{ __nx_api }}/{{ item.path }}"
+    method: GET
+    url_username: admin
+    url_password: "{{ hostvars[__store].nexus_admin_password }}"
+    force_basic_auth: true
+    headers:
+      Accept: application/json
+    return_content: true
+    status_code: [200, 404]
+  loop: "{{ __nx_specs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: __nx_main
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+# The detail path needs the type in lower case: blobstores/file/<name>.
+- name: "Nexus {{ __store }} | Plan the blob store details"
+  vars:
+    __nx_blobs: "{{ (__nx_main.results | selectattr('item.name', 'equalto', 'blobstores') | first) }}"
+    __nx_blob_list: "{{ (__nx_blobs.json['items'] if (__nx_blobs.json | default([])) is mapping else __nx_blobs.json | default([])) if __nx_blobs.status == 200 else [] }}"
+  ansible.builtin.set_fact:
+    __nx_blob_specs: "{{ __nx_blob_specs + [{'name': 'blobstore-' ~ item.name, 'path': 'blobstores/' ~ (item.type | lower) ~ '/' ~ item.name}] }}"
+  loop: "{{ __nx_blob_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: "Nexus {{ __store }} | Read the blob store details"
+  ansible.builtin.uri:
+    url: "{{ __nx_api }}/{{ item.path }}"
+    method: GET
+    url_username: admin
+    url_password: "{{ hostvars[__store].nexus_admin_password }}"
+    force_basic_auth: true
+    headers:
+      Accept: application/json
+    return_content: true
+    status_code: [200, 404]
+  loop: "{{ __nx_blob_specs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: __nx_detail
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+# One .status file for every answer and one .json for each 200, as the normalizer reads them.
+- name: "Nexus {{ __store }} | Save each answer's status"
+  ansible.builtin.copy:
+    content: "{{ item.status }}\n"
+    dest: "{{ as_built_out }}/.raw/nexus/{{ __store }}/{{ item.item.name }}.status"
+    mode: "0600"
+  loop: "{{ __nx_main.results + __nx_detail.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  no_log: true
+
+- name: "Nexus {{ __store }} | Save each 200 answer"
+  ansible.builtin.copy:
+    content: "{{ item.json | to_json }}"
+    dest: "{{ as_built_out }}/.raw/nexus/{{ __store }}/{{ item.item.name }}.json"
+    mode: "0600"
+  loop: "{{ __nx_main.results + __nx_detail.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.status == 200
+  no_log: true
+
+- name: "Nexus {{ __store }} | Sort the answers into the as-built folder"
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -I
+      - "{{ playbook_dir }}/files/as_built_norm.py"
+      - nexus
+      - "{{ __nx_raw }}"
+      - --out-root
+      - "{{ as_built_out }}"
+      - --store
+      - "{{ __store }}"
+  changed_when: false
+  check_mode: false
+
+- name: "Nexus {{ __store }} | Remove the raw folder"
+  ansible.builtin.file:
+    path: "{{ as_built_out }}/.raw/nexus/{{ __store }}"
+    state: absent

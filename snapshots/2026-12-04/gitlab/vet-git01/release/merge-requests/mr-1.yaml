@@ -1,0 +1,44 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T16:59:52.952Z'
+  description: Seeded by lab/playbooks/gitlab_seed.yml from the GitHub repo (bootstrap, P1-F1-S4).
+  iid: 1
+  labels: []
+  merge_commit_sha: 4a844490cdb1abb87a0dce2a4d91aaabf6eaa0ba
+  merged_at: '2026-11-29T17:31:01.655Z'
+  merged_by:
+    username: root
+  sha: 1b7ce5191914893ea177cf3b2fb5af2d473b6db3
+  source_branch: seed
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'Seed the release project: lock proposals (P1-F1-S8)'
+  web_url: https://10.77.0.130/supply-chain/release/-/merge_requests/1
+notes:
+- author:
+    username: root
+  body: |-
+    added 1 commit
+
+    <ul><li>1b7ce5191914893ea177cf3b2fb5af2d473b6db3 - Seed the release project: lock proposals (P1-F1-S8)</li></ul>
+
+    [Compare with previous version](/supply-chain/release/-/merge_requests/1/diffs?diff_id=208&start_sha=c7168d81ff0ab3479d5cd63ba45b67dc17418d64)
+  created_at: '2026-11-29T17:30:45.369Z'
+  id: 73
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: mentioned in commit 4a844490cdb1abb87a0dce2a4d91aaabf6eaa0ba
+  created_at: '2026-11-29T17:31:01.925Z'
+  id: 74
+  resolvable: false
+  system: true
+  type: null

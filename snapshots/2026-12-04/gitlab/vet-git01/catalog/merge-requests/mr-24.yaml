@@ -1,0 +1,34 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-26T14:33:23.626Z'
+  description: 'One line of `.gitlab-ci.yml`. The first import MR (!23) failed its pipeline: the `dmz/*`
+    arm''s `git fetch origin main` didn''t trust the lab CA. It now passes the runner''s `CI_SERVER_TLS_CA_FILE`,
+    as the manifests job already does. After this merges, !23 needs a rebase onto main to pick it up.
+    Opened by Claude Code for Taylor (GitHub issue #56, Task 13).'
+  iid: 24
+  labels: []
+  merge_commit_sha: e9bd598e427f35660a7912c1569bf4a6c0774e55
+  merged_at: '2026-11-26T14:36:40.066Z'
+  merged_by:
+    username: root
+  sha: cfec1c582a279ecffe861d48661ee68dc22c9994
+  source_branch: s5-ci-ca-202611261433
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'ci: the import arm trusts the lab CA when it fetches main (P1-F1-S5, #56)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/24
+notes:
+- author:
+    username: root
+  body: mentioned in commit e9bd598e427f35660a7912c1569bf4a6c0774e55
+  created_at: '2026-11-26T14:36:40.307Z'
+  id: 19
+  resolvable: false
+  system: true
+  type: null

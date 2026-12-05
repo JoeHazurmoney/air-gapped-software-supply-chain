@@ -1,0 +1,57 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T16:09:23Z",
+    "approved_by": {
+      "id": 1,
+      "login": "root"
+    },
+    "environment": "promote/approved",
+    "pipeline": {
+      "id": 932,
+      "job_id": 742,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/932"
+    }
+  },
+  "approved": {
+    "namespace": "ocp/5a6192d2c311-r1",
+    "repository": "approved-docker",
+    "set_json": "ocp/5a6192d2c311-r1/set.json"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T13:07:30Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "9f8f163cd4e11fb2cf3c17ec490eb6a4cf507075",
+    "reasons": [
+      {
+        "code": "NOT_ANALYSED",
+        "detail": "OpenShift archives are not scanned yet, so a person must look",
+        "findings": []
+      }
+    ],
+    "result": "approval",
+    "waived": []
+  },
+  "kind": "ocp-archive",
+  "pipeline": {
+    "id": 932,
+    "job_id": 742,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/932"
+  },
+  "product_id": "ocp-operators",
+  "promoted_at": "2026-11-29T16:09:23Z",
+  "record": {
+    "path": "records/sha256/23d336c19fd636f11c30e3478cafc5e8f9632dfe8ee97cc45182c26c138949c1/drop-20261128-204-ocp.6a9d147aa90f9fd5.json",
+    "sha256": "38a31a42a48274cca695d5d2194b5d53bf918d6641a446e420a6b1b2065f8067"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "23d336c19fd636f11c30e3478cafc5e8f9632dfe8ee97cc45182c26c138949c1",
+  "size_bytes": 5253693440,
+  "vetting": {
+    "commit": "5cec9a1448f1bbf6cfe71357c80e0d0bf9e240e5",
+    "drop": "drop-20261128-204-ocp",
+    "record_path": "records/sha256/23/23d336c19fd636f11c30e3478cafc5e8f9632dfe8ee97cc45182c26c138949c1/drop-20261128-204-ocp/6a9d147aa90f9fd5.json"
+  }
+}

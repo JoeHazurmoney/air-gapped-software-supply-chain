@@ -1,0 +1,262 @@
+---
+# One GitLab for the snapshot (PC-F1-S1, #186). Included by gitlab_snapshot.yml, once per host, with
+# __host as the loop var.
+# The six stages of reads come from files/gitlab_snapshot.py. Each is planned just before it is fetched,
+# because the plan reads the answers saved by the stages before it. The clones come right after the
+# project list, because the helper plans them from projects.json and each project.json.
+# Every command is a GET-only helper call or a read-only git command. Nothing in GitLab changes.
+# Each git output is saved at an absolute path in the work folder: `git -C <bare>` would otherwise put
+# a relative name inside the bare clone.
+
+- name: Folders | This GitLab's answer and clone folders
+  ansible.builtin.file:
+    path: "{{ snap_work }}/{{ item }}/{{ __host }}"
+    state: directory
+    mode: "0700"
+  loop: [tmp/raw, tmp/git]
+  check_mode: false
+  changed_when: false
+
+- name: Base | Plan the reads
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ __script }}", reads, "{{ snap_work }}", "{{ __host }}", base]
+  register: __plan_base
+  changed_when: false
+  check_mode: false
+
+- name: Base | Fetch them
+  ansible.builtin.include_tasks: gitlab_snap_fetch.yml
+  vars:
+    __reads: "{{ __plan_base.stdout | from_json }}"
+    __work: "{{ snap_work }}"
+
+- name: Projects | Plan the reads
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ __script }}", reads, "{{ snap_work }}", "{{ __host }}", projects]
+  register: __plan_projects
+  changed_when: false
+  check_mode: false
+
+- name: Projects | Fetch them
+  ansible.builtin.include_tasks: gitlab_snap_fetch.yml
+  vars:
+    __reads: "{{ __plan_projects.stdout | from_json }}"
+    __work: "{{ snap_work }}"
+
+- name: Git | Plan the clones
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ __script }}", plan-git, "{{ snap_work }}", "{{ __host }}"]
+  register: __git_plan
+  changed_when: false
+  check_mode: false
+
+# The URL holds no user info. The token rides in git's own config, set through the environment, and it is
+# scoped to this URL. no_log, because the environment holds it.
+- name: Git | Clone each project, bare
+  ansible.builtin.command:
+    argv:
+      - git
+      - clone
+      - --bare
+      - --quiet
+      - "{{ item.url }}"
+      - "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.project }}.git"
+  environment:
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: "http.{{ item.url }}/.extraHeader"
+    GIT_CONFIG_VALUE_0: "Authorization: Basic {{ ('oauth2:' ~ hostvars[__host].gitlab_api_token) | b64encode }}"
+    GIT_SSL_CAINFO: "{{ lab_secrets_dir }}/lab-ca.crt"
+    GIT_TERMINAL_PROMPT: "0"
+  loop: "{{ __git_plan.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.project }}"
+  changed_when: false
+  check_mode: false
+  no_log: true   # the environment holds the token
+
+# One thread, so the bundle's bytes do not depend on the cores of the host that made it.
+- name: Git | Make a bundle of each project's branches and tags
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.project }}.git"
+      - -c
+      - pack.threads=1
+      - bundle
+      - create
+      - "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.project }}.bundle"
+      - --branches
+      - --tags
+  loop: "{{ __git_plan.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.project }}"
+  changed_when: false
+  check_mode: false
+
+- name: Git | Verify each bundle
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.project }}.git"
+      - bundle
+      - verify
+      - "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.project }}.bundle"
+  loop: "{{ __git_plan.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.project }}"
+  changed_when: false
+  check_mode: false
+
+# The tar carries the commit in its header, so the helper can tie the tree to the bundle.
+- name: Git | Archive the files of each default branch
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.project }}.git"
+      - archive
+      - --format=tar
+      - -o
+      - "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.project }}.tar"
+      - "{{ item.default_branch }}"
+  loop: "{{ __git_plan.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.project }}"
+  changed_when: false
+  check_mode: false
+
+- name: Git | List the branches and tags
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.project }}.git"
+      - for-each-ref
+      - "--format=%(refname)%09%(objectname)"
+      - refs/heads
+      - refs/tags
+  loop: "{{ __git_plan.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.project }}"
+  register: __git_refs
+  changed_when: false
+  check_mode: false
+
+- name: Git | Save refs.txt
+  ansible.builtin.copy:
+    content: "{{ item.stdout }}\n"
+    dest: "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.item.project }}.refs.txt"
+    mode: "0600"
+  loop: "{{ __git_refs.results }}"
+  loop_control:
+    label: "{{ item.item.project }}"
+  changed_when: false
+  check_mode: false
+
+- name: Git | Read where HEAD points
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.project }}.git"
+      - symbolic-ref
+      - HEAD
+  loop: "{{ __git_plan.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.project }}"
+  register: __git_head
+  changed_when: false
+  check_mode: false
+
+- name: Git | Save head.txt
+  ansible.builtin.copy:
+    content: "{{ item.stdout }}\n"
+    dest: "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.item.project }}.head.txt"
+    mode: "0600"
+  loop: "{{ __git_head.results }}"
+  loop_control:
+    label: "{{ item.item.project }}"
+  changed_when: false
+  check_mode: false
+
+# One line per commit, for the people check. It is never copied into the snapshot.
+- name: Git | List the people in each history
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.project }}.git"
+      - log
+      - --all
+      - "--format=%an%x09%ae%x09%cn%x09%ce"
+  loop: "{{ __git_plan.stdout | from_json }}"
+  loop_control:
+    label: "{{ item.project }}"
+  register: __git_people
+  changed_when: false
+  check_mode: false
+
+- name: Git | Save people.txt
+  ansible.builtin.copy:
+    content: "{{ item.stdout }}\n"
+    dest: "{{ snap_work }}/tmp/git/{{ __host }}/{{ item.item.project }}.people.txt"
+    mode: "0600"
+  loop: "{{ __git_people.results }}"
+  loop_control:
+    label: "{{ item.item.project }}"
+  changed_when: false
+  check_mode: false
+
+- name: Detail | Plan the reads
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ __script }}", reads, "{{ snap_work }}", "{{ __host }}", detail]
+  register: __plan_detail
+  changed_when: false
+  check_mode: false
+
+- name: Detail | Fetch them
+  ansible.builtin.include_tasks: gitlab_snap_fetch.yml
+  vars:
+    __reads: "{{ __plan_detail.stdout | from_json }}"
+    __work: "{{ snap_work }}"
+
+- name: Activity | Plan the reads
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ __script }}", reads, "{{ snap_work }}", "{{ __host }}", activity]
+  register: __plan_activity
+  changed_when: false
+  check_mode: false
+
+- name: Activity | Fetch them
+  ansible.builtin.include_tasks: gitlab_snap_fetch.yml
+  vars:
+    __reads: "{{ __plan_activity.stdout | from_json }}"
+    __work: "{{ snap_work }}"
+
+- name: Records | Plan the reads
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ __script }}", reads, "{{ snap_work }}", "{{ __host }}", records]
+  register: __plan_records
+  changed_when: false
+  check_mode: false
+
+- name: Records | Fetch them
+  ansible.builtin.include_tasks: gitlab_snap_fetch.yml
+  vars:
+    __reads: "{{ __plan_records.stdout | from_json }}"
+    __work: "{{ snap_work }}"
+
+- name: Artifacts | Plan the reads
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ __script }}", reads, "{{ snap_work }}", "{{ __host }}", artifacts]
+  register: __plan_artifacts
+  changed_when: false
+  check_mode: false
+
+- name: Artifacts | Fetch them
+  ansible.builtin.include_tasks: gitlab_snap_fetch.yml
+  vars:
+    __reads: "{{ __plan_artifacts.stdout | from_json }}"
+    __work: "{{ snap_work }}"

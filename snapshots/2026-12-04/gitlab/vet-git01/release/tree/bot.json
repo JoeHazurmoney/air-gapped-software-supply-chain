@@ -1,0 +1,19 @@
+{
+    "api_url": "https://10.77.0.130/api/v4",
+    "bundle": {
+        "min_free_mb": 1836,
+        "root": "/bundles"
+    },
+    "ca_file": "lab-ca.crt",
+    "gitlab_url": "https://10.77.0.130",
+    "nexus_url": "https://10.77.0.131",
+    "nexus_user": "bundle",
+    "projects": {
+        "bundles": "supply-chain/bundles",
+        "catalog": "supply-chain/catalog",
+        "manifests": "supply-chain/manifests",
+        "promotions": "supply-chain/promotions"
+    },
+    "registry_host": "10.77.0.131:5003",
+    "schema_version": 1
+}

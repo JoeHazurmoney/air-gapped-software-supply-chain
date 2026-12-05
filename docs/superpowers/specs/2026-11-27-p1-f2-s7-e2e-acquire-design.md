@@ -1,6 +1,6 @@
 # P1-F2-S7: end to end, a catalog change through to a verified drop (design)
 
-- **Story:** P1-F2-S7, "End-to-end: a catalog change through to a verified drop". Vault: [P1-F2 DMZ acquire pipeline](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F2%20DMZ%20acquire%20pipeline.md), section P1-F2-S7.
+- **Story:** P1-F2-S7, "End-to-end: a catalog change through to a verified drop". Vault: [P1-F2 DMZ acquire pipeline](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F2%20DMZ%20acquire%20pipeline.md), section P1-F2-S7.
 - **Issue:** [#123](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/123)
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F2-S1 to S6 and S8 (merged); P1-F1-S5 catalog inward (merged); P1-F3 intake (merged); P1-F2-S9 repo snapshots (branch `82-p1-f2-s9-repo-snapshots`, treated as merged). The story text says it runs best after S8 and S9.

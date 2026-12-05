@@ -1,0 +1,81 @@
+{
+    "pins": {
+        "acquire_tools": {
+            "status": 200
+        },
+        "almalinux": {
+            "status": 200
+        },
+        "caddy": {
+            "status": 200
+        },
+        "catalog_tools": {
+            "status": 200
+        },
+        "gitlab_ce": {
+            "status": 200
+        },
+        "gitlab_runner": {
+            "status": 200
+        },
+        "gitlab_runner_helper": {
+            "status": 200
+        },
+        "import_tools": {
+            "status": 200
+        },
+        "intake_tools": {
+            "status": 200
+        },
+        "job_almalinux": {
+            "status": 200
+        },
+        "nexus": {
+            "status": 200
+        },
+        "release_tools": {
+            "status": 200
+        },
+        "vet_tools": {
+            "status": 200
+        }
+    },
+    "tags": {
+        "acquire01": {
+            "digest": "sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6",
+            "media_type": "application/vnd.oci.image.manifest.v1+json",
+            "ref": "10.77.0.10:5000/bootc/server:stable",
+            "status": 200
+        },
+        "dmz-git01": {
+            "digest": "sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6",
+            "media_type": "application/vnd.oci.image.manifest.v1+json",
+            "ref": "10.77.0.10:5000/bootc/server:stable",
+            "status": 200
+        },
+        "tgta-import01": {
+            "digest": "sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6",
+            "media_type": "application/vnd.oci.image.manifest.v1+json",
+            "ref": "10.77.0.10:5000/bootc/server:stable",
+            "status": 200
+        },
+        "tgta-pilot02": {
+            "digest": "sha256:1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f",
+            "media_type": "application/vnd.oci.image.manifest.v1+json",
+            "ref": "10.77.0.140:5000/almalinux-bootc-10.3:stable",
+            "status": 200
+        },
+        "vet-git01": {
+            "digest": "sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6",
+            "media_type": "application/vnd.oci.image.manifest.v1+json",
+            "ref": "10.77.0.10:5000/bootc/server:stable",
+            "status": 200
+        },
+        "vet-store01": {
+            "digest": "sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6",
+            "media_type": "application/vnd.oci.image.manifest.v1+json",
+            "ref": "10.77.0.10:5000/bootc/server:stable",
+            "status": 200
+        }
+    }
+}

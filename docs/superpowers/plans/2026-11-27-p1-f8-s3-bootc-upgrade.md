@@ -172,7 +172,7 @@ If anything differs from the spec, stop and report.
 
 - [ ] **Step 1:** Add S3 to `docs/as-built/07-pilots-and-gate-1.md`, with the spike decision (AC1). Write `docs/runbooks/upgrade-a-bootc-host.md`: the switch (once), the upgrade, the rollback, and the console fallback. Update `cross-enclave-architecture.md`'s platform table (bootc row) and `lab/README.md`. `python docs/as-built/check_pages.py`. Expected: exit 0.
 - [ ] **Step 2: Commit** `docs: the bootc pilot upgraded from target A's registry (#TBD)`.
-- [ ] **Step 3:** Add a P1-F8-S3 section to the vault's [implementation-notes](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): Task 1's config-diff and memory, each reboot's time, and the calls. Run `python docs/superpowers/sync_to_vault.py`.
+- [ ] **Step 3:** Add a P1-F8-S3 section to the vault's [implementation-notes](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): Task 1's config-diff and memory, each reboot's time, and the calls. Run `python docs/superpowers/sync_to_vault.py`.
 - [ ] **Step 4:** Push. `gh pr create --base main --title "feat(lab): upgrade the bootc pilot from target A's registry" --body-file <file>`. The body has `Closes #TBD` and ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 
 ## Self-review

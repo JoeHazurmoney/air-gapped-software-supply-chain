@@ -1,0 +1,63 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T20:12:51Z",
+    "approved_by": {
+      "id": 1,
+      "login": "root"
+    },
+    "environment": "promote/approved",
+    "pipeline": {
+      "id": 1076,
+      "job_id": 781,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1076"
+    }
+  },
+  "approved": {
+    "path": "sha256/9374ab19035adff5714734168a0ee742e7b73ce72cfc0f88027f5b43d9e04f12/openssh-clients-9.9p1-33.el10_3.alma.1.x86_64.rpm",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T18:39:39Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "1a58f07626b472e067193791a312068a90fdac75",
+    "reasons": [
+      {
+        "code": "HIGH_FIXABLE",
+        "detail": "2 High finding(s) with a fix",
+        "findings": [
+          "CVE-2026-106583 openssh 9.9p1-33.el10_3.alma.1",
+          "CVE-2026-106583 openssh-clients 0:9.9p1-33.el10_3.alma.1"
+        ]
+      }
+    ],
+    "result": "approval",
+    "waived": []
+  },
+  "gpg_key": {
+    "path": "sha256/de57c3c0a2dcde88ff5b894e74335f55a0ec074815f36d472270d937c16f077b/gpg-key.asc",
+    "sha256": "de57c3c0a2dcde88ff5b894e74335f55a0ec074815f36d472270d937c16f077b"
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 1076,
+    "job_id": 781,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/1076"
+  },
+  "product_id": "almalinux-10-baseos",
+  "promoted_at": "2026-11-29T20:12:51Z",
+  "record": {
+    "path": "records/sha256/9374ab19035adff5714734168a0ee742e7b73ce72cfc0f88027f5b43d9e04f12/drop-20261126-177-rpm.ec4f85d7396d3e6d.json",
+    "sha256": "a8041dc213e3fa608dafd4e3cb815cdcb8eaf09a00b4fa924ebc45efe57a8a54"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "9374ab19035adff5714734168a0ee742e7b73ce72cfc0f88027f5b43d9e04f12",
+  "size_bytes": 770625,
+  "vetting": {
+    "commit": "7f217a52f6695dab2e885f2f5748b3bfa38e945f",
+    "drop": "drop-20261126-177-rpm",
+    "record_path": "records/sha256/93/9374ab19035adff5714734168a0ee742e7b73ce72cfc0f88027f5b43d9e04f12/drop-20261126-177-rpm/ec4f85d7396d3e6d.json"
+  }
+}

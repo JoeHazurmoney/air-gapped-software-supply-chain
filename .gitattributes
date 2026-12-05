@@ -21,3 +21,7 @@
 *.woff binary
 *.woff2 binary
 *.rpm binary
+
+# Snapshots keep exact bytes, so their checksums hold on every checkout (PC-F1-S1).
+snapshots/** -text
+*.bundle binary

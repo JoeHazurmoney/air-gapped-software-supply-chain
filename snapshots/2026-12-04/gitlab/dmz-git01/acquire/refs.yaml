@@ -1,0 +1,6 @@
+# Every branch and tag of this project, with its commit. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+branches:
+  main: 09852af7c5afc59b2960eea210aebdf9358de506
+  sent: 8c1dc9da4780d1f0c38f70e59f66f805c59961d0
+default_branch: main
+tags: {}

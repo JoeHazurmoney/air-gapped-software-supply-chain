@@ -1,0 +1,106 @@
+# step: 19 pilot_podman
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/pilot_podman_checks.yml --limit tgta-pilot02
+# start: 2026-12-04T05:00:27Z
+# end: 2026-12-04T05:00:40Z
+# rc: 0
+
+
+PLAY [Check the podman pilot] **************************************************
+
+TASK [The target store's inventory name] ***************************************
+ok: [tgta-pilot02]
+
+TASK [List the import state files on the target store] *************************
+ok: [tgta-pilot02 -> tgta-import01(10.77.0.140)]
+
+TASK [Read each import state file] *********************************************
+ok: [tgta-pilot02 -> tgta-import01(10.77.0.140)] => (item=target-a-2026.11-3.json)
+ok: [tgta-pilot02 -> tgta-import01] => (item=target-a-2026.11-4.json)
+
+TASK [Pick the newest imported bundle] *****************************************
+ok: [tgta-pilot02 -> localhost]
+
+TASK [Keep the bundle name] ****************************************************
+ok: [tgta-pilot02]
+
+TASK [Name the registry] *******************************************************
+ok: [tgta-pilot02]
+
+TASK [Fetch the bundle's resolved list] ****************************************
+ok: [tgta-pilot02]
+
+TASK [Pick the image to pull] **************************************************
+ok: [tgta-pilot02 -> localhost]
+
+TASK [Confirm the refused image is not in the bundle] **************************
+ok: [tgta-pilot02 -> localhost]
+
+TASK [Keep the image and the absent name] **************************************
+ok: [tgta-pilot02]
+
+TASK [Show what would be pulled] ***********************************************
+skipping: [tgta-pilot02]
+
+TASK [Pull the image by digest] ************************************************
+changed: [tgta-pilot02]
+
+TASK [The pull worked] *********************************************************
+ok: [tgta-pilot02] => 
+    changed: false
+    msg: All assertions passed
+
+TASK [Read the digest podman holds] ********************************************
+ok: [tgta-pilot02]
+
+TASK [Podman holds the digest in the bundle] ***********************************
+ok: [tgta-pilot02] => 
+    changed: false
+    msg: All assertions passed
+
+TASK [Read the digest the tag points at] ***************************************
+ok: [tgta-pilot02]
+
+TASK [The tag points at the digest in the bundle] ******************************
+ok: [tgta-pilot02] => 
+    changed: false
+    msg: All assertions passed
+
+TASK [Run the image] ***********************************************************
+ok: [tgta-pilot02]
+
+TASK [The image runs and reports its version] **********************************
+ok: [tgta-pilot02] => 
+    changed: false
+    msg: All assertions passed
+
+TASK [Pull the image the bundle doesn't carry] *********************************
+ok: [tgta-pilot02]
+
+TASK [The refusal says the image is not found] *********************************
+ok: [tgta-pilot02] => 
+    changed: false
+    msg: All assertions passed
+
+TASK [Record the result] *******************************************************
+ok: [tgta-pilot02] => 
+    msg:
+    - 'Bundle: target-a-2026.11-4'
+    - 'Pulled: 10.77.0.140:5000/gitlab-runner-image@sha256:939239e4f7e0792de2aa55e5d472fa989dffe83e43a4fbc7928dec7c9034828b'
+    - 'Digest: sha256:939239e4f7e0792de2aa55e5d472fa989dffe83e43a4fbc7928dec7c9034828b'
+    - |-
+        Version line: Version:      19.6.1
+        Git revision: 9afb29f8
+        Git branch:   19-6-stable
+        GO version:   go1.26.11
+        Built:        2026-11-24T09:49:10Z
+        OS/Arch:      linux/amd64
+    - |-
+        Refused: 10.77.0.140:5000/busybox:latest (Trying to pull 10.77.0.140:5000/busybox:latest...
+        Error: unable to copy from source docker://10.77.0.140:5000/busybox:latest: initializing source docker://10.77.0.140:5000/busybox:latest: reading manifest latest in 10.77.0.140:5000/busybox: manifest unknown)
+
+TASK [Remove the pulled image] *************************************************
+changed: [tgta-pilot02]
+
+PLAY RECAP *********************************************************************
+tgta-pilot02               : ok=22   changed=2    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+

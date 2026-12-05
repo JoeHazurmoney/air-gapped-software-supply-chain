@@ -8,11 +8,11 @@
 
 **Tech Stack:** Ansible (in the bootc-airgap tools container via `lab/run-tools.sh`), firewalld, Squid 6.10, podman Quadlet, Nexus Repository CE 3.98.3 REST API.
 
-**Spec:** `docs/superpowers/specs/2026-11-23-nexus-telemetry-proxy-design.md` (approved by Joe 2026-11-23). Read it before starting a task. The spike record is in the vault: `C:\Users\user\OneDrive\Documents\obsidian\architecture-software-supply-chain\implementation-notes.md`, section "Nexus required telemetry", step 5.
+**Spec:** `docs/superpowers/specs/2026-11-23-nexus-telemetry-proxy-design.md` (approved by Joe 2026-11-23). Read it before starting a task. The spike record is in the vault: `C:\Users\joe\OneDrive\Documents\obsidian\architecture-software-supply-chain\implementation-notes.md`, section "Nexus required telemetry", step 5.
 
 ## Global Constraints
 
-- **Worktree:** `c:\Users\user\Documents\claude-code\asc-33-telemetry-proxy`, branch `p1-f3-telemetry-proxy`. Never touch the main checkout; another session works there. Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Write commit messages to a file and use `git commit -F`.
+- **Worktree:** `c:\Users\joe\Documents\claude-code\asc-33-telemetry-proxy`, branch `p1-f3-telemetry-proxy`. Never touch the main checkout; another session works there. Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Write commit messages to a file and use `git commit -F`.
 - **Lab-only marking:** every file this plan creates or changes for the exception says, in a comment, "home-lab-only exception (#33)", why, and how to back it out (set `lab_telemetry_proxy: false`, run `telemetry_proxy.yml` then `nexus.yml`).
 - **Names (shared by all tasks), in `lab/inventory/group_vars/all.yml`:**
   - `lab_telemetry_proxy: true` — the switch. Always read as `lab_telemetry_proxy | bool`.

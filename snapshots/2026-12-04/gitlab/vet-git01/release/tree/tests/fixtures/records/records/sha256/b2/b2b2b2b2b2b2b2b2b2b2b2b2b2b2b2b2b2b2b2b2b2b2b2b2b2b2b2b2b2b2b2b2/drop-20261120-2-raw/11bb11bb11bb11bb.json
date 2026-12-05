@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "subject": {
+    "kind": "file",
+    "sha256": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "drop_path": "x/11bb11bb11bb11bb",
+    "item_path": "x/11bb11bb11bb11bb"
+  },
+  "drop": "drop-20261120-2-raw",
+  "record_path": null,
+  "product_id": null,
+  "catalog_commit": "6666666666666666666666666666666666666666",
+  "verdict": "pass",
+  "catalog_match": null
+}

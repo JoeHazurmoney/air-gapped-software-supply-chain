@@ -1,0 +1,125 @@
+[
+  {
+    "cronExpression": "0 0 1 * * ?",
+    "enabled": true,
+    "id": "b984449c-861f-4335-bc04-34d771cf9e45",
+    "name": "Cleanup service",
+    "notificationCondition": "FAILURE",
+    "properties": {},
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-23T00:37:42.148+00:00",
+    "timeZoneOffset": "Z",
+    "type": "repository.cleanup",
+    "typeName": "Admin - Cleanup repositories using their associated policies"
+  },
+  {
+    "cronExpression": "0 */30 * * * ?",
+    "enabled": true,
+    "id": "fffeee83-7351-4258-8342-e58da731cc27",
+    "name": "Cleanup unused docker blobs from nexus",
+    "notificationCondition": "FAILURE",
+    "properties": {
+      "contentStore": "nexus",
+      "format": "docker"
+    },
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-23T00:46:42.874+00:00",
+    "timeZoneOffset": "Z",
+    "type": "assetBlob.cleanup",
+    "typeName": "Admin - Cleanup unused asset blobs"
+  },
+  {
+    "cronExpression": "0 */30 * * * ?",
+    "enabled": true,
+    "id": "aa5d4ccf-a4a9-4141-b3c7-fd57996b02ed",
+    "name": "Cleanup unused raw blobs from nexus",
+    "notificationCondition": "FAILURE",
+    "properties": {
+      "contentStore": "nexus",
+      "format": "raw"
+    },
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-23T00:38:37.638+00:00",
+    "timeZoneOffset": "Z",
+    "type": "assetBlob.cleanup",
+    "typeName": "Admin - Cleanup unused asset blobs"
+  },
+  {
+    "cronExpression": "0 30 2 * * ?",
+    "enabled": true,
+    "id": "618cb069-0f02-413c-94ef-42970cad116a",
+    "name": "Compact blob store default",
+    "notificationCondition": "FAILURE",
+    "properties": {
+      "blobstoreName": "default"
+    },
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-24T02:01:55.000+00:00",
+    "timeZoneOffset": "Z",
+    "type": "blobstore.compact",
+    "typeName": "Admin - Compact blob store"
+  },
+  {
+    "cronExpression": "0 25 2 * * ?",
+    "enabled": true,
+    "id": "5f9f76a9-6dd7-4b76-a487-9101a17e5025",
+    "name": "Docker GC quarantine-docker",
+    "notificationCondition": "FAILURE",
+    "properties": {
+      "deployOffset": "0",
+      "repositoryName": "quarantine-docker"
+    },
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-29T05:31:12.992+00:00",
+    "timeZoneOffset": "Z",
+    "type": "repository.docker.gc",
+    "typeName": "Docker - Delete unused manifests and images"
+  },
+  {
+    "cronExpression": "0 0 */6 * * ?",
+    "enabled": true,
+    "id": "235e40bc-0ef2-4879-a9b9-56721ca41c78",
+    "name": "ECR Token Refresh",
+    "notificationCondition": "FAILURE",
+    "properties": {},
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-23T15:44:40.381+00:00",
+    "timeZoneOffset": "Z",
+    "type": "repository.docker.ecr.token.refresh",
+    "typeName": "Docker - ECR Token Refresh"
+  },
+  {
+    "cronExpression": null,
+    "enabled": true,
+    "id": "2587807d-a4ce-47af-aa4e-4c39e668ddcb",
+    "name": "Malicious Risk On Disk - Auto enable Health Check for proxy repositories on startup",
+    "notificationCondition": "FAILURE",
+    "properties": {},
+    "recurringDays": null,
+    "schedule": "daily",
+    "startDate": "2026-12-03T14:31:28.876+00:00",
+    "timeZoneOffset": null,
+    "type": "malicious-risk-on-disk-auto-enable-rhc",
+    "typeName": "Malicious Risk On Disk - Auto enable Health Check for proxy repositories on startup"
+  },
+  {
+    "cronExpression": "0 0 12 * * ?",
+    "enabled": true,
+    "id": "184342a3-2c25-4cd1-bf94-e94579376034",
+    "name": "Repository Evaluation Scheduler",
+    "notificationCondition": "FAILURE",
+    "properties": {},
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-23T00:37:47.713+00:00",
+    "timeZoneOffset": "Z",
+    "type": "repository.evaluation.scheduler",
+    "typeName": "Repository Evaluation Scheduler"
+  }
+]

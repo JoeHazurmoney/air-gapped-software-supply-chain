@@ -1,0 +1,1377 @@
+[
+ {
+  "id": "almalinux-10-baseos",
+  "ecosystem": "rpm",
+  "enabled": true,
+  "bytes": 262929,
+  "method": "dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize",
+  "detail": "2 packages (0 older builds for the advisory pair)",
+  "packages": [
+   {
+    "name": "jq",
+    "evr": "1.7.1-13.el10_3",
+    "arch": "x86_64",
+    "size": 205555,
+    "repo": "baseos"
+   },
+   {
+    "name": "tree",
+    "evr": "2.1.0-8.el10",
+    "arch": "x86_64",
+    "size": 57374,
+    "repo": "baseos"
+   }
+  ],
+  "advisory_pair": null,
+  "baseline": [
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261117",
+    "digest": "sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8",
+    "package_count": 462
+   },
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261121",
+    "digest": "sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+    "package_count": 462
+   }
+  ],
+  "resolve": "installroot-baseline"
+ },
+ {
+  "id": "almalinux-10-appstream",
+  "ecosystem": "rpm",
+  "enabled": true,
+  "bytes": 1465059,
+  "method": "dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize",
+  "detail": "7 packages (3 older builds for the advisory pair)",
+  "packages": [
+   {
+    "name": "almalinux-logos-httpd",
+    "evr": "100.4-1.el10_2",
+    "arch": "noarch",
+    "size": 18805,
+    "repo": "appstream"
+   },
+   {
+    "name": "nginx-core",
+    "evr": "2:1.26.3-16.el10_3.3.alma.1",
+    "arch": "x86_64",
+    "size": 678019,
+    "repo": "appstream"
+   },
+   {
+    "name": "nginx-filesystem",
+    "evr": "2:1.26.3-16.el10_3.3.alma.1",
+    "arch": "noarch",
+    "size": 11858,
+    "repo": "appstream"
+   },
+   {
+    "name": "nginx",
+    "evr": "2:1.26.3-16.el10_3.3.alma.1",
+    "arch": "x86_64",
+    "size": 33396,
+    "repo": "appstream"
+   },
+   {
+    "name": "nginx-filesystem",
+    "evr": "2:1.26.3-16.el10_3.1.alma.3",
+    "arch": "noarch",
+    "size": 11686,
+    "repo": "appstream",
+    "role": "before ALSA-2026:100744",
+    "fixed": "2:1.26.3-16.el10_3.3.alma.1"
+   },
+   {
+    "name": "nginx-core",
+    "evr": "2:1.26.3-16.el10_3.1.alma.3",
+    "arch": "x86_64",
+    "size": 678069,
+    "repo": "appstream",
+    "role": "before ALSA-2026:100744",
+    "fixed": "2:1.26.3-16.el10_3.3.alma.1"
+   },
+   {
+    "name": "nginx",
+    "evr": "2:1.26.3-16.el10_3.1.alma.3",
+    "arch": "x86_64",
+    "size": 33226,
+    "repo": "appstream",
+    "role": "before ALSA-2026:100744",
+    "fixed": "2:1.26.3-16.el10_3.3.alma.1"
+   }
+  ],
+  "advisory_pair": "ALSA-2026:100744",
+  "baseline": [
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261117",
+    "digest": "sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8",
+    "package_count": 462
+   },
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261121",
+    "digest": "sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+    "package_count": 462
+   }
+  ],
+  "resolve": "installroot-baseline"
+ },
+ {
+  "id": "almalinux-10-crb",
+  "ecosystem": "rpm",
+  "enabled": true,
+  "bytes": 170910,
+  "method": "dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize",
+  "detail": "1 packages (0 older builds for the advisory pair)",
+  "packages": [
+   {
+    "name": "libyaml-devel",
+    "evr": "0.2.5-16.el10",
+    "arch": "x86_64",
+    "size": 170910,
+    "repo": "crb"
+   }
+  ],
+  "advisory_pair": null,
+  "baseline": [
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261117",
+    "digest": "sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8",
+    "package_count": 462
+   },
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261121",
+    "digest": "sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+    "package_count": 462
+   }
+  ],
+  "resolve": "installroot-baseline"
+ },
+ {
+  "id": "epel-10",
+  "ecosystem": "rpm",
+  "enabled": true,
+  "bytes": 2516294,
+  "method": "dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize",
+  "detail": "4 packages (0 older builds for the advisory pair)",
+  "packages": [
+   {
+    "name": "htop",
+    "evr": "3.3.0-5.el10_0",
+    "arch": "x86_64",
+    "size": 201029,
+    "repo": "epel"
+   },
+   {
+    "name": "hwloc-libs",
+    "evr": "2.11.1-4.el10",
+    "arch": "x86_64",
+    "size": 2185866,
+    "repo": "baseos"
+   },
+   {
+    "name": "ncdu",
+    "evr": "1.22-1.el10_1",
+    "arch": "x86_64",
+    "size": 62991,
+    "repo": "epel"
+   },
+   {
+    "name": "ocl-icd",
+    "evr": "2.3.2-8.el10",
+    "arch": "x86_64",
+    "size": 66408,
+    "repo": "baseos"
+   }
+  ],
+  "advisory_pair": null,
+  "baseline": [
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261117",
+    "digest": "sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8",
+    "package_count": 462
+   },
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261121",
+    "digest": "sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+    "package_count": 462
+   }
+  ],
+  "resolve": "installroot-baseline"
+ },
+ {
+  "id": "gitlab-ee-rpm",
+  "ecosystem": "rpm",
+  "enabled": true,
+  "bytes": 1132899962,
+  "method": "dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize",
+  "detail": "67 packages (0 older builds for the advisory pair)",
+  "packages": [
+   {
+    "name": "checkpolicy",
+    "evr": "3.11-2.el10",
+    "arch": "x86_64",
+    "size": 377073,
+    "repo": "appstream"
+   },
+   {
+    "name": "gitlab-ee",
+    "evr": "19.6.1-ee.0.el10",
+    "arch": "x86_64",
+    "size": 1122140637,
+    "repo": "gitlab-ee"
+   },
+   {
+    "name": "perl-AutoLoader",
+    "evr": "5.74-515.el10_2",
+    "arch": "noarch",
+    "size": 19982,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-B",
+    "evr": "1.89-515.el10_2",
+    "arch": "x86_64",
+    "size": 183867,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Carp",
+    "evr": "1.54-511.el10",
+    "arch": "noarch",
+    "size": 29416,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Class-Struct",
+    "evr": "0.68-515.el10_2",
+    "arch": "noarch",
+    "size": 20825,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Data-Dumper",
+    "evr": "2.189-512.el10",
+    "arch": "x86_64",
+    "size": 57421,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Digest-MD5",
+    "evr": "2.59-6.el10",
+    "arch": "x86_64",
+    "size": 36887,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Digest",
+    "evr": "1.20-511.el10",
+    "arch": "noarch",
+    "size": 25213,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-DynaLoader",
+    "evr": "1.56-515.el10_2",
+    "arch": "x86_64",
+    "size": 24955,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Encode",
+    "evr": "4:3.21-511.el10",
+    "arch": "x86_64",
+    "size": 1110830,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Errno",
+    "evr": "1.38-515.el10_2",
+    "arch": "x86_64",
+    "size": 13587,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Exporter",
+    "evr": "5.78-511.el10",
+    "arch": "noarch",
+    "size": 31442,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Fcntl",
+    "evr": "1.18-515.el10_2",
+    "arch": "x86_64",
+    "size": 28715,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-File-Basename",
+    "evr": "2.86-515.el10_2",
+    "arch": "noarch",
+    "size": 15815,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-File-Path",
+    "evr": "2.18-512.el10",
+    "arch": "noarch",
+    "size": 35575,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-File-Temp",
+    "evr": "1:0.231.100-512.el10",
+    "arch": "noarch",
+    "size": 60476,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-File-stat",
+    "evr": "1.14-515.el10_2",
+    "arch": "noarch",
+    "size": 15702,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-FileHandle",
+    "evr": "2.05-515.el10_2",
+    "arch": "noarch",
+    "size": 14106,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Getopt-Long",
+    "evr": "1:2.58-3.el10",
+    "arch": "noarch",
+    "size": 69073,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Getopt-Std",
+    "evr": "1.14-515.el10_2",
+    "arch": "noarch",
+    "size": 14305,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-HTTP-Tiny",
+    "evr": "0.088-512.el10",
+    "arch": "noarch",
+    "size": 56914,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-IO-Socket-IP",
+    "evr": "0.42-512.el10",
+    "arch": "noarch",
+    "size": 42662,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-IO-Socket-SSL",
+    "evr": "2.085-3.el10",
+    "arch": "noarch",
+    "size": 234936,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-IO",
+    "evr": "1.55-515.el10_2",
+    "arch": "x86_64",
+    "size": 83937,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-IPC-Open3",
+    "evr": "1.22-515.el10_2",
+    "arch": "noarch",
+    "size": 20623,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-MIME-Base64",
+    "evr": "3.16-511.el10",
+    "arch": "x86_64",
+    "size": 30511,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Mozilla-CA",
+    "evr": "20231213-5.el10",
+    "arch": "noarch",
+    "size": 14143,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Net-SSLeay",
+    "evr": "1.94-9.el10",
+    "arch": "x86_64",
+    "size": 361881,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-POSIX",
+    "evr": "2.20-515.el10_2",
+    "arch": "x86_64",
+    "size": 97387,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-PathTools",
+    "evr": "3.91-512.el10",
+    "arch": "x86_64",
+    "size": 89940,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Pod-Escapes",
+    "evr": "1:1.07-511.el10",
+    "arch": "noarch",
+    "size": 20129,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Pod-Perldoc",
+    "evr": "3.28.01-512.el10",
+    "arch": "noarch",
+    "size": 89899,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Pod-Simple",
+    "evr": "1:3.45-511.el10",
+    "arch": "noarch",
+    "size": 227234,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Pod-Usage",
+    "evr": "4:2.03-511.el10",
+    "arch": "noarch",
+    "size": 40794,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Scalar-List-Utils",
+    "evr": "5:1.63-511.el10",
+    "arch": "x86_64",
+    "size": 73989,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-SelectSaver",
+    "evr": "1.02-515.el10_2",
+    "arch": "noarch",
+    "size": 10243,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Socket",
+    "evr": "4:2.038-511.el10",
+    "arch": "x86_64",
+    "size": 55775,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Storable",
+    "evr": "1:3.32-511.el10",
+    "arch": "x86_64",
+    "size": 100442,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Symbol",
+    "evr": "1.09-515.el10_2",
+    "arch": "noarch",
+    "size": 12785,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Term-ANSIColor",
+    "evr": "5.01-512.el10",
+    "arch": "noarch",
+    "size": 48651,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Term-Cap",
+    "evr": "1.18-511.el10",
+    "arch": "noarch",
+    "size": 22443,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Text-ParseWords",
+    "evr": "3.31-511.el10",
+    "arch": "noarch",
+    "size": 16618,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Text-Tabs+Wrap",
+    "evr": "2024.001-511.el10",
+    "arch": "noarch",
+    "size": 22095,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Time-Local",
+    "evr": "2:1.350-511.el10",
+    "arch": "noarch",
+    "size": 35118,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-URI",
+    "evr": "5.27-4.el10_3",
+    "arch": "noarch",
+    "size": 138633,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Unicode-Normalize",
+    "evr": "1.32-511.el10",
+    "arch": "x86_64",
+    "size": 75880,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-base",
+    "evr": "2.27-515.el10_2",
+    "arch": "noarch",
+    "size": 14824,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-constant",
+    "evr": "1.33-512.el10",
+    "arch": "noarch",
+    "size": 23334,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-if",
+    "evr": "0.61.000-515.el10_2",
+    "arch": "noarch",
+    "size": 12577,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-interpreter",
+    "evr": "4:5.40.2-515.el10_2",
+    "arch": "x86_64",
+    "size": 72196,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-libnet",
+    "evr": "3.15-512.el10",
+    "arch": "noarch",
+    "size": 133584,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-libs",
+    "evr": "4:5.40.2-515.el10_2",
+    "arch": "x86_64",
+    "size": 2483592,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-locale",
+    "evr": "1.12-515.el10_2",
+    "arch": "noarch",
+    "size": 12194,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-mro",
+    "evr": "1.29-515.el10_2",
+    "arch": "x86_64",
+    "size": 28920,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-overloading",
+    "evr": "0.02-515.el10_2",
+    "arch": "noarch",
+    "size": 11444,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-overload",
+    "evr": "1.37-515.el10_2",
+    "arch": "noarch",
+    "size": 44880,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-parent",
+    "evr": "1:0.241-512.el10",
+    "arch": "noarch",
+    "size": 15210,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-podlators",
+    "evr": "1:5.01-511.el10",
+    "arch": "noarch",
+    "size": 129884,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-vars",
+    "evr": "1.05-515.el10_2",
+    "arch": "noarch",
+    "size": 11537,
+    "repo": "appstream"
+   },
+   {
+    "name": "policycoreutils-python-utils",
+    "evr": "3.11-1.el10",
+    "arch": "noarch",
+    "size": 45820,
+    "repo": "appstream"
+   },
+   {
+    "name": "python3-audit",
+    "evr": "4.2.1-3.el10",
+    "arch": "x86_64",
+    "size": 70318,
+    "repo": "appstream"
+   },
+   {
+    "name": "python3-distro",
+    "evr": "1.9.0-5.el10",
+    "arch": "noarch",
+    "size": 51967,
+    "repo": "appstream"
+   },
+   {
+    "name": "python3-libselinux",
+    "evr": "3.11-2.el10",
+    "arch": "x86_64",
+    "size": 205181,
+    "repo": "appstream"
+   },
+   {
+    "name": "python3-libsemanage",
+    "evr": "3.11-1.el10",
+    "arch": "x86_64",
+    "size": 81893,
+    "repo": "appstream"
+   },
+   {
+    "name": "python3-policycoreutils",
+    "evr": "3.11-1.el10",
+    "arch": "noarch",
+    "size": 2252378,
+    "repo": "appstream"
+   },
+   {
+    "name": "python3-setools",
+    "evr": "4.7.1-1.1.el10_3",
+    "arch": "x86_64",
+    "size": 848665,
+    "repo": "baseos"
+   }
+  ],
+  "advisory_pair": null,
+  "baseline": [
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261117",
+    "digest": "sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8",
+    "package_count": 462
+   },
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261121",
+    "digest": "sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+    "package_count": 462
+   }
+  ],
+  "resolve": "installroot-baseline"
+ },
+ {
+  "id": "gitlab-runner-rpm",
+  "ecosystem": "rpm",
+  "enabled": true,
+  "bytes": 601565056,
+  "method": "dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize",
+  "detail": "67 packages (0 older builds for the advisory pair)",
+  "packages": [
+   {
+    "name": "git-core-doc",
+    "evr": "2.52.0-1.el10",
+    "arch": "noarch",
+    "size": 3064850,
+    "repo": "appstream"
+   },
+   {
+    "name": "git-core",
+    "evr": "2.52.0-1.el10",
+    "arch": "x86_64",
+    "size": 5349943,
+    "repo": "appstream"
+   },
+   {
+    "name": "gitlab-runner-helper-images",
+    "evr": "19.6.1-1",
+    "arch": "noarch",
+    "size": 551952697,
+    "repo": "gitlab-runner"
+   },
+   {
+    "name": "gitlab-runner",
+    "evr": "19.6.1-1",
+    "arch": "x86_64",
+    "size": 34197538,
+    "repo": "gitlab-runner"
+   },
+   {
+    "name": "git",
+    "evr": "2.52.0-1.el10",
+    "arch": "x86_64",
+    "size": 40750,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-AutoLoader",
+    "evr": "5.74-515.el10_2",
+    "arch": "noarch",
+    "size": 19982,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-B",
+    "evr": "1.89-515.el10_2",
+    "arch": "x86_64",
+    "size": 183867,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Carp",
+    "evr": "1.54-511.el10",
+    "arch": "noarch",
+    "size": 29416,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Class-Struct",
+    "evr": "0.68-515.el10_2",
+    "arch": "noarch",
+    "size": 20825,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Data-Dumper",
+    "evr": "2.189-512.el10",
+    "arch": "x86_64",
+    "size": 57421,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Digest-MD5",
+    "evr": "2.59-6.el10",
+    "arch": "x86_64",
+    "size": 36887,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Digest",
+    "evr": "1.20-511.el10",
+    "arch": "noarch",
+    "size": 25213,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-DynaLoader",
+    "evr": "1.56-515.el10_2",
+    "arch": "x86_64",
+    "size": 24955,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Encode",
+    "evr": "4:3.21-511.el10",
+    "arch": "x86_64",
+    "size": 1110830,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Errno",
+    "evr": "1.38-515.el10_2",
+    "arch": "x86_64",
+    "size": 13587,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Error",
+    "evr": "1:0.17029-18.el10",
+    "arch": "noarch",
+    "size": 45918,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Exporter",
+    "evr": "5.78-511.el10",
+    "arch": "noarch",
+    "size": 31442,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Fcntl",
+    "evr": "1.18-515.el10_2",
+    "arch": "x86_64",
+    "size": 28715,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-File-Basename",
+    "evr": "2.86-515.el10_2",
+    "arch": "noarch",
+    "size": 15815,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-File-Path",
+    "evr": "2.18-512.el10",
+    "arch": "noarch",
+    "size": 35575,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-File-Temp",
+    "evr": "1:0.231.100-512.el10",
+    "arch": "noarch",
+    "size": 60476,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-File-stat",
+    "evr": "1.14-515.el10_2",
+    "arch": "noarch",
+    "size": 15702,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-FileHandle",
+    "evr": "2.05-515.el10_2",
+    "arch": "noarch",
+    "size": 14106,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Getopt-Long",
+    "evr": "1:2.58-3.el10",
+    "arch": "noarch",
+    "size": 69073,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Getopt-Std",
+    "evr": "1.14-515.el10_2",
+    "arch": "noarch",
+    "size": 14305,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Git",
+    "evr": "2.52.0-1.el10",
+    "arch": "noarch",
+    "size": 37579,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-HTTP-Tiny",
+    "evr": "0.088-512.el10",
+    "arch": "noarch",
+    "size": 56914,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-IO-Socket-IP",
+    "evr": "0.42-512.el10",
+    "arch": "noarch",
+    "size": 42662,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-IO-Socket-SSL",
+    "evr": "2.085-3.el10",
+    "arch": "noarch",
+    "size": 234936,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-IO",
+    "evr": "1.55-515.el10_2",
+    "arch": "x86_64",
+    "size": 83937,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-IPC-Open3",
+    "evr": "1.22-515.el10_2",
+    "arch": "noarch",
+    "size": 20623,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-MIME-Base64",
+    "evr": "3.16-511.el10",
+    "arch": "x86_64",
+    "size": 30511,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Mozilla-CA",
+    "evr": "20231213-5.el10",
+    "arch": "noarch",
+    "size": 14143,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Net-SSLeay",
+    "evr": "1.94-9.el10",
+    "arch": "x86_64",
+    "size": 361881,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-POSIX",
+    "evr": "2.20-515.el10_2",
+    "arch": "x86_64",
+    "size": 97387,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-PathTools",
+    "evr": "3.91-512.el10",
+    "arch": "x86_64",
+    "size": 89940,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Pod-Escapes",
+    "evr": "1:1.07-511.el10",
+    "arch": "noarch",
+    "size": 20129,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Pod-Perldoc",
+    "evr": "3.28.01-512.el10",
+    "arch": "noarch",
+    "size": 89899,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Pod-Simple",
+    "evr": "1:3.45-511.el10",
+    "arch": "noarch",
+    "size": 227234,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Pod-Usage",
+    "evr": "4:2.03-511.el10",
+    "arch": "noarch",
+    "size": 40794,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Scalar-List-Utils",
+    "evr": "5:1.63-511.el10",
+    "arch": "x86_64",
+    "size": 73989,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-SelectSaver",
+    "evr": "1.02-515.el10_2",
+    "arch": "noarch",
+    "size": 10243,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Socket",
+    "evr": "4:2.038-511.el10",
+    "arch": "x86_64",
+    "size": 55775,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Storable",
+    "evr": "1:3.32-511.el10",
+    "arch": "x86_64",
+    "size": 100442,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Symbol",
+    "evr": "1.09-515.el10_2",
+    "arch": "noarch",
+    "size": 12785,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Term-ANSIColor",
+    "evr": "5.01-512.el10",
+    "arch": "noarch",
+    "size": 48651,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Term-Cap",
+    "evr": "1.18-511.el10",
+    "arch": "noarch",
+    "size": 22443,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-TermReadKey",
+    "evr": "2.38-24.el10",
+    "arch": "x86_64",
+    "size": 36168,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Text-ParseWords",
+    "evr": "3.31-511.el10",
+    "arch": "noarch",
+    "size": 16618,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Text-Tabs+Wrap",
+    "evr": "2024.001-511.el10",
+    "arch": "noarch",
+    "size": 22095,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Time-Local",
+    "evr": "2:1.350-511.el10",
+    "arch": "noarch",
+    "size": 35118,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-URI",
+    "evr": "5.27-4.el10_3",
+    "arch": "noarch",
+    "size": 138633,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-Unicode-Normalize",
+    "evr": "1.32-511.el10",
+    "arch": "x86_64",
+    "size": 75880,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-base",
+    "evr": "2.27-515.el10_2",
+    "arch": "noarch",
+    "size": 14824,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-constant",
+    "evr": "1.33-512.el10",
+    "arch": "noarch",
+    "size": 23334,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-if",
+    "evr": "0.61.000-515.el10_2",
+    "arch": "noarch",
+    "size": 12577,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-interpreter",
+    "evr": "4:5.40.2-515.el10_2",
+    "arch": "x86_64",
+    "size": 72196,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-libnet",
+    "evr": "3.15-512.el10",
+    "arch": "noarch",
+    "size": 133584,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-libs",
+    "evr": "4:5.40.2-515.el10_2",
+    "arch": "x86_64",
+    "size": 2483592,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-lib",
+    "evr": "0.65-515.el10_2",
+    "arch": "x86_64",
+    "size": 13583,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-locale",
+    "evr": "1.12-515.el10_2",
+    "arch": "noarch",
+    "size": 12194,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-mro",
+    "evr": "1.29-515.el10_2",
+    "arch": "x86_64",
+    "size": 28920,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-overloading",
+    "evr": "0.02-515.el10_2",
+    "arch": "noarch",
+    "size": 11444,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-overload",
+    "evr": "1.37-515.el10_2",
+    "arch": "noarch",
+    "size": 44880,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-parent",
+    "evr": "1:0.241-512.el10",
+    "arch": "noarch",
+    "size": 15210,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-podlators",
+    "evr": "1:5.01-511.el10",
+    "arch": "noarch",
+    "size": 129884,
+    "repo": "appstream"
+   },
+   {
+    "name": "perl-vars",
+    "evr": "1.05-515.el10_2",
+    "arch": "noarch",
+    "size": 11537,
+    "repo": "appstream"
+   }
+  ],
+  "advisory_pair": null,
+  "baseline": [
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261117",
+    "digest": "sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8",
+    "package_count": 462
+   },
+   {
+    "image": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261121",
+    "digest": "sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+    "package_count": 462
+   }
+  ],
+  "resolve": "installroot-baseline"
+ },
+ {
+  "id": "almalinux-10-baseos-snapshot",
+  "ecosystem": "rpm",
+  "enabled": false,
+  "bytes": 4400819228,
+  "method": "primary.xml package sizes (every package listed)",
+  "detail": "1121 packages in https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/ (repomd revision 1795696728)",
+  "whole_repo": true,
+  "package_count": 1121,
+  "arches": [
+   "noarch",
+   "x86_64"
+  ],
+  "repomd_sha256": "sha256:67acdeb282e42f647610d33b66cd9cfc8c8be146dbeb5b1d4fcf0642851b8103"
+ },
+ {
+  "id": "epel-10-full-reposync",
+  "ecosystem": "rpm",
+  "enabled": false,
+  "bytes": 25944788493,
+  "method": "repoquery --showduplicates (all versions)",
+  "detail": "16112 packages in epel"
+ },
+ {
+  "id": "gitlab-ee-image",
+  "ecosystem": "oci",
+  "enabled": true,
+  "images": [
+   {
+    "ref": "docker.io/gitlab/gitlab-ee:19.6.1-ee.0",
+    "digest": "sha256:3ea1e051cad5ed3cd4d8cee955414a76a85e9e7d124cc23bbe0a06e4fb3475d7",
+    "amd64_digest": "sha256:99ccafa84e79e0979226a2476930ded6c71fb72454da8f1a82c4e4255aa6f776",
+    "layers": 9,
+    "bytes": 1544109696,
+    "new_bytes": 1544109696
+   }
+  ],
+  "bytes": 1544109696,
+  "method": "skopeo inspect (linux/amd64), shared layers counted once",
+  "detail": "gitlab-ee:19.6.1-ee.0 1,473 MiB"
+ },
+ {
+  "id": "gitlab-runner-image",
+  "ecosystem": "oci",
+  "enabled": true,
+  "images": [
+   {
+    "ref": "docker.io/gitlab/gitlab-runner:v19.6.1",
+    "digest": "sha256:d10e5671b9ab568128103a52337504e5a20ca1fa7b3978431bb4395590e5e2cf",
+    "amd64_digest": "sha256:939239e4f7e0792de2aa55e5d472fa989dffe83e43a4fbc7928dec7c9034828b",
+    "layers": 6,
+    "bytes": 120520598,
+    "new_bytes": 120520598
+   }
+  ],
+  "bytes": 120520598,
+  "method": "skopeo inspect (linux/amd64), shared layers counted once",
+  "detail": "gitlab-runner:v19.6.1 115 MiB"
+ },
+ {
+  "id": "almalinux-bootc-10.3",
+  "ecosystem": "oci",
+  "enabled": true,
+  "images": [
+   {
+    "ref": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261117",
+    "digest": "sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8",
+    "amd64_digest": "sha256:32d6ada827761b63a578291da6f2cf75e995701a445e7f064a3a4ee7441bfea7",
+    "layers": 65,
+    "bytes": 896365628,
+    "new_bytes": 896365628
+   },
+   {
+    "ref": "quay.io/almalinuxorg/almalinux-bootc:10.3-20261121",
+    "digest": "sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2",
+    "amd64_digest": "sha256:1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f",
+    "layers": 65,
+    "bytes": 896783927,
+    "new_bytes": 339732816
+   }
+  ],
+  "bytes": 1236098444,
+  "method": "skopeo inspect (linux/amd64), shared layers counted once",
+  "detail": "almalinux-bootc:10.3-20261117 855 MiB; almalinux-bootc:10.3-20261121 855 MiB"
+ },
+ {
+  "id": "syft",
+  "ecosystem": "raw",
+  "enabled": true,
+  "bytes": 31486443,
+  "method": "HTTP HEAD Content-Length",
+  "detail": "syft_1.57.2_linux_amd64.tar.gz",
+  "url": "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz"
+ },
+ {
+  "id": "grype",
+  "ecosystem": "raw",
+  "enabled": true,
+  "bytes": 32723797,
+  "method": "HTTP HEAD Content-Length",
+  "detail": "grype_0.122.1_linux_amd64.tar.gz",
+  "url": "https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_linux_amd64.tar.gz"
+ },
+ {
+  "id": "trivy",
+  "ecosystem": "raw",
+  "enabled": true,
+  "bytes": 52714130,
+  "method": "catalog entry size_bytes",
+  "detail": "trivy_0.76.2_Linux-64bit.tar.gz",
+  "url": "https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz"
+ },
+ {
+  "id": "grype-db",
+  "ecosystem": "raw",
+  "enabled": true,
+  "bytes": 207618048,
+  "method": "estimate",
+  "detail": "estimate: vulnerability-db_v6 archive, 207,137,785 bytes on 2026-11-22"
+ },
+ {
+  "id": "ansible-community-general",
+  "ecosystem": "raw",
+  "enabled": true,
+  "bytes": 2722575,
+  "method": "Galaxy API (published size)",
+  "detail": "community-general-14.0.1.tar.gz sha256 816291784a33\u2026",
+  "url": "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/artifacts/community-general-14.0.1.tar.gz",
+  "sha256": "816291784a3369a888119a6a5d00593beec44d919605ac6553b0a54274470beb"
+ },
+ {
+  "id": "oc-mirror-client",
+  "ecosystem": "raw",
+  "enabled": true,
+  "bytes": 131004589,
+  "method": "HTTP HEAD Content-Length",
+  "detail": "oc-mirror.rhel9.tar.gz",
+  "url": "https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/4.22.22/oc-mirror.rhel9.tar.gz"
+ },
+ {
+  "id": "clamav-db",
+  "ecosystem": "raw",
+  "enabled": true,
+  "bytes": 112800038,
+  "method": "estimate",
+  "detail": "estimate: main.cvd + daily.cvd + bytecode.cvd; fetched with ClamAV's cvdupdate at acquire time"
+ },
+ {
+  "id": "ocp-operators",
+  "ecosystem": "ocp",
+  "enabled": true,
+  "bytes": 5100253126,
+  "method": "oc-mirror --v2 --dry-run + skopeo inspect",
+  "detail": "4 images; unique blobs 1.842 GiB; operator index blobs 1,488.8 MiB, stored 3 times in the archive",
+  "images": [
+   {
+    "ref": "registry.redhat.io/compliance/openshift-file-integrity-rhel8-operator",
+    "digest": "sha256:ffbe68cc2b7266123019f1f68341908d40ad78a9a941e168b78d3933083ade1e"
+   },
+   {
+    "ref": "registry.access.redhat.com/ubi10/ubi-minimal",
+    "digest": "sha256:d63890a635f8f19177bce1775f74f587a47f4456844f1392456c4e3673a48753"
+   },
+   {
+    "ref": "registry.redhat.io/compliance/openshift-file-integrity-operator-bundle",
+    "digest": "sha256:bafc11174a80529da7f954f1636d3b3f83e4de63c445210293b20eee04527a3b"
+   },
+   {
+    "ref": "registry.redhat.io/redhat/redhat-operator-index",
+    "digest": "sha256:3fe5bd1af7d48416025234ad02f549b0e16e68032aa08d6a631cbbb1ee6662c3"
+   }
+  ]
+ },
+ {
+  "id": "ocp-operators-docx-examples",
+  "ecosystem": "ocp",
+  "enabled": false,
+  "bytes": 12884901888,
+  "method": "estimate (disabled)",
+  "detail": "openshift-gitops-operator, kubevirt-hyperconverged"
+ },
+ {
+  "id": "ocp-release",
+  "ecosystem": "ocp",
+  "enabled": false,
+  "bytes": 16106127360,
+  "method": "estimate (disabled)",
+  "detail": "release 4.22.22"
+ }
+]

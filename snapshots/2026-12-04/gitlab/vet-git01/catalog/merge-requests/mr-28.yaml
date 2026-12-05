@@ -1,0 +1,41 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  created_at: '2026-11-26T20:29:51.312Z'
+  description: |-
+    Imports the DMZ catalog at `0a2000970e2be5d71246c55b725c826495e4a464` from drop `drop-20261126-179-catalog`.
+
+    The new commit descends from the last imported DMZ commit `b51b63f8ee986db33b348a1ca7ea3bb460ca3097`.
+
+    DMZ commits since then, newest first:
+
+        0a2000970e2b Administrator: Merge branch 's57-evidence-schema-202611261943' into 'main'
+        a3e105b13f3e Claude Code (lab, for Taylor): schema: acquisition records for vendor evidence (P1-F4-S1 part A, #57)
+
+    The `.dmz-import` file records this commit as the baseline, so a squash merge is safe.
+  iid: 28
+  labels: []
+  merge_commit_sha: 14dc6e067aaf50535c2998612c395b0b7a29e7ec
+  merged_at: '2026-11-26T22:02:59.205Z'
+  merged_by:
+    username: root
+  sha: 3e7e97b859dfdbd1d883cb07ba28aa7f6dc9414c
+  source_branch: dmz/0a2000970e2b
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 0a2000970e2b (drop-20261126-179-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/28
+notes:
+- author:
+    username: root
+  body: mentioned in commit 14dc6e067aaf50535c2998612c395b0b7a29e7ec
+  created_at: '2026-11-26T22:02:59.478Z'
+  id: 28
+  resolvable: false
+  system: true
+  type: null

@@ -63,7 +63,7 @@ lab_enclave_firewall: true
 # tgta-pilot02, the bootc pilot (Joe, 2026-11-27).
 enclave_firewall_exempt: false
 # The only flows that cross a zone. A new one is one row here plus one row in
-# docs/policy/dmz-to-vetting-firewall.md, in the same PR (a unit test keeps them equal).
+# docs/06-reference/firewall-policy.md, in the same PR (a unit test keeps them equal).
 lab_fw_exceptions:
   # The one allowed DMZ-to-vetting flow: the intake gateway (P.9)
   - {to: vet-store01, from: acquire01, port: 8443, why: "P.9 intake"}
@@ -130,6 +130,16 @@ bootstrap_images:
     tag: "10.3-20261116"
     src: quay.io/almalinuxorg/almalinux:10.3-20261116@sha256:498b0b31dab82c3be22ac50efb8bf865adce85576495da20de8cedc48b29eec6
     digest: sha256:f1846ccee6d9fc8d4a544ac29e5c4a3d8d0c00a8d5c1b6ea23ebe2e6898aa578
+  # Renovate (P1-F1-S10, #203): proposes catalog updates in the DMZ, in a job on acquire01's second runner.
+  # It is a bootstrap image because the chain can't deliver the tool that feeds it. The src is the index
+  # digest and the digest is the amd64 manifest inside it. The release is the newest one at least 14 days old
+  # on 2026-12-04 (probe.md); the catalog's renovate-image entry carries the same release. Replacing it is a
+  # deliberate commit that changes both digests here.
+  renovate:
+    repo: renovate
+    tag: 44.256.0
+    src: ghcr.io/renovatebot/renovate:44.256.0@sha256:cc6ccdcfbb697d84cdf0d9fdc49bae3f3817a0af1cf93d95b574929968fe867c
+    digest: sha256:662b94b29e59cc568feec138b3a95ae160c186dde996ad6bd7c32120efe1ece2
 
 # Built bootstrap items (P1-F1-S4): images built on the provisioning VM from a
 # Containerfile in this repo, pushed to <lab registry>/bootstrap/<repo>, and
@@ -183,3 +193,6 @@ bootstrap_built_images:
 bootstrap_ref_base: "{{ lab_registry }}/{{ bootstrap_registry_namespace }}"
 gitlab_runner_image: "{{ bootstrap_ref_base }}/{{ bootstrap_images.gitlab_runner.repo }}@{{ bootstrap_images.gitlab_runner.digest }}"
 gitlab_runner_helper_image: "{{ bootstrap_ref_base }}/{{ bootstrap_images.gitlab_runner_helper.repo }}@{{ bootstrap_images.gitlab_runner_helper.digest }}"
+# The Renovate job's image (P1-F1-S10). acquire01's second runner allows it, and renovate_bot.yml
+# gives it to the renovate project as the variable RENOVATE_IMAGE.
+renovate_job_image: "{{ bootstrap_ref_base }}/{{ bootstrap_images.renovate.repo }}@{{ bootstrap_images.renovate.digest }}"

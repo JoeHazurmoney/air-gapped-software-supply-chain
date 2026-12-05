@@ -1,0 +1,49 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on acquire01-acquire iGSEkIRML, system ID: r_plENL1icLVBn
+  UUID: 01a203f0-a5d6-7da7-bbd8-9401150e2a2e
+Preparing the "docker" executor
+Using default image
+Using Docker executor with image 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0
+Using docker image sha256:d45f8f28594127c5c623a6438e4176eb710af0129e27403509d4540d4255d4bb for 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 with digest 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-igsekirml-project-2-concurrent-0 via d45298cfc495...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M8ZCN1BTWMW59HGK20AMKD9Q
+Fetching changes with git depth set to 20...
+Initialized empty Git repository in /builds/supply-chain/acquire/.git/
+Created fresh repository.
+Checking out 09852af7 as detached HEAD (ref is main)...
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using default image
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0
+Using docker image sha256:d45f8f28594127c5c623a6438e4176eb710af0129e27403509d4540d4255d4bb for 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 with digest 10.77.0.10:5000/bootstrap/acquire-tools@sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0 ...
+$ grep PRETTY_NAME /etc/os-release
+PRETTY_NAME="AlmaLinux 10.3 (Mauve Lion)"
+$ cid=$(grep -o 'overlay-containers/[0-9a-f]\{64\}' /proc/self/mountinfo | head -n 1 | cut -d/ -f2)
+$ test -n "$cid"
+$ echo "CONTAINER_ID=$cid"
+CONTAINER_ID=d274ec9db07fbf780877d44bb349658dc98ac7b95a108f0a6a6a57f9266fd8b6
+$ markers="/tmp/acquire-marker /root/acquire-marker $CI_BUILDS_DIR/acquire-marker"
+$ for m in $markers; do if [ -e "$m" ]; then echo "LEFTOVER $m from $(cat "$m")"; exit 1; fi; done
+$ echo "NO_MARKER_FROM_AN_EARLIER_JOB"
+NO_MARKER_FROM_AN_EARLIER_JOB
+$ for m in $markers; do echo "job $CI_JOB_ID container $cid" > "$m"; done
+$ echo "MARKERS_WRITTEN=$markers"
+MARKERS_WRITTEN=/tmp/acquire-marker /root/acquire-marker /builds/acquire-marker
+Cleaning up project directory and file based variables
+Job succeeded

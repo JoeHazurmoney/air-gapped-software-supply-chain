@@ -1,0 +1,287 @@
+# The newest pipelines of this project, with their jobs and bridges. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+pipelines:
+- bridges:
+  - allow_failure: false
+    created_at: '2026-11-30T06:41:50.629Z'
+    downstream_pipeline:
+      id: 308
+    duration: 0.215345
+    finished_at: '2026-11-30T06:41:55.893Z'
+    id: 1250
+    name: trigger-acquire
+    stage: test
+    started_at: '2026-11-30T06:41:55.677Z'
+    status: success
+  created_at: '2026-11-30T06:41:50.612Z'
+  id: 307
+  iid: 77
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T06:41:50.629Z'
+    duration: 3.256202
+    finished_at: '2026-11-30T06:41:55.514Z'
+    id: 1249
+    name: validate-catalog
+    runner:
+      description: dmz-git01-podman
+    stage: test
+    started_at: '2026-11-30T06:41:52.257Z'
+    status: success
+    tag_list:
+    - podman
+  ref: main
+  sha: fa31d5dcb4f1e7e4734fe842a3b0ecfa0c9402b3
+  source: push
+  status: success
+  web_url: https://10.77.0.121/supply-chain/catalog/-/pipelines/307
+- bridges: []
+  created_at: '2026-11-30T06:39:21.671Z'
+  id: 306
+  iid: 76
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T06:39:21.733Z'
+    duration: 3.365411
+    finished_at: '2026-11-30T06:39:28.179Z'
+    id: 1248
+    name: validate-catalog
+    runner:
+      description: dmz-git01-podman
+    stage: test
+    started_at: '2026-11-30T06:39:24.813Z'
+    status: success
+    tag_list:
+    - podman
+  ref: seed-update
+  sha: fcaac405de3a1f1c6271f97b21c014d6889ff283
+  source: push
+  status: success
+  web_url: https://10.77.0.121/supply-chain/catalog/-/pipelines/306
+- bridges:
+  - allow_failure: false
+    created_at: '2026-11-30T06:38:49.421Z'
+    downstream_pipeline:
+      id: 305
+    duration: 0.226955
+    finished_at: '2026-11-30T06:38:55.148Z'
+    id: 1239
+    name: trigger-acquire
+    stage: test
+    started_at: '2026-11-30T06:38:54.921Z'
+    status: success
+  created_at: '2026-11-30T06:38:49.394Z'
+  id: 304
+  iid: 75
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T06:38:49.421Z'
+    duration: 3.233609
+    finished_at: '2026-11-30T06:38:54.760Z'
+    id: 1238
+    name: validate-catalog
+    runner:
+      description: dmz-git01-podman
+    stage: test
+    started_at: '2026-11-30T06:38:51.527Z'
+    status: success
+    tag_list:
+    - podman
+  ref: main
+  sha: 154e18520305198132f0bef90f023f50bc5fa438
+  source: push
+  status: success
+  web_url: https://10.77.0.121/supply-chain/catalog/-/pipelines/304
+- bridges: []
+  created_at: '2026-11-30T06:37:57.050Z'
+  id: 303
+  iid: 74
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T06:37:57.105Z'
+    duration: 3.589544
+    finished_at: '2026-11-30T06:38:03.468Z'
+    id: 1237
+    name: validate-catalog
+    runner:
+      description: dmz-git01-podman
+    stage: test
+    started_at: '2026-11-30T06:37:59.878Z'
+    status: success
+    tag_list:
+    - podman
+  ref: seed-update
+  sha: 2cfdd615db584ae68926d290514ecc2fb801aaae
+  source: push
+  status: success
+  web_url: https://10.77.0.121/supply-chain/catalog/-/pipelines/303
+- bridges: []
+  created_at: '2026-11-30T06:35:51.974Z'
+  id: 302
+  iid: 73
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-30T06:35:52.031Z'
+    duration: 3.558956
+    finished_at: '2026-11-30T06:35:56.806Z'
+    id: 1236
+    name: validate-catalog
+    runner:
+      description: dmz-git01-podman
+    stage: test
+    started_at: '2026-11-30T06:35:53.247Z'
+    status: success
+    tag_list:
+    - podman
+  ref: seed-update
+  sha: f12bd260ac8357e756708f4479b103f45509312f
+  source: push
+  status: success
+  web_url: https://10.77.0.121/supply-chain/catalog/-/pipelines/302
+- bridges:
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:44.088Z'
+    downstream_pipeline:
+      id: 300
+    duration: 0.282973
+    finished_at: '2026-11-29T11:07:50.599Z'
+    id: 1219
+    name: trigger-acquire
+    stage: test
+    started_at: '2026-11-29T11:07:50.316Z'
+    status: success
+  created_at: '2026-11-29T11:07:44.058Z'
+  id: 299
+  iid: 72
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:44.088Z'
+    duration: 3.463536
+    finished_at: '2026-11-29T11:07:50.146Z'
+    id: 1218
+    name: validate-catalog
+    runner:
+      description: dmz-git01-podman
+    stage: test
+    started_at: '2026-11-29T11:07:46.683Z'
+    status: success
+    tag_list:
+    - podman
+  ref: main
+  sha: 8d61161479989274705ae9124b377a52052226a9
+  source: push
+  status: success
+  web_url: https://10.77.0.121/supply-chain/catalog/-/pipelines/299
+- bridges: []
+  created_at: '2026-11-29T11:07:03.601Z'
+  id: 298
+  iid: 71
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T11:07:03.658Z'
+    duration: 3.406017
+    finished_at: '2026-11-29T11:07:07.625Z'
+    id: 1217
+    name: validate-catalog
+    runner:
+      description: dmz-git01-podman
+    stage: test
+    started_at: '2026-11-29T11:07:04.219Z'
+    status: success
+    tag_list:
+    - podman
+  ref: seed-update
+  sha: b0be34a401ecf1fb9f086e0aac28d28aa2dfbab2
+  source: push
+  status: success
+  web_url: https://10.77.0.121/supply-chain/catalog/-/pipelines/298
+- bridges:
+  - allow_failure: false
+    created_at: '2026-11-29T05:16:06.264Z'
+    downstream_pipeline:
+      id: 297
+    duration: 0.239282
+    finished_at: '2026-11-29T05:16:10.280Z'
+    id: 1208
+    name: trigger-acquire
+    stage: test
+    started_at: '2026-11-29T05:16:10.041Z'
+    status: success
+  created_at: '2026-11-29T05:16:06.248Z'
+  id: 296
+  iid: 70
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T05:16:06.264Z'
+    duration: 3.170125
+    finished_at: '2026-11-29T05:16:09.887Z'
+    id: 1207
+    name: validate-catalog
+    runner:
+      description: dmz-git01-podman
+    stage: test
+    started_at: '2026-11-29T05:16:06.717Z'
+    status: success
+    tag_list:
+    - podman
+  ref: main
+  sha: 83d93eaf539b0160b2dc10751bacbe4a4ef631a7
+  source: push
+  status: success
+  web_url: https://10.77.0.121/supply-chain/catalog/-/pipelines/296
+- bridges: []
+  created_at: '2026-11-29T05:15:42.615Z'
+  id: 295
+  iid: 69
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-29T05:15:42.671Z'
+    duration: 3.281436
+    finished_at: '2026-11-29T05:15:48.664Z'
+    id: 1206
+    name: validate-catalog
+    runner:
+      description: dmz-git01-podman
+    stage: test
+    started_at: '2026-11-29T05:15:45.383Z'
+    status: success
+    tag_list:
+    - podman
+  ref: seed-update
+  sha: 573b188e98486f1c3e3109c2d0df562610dec766
+  source: push
+  status: success
+  web_url: https://10.77.0.121/supply-chain/catalog/-/pipelines/295
+- bridges:
+  - allow_failure: false
+    created_at: '2026-11-28T17:57:55.633Z'
+    downstream_pipeline:
+      id: 293
+    duration: 0.23062
+    finished_at: '2026-11-28T17:58:00.674Z'
+    id: 1189
+    name: trigger-acquire
+    stage: test
+    started_at: '2026-11-28T17:58:00.443Z'
+    status: success
+  created_at: '2026-11-28T17:57:55.601Z'
+  id: 292
+  iid: 68
+  jobs:
+  - allow_failure: false
+    created_at: '2026-11-28T17:57:55.633Z'
+    duration: 3.132956
+    finished_at: '2026-11-28T17:58:00.277Z'
+    id: 1188
+    name: validate-catalog
+    runner:
+      description: dmz-git01-podman
+    stage: test
+    started_at: '2026-11-28T17:57:57.144Z'
+    status: success
+    tag_list:
+    - podman
+  ref: main
+  sha: 8a1fbe316f7573dde6024c39956d646443eb06d8
+  source: push
+  status: success
+  web_url: https://10.77.0.121/supply-chain/catalog/-/pipelines/292

@@ -1,0 +1,63 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T16:09:24Z",
+    "approved_by": {
+      "id": 1,
+      "login": "root"
+    },
+    "environment": "promote/approved",
+    "pipeline": {
+      "id": 932,
+      "job_id": 742,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/932"
+    }
+  },
+  "approved": {
+    "path": "sha256/970264864a1b0ba6744774e118277a01e10cd877d8de60abcd6c3853ed737fc0/latest.json",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T02:53:36Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "9e918f4115c893896d51676573406e58061a9683",
+    "reasons": [
+      {
+        "code": "NOT_CHECKABLE",
+        "detail": "the checks could not decide: SUPPORTING_FILE",
+        "findings": []
+      }
+    ],
+    "result": "approval",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 932,
+    "job_id": 742,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/932"
+  },
+  "product_id": "grype-db",
+  "promoted_at": "2026-11-29T16:09:24Z",
+  "record": {
+    "path": "records/sha256/970264864a1b0ba6744774e118277a01e10cd877d8de60abcd6c3853ed737fc0/drop-20261129-218-feed.943a5371054f4e55.json",
+    "sha256": "b428d98a30a201f095ad23b58cfb18ee242c4ec7a1013a37a53ae8124d897601"
+  },
+  "schema_version": 1,
+  "seen": [
+    {
+      "at": "2026-11-29T16:09:25Z",
+      "drop": "drop-20261129-219-feed",
+      "record_path": "records/sha256/97/970264864a1b0ba6744774e118277a01e10cd877d8de60abcd6c3853ed737fc0/drop-20261129-219-feed/943a5371054f4e55.json",
+      "record_sha256": "fdb088d3c984c9bb5dd736c87b3ec88b53d8c4eba23a31564bfa9bd8c453efa4"
+    }
+  ],
+  "sha256": "970264864a1b0ba6744774e118277a01e10cd877d8de60abcd6c3853ed737fc0",
+  "size_bytes": 251,
+  "vetting": {
+    "commit": "5cec9a1448f1bbf6cfe71357c80e0d0bf9e240e5",
+    "drop": "drop-20261129-218-feed",
+    "record_path": "records/sha256/97/970264864a1b0ba6744774e118277a01e10cd877d8de60abcd6c3853ed737fc0/drop-20261129-218-feed/943a5371054f4e55.json"
+  }
+}

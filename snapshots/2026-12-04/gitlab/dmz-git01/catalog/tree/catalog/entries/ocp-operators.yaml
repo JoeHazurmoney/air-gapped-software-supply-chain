@@ -1,0 +1,25 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+# Estimated size 2 GiB (SIZING.md); P1-F2-S6 measures it.
+# The index digest was read fresh on 2026-11-28 (registry.redhat.io needs the Red Hat
+# pull secret to read it), for P1-F2-S7's end-to-end run (#123). It replaces the
+# 2026-11-25 pin (sha256:2fa59008...), which replaced S6's 2026-11-24 pin
+# (sha256:8d13b908...). The v4.22 tag moves often. The stable channel's head is still
+# file-integrity-operator 1.5.0, so the version did not move.
+# Re-sent on 2026-11-28 after the first acquire-ocp job failed on a CDN read (#123).
+id: ocp-operators
+description: "OpenShift operators, filtered index: one small operator"
+ecosystem: ocp
+license: Commercial
+support_end: 2027-12-31             # OpenShift 4.22 end of maintenance (endoflife.date)
+owner: supply-chain
+source:
+  oc_mirror_version: 4.22.22
+  operators:
+    catalog: registry.redhat.io/redhat/redhat-operator-index:v4.22@sha256:3fe5bd1af7d48416025234ad02f549b0e16e68032aa08d6a631cbbb1ee6662c3
+    packages:
+      - {name: file-integrity-operator, channel: stable, version: 1.5.0}
+  additional_images:
+    # anonymous registry, so already pinned (2026-11-21)
+    - registry.access.redhat.com/ubi10/ubi-minimal:10.3-1795196920@sha256:d63890a635f8f19177bce1775f74f587a47f4456844f1392456c4e3673a48753
+verification:
+  method: digest

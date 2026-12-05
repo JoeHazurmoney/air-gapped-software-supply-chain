@@ -1,0 +1,26 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+id: gitlab-ee-rpm
+description: "GitLab EE Linux package (Omnibus) for EL10"
+ecosystem: rpm
+license: LicenseRef-GitLab-EE
+support_end: 2027-02-18
+owner: supply-chain
+requires: [almalinux-10-baseos, almalinux-10-appstream]
+size_bytes: 1122140637
+notes: >-
+  The RPM License tag says MIT; EE features are under the GitLab EE license, and without a
+  subscription it runs as the free tier. The repo metadata (repomd.xml.asc) is signed by a
+  different key, F6403F6544A38863DAA0B6E03F01618A51312F3F
+  (https://packages.gitlab.com/gpgkey/gpg.key). Dependencies come from almalinux-10-baseos and
+  almalinux-10-appstream. support_end: GitLab maintains a monthly release until the third
+  release after it (19.9, due 2027-02-18 per endoflife.date).
+source:
+  repo_url: https://packages.gitlab.com/gitlab/gitlab-ee/el/10/x86_64/
+  major_only_reason: "packages.gitlab.com publishes per major release only (el/10; el/10.3 returns 404). Packages are pinned by exact build and GitLab's package key."
+  packages:
+    # picks: gitlab-ee, with their dependencies from this repo
+    - gitlab-ee-19.6.1-ee.0.el10.x86_64
+verification:
+  method: gpg
+  gpg_fingerprint: 98BFDB87FCF10076416C1E0BAD997ACC82DD593D
+  gpg_key_url: https://packages.gitlab.com/gitlab/gitlab-ee/gpgkey/gitlab-gitlab-ee-CB947AD886C8E8FD.pub.gpg

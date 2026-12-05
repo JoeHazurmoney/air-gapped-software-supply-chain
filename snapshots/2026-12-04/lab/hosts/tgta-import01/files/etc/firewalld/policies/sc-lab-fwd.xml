@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ansible managed (lab/playbooks/enclave_firewall.yml, P1-F0-S4) -->
+<policy target="REJECT">
+  <short>sc-lab-fwd</short>
+  <description>Forwarded traffic from the lab NIC. Podman's published ports are DNAT, so a packet for a container goes through forward, not input. Same exceptions as sc-lab; each port keeps its number after DNAT.</description>
+  <ingress-zone name="sc-lab"/>
+  <egress-zone name="ANY"/>
+</policy>

@@ -1,0 +1,31 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-24T02:50:51.541Z'
+  description: Seeded by lab/playbooks/gitlab_seed.yml from the GitHub repo (bootstrap, P1-F1-S4).
+  iid: 1
+  labels: []
+  merge_commit_sha: 69828b9239e35c222952ca248c21d1a49c65b8f8
+  merged_at: '2026-11-24T02:51:08.291Z'
+  merged_by:
+    username: root
+  sha: ea7eb980ca45f1f5234e8c178eba8e60660a071c
+  source_branch: seed
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: Seed the intake job (P1-F3-S2)
+  web_url: https://10.77.0.130/supply-chain/intake/-/merge_requests/1
+notes:
+- author:
+    username: root
+  body: mentioned in commit 69828b9239e35c222952ca248c21d1a49c65b8f8
+  created_at: '2026-11-24T02:51:08.401Z'
+  id: 3
+  resolvable: false
+  system: true
+  type: null

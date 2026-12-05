@@ -8,7 +8,7 @@ created: 2026-11-30
 ---
 # P1-F8-S4: Gate 1 walk-through (revision 2)
 
-Issue [#183](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/183). Feature P1-F8, "Pilots patched (Gate 1)". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S4.
+Issue [#183](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/183). Feature P1-F8, "Pilots patched (Gate 1)". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S4.
 
 This revises the spec of 2026-11-27 (`docs/superpowers/specs/2026-11-27-p1-f8-s4-gate-1-walk-design.md`). That spec was written before any record it reads existed. Plan Task 1 then read one real record of each kind, on 2026-11-30. Its findings are in `.superpowers/sdd/2026-11-27-p1-f8-s4-gate-1-walk/task-1-shapes.md`, with raw copies in `gate-reads/` beside it. This revision takes all ten of its changes.
 
@@ -188,7 +188,7 @@ The image's archive files in BUNDLE-MANIFEST carry only D's first 16 digits in t
 | `lab/playbooks/tasks/gate1_fetch.yml` | Runs one stage's read list. Inputs `__reads`, `__out` | `gate1_trace.yml` only |
 | `lab/playbooks/files/trace_chain.py` | `reads(facts_dir, stage) -> list[dict]`; `check(facts_dir, bootc=True) -> list[Link]`; `Link(id, name, ok, shown_by, detail)`; `Fault`. CLI `reads` and `check` | P2-F6, which can rerun it with signatures |
 | `docs/runbooks/gate-1-trace.md` | Each link's command by hand | Auditors |
-| Draft Phase 2 stories | In the vault's [Phase 2 Trust](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/Phase%202%20Trust.md) note, marked draft | Joe, at Gate 1 |
+| Draft Phase 2 stories | In the vault's [Phase 2 Trust](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/Phase%202%20Trust.md) note, marked draft | Joe, at Gate 1 |
 
 **Facts this story relies on.** Revision 1 listed these as assumptions. Task 1 checked each one live on 2026-11-30. The sources are files in `.superpowers/sdd/2026-11-27-p1-f8-s4-gate-1-walk/gate-reads/`.
 

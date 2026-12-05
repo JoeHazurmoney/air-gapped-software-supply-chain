@@ -1,0 +1,22 @@
+# Catalog entry (story P1-F1-S2). Schema and rules: catalog/README.md.
+id: epel-10
+description: "EPEL 10.3, representative subset"
+ecosystem: rpm
+license: LicenseRef-per-package
+support_end: 2035-05-31
+owner: supply-chain
+requires: [almalinux-10-baseos]
+size_bytes: 264020
+notes: >-
+  EPEL 10 ends with RHEL 10 maintenance support. Old EPEL minor branches move to
+  https://dl.fedoraproject.org/pub/archive/epel/<minor>/; change repo_url when 10.4 ships.
+source:
+  repo_url: https://dl.fedoraproject.org/pub/epel/10.3/Everything/x86_64/
+  packages:
+    # picks: htop, ncdu, with their dependencies from this repo
+    - htop-3.3.0-5.el10_0.x86_64
+    - ncdu-1.22-1.el10_1.x86_64
+verification:
+  method: gpg
+  gpg_fingerprint: 7D8D15CBFC4E62688591FB2633D98517E37ED158
+  gpg_key_url: https://dl.fedoraproject.org/pub/epel/RPM-GPG-KEY-EPEL-10

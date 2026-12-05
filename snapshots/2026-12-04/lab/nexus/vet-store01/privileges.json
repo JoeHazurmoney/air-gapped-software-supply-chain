@@ -1,0 +1,299 @@
+[
+  {
+    "actions": [
+      "ADD"
+    ],
+    "description": "Add privilege for approved-docker repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-approved-docker-add",
+    "readOnly": true,
+    "repository": "approved-docker",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "BROWSE"
+    ],
+    "description": "Browse privilege for approved-docker repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-approved-docker-browse",
+    "readOnly": true,
+    "repository": "approved-docker",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "EDIT"
+    ],
+    "description": "Edit privilege for approved-docker repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-approved-docker-edit",
+    "readOnly": true,
+    "repository": "approved-docker",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "READ"
+    ],
+    "description": "Read privilege for approved-docker repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-approved-docker-read",
+    "readOnly": true,
+    "repository": "approved-docker",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "ADD"
+    ],
+    "description": "Add privilege for quarantine-docker repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-quarantine-docker-add",
+    "readOnly": true,
+    "repository": "quarantine-docker",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "BROWSE"
+    ],
+    "description": "Browse privilege for quarantine-docker repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-quarantine-docker-browse",
+    "readOnly": true,
+    "repository": "quarantine-docker",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "DELETE"
+    ],
+    "description": "Delete privilege for quarantine-docker repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-quarantine-docker-delete",
+    "readOnly": true,
+    "repository": "quarantine-docker",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "EDIT"
+    ],
+    "description": "Edit privilege for quarantine-docker repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-quarantine-docker-edit",
+    "readOnly": true,
+    "repository": "quarantine-docker",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "READ"
+    ],
+    "description": "Read privilege for quarantine-docker repository views",
+    "format": "docker",
+    "name": "nx-repository-view-docker-quarantine-docker-read",
+    "readOnly": true,
+    "repository": "quarantine-docker",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "ADD"
+    ],
+    "description": "Add privilege for approved-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-approved-raw-add",
+    "readOnly": true,
+    "repository": "approved-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "BROWSE"
+    ],
+    "description": "Browse privilege for approved-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-approved-raw-browse",
+    "readOnly": true,
+    "repository": "approved-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "EDIT"
+    ],
+    "description": "Edit privilege for approved-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-approved-raw-edit",
+    "readOnly": true,
+    "repository": "approved-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "READ"
+    ],
+    "description": "Read privilege for approved-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-approved-raw-read",
+    "readOnly": true,
+    "repository": "approved-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "ADD"
+    ],
+    "description": "Add privilege for intake-log repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-intake-log-add",
+    "readOnly": true,
+    "repository": "intake-log",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "BROWSE"
+    ],
+    "description": "Browse privilege for intake-log repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-intake-log-browse",
+    "readOnly": true,
+    "repository": "intake-log",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "EDIT"
+    ],
+    "description": "Edit privilege for intake-log repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-intake-log-edit",
+    "readOnly": true,
+    "repository": "intake-log",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "READ"
+    ],
+    "description": "Read privilege for intake-log repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-intake-log-read",
+    "readOnly": true,
+    "repository": "intake-log",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "ADD"
+    ],
+    "description": "Add privilege for intake-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-intake-raw-add",
+    "readOnly": true,
+    "repository": "intake-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "BROWSE"
+    ],
+    "description": "Browse privilege for intake-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-intake-raw-browse",
+    "readOnly": true,
+    "repository": "intake-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "DELETE"
+    ],
+    "description": "Delete privilege for intake-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-intake-raw-delete",
+    "readOnly": true,
+    "repository": "intake-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "EDIT"
+    ],
+    "description": "Edit privilege for intake-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-intake-raw-edit",
+    "readOnly": true,
+    "repository": "intake-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "READ"
+    ],
+    "description": "Read privilege for intake-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-intake-raw-read",
+    "readOnly": true,
+    "repository": "intake-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "ADD"
+    ],
+    "description": "Add privilege for quarantine-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-quarantine-raw-add",
+    "readOnly": true,
+    "repository": "quarantine-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "BROWSE"
+    ],
+    "description": "Browse privilege for quarantine-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-quarantine-raw-browse",
+    "readOnly": true,
+    "repository": "quarantine-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "DELETE"
+    ],
+    "description": "Delete privilege for quarantine-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-quarantine-raw-delete",
+    "readOnly": true,
+    "repository": "quarantine-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "EDIT"
+    ],
+    "description": "Edit privilege for quarantine-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-quarantine-raw-edit",
+    "readOnly": true,
+    "repository": "quarantine-raw",
+    "type": "repository-view"
+  },
+  {
+    "actions": [
+      "READ"
+    ],
+    "description": "Read privilege for quarantine-raw repository views",
+    "format": "raw",
+    "name": "nx-repository-view-raw-quarantine-raw-read",
+    "readOnly": true,
+    "repository": "quarantine-raw",
+    "type": "repository-view"
+  }
+]

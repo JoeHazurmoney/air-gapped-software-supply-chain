@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T15:33:04.632Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    bin/ocp_promote.py, update tests/test_ocp_promote.py.'
+  iid: 29
+  labels: []
+  merge_commit_sha: b4d6de57418c348a49309b12b4c2414d36ced710
+  merged_at: '2026-11-29T15:35:35.533Z'
+  merged_by:
+    username: root
+  sha: 48d60149c2a05c5660e638f8967a1a3e1394e50a
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'fix(vetting): the filtered catalog copy has child manifests (#147)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/29
+notes:
+- author:
+    username: root
+  body: mentioned in commit b4d6de57418c348a49309b12b4c2414d36ced710
+  created_at: '2026-11-29T15:35:35.719Z'
+  id: 71
+  resolvable: false
+  system: true
+  type: null

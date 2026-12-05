@@ -1,0 +1,33 @@
+# Which job each log came from, how it was cut and redacted. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+cut:
+  head: 1500
+  tail: 1500
+logs:
+- file: build-bundle.log
+  job_id: 960
+  job_name: build-bundle
+  lines_kept: 54
+  lines_total: 54
+  redactions: 0
+  status: success
+- file: propose-locks.log
+  job_id: 1320
+  job_name: propose-locks
+  lines_kept: 49
+  lines_total: 49
+  redactions: 0
+  status: success
+- file: unit-tests.log
+  job_id: 921
+  job_name: unit-tests
+  lines_kept: 871
+  lines_total: 871
+  redactions: 0
+  status: success
+- file: write-media.log
+  job_id: 961
+  job_name: write-media
+  lines_kept: 53
+  lines_total: 53
+  redactions: 0
+  status: success

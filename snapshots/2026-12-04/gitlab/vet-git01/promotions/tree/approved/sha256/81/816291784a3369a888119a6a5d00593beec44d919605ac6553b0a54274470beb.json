@@ -1,0 +1,49 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T07:04:19Z",
+    "approved_by": {
+      "policy": "eecc7207f2535c50719f620d2825d735f5fdee1f"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 872,
+      "job_id": 623,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/872"
+    }
+  },
+  "approved": {
+    "path": "sha256/816291784a3369a888119a6a5d00593beec44d919605ac6553b0a54274470beb/community-general-14.0.1.tar.gz",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T07:03:54Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "eecc7207f2535c50719f620d2825d735f5fdee1f",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 872,
+    "job_id": 623,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/872"
+  },
+  "product_id": "ansible-community-general",
+  "promoted_at": "2026-11-29T07:04:19Z",
+  "record": {
+    "path": "records/sha256/816291784a3369a888119a6a5d00593beec44d919605ac6553b0a54274470beb/drop-20261128-202-raw.60f338878bc3d39d.json",
+    "sha256": "95fdf44bf98cd7c8df83ee7045724839691750e80edef7c0c63f413f32bf4f35"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "816291784a3369a888119a6a5d00593beec44d919605ac6553b0a54274470beb",
+  "size_bytes": 2722575,
+  "vetting": {
+    "commit": "a15189ffbc3af04e152dac3b367bfd1482b47da1",
+    "drop": "drop-20261128-202-raw",
+    "record_path": "records/sha256/81/816291784a3369a888119a6a5d00593beec44d919605ac6553b0a54274470beb/drop-20261128-202-raw/60f338878bc3d39d.json"
+  }
+}

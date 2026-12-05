@@ -1,0 +1,16 @@
+[
+  {
+    "id": "bbb222",
+    "name": "nexus",
+    "cpu_percent": "1.20%",
+    "mem_usage": "1.5GB / 8.3GB",
+    "mem_percent": "18.07%"
+  },
+  {
+    "id": "aaa111",
+    "name": "caddy-nexus",
+    "cpu_percent": "0.01%",
+    "mem_usage": "24.6MB / 8.3GB",
+    "mem_percent": "0.29%"
+  }
+]

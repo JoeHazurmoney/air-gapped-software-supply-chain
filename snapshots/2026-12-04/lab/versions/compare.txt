@@ -1,0 +1,46 @@
+CURRENT     acquire01      10.77.0.10:5000/bootc/server:stable  booted sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6
+CURRENT     dmz-git01      10.77.0.10:5000/bootc/server:stable  booted sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6
+CURRENT     tgta-import01  10.77.0.10:5000/bootc/server:stable  booted sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6
+CURRENT     tgta-pilot02   10.77.0.140:5000/almalinux-bootc-10.3:stable  booted sha256:1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f
+CURRENT     vet-git01      10.77.0.10:5000/bootc/server:stable  booted sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6
+CURRENT     vet-store01    10.77.0.10:5000/bootc/server:stable  booted sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6
+IDLE        bootstrap_built_images.acquire_tools acquire-tools  no container uses it
+IDLE        bootstrap_built_images.catalog_tools catalog-tools  no container uses it
+IDLE        bootstrap_built_images.import_tools import-tools  no container uses it
+IDLE        bootstrap_built_images.intake_tools intake-tools  no container uses it
+IDLE        bootstrap_built_images.release_tools release-tools  no container uses it
+IDLE        bootstrap_built_images.vet_tools vet-tools  no container uses it
+IDLE        bootstrap_images.almalinux almalinux  no container uses it
+IDLE        bootstrap_images.gitlab_runner_helper gitlab-runner-helper  no container uses it
+IDLE        bootstrap_images.job_almalinux almalinux-10-minimal  no container uses it
+IN-REGISTRY bootstrap_built_images.acquire_tools acquire-tools  sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0
+IN-REGISTRY bootstrap_built_images.catalog_tools catalog-tools  sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859
+IN-REGISTRY bootstrap_built_images.import_tools import-tools  sha256:5e8cc40006b699c3e84d14ebbdfb450436d436c254106f892c147e28daa62807
+IN-REGISTRY bootstrap_built_images.intake_tools intake-tools  sha256:8214d1f50ad2324ec4227c1233606aa0d106d83877caee1e07c6ff3f3dbe5297
+IN-REGISTRY bootstrap_built_images.release_tools release-tools  sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614
+IN-REGISTRY bootstrap_built_images.vet_tools vet-tools  sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201
+IN-REGISTRY bootstrap_images.almalinux almalinux  sha256:f1846ccee6d9fc8d4a544ac29e5c4a3d8d0c00a8d5c1b6ea23ebe2e6898aa578
+IN-REGISTRY bootstrap_images.caddy caddy  sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+IN-REGISTRY bootstrap_images.gitlab_ce gitlab-ce  sha256:961f98f0ba6deb93da18fa6693770d1306a2211fc05d494f65070166a46360e6
+IN-REGISTRY bootstrap_images.gitlab_runner gitlab-runner  sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+IN-REGISTRY bootstrap_images.gitlab_runner_helper gitlab-runner-helper  sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+IN-REGISTRY bootstrap_images.job_almalinux almalinux-10-minimal  sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968
+IN-REGISTRY bootstrap_images.nexus nexus3  sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d
+MATCH       acquire01      gitlab-runner  digest sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59 user=gitlab-runner
+MATCH       dmz-git01      gitlab  digest sha256:961f98f0ba6deb93da18fa6693770d1306a2211fc05d494f65070166a46360e6
+MATCH       dmz-git01      gitlab-runner  digest sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+MATCH       tgta-import01  caddy-nexus  digest sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+MATCH       tgta-import01  nexus  digest sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d
+MATCH       vet-git01      gitlab  digest sha256:961f98f0ba6deb93da18fa6693770d1306a2211fc05d494f65070166a46360e6
+MATCH       vet-git01      gitlab-runner  digest sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+MATCH       vet-git01      gitlab-runner-bundle  digest sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+MATCH       vet-git01      gitlab-runner-intake  digest sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+MATCH       vet-git01      gitlab-runner-media  digest sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+MATCH       vet-git01      gitlab-runner-promotion  digest sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+MATCH       vet-git01      gitlab-runner-release  digest sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+MATCH       vet-git01      gitlab-runner-vetting  digest sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59
+MATCH       vet-store01    caddy-intake  digest sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+MATCH       vet-store01    caddy-nexus  digest sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+MATCH       vet-store01    nexus  digest sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d
+ROLES       fetch-roles.sh bootc-airgap  a00a79460d6775635821a322b8730b153f873719
+UNPINNED    bootc-lab-pxe  systemd-bootc-lab-registry  image docker.io/library/registry@sha256:38907510915c3f1604c7e83d6ab602ab3020d092f73bdaed8696773693ff768c

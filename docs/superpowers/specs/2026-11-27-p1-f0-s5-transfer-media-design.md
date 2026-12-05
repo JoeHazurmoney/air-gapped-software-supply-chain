@@ -1,6 +1,6 @@
 # P1-F0-S5: the transfer media procedure, vetting to targets (design)
 
-- **Story:** P1-F0-S5 Transfer media procedure (vetting to targets), [P1-F0 in the vault](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F0%20Lab%20enclaves%20and%20transfer%20media.md)
+- **Story:** P1-F0-S5 Transfer media procedure (vetting to targets), [P1-F0 in the vault](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F0%20Lab%20enclaves%20and%20transfer%20media.md)
 - **Issue:** [#106](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/106)
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F0-S1 and S2 (vet-git01, tgta-import01, done); P1-F0-S6 (`LabCommon.ps1`, `Invoke-PxeSsh`, the Pester pattern, done); #91 (disks named by SCSI slot). Plan decision P.9 (media carries only crossing 2). Designed beside G6's P1-F6-S3 (`2026-11-27-p1-f6-s3-write-to-media-design.md`), which writes the bundle onto this media.
@@ -141,7 +141,7 @@ The custody log is `$LabRoot\media\custody.jsonl`, one JSON object per move. It 
 
 ```json
 {"seq": 3, "time": "2026-12-02T15:04:05Z", "media": "m2", "from": "vet-git01", "to": "tgta-import01",
- "operator": "DESKTOP\\user", "wiped": false, "bundle": "target-a-2026.12-1",
+ "operator": "DESKTOP\\joe", "wiped": false, "bundle": "target-a-2026.12-1",
  "manifest_sha256": "<64 hex>", "prev_sha256": "<sha256 of line 2>"}
 ```
 

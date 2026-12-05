@@ -163,7 +163,7 @@ created: 2026-11-27
 
 - [ ] **Step 1:** Add S5 to `docs/as-built/07-pilots-and-gate-1.md` (no cluster, as a limit, AC5). Mark in `cross-enclave-architecture.md` that disk-to-mirror runs on the target with no internet. Update `lab/import-station/README.md`. `python docs/as-built/check_pages.py`. Expected: exit 0.
 - [ ] **Step 2: Commit** `docs: OpenShift content served from target A's registry (#TBD)`.
-- [ ] **Step 3:** Add a P1-F8-S5 section to the vault's [implementation-notes](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): Task 1's memory and the load's peak, the time, the image count, the calls. Run `python docs/superpowers/sync_to_vault.py`.
+- [ ] **Step 3:** Add a P1-F8-S5 section to the vault's [implementation-notes](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md): Task 1's memory and the load's peak, the time, the image count, the calls. Run `python docs/superpowers/sync_to_vault.py`.
 - [ ] **Step 4:** Push. `gh pr create --base main --title "feat(import): serve OpenShift content from target A's registry" --body-file <file>`. The body has `Closes #TBD` and ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 
 ## Self-review

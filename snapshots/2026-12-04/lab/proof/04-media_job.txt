@@ -1,0 +1,290 @@
+# step: 04 media_job
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/media_job_checks.yml
+# start: 2026-12-04T04:33:21Z
+# end: 2026-12-04T04:33:36Z
+# rc: 0
+
+
+PLAY [The write-media runner, branch and token meet P1-F6-S3's checks] *********
+
+TASK [The release project] *****************************************************
+ok: [vet-git01]
+
+TASK [Runner | Runners, as admin] **********************************************
+ok: [vet-git01]
+
+TASK [Runner | Exactly one runner is named vet-git01-media] ********************
+ok: [vet-git01]
+
+TASK [Runner | That runner's settings] *****************************************
+ok: [vet-git01]
+
+TASK [Runner | Online, locked, protected refs only, tagged media-write only, no untagged jobs] ***
+ok: [vet-git01] => 
+    changed: false
+    msg: runner 7 is online, locked, protected-only, tagged media-write, and belongs to
+        the release project
+
+TASK [Branch | The branch exists] **********************************************
+ok: [vet-git01]
+
+TASK [Branch | Its protection] *************************************************
+ok: [vet-git01]
+
+TASK [Branch | Push Developers, merge no one, no force push] *******************
+ok: [vet-git01] => 
+    changed: false
+    msg: 'transfers is protected: push 30, merge 0, no force push'
+
+TASK [Token | The stored token] ************************************************
+ok: [vet-git01]
+
+TASK [Token | The token file was read] *****************************************
+ok: [vet-git01]
+
+TASK [Token | Ask GitLab who the token is] *************************************
+ok: [vet-git01]
+
+TASK [Token | GitLab accepts it] ***********************************************
+ok: [vet-git01] => 
+    changed: false
+    msg: GitLab answered 200 for the media-bot token
+
+TASK [Variable | The release project's variables] ******************************
+ok: [vet-git01]
+
+TASK [Variable | One copy, at the scope media/*, protected, masked, an env var] ***
+ok: [vet-git01] => 
+    changed: false
+    msg: 'MEDIA_BOT_TOKEN: <redacted>'
+
+PLAY [The runners' volumes are the three shapes (A28)] *************************
+
+TASK [Shapes | The runner folders] *********************************************
+ok: [vet-git01] => (item={'path': '/var/lib', 'pattern': 'gitlab-runner*'})
+ok: [vet-git01] => (item={'path': '/etc', 'pattern': 'gitlab-runner'})
+
+TASK [Shapes | Every config.toml under them] ***********************************
+ok: [vet-git01]
+
+TASK [Shapes | The media and bundle runners' files are among them] *************
+ok: [vet-git01]
+
+TASK [Shapes | The volumes line of each file] **********************************
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+
+TASK [Shapes | Which files name the media path (file names only)] **************
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+ok: [vet-git01] => (item=(censored due to no_log))
+
+TASK [Shapes | Each runner's volumes are as designed] **************************
+ok: [vet-git01] => (item=/var/lib/gitlab-runner/config/config.toml) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        ansible_loop_var: item
+        ansible_parsed: true
+        changed: false
+        changed_when_result: false
+        cmd:
+        - grep
+        - -E
+        - ^ *volumes *=
+        - /var/lib/gitlab-runner/config/config.toml
+        delta: '0:00:00.002260'
+        end: '2026-12-04 04:33:27.480698'
+        failed: false
+        failed_when_result: false
+        item: /var/lib/gitlab-runner/config/config.toml
+        msg: ''
+        rc: 0
+        start: '2026-12-04 04:33:27.478438'
+        stderr: ''
+        stderr_lines: []
+        stdout: '    volumes = ["/cache"]'
+        stdout_lines:
+        - '    volumes = ["/cache"]'
+    msg: '/var/lib/gitlab-runner/config/config.toml:     volumes = ["/cache"]'
+ok: [vet-git01] => (item=/var/lib/gitlab-runner-intake/config/config.toml) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        ansible_loop_var: item
+        ansible_parsed: true
+        changed: false
+        changed_when_result: false
+        cmd:
+        - grep
+        - -E
+        - ^ *volumes *=
+        - /var/lib/gitlab-runner-intake/config/config.toml
+        delta: '0:00:00.002296'
+        end: '2026-12-04 04:33:28.149241'
+        failed: false
+        failed_when_result: false
+        item: /var/lib/gitlab-runner-intake/config/config.toml
+        msg: ''
+        rc: 0
+        start: '2026-12-04 04:33:28.146945'
+        stderr: ''
+        stderr_lines: []
+        stdout: '    volumes = []'
+        stdout_lines:
+        - '    volumes = []'
+    msg: '/var/lib/gitlab-runner-intake/config/config.toml:     volumes = []'
+ok: [vet-git01] => (item=/var/lib/gitlab-runner-vetting/config/config.toml) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        ansible_loop_var: item
+        ansible_parsed: true
+        changed: false
+        changed_when_result: false
+        cmd:
+        - grep
+        - -E
+        - ^ *volumes *=
+        - /var/lib/gitlab-runner-vetting/config/config.toml
+        delta: '0:00:00.002191'
+        end: '2026-12-04 04:33:28.817174'
+        failed: false
+        failed_when_result: false
+        item: /var/lib/gitlab-runner-vetting/config/config.toml
+        msg: ''
+        rc: 0
+        start: '2026-12-04 04:33:28.814983'
+        stderr: ''
+        stderr_lines: []
+        stdout: '    volumes = []'
+        stdout_lines:
+        - '    volumes = []'
+    msg: '/var/lib/gitlab-runner-vetting/config/config.toml:     volumes = []'
+ok: [vet-git01] => (item=/var/lib/gitlab-runner-promotion/config/config.toml) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        ansible_loop_var: item
+        ansible_parsed: true
+        changed: false
+        changed_when_result: false
+        cmd:
+        - grep
+        - -E
+        - ^ *volumes *=
+        - /var/lib/gitlab-runner-promotion/config/config.toml
+        delta: '0:00:00.002335'
+        end: '2026-12-04 04:33:29.483729'
+        failed: false
+        failed_when_result: false
+        item: /var/lib/gitlab-runner-promotion/config/config.toml
+        msg: ''
+        rc: 0
+        start: '2026-12-04 04:33:29.481394'
+        stderr: ''
+        stderr_lines: []
+        stdout: '    volumes = []'
+        stdout_lines:
+        - '    volumes = []'
+    msg: '/var/lib/gitlab-runner-promotion/config/config.toml:     volumes = []'
+ok: [vet-git01] => (item=/var/lib/gitlab-runner-release/config/config.toml) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        ansible_loop_var: item
+        ansible_parsed: true
+        changed: false
+        changed_when_result: false
+        cmd:
+        - grep
+        - -E
+        - ^ *volumes *=
+        - /var/lib/gitlab-runner-release/config/config.toml
+        delta: '0:00:00.002306'
+        end: '2026-12-04 04:33:30.153963'
+        failed: false
+        failed_when_result: false
+        item: /var/lib/gitlab-runner-release/config/config.toml
+        msg: ''
+        rc: 0
+        start: '2026-12-04 04:33:30.151657'
+        stderr: ''
+        stderr_lines: []
+        stdout: '    volumes = []'
+        stdout_lines:
+        - '    volumes = []'
+    msg: '/var/lib/gitlab-runner-release/config/config.toml:     volumes = []'
+ok: [vet-git01] => (item=/var/lib/gitlab-runner-bundle/config/config.toml) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        ansible_loop_var: item
+        ansible_parsed: true
+        changed: false
+        changed_when_result: false
+        cmd:
+        - grep
+        - -E
+        - ^ *volumes *=
+        - /var/lib/gitlab-runner-bundle/config/config.toml
+        delta: '0:00:00.002375'
+        end: '2026-12-04 04:33:30.825405'
+        failed: false
+        failed_when_result: false
+        item: /var/lib/gitlab-runner-bundle/config/config.toml
+        msg: ''
+        rc: 0
+        start: '2026-12-04 04:33:30.823030'
+        stderr: ''
+        stderr_lines: []
+        stdout: '    volumes = ["/var/lib/sc-bundles:/bundles:rw,z"]'
+        stdout_lines:
+        - '    volumes = ["/var/lib/sc-bundles:/bundles:rw,z"]'
+    msg: '/var/lib/gitlab-runner-bundle/config/config.toml:     volumes = ["/var/lib/sc-bundles:/bundles:rw,z"]'
+ok: [vet-git01] => (item=/var/lib/gitlab-runner-media/config/config.toml) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        ansible_loop_var: item
+        ansible_parsed: true
+        changed: false
+        changed_when_result: false
+        cmd:
+        - grep
+        - -E
+        - ^ *volumes *=
+        - /var/lib/gitlab-runner-media/config/config.toml
+        delta: '0:00:00.002433'
+        end: '2026-12-04 04:33:31.488561'
+        failed: false
+        failed_when_result: false
+        item: /var/lib/gitlab-runner-media/config/config.toml
+        msg: ''
+        rc: 0
+        start: '2026-12-04 04:33:31.486128'
+        stderr: ''
+        stderr_lines: []
+        stdout: '    volumes = ["/var/lib/sc-bundles:/bundles:ro,z", "/media/transfer:/media/transfer:rw"]'
+        stdout_lines:
+        - '    volumes = ["/var/lib/sc-bundles:/bundles:ro,z", "/media/transfer:/media/transfer:rw"]'
+    msg: '/var/lib/gitlab-runner-media/config/config.toml:     volumes = ["/var/lib/sc-bundles:/bundles:ro,z",
+        "/media/transfer:/media/transfer:rw"]'
+
+TASK [Shapes | Only the media runner's file names the media path] **************
+ok: [vet-git01] => 
+    changed: false
+    msg: only /var/lib/gitlab-runner-media/config/config.toml names /media/transfer
+
+PLAY RECAP *********************************************************************
+vet-git01                  : ok=21   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

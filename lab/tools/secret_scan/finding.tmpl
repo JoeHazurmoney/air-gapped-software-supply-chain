@@ -1,0 +1,3 @@
+{{ range . -}}
+{{ if .Commit }}@{{ trunc 12 .Commit }}:{{ end }}{{ .File }}:{{ .StartLine }}: {{ .RuleID }}
+{{ end -}}

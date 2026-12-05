@@ -1,0 +1,53 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T06:04:02Z",
+    "approved_by": {
+      "policy": "d628e5b7ae2748f26c873c66403c74f09a4bf2db"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 848,
+      "job_id": 597,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/848"
+    }
+  },
+  "approved": {
+    "path": "sha256/b7080f293e996a221781a484048e47d8137e8a3ff20836710ab86f8a261c0190/gitlab-runner-helper-images-19.6.1-1.noarch.rpm",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T00:59:33Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "d628e5b7ae2748f26c873c66403c74f09a4bf2db",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "gpg_key": {
+    "path": "sha256/d6f5a5578c0d6b75572275577c2b9bfbe369935276fc469aa645a0353feb98cf/gpg-key.asc",
+    "sha256": "d6f5a5578c0d6b75572275577c2b9bfbe369935276fc469aa645a0353feb98cf"
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 848,
+    "job_id": 597,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/848"
+  },
+  "product_id": "gitlab-runner-rpm",
+  "promoted_at": "2026-11-29T06:04:02Z",
+  "record": {
+    "path": "records/sha256/b7080f293e996a221781a484048e47d8137e8a3ff20836710ab86f8a261c0190/drop-20261128-191-rpm.2661df3bda1b8c26.json",
+    "sha256": "a932b9d2c0b5e05d5f8e738a4589b358cdf77c882aad01ad5d8df7799ec1cd84"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "b7080f293e996a221781a484048e47d8137e8a3ff20836710ab86f8a261c0190",
+  "size_bytes": 551952697,
+  "vetting": {
+    "commit": "44610279b578247cb6022963c50ce478511f8057",
+    "drop": "drop-20261128-191-rpm",
+    "record_path": "records/sha256/b7/b7080f293e996a221781a484048e47d8137e8a3ff20836710ab86f8a261c0190/drop-20261128-191-rpm/2661df3bda1b8c26.json"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T06:03:59Z",
+    "approved_by": {
+      "policy": "9e918f4115c893896d51676573406e58061a9683"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 848,
+      "job_id": 597,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/848"
+    }
+  },
+  "approved": {
+    "path": "sha256/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/bytecode.cvd",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T02:53:36Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "9e918f4115c893896d51676573406e58061a9683",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 848,
+    "job_id": 597,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/848"
+  },
+  "product_id": "clamav-db",
+  "promoted_at": "2026-11-29T06:03:59Z",
+  "record": {
+    "path": "records/sha256/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/drop-20261129-218-feed.59620d8fe173a0f5.json",
+    "sha256": "411677dc8a54d569ad559d26dc49aef4167b30a5bc5f8c889b7536272efaa535"
+  },
+  "schema_version": 1,
+  "seen": [
+    {
+      "at": "2026-11-29T06:04:00Z",
+      "drop": "drop-20261129-219-feed",
+      "record_path": "records/sha256/6d/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/drop-20261129-219-feed/59620d8fe173a0f5.json",
+      "record_sha256": "6a5b2f923a75a19c38535e80b0fbae5b56037e41df181bc5b10052a250edc82f"
+    },
+    {
+      "at": "2026-11-29T11:33:02Z",
+      "drop": "drop-20261129-220-feed",
+      "record_path": "records/sha256/6d/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/drop-20261129-220-feed/59620d8fe173a0f5.json",
+      "record_sha256": "af56200cd2106f7507278372c1c661e2385b44d1c36b6e6497bfe44db64dee65"
+    },
+    {
+      "at": "2026-11-30T02:56:21Z",
+      "drop": "drop-20261130-221-feed",
+      "record_path": "records/sha256/6d/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/drop-20261130-221-feed/59620d8fe173a0f5.json",
+      "record_sha256": "5fef7ad7b6eb98087d6daf4e46f9ab098f183a9f3537a67cb5b3c3b29316db05"
+    },
+    {
+      "at": "2026-11-30T07:35:15Z",
+      "drop": "drop-20261130-222-feed",
+      "record_path": "records/sha256/6d/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/drop-20261130-222-feed/59620d8fe173a0f5.json",
+      "record_sha256": "088b0410d831cba701d77d827aa7b86c4ca538f102f0ca79737e94d80984f973"
+    },
+    {
+      "at": "2026-11-30T07:35:16Z",
+      "drop": "drop-20261130-223-feed",
+      "record_path": "records/sha256/6d/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/drop-20261130-223-feed/59620d8fe173a0f5.json",
+      "record_sha256": "6a15610e942fa5af38feb5575cf01abb3268587bc530e61dda18b896b949c108"
+    },
+    {
+      "at": "2026-12-01T02:56:25Z",
+      "drop": "drop-20261201-224-feed",
+      "record_path": "records/sha256/6d/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/drop-20261201-224-feed/59620d8fe173a0f5.json",
+      "record_sha256": "f616685469419df8958e37afa909ecb7dbf4cdb6c6b7cd3e94cc69fc05308916"
+    },
+    {
+      "at": "2026-12-03T15:56:17Z",
+      "drop": "drop-20261203-225-feed",
+      "record_path": "records/sha256/6d/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/drop-20261203-225-feed/59620d8fe173a0f5.json",
+      "record_sha256": "7c09489a5ee2ed64631c5907f622e2c91bef70cbb762f8af2c9449861c4d163b"
+    },
+    {
+      "at": "2026-12-04T02:56:21Z",
+      "drop": "drop-20261204-226-feed",
+      "record_path": "records/sha256/6d/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/drop-20261204-226-feed/59620d8fe173a0f5.json",
+      "record_sha256": "b57c38dd75facab9a4ddfdc1d5d0cb9fb88e7a8f62c9823b5a0b2b4df5c93e09"
+    }
+  ],
+  "sha256": "6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb",
+  "size_bytes": 281702,
+  "vetting": {
+    "commit": "44610279b578247cb6022963c50ce478511f8057",
+    "drop": "drop-20261129-218-feed",
+    "record_path": "records/sha256/6d/6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb/drop-20261129-218-feed/59620d8fe173a0f5.json"
+  }
+}

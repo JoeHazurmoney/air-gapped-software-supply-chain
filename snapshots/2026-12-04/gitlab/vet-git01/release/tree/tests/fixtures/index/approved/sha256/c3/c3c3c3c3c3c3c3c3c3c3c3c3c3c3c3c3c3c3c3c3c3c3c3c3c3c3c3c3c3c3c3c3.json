@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+  "kind": "image",
+  "product_id": "mirror-registry",
+  "size_bytes": 90112345,
+  "approved": {
+    "repository": "approved-docker",
+    "ref": "mirror-registry",
+    "tag": "c3c3c3c3c3c3c3c3"
+  },
+  "record": {
+    "path": "records/sha256/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3/drop-20261120-3-oci.22cc22cc22cc22cc.json",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "vetting": {
+    "drop": "drop-20261120-3-oci",
+    "record_path": "records/sha256/c3/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3/drop-20261120-3-oci/22cc22cc22cc22cc.json",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "decision": {
+    "result": "auto",
+    "reasons": [],
+    "policy_commit": "5555555555555555555555555555555555555555",
+    "exceptions_sha256": null,
+    "decided_at": "2026-11-20T09:00:00Z"
+  },
+  "approval": {
+    "approved_by": {
+      "policy": "5555555555555555555555555555555555555555"
+    },
+    "approved_at": "2026-11-20T10:00:00Z",
+    "pipeline": {
+      "project": "supply-chain/promotions",
+      "id": 41,
+      "url": "https://gitlab.lab.example/supply-chain/promotions/-/pipelines/41",
+      "job_id": 77
+    },
+    "environment": "approved"
+  },
+  "promoted_at": "2026-11-20T10:05:00Z",
+  "pipeline": {
+    "project": "supply-chain/promotions",
+    "id": 41,
+    "url": "https://gitlab.lab.example/supply-chain/promotions/-/pipelines/41",
+    "job_id": 77
+  },
+  "seen": [],
+  "platform": "linux/amd64"
+}

@@ -1,0 +1,25 @@
+# Ansible managed
+# caddy-nexus: TLS in front of Nexus for the vetting side (443) and its docker
+# connectors (5002, 5003). Image pinned by digest (group_vars/all.yml).
+[Unit]
+Description=caddy-nexus (TLS proxy for Nexus)
+Wants=network-online.target nexus.service
+After=network-online.target nexus.service
+
+[Container]
+ContainerName=caddy-nexus
+Image=10.77.0.10:5000/bootstrap/caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+Pull=never
+Network=nexus.network
+PublishPort=443:443
+PublishPort=5000:5000
+Volume=/etc/caddy-nexus/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+Volume=/etc/caddy-nexus/tls:/etc/caddy/tls:ro,Z
+# The stable-alias rewrites (P1-F7-S2), read-only: only the import writes it, on the host
+Volume=/etc/caddy-nexus/alias.caddy:/etc/caddy/alias.caddy:ro,Z
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

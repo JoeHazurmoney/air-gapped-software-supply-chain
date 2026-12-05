@@ -1,0 +1,8 @@
+table inet sc_enclave {
+	chain published_ports {
+		type filter hook forward priority filter - 10; policy accept;
+		iifname "eth0" ct status dnat ip saddr 10.77.0.10 accept
+		iifname "eth0" ct status dnat ip saddr 10.77.0.120 meta l4proto tcp ct original proto-dst 443 accept
+		iifname "eth0" ct status dnat log prefix "sc-enclave-dnat-reject: " reject with icmpx admin-prohibited
+	}
+}

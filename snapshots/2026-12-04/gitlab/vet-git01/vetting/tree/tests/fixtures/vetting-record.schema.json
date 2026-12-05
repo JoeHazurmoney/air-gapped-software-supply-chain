@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/JoeHazurmoney/architecture-software-supply-chain/catalog/schema/vetting-record.schema.json",
+  "title": "Vetting record",
+  "description": "What the vetting enclave checked about one stored file, image or OpenShift mirror archive, and what it decided (P1-F4-S4). One record per file, written by the vetting job from the drop's verdict, in the same commit as the verdict file. The record is unsigned in Phase 1: it is plain JSON, and P2-F3 signs the approved copy by a detached envelope beside it, so the record's bytes never change. The job validates every record against this schema, read from the reviewed catalog, before it writes anything. See catalog/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "subject", "drop", "record_path", "product_id", "catalog_commit", "checks", "verdict", "code", "notes", "tools", "tools_image", "vetted_at", "pipeline"],
+  "properties": {
+    "schema_version": {"description": "Changes only when a field changes meaning or becomes required.", "const": 1},
+    "subject": {
+      "description": "What the record is about.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "sha256", "drop_path", "item_path"],
+      "properties": {
+        "kind": {"description": "file: a stored file. image: one image of an OCI drop. ocp-archive: one archive of an OpenShift mirror set.", "enum": ["file", "image", "ocp-archive"]},
+        "sha256": {"description": "The subject's SHA-256. It names the record's folder.", "$ref": "#/$defs/sha256"},
+        "drop_path": {"description": "The subject's path in the drop. For an image, the image's path.", "type": "string", "minLength": 1},
+        "item_path": {"description": "The vetted item's path. It differs from drop_path only for an archive, where it is the archive set's folder.", "type": "string", "minLength": 1},
+        "platform": {"description": "Images only: the image's platform, from index.json.", "type": "string", "pattern": "^[a-z0-9]+/[a-z0-9]+(/[a-z0-9]+)?$"},
+        "set": {
+          "description": "Archives only: every archive file in the item.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "sha256"],
+            "properties": {
+              "path": {"type": "string", "minLength": 1},
+              "sha256": {"$ref": "#/$defs/sha256"}
+            }
+          }
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "image"}}}, "then": {"required": ["platform"]}, "else": {"not": {"required": ["platform"]}}},
+        {"if": {"properties": {"kind": {"const": "ocp-archive"}}}, "then": {"required": ["set"]}, "else": {"not": {"required": ["set"]}}}
+      ]
+    },
+    "drop": {"description": "The drop's name.", "type": "string", "pattern": "^drop-[0-9]{8}-[0-9]+(-(oci|rpm|raw|feed|ocp))?$"},
+    "record_path": {"description": "The DMZ acquisition record's path in the drop, or null when the item has none.", "type": ["string", "null"]},
+    "product_id": {
+      "description": "The product the item belongs to, or null. Kept only when it fits the catalog's id pattern.",
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/product_id"}]
+    },
+    "catalog_match": {
+      "description": "Optional. Present once P1-F4-S3 has run: the reviewed catalog entry the item matched, how, and the value that matched. Null when nothing matched.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["entry", "by", "value"],
+          "properties": {
+            "entry": {"$ref": "#/$defs/product_id"},
+            "by": {"description": "How the item was matched. A pattern, so a new way of matching needs no schema change.", "type": "string", "pattern": "^[a-z0-9-]+$"},
+            "value": {"type": "string", "minLength": 1}
+          }
+        }
+      ]
+    },
+    "catalog_commit": {"description": "The catalog commit the item was checked against.", "$ref": "#/$defs/commit"},
+    "checks": {
+      "description": "The item's checks, exactly as in the verdict file. A passed check has a null code; any other result has a code.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "result", "code", "detail"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
+          "result": {"enum": ["passed", "failed", "not-checkable"]},
+          "code": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/code"}]},
+          "detail": {"type": "string"},
+          "waived": {
+            "description": "Optional (P1-F1-S9). Scan hits the product's catalog entry lists as known false positives, and that a second scan showed were the only ones. Only on a passed malware-scan check.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["signature", "file", "reason"],
+              "properties": {
+                "signature": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$"},
+                "file": {"type": "string", "minLength": 1},
+                "reason": {"type": "string", "minLength": 20}
+              }
+            }
+          }
+        },
+        "allOf": [
+          {"if": {"required": ["waived"]}, "then": {"properties": {"name": {"const": "malware-scan"}, "result": {"const": "passed"}}}},
+          {"if": {"properties": {"result": {"const": "passed"}}}, "then": {"properties": {"code": {"type": "null"}}}, "else": {"properties": {"code": {"$ref": "#/$defs/code"}}}}
+        ]
+      }
+    },
+    "verdict": {"description": "The item's verdict.", "enum": ["passed", "rejected", "not-checkable"]},
+    "code": {"description": "The item's code: null only when the verdict is passed.", "oneOf": [{"type": "null"}, {"$ref": "#/$defs/code"}]},
+    "notes": {"description": "The item's notes.", "type": "array", "items": {"type": "string"}},
+    "tools": {
+      "description": "Every tool version the run recorded, not only the ones this item's checks used.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "version"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$"},
+          "version": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "tools_image": {"description": "The vetting job image, with its digest.", "type": "string", "pattern": "@sha256:[0-9a-f]{64}$"},
+    "scan_db": {
+      "description": "Optional. The malware signature database the scan used (P1-F4-S2), as the drop's verdict records it. Absent when the drop was not scanned. age_days is how old daily.cvd was at vetting; it can be negative or null.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["feed_drop", "files", "age_days", "notes"],
+      "properties": {
+        "feed_drop": {"description": "The feed drop the database came from.", "$ref": "#/$defs/drop"},
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "sha256", "version", "build_time", "signatures", "flevel"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "sha256": {"$ref": "#/$defs/sha256"},
+              "version": {"type": "string", "minLength": 1},
+              "build_time": {"$ref": "#/$defs/utc"},
+              "signatures": {"type": "integer", "minimum": 0},
+              "flevel": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "age_days": {"type": ["integer", "null"]},
+        "notes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "analysis": {
+      "description": "Optional (P1-F4-S5). What the SBOM and scan pass found for this subject. A finding never changes the verdict: this block informs the promotion decision. status ok: every tool ran. failed: a tool or the staging failed, so code says which, and only the parts that did finish are here; it must never be read as clean. skipped: not an image or RPM (NOT_ANALYSED), or the item was rejected (REJECTED). Text from the scanned software is cleaned and cut by the job. No path of the job and no secret text is ever in it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "code"],
+      "properties": {
+        "status": {"enum": ["ok", "skipped", "failed"]},
+        "code": {"description": "Null only when status is ok.", "oneOf": [{"type": "null"}, {"$ref": "#/$defs/code"}]},
+        "vuln_db": {
+          "description": "The vulnerability database the scan used: the feed drop it came from, its sha256, its own build time, its age in days when the scan ran, its schema version, and the code of its not-checkable check, if any.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["feed_drop", "sha256", "built", "age_days", "schema", "code"],
+          "properties": {
+            "feed_drop": {"$ref": "#/$defs/drop"},
+            "sha256": {"$ref": "#/$defs/sha256"},
+            "built": {"$ref": "#/$defs/utc"},
+            "age_days": {"type": "integer"},
+            "schema": {"type": "string"},
+            "code": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/code"}]}
+          }
+        },
+        "coverage": {
+          "description": "Which operating system the scan could judge. covered is true only when the database's OS table lists that name and major version. No distro is an empty name and version, and is not covered.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["distro", "version", "covered"],
+            "properties": {
+              "distro": {"type": "string"},
+              "version": {"type": "string"},
+              "covered": {"type": "boolean"}
+            }
+          }
+        },
+        "counts": {
+          "description": "Findings per severity, counted once per ID, package and version.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "NEGLIGIBLE", "UNKNOWN"],
+          "properties": {
+            "CRITICAL": {"type": "integer", "minimum": 0},
+            "HIGH": {"type": "integer", "minimum": 0},
+            "MEDIUM": {"type": "integer", "minimum": 0},
+            "LOW": {"type": "integer", "minimum": 0},
+            "NEGLIGIBLE": {"type": "integer", "minimum": 0},
+            "UNKNOWN": {"type": "integer", "minimum": 0}
+          }
+        },
+        "gated": {
+          "description": "The High and Critical findings, worst first, at most 500. fix is grype's fix state.",
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "package", "version", "severity", "fix"],
+            "properties": {
+              "id": {"type": "string"},
+              "package": {"type": "string"},
+              "version": {"type": "string"},
+              "severity": {"enum": ["CRITICAL", "HIGH"]},
+              "fix": {"type": "string"}
+            }
+          }
+        },
+        "truncated": {"description": "True when more than 500 High or Critical findings were cut from gated.", "type": "boolean"},
+        "secrets": {
+          "description": "Images only, when the secret scan ran: at most 100 findings. Only the rule, the category, the file and the line. Never the secret's text.",
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule_id", "category", "target", "line"],
+            "properties": {
+              "rule_id": {"type": "string"},
+              "category": {"type": "string"},
+              "target": {"type": "string"},
+              "line": {"type": "integer"}
+            }
+          }
+        },
+        "secrets_total": {"description": "How many secrets the scan kept in secrets.json, which holds at most 1,000. A lower bound when secrets_truncated is true.", "type": "integer", "minimum": 0},
+        "secrets_truncated": {"description": "True when the scan found more than it kept.", "type": "boolean"}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "ok"}}}, "then": {"properties": {"code": {"type": "null"}}}, "else": {"properties": {"code": {"$ref": "#/$defs/code"}}}}
+      ]
+    },
+    "reports": {
+      "description": "Optional (P1-F4-S5). The files made for this subject. path is relative: to the vetting branch when location is branch (the page and secrets.json), to the job's artifacts when it is artifacts (the gzipped SBOMs and grype scan, kept 30 days). sha256 is of the stored file.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "path", "sha256", "location"],
+        "properties": {
+          "kind": {"enum": ["sbom-spdx", "sbom-cyclonedx", "vuln-scan", "secret-scan", "page"]},
+          "path": {"type": "string", "pattern": "^reports(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$"},
+          "sha256": {"$ref": "#/$defs/sha256"},
+          "location": {"enum": ["branch", "artifacts"]}
+        }
+      }
+    },
+    "decision": {
+      "description": "Reserved for P1-F4-S7, which decides if the item promotes by itself, needs a person, or is blocked. The vetting job writes nothing here until that story is built.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result", "reasons", "policy_commit", "decided_at"],
+      "properties": {
+        "result": {"enum": ["auto", "approval", "blocked"]},
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "detail", "findings"],
+            "properties": {
+              "code": {"$ref": "#/$defs/code"},
+              "detail": {"type": "string"},
+              "findings": {"description": "One `id package version` text for each finding.", "type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "waived": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "package", "approved_by", "expires"],
+            "properties": {
+              "id": {"type": "string"},
+              "package": {"type": "string"},
+              "approved_by": {"type": "string"},
+              "expires": {"type": "string"}
+            }
+          }
+        },
+        "policy_commit": {"description": "The vetting project's commit, which holds the code and the exceptions file.", "$ref": "#/$defs/commit"},
+        "exceptions_sha256": {"description": "The exceptions file's sha256, or null when there was none.", "oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]},
+        "decided_at": {"$ref": "#/$defs/utc"}
+      }
+    },
+    "vetted_at": {"description": "When the item was vetted, UTC.", "$ref": "#/$defs/utc"},
+    "pipeline": {
+      "description": "The vetting run, as GitLab's own variables name it. started_by is the account that started the pipeline: the schedule's owner for a scheduled run, the person who clicked for a web run. It is not an approval.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "id", "url", "job_id", "source", "started_by"],
+      "properties": {
+        "project": {"type": "string", "minLength": 1},
+        "id": {"type": "integer", "minimum": 1},
+        "url": {"type": "string", "pattern": "^https://"},
+        "job_id": {"type": "integer", "minimum": 1},
+        "source": {"enum": ["schedule", "web", "pipeline"]},
+        "started_by": {"$ref": "#/$defs/user"}
+      }
+    },
+    "approval": {
+      "description": "Optional. Only P1-F5-S1 writes it, when the promotion job runs. The vetting job never does. approved_by is the person who ran an approval job, or the policy commit for an item the policy approved by itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approved_by", "approved_at", "pipeline", "environment"],
+      "properties": {
+        "approved_by": {"description": "A person (login and id), or {policy: <commit>} when the item's decision was auto and no person acted.", "oneOf": [{"$ref": "#/$defs/user"}, {"$ref": "#/$defs/policy"}]},
+        "approved_at": {"$ref": "#/$defs/utc"},
+        "pipeline": {"$ref": "#/$defs/run"},
+        "environment": {"description": "The protected environment's name.", "type": "string", "minLength": 1}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "utc": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+    "drop": {"type": "string", "pattern": "^drop-[0-9]{8}-[0-9]+(-(oci|rpm|raw|feed|ocp))?$"},
+    "product_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{1,62}[a-z0-9]$"},
+    "user": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["login", "id"],
+      "properties": {
+        "login": {"type": "string", "minLength": 1},
+        "id": {"type": "integer", "minimum": 1}
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy"],
+      "properties": {
+        "policy": {"description": "The vetting project's commit whose policy approved the item.", "$ref": "#/$defs/commit"}
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "id", "url", "job_id"],
+      "properties": {
+        "project": {"type": "string", "minLength": 1},
+        "id": {"type": "integer", "minimum": 1},
+        "url": {"type": "string", "pattern": "^https://"},
+        "job_id": {"type": "integer", "minimum": 1}
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"verdict": {"const": "passed"}}}, "then": {"properties": {"code": {"type": "null"}}}, "else": {"properties": {"code": {"$ref": "#/$defs/code"}}}}
+  ]
+}

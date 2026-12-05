@@ -1,0 +1,36 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-26T19:43:45.639Z'
+  description: '#57 only: the acquisition record schema gains `evidence_for`, `evidence_role` and `evidence/`
+    drop paths, and the README says what they are. acquire !15 (#57) writes evidence records, and its
+    jobs validate every record against this schema, so `acquire-rpm` and `acquire-oci` fail until this
+    merges (pipelines 221-223). No catalog entry changes. The merge starts an acquire run: expect a `-catalog`
+    drop and the feed, and `NOTHING NEW` for the other kinds. Opened by Claude Code for Taylor (GitHub
+    issue #57).'
+  iid: 24
+  labels: []
+  merge_commit_sha: 0a2000970e2be5d71246c55b725c826495e4a464
+  merged_at: '2026-11-26T19:51:37.030Z'
+  merged_by:
+    username: root
+  sha: a3e105b13f3e97366c1a6b2bb5dacbfc5e09e50f
+  source_branch: s57-evidence-schema-202611261943
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'schema: acquisition records for vendor evidence (P1-F4-S1 part A, #57)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/24
+notes:
+- author:
+    username: root
+  body: mentioned in commit 0a2000970e2be5d71246c55b725c826495e4a464
+  created_at: '2026-11-26T19:51:37.264Z'
+  id: 41
+  resolvable: false
+  system: true
+  type: null

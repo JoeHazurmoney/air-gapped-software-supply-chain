@@ -1,0 +1,85 @@
+{
+  "vms": [
+    {
+      "Name": "vm-b",
+      "Generation": 2,
+      "ProcessorCount": 2,
+      "MemoryStartup": 4294967296,
+      "State": "Running",
+      "MemoryAssigned": 4294967296,
+      "Uptime": 5000,
+      "Status": "Operating normally",
+      "CPUUsage": 3,
+      "NetworkAdapters": [
+        {
+          "Name": "nic-b",
+          "SwitchName": "lab",
+          "MacAddress": "00AA00AA00BB"
+        },
+        {
+          "Name": "nic-a",
+          "SwitchName": "lab",
+          "MacAddress": "00AA00AA00AA"
+        }
+      ],
+      "Disks": [
+        {
+          "ControllerType": "SCSI",
+          "ControllerNumber": 0,
+          "ControllerLocation": 1,
+          "Path": "%USERPROFILE%\\vm-b-data.vhdx",
+          "Size": 1000,
+          "FileSize": 111
+        },
+        {
+          "ControllerType": "SCSI",
+          "ControllerNumber": 0,
+          "ControllerLocation": 0,
+          "Path": "%USERPROFILE%\\vm-b.vhdx",
+          "Size": 2000,
+          "FileSize": 222
+        }
+      ],
+      "Firmware": {
+        "SecureBoot": "On",
+        "BootOrder": [
+          "Disk:%USERPROFILE%\\vm-b.vhdx",
+          "Network:lab"
+        ]
+      }
+    },
+    {
+      "Name": "vm-a",
+      "Generation": 2,
+      "ProcessorCount": 4,
+      "MemoryStartup": 8589934592,
+      "State": "Off",
+      "MemoryAssigned": 0,
+      "Uptime": 0,
+      "Status": "Operating normally",
+      "CPUUsage": 0,
+      "Disks": [
+        {
+          "ControllerType": "SCSI",
+          "ControllerNumber": 0,
+          "ControllerLocation": 0,
+          "Path": "%USERPROFILE%\\vm-a.vhdx",
+          "Size": 3000,
+          "FileSize": 333
+        }
+      ]
+    }
+  ],
+  "switches": [
+    {
+      "Name": "lab",
+      "SwitchType": "Internal",
+      "AllowManagementOS": true
+    },
+    {
+      "Name": "external",
+      "SwitchType": "External",
+      "AllowManagementOS": true
+    }
+  ]
+}

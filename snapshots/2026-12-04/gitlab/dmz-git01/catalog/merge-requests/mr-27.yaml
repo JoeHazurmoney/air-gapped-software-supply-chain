@@ -1,0 +1,33 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-28T02:37:47.835Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    catalog/entries/almalinux-10-baseos-snapshot.yaml, update catalog/entries/gitlab-runner-rpm.yaml,
+    update catalog/tools/tests/test_validate_catalog.py.'
+  iid: 27
+  labels: []
+  merge_commit_sha: b16235bd91c32e6ecf4c463558898f3f63a9175f
+  merged_at: '2026-11-28T02:38:16.471Z'
+  merged_by:
+    username: root
+  sha: ef6338294f615767f858ceae41b2cbe5c7b7d877
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: turn on the BaseOS snapshot for its proof; pin GitLab metadata key (P1-F2-S9)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/27
+notes:
+- author:
+    username: root
+  body: mentioned in commit b16235bd91c32e6ecf4c463558898f3f63a9175f
+  created_at: '2026-11-28T02:38:16.587Z'
+  id: 46
+  resolvable: false
+  system: true
+  type: null

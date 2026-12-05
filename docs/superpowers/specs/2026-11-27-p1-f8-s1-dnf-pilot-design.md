@@ -1,6 +1,6 @@
 # P1-F8-S1: dnf pilot patched from the bundle (design)
 
-- **Story:** P1-F8-S1, "dnf pilot patched from the bundle". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S1.
+- **Story:** P1-F8-S1, "dnf pilot patched from the bundle". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S1.
 - **Issue:** #TBD (created when the build starts).
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers".
 - **Note, 2026-11-30 (issue #168):** two rulings change the live proof. The runner install (AC6) waits for bundle `target-a-2026.11-4`, which carries `tar`. AC1 to AC5, AC7 and AC8 are proven on bundle `-3`. Before any live step, the store's Caddyfile is re-deployed, because it predates tgta-pilot01. See F8S1-H1-redeploy and F8S1-H2-split in `.superpowers/sdd/2026-11-27-p1-f8-s1-dnf-pilot/progress.md`. The plan lists its other differences from this spec.

@@ -1,0 +1,56 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T06:03:57Z",
+    "approved_by": {
+      "policy": "9e918f4115c893896d51676573406e58061a9683"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 848,
+      "job_id": 597,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/848"
+    }
+  },
+  "approved": {
+    "path": "sha256/100dcc719fec688f3a7529b46cda584cbff9623f0f30985a250f325d6fbca895/daily.cvd",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T02:53:36Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "9e918f4115c893896d51676573406e58061a9683",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 848,
+    "job_id": 597,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/848"
+  },
+  "product_id": "clamav-db",
+  "promoted_at": "2026-11-29T06:03:57Z",
+  "record": {
+    "path": "records/sha256/100dcc719fec688f3a7529b46cda584cbff9623f0f30985a250f325d6fbca895/drop-20261129-218-feed.9c99b088536825f3.json",
+    "sha256": "285e7bc9cc2abac37230d8aa0b2b7eac6ab193b94d3dff4d4118799b52370d2a"
+  },
+  "schema_version": 1,
+  "seen": [
+    {
+      "at": "2026-11-29T06:03:58Z",
+      "drop": "drop-20261129-219-feed",
+      "record_path": "records/sha256/10/100dcc719fec688f3a7529b46cda584cbff9623f0f30985a250f325d6fbca895/drop-20261129-219-feed/9c99b088536825f3.json",
+      "record_sha256": "4025b40ae0ed1445bcbfbfcd52fdcb4efbd10b5b90d2f245789bbad904df9ce4"
+    }
+  ],
+  "sha256": "100dcc719fec688f3a7529b46cda584cbff9623f0f30985a250f325d6fbca895",
+  "size_bytes": 23445968,
+  "vetting": {
+    "commit": "44610279b578247cb6022963c50ce478511f8057",
+    "drop": "drop-20261129-218-feed",
+    "record_path": "records/sha256/10/100dcc719fec688f3a7529b46cda584cbff9623f0f30985a250f325d6fbca895/drop-20261129-218-feed/9c99b088536825f3.json"
+  }
+}

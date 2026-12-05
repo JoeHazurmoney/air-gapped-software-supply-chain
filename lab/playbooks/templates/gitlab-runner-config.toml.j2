@@ -39,3 +39,29 @@ shutdown_timeout = 0
     disable_cache = true
     volumes = {{ __runner.volumes | default([]) | to_json }}
 {% endif %}
+{% for extra in __runner.extra_runners | default([]) %}
+
+# A second runner in the same service (P1-F1-S10): Renovate. It has its own
+# token, its own project and its own list of images. The first runner above is
+# not touched by it.
+[[runners]]
+  name = "{{ extra.name }}"
+  url = "{{ __runner.url }}"
+  token = "{{ extra.token }}"
+  tls-ca-file = "/etc/gitlab-runner/certs/lab-ca.crt"
+  executor = "docker"
+  [runners.docker]
+    host = "unix:///var/run/docker.sock"
+    image = "{{ extra.image }}"
+    helper_image = "{{ gitlab_runner_helper_image }}"
+    # Same rule as above: nothing is pulled at job time. Ansible pulled each of
+    # these images by digest. A job may name only these, as its image or as a
+    # service (an empty allowed_services would allow any).
+    pull_policy = ["never"]
+    allowed_pull_policies = ["never"]
+    privileged = false
+    allowed_images = {{ extra.allowed_images | to_json }}
+    allowed_services = {{ [extra.image] | to_json }}
+    disable_cache = true
+    volumes = []
+{% endfor %}

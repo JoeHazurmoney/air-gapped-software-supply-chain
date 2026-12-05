@@ -1,0 +1,38 @@
+{
+  "apiVersion": "org.containers.bootc/v1",
+  "kind": "BootcHost",
+  "metadata": {
+    "name": "host"
+  },
+  "spec": {
+    "image": {
+      "image": "registry.example:5000/bootc/server:stable",
+      "transport": "registry"
+    }
+  },
+  "status": {
+    "booted": {
+      "image": {
+        "image": {
+          "image": "registry.example:5000/bootc/server:stable",
+          "transport": "registry"
+        },
+        "imageDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "timestamp": "2026-09-24T03:12:07Z",
+        "version": "10.2-lab.1.1"
+      }
+    },
+    "staged": null,
+    "rollback": {
+      "image": {
+        "image": {
+          "image": "registry.example:5000/bootc/server:stable",
+          "transport": "registry"
+        },
+        "imageDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "timestamp": "2026-09-24T03:12:07Z",
+        "version": "10.2-lab.1.0"
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+/etc/containers/systemd/bootc-lab-registry.container	saved	1
+/etc/dnsmasq.conf	saved	0
+/etc/dnsmasq.d/bootc-pxe.conf	saved	0
+/etc/firewalld/firewalld.conf	saved	0
+/etc/firewalld/policies	missing	0
+/etc/firewalld/zones/internal.xml	saved	0
+/etc/squid/squid.conf	saved	0
+/etc/systemd/system/squid.service.d/lab-telemetry.conf	saved	0

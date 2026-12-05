@@ -1,0 +1,34 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-28T11:33:35.828Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    .gitlab-ci.yml, update README.md, update bin/clamscan.py, update bin/records.py, update bin/scan.py,
+    update bin/vet_drops.py, update tests/test_ci.py, update tests/test_clamscan.py, update tests/test_records.py,
+    update tests/test_run.py, update tests/test_scan.py, update tests/fixtures/vetting-record.schema.json.'
+  iid: 10
+  labels: []
+  merge_commit_sha: e6726dec80fdb897a6e5167026502520409d524b
+  merged_at: '2026-11-28T11:34:05.677Z'
+  merged_by:
+    username: root
+  sha: 44d51d2d592e365201590175e9eb7ec190fd0695
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'vetting: start on a catalog merge (P1-F4-S6)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/10
+notes:
+- author:
+    username: root
+  body: mentioned in commit e6726dec80fdb897a6e5167026502520409d524b
+  created_at: '2026-11-28T11:34:05.878Z'
+  id: 43
+  resolvable: false
+  system: true
+  type: null

@@ -1,0 +1,200 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Renovate for the DMZ catalog (P1-F1-S10, #203). It edits only catalog/sizing/candidates.yaml and the runner NEVRAs in catalog/tools/tests/test_candidates.py.",
+    "One merge request moves one catalog entry: groupName and groupSlug are the entry id, so the branch is renovate/<entry id>. A major release gets its own merge request on renovate/major-<entry id> (separateMajorMinor, #221). Each open request moves up to the newest release in place. The finish-bumps job writes the measured facts into catalog/entries/. A person merges every request.",
+    "Every regex must work in RE2: no lookahead, lookbehind or backreference. catalog/tools/tests/test_renovate_config.py runs these regexes on the real files."
+  ],
+  "enabledManagers": ["custom.regex"],
+  "automerge": false,
+  "gitIgnoredAuthors": ["catalog-finisher@lab.invalid"],
+  "prConcurrentLimit": 5,
+  "labels": ["renovate"],
+  "separateMajorMinor": true,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "RPM picks in candidates.yaml: the `packages: [...]` lists, each name-version-release.arch. The name is everything before the last two dashes.",
+      "managerFilePatterns": ["/^catalog/sizing/candidates\\.yaml$/"],
+      "matchStringsStrategy": "recursive",
+      "matchStrings": [
+        "packages: \\[[^\\]]*\\]",
+        "(?<depName>[^\\s,\\[\\]\"']+)-(?<currentValue>[^\\s,\\[\\]\"'-]+-[^\\s,\\[\\]\"'-]+?)\\.(?<arch>x86_64|noarch|aarch64|i686|ppc64le|s390x)\\b"
+      ],
+      "datasourceTemplate": "rpm",
+      "versioningTemplate": "rpm"
+    },
+    {
+      "customType": "regex",
+      "description": "The runner NEVRAs that test_runner_pair_is_exact pins. They move with the picks in candidates.yaml.",
+      "managerFilePatterns": ["/^catalog/tools/tests/test_candidates\\.py$/"],
+      "matchStrings": [
+        "\"(?<depName>[^\\s,\\[\\]\"']+)-(?<currentValue>[^\\s,\\[\\]\"'-]+-[^\\s,\\[\\]\"'-]+?)\\.(?<arch>x86_64|noarch|aarch64|i686|ppc64le|s390x)\""
+      ],
+      "datasourceTemplate": "rpm",
+      "versioningTemplate": "rpm"
+    },
+    {
+      "customType": "regex",
+      "description": "Image refs in candidates.yaml: `ref:` lines, and the newer of the two bootc builds (the second line of a pair). baseline.images is not matched; the finisher moves it.",
+      "managerFilePatterns": ["/^catalog/sizing/candidates\\.yaml$/"],
+      "matchStrings": [
+        "ref: (?<depName>[^\\s:@#]+/[^\\s:@#]+):(?<currentValue>[^\\s@#]+)",
+        "- quay\\.io/almalinuxorg/almalinux-bootc:\\d+\\.\\d+-\\d{8}[ \\t]*\\r?\\n[ \\t]+- (?<depName>quay\\.io/almalinuxorg/almalinux-bootc):(?<currentValue>\\d+\\.\\d+-\\d{8})"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "syft release URL. The version is in the URL twice, so the whole line is rewritten from a template.",
+      "managerFilePatterns": ["/^catalog/sizing/candidates\\.yaml$/"],
+      "matchStrings": [
+        "url: https://github\\.com/anchore/syft/releases/download/v(?<currentValue>[^/\\s]+)/syft_[^/\\s_]+_linux_amd64\\.tar\\.gz"
+      ],
+      "depNameTemplate": "anchore/syft",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver",
+      "extractVersionTemplate": "^v(?<version>.+)$",
+      "autoReplaceStringTemplate": "url: https://github.com/anchore/syft/releases/download/v{{{newValue}}}/syft_{{{newValue}}}_linux_amd64.tar.gz"
+    },
+    {
+      "customType": "regex",
+      "description": "grype release URL (see syft).",
+      "managerFilePatterns": ["/^catalog/sizing/candidates\\.yaml$/"],
+      "matchStrings": [
+        "url: https://github\\.com/anchore/grype/releases/download/v(?<currentValue>[^/\\s]+)/grype_[^/\\s_]+_linux_amd64\\.tar\\.gz"
+      ],
+      "depNameTemplate": "anchore/grype",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver",
+      "extractVersionTemplate": "^v(?<version>.+)$",
+      "autoReplaceStringTemplate": "url: https://github.com/anchore/grype/releases/download/v{{{newValue}}}/grype_{{{newValue}}}_linux_amd64.tar.gz"
+    },
+    {
+      "customType": "regex",
+      "description": "trivy release URL (see syft).",
+      "managerFilePatterns": ["/^catalog/sizing/candidates\\.yaml$/"],
+      "matchStrings": [
+        "url: https://github\\.com/aquasecurity/trivy/releases/download/v(?<currentValue>[^/\\s]+)/trivy_[^/\\s_]+_Linux-64bit\\.tar\\.gz"
+      ],
+      "depNameTemplate": "aquasecurity/trivy",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver",
+      "extractVersionTemplate": "^v(?<version>.+)$",
+      "autoReplaceStringTemplate": "url: https://github.com/aquasecurity/trivy/releases/download/v{{{newValue}}}/trivy_{{{newValue}}}_Linux-64bit.tar.gz"
+    },
+    {
+      "customType": "regex",
+      "description": "Ansible Galaxy collection: `galaxy: namespace/name/version`. Galaxy names the collection namespace.name.",
+      "managerFilePatterns": ["/^catalog/sizing/candidates\\.yaml$/"],
+      "matchStrings": [
+        "galaxy: (?<namespace>[a-z0-9_]+)/(?<collection>[a-z0-9_]+)/(?<currentValue>[0-9][^\\s#]*)"
+      ],
+      "depNameTemplate": "{{{namespace}}}.{{{collection}}}",
+      "datasourceTemplate": "galaxy-collection",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "almalinux-10-baseos picks. registryUrls is the folder that holds repomd.xml.",
+      "matchDatasources": ["rpm"],
+      "matchDepNames": ["tree", "jq"],
+      "groupName": "almalinux-10-baseos",
+      "groupSlug": "almalinux-10-baseos",
+      "registryUrls": ["https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/repodata/"]
+    },
+    {
+      "description": "almalinux-10-crb picks.",
+      "matchDatasources": ["rpm"],
+      "matchDepNames": ["libyaml-devel"],
+      "groupName": "almalinux-10-crb",
+      "groupSlug": "almalinux-10-crb",
+      "registryUrls": ["https://repo.almalinux.org/almalinux/10.3/CRB/x86_64/os/repodata/"]
+    },
+    {
+      "description": "epel-10 picks.",
+      "matchDatasources": ["rpm"],
+      "matchDepNames": ["htop", "ncdu"],
+      "groupName": "epel-10",
+      "groupSlug": "epel-10",
+      "registryUrls": ["https://dl.fedoraproject.org/pub/epel/10.3/Everything/x86_64/repodata/"]
+    },
+    {
+      "description": "gitlab-ee-rpm pick.",
+      "matchDatasources": ["rpm"],
+      "matchDepNames": ["gitlab-ee"],
+      "groupName": "gitlab-ee-rpm",
+      "groupSlug": "gitlab-ee-rpm",
+      "registryUrls": ["https://packages.gitlab.com/gitlab/gitlab-ee/el/10/x86_64/repodata/"]
+    },
+    {
+      "description": "gitlab-runner-rpm picks: the runner and its helper images move together, in candidates.yaml and in test_candidates.py.",
+      "matchDatasources": ["rpm"],
+      "matchDepNames": ["gitlab-runner", "gitlab-runner-helper-images"],
+      "groupName": "gitlab-runner-rpm",
+      "groupSlug": "gitlab-runner-rpm",
+      "registryUrls": ["https://packages.gitlab.com/runner/gitlab-runner/el/10/x86_64/repodata/"]
+    },
+    {
+      "description": "gitlab-ee-image: tags like 19.6.1-ee.0. Release candidates and other editions don't match.",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["docker.io/gitlab/gitlab-ee"],
+      "groupName": "gitlab-ee-image",
+      "groupSlug": "gitlab-ee-image",
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>ee)\\.(?<build>\\d+)$"
+    },
+    {
+      "description": "gitlab-runner-image: tags like v19.6.1.",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["docker.io/gitlab/gitlab-runner"],
+      "groupName": "gitlab-runner-image",
+      "groupSlug": "gitlab-runner-image",
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "almalinux-bootc-10.3: tags like 10.3-20261121. The 10.3 is the compatibility value, so Renovate never moves to 10.4; a person changes the repo URLs for that.",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["quay.io/almalinuxorg/almalinux-bootc"],
+      "groupName": "almalinux-bootc-10.3",
+      "groupSlug": "almalinux-bootc-10.3",
+      "versioning": "regex:^(?<compatibility>\\d+\\.\\d+)-(?<patch>\\d{8})$"
+    },
+    {
+      "description": "renovate-image: tags like 44.256.0. This moves the catalog entry only. The running Renovate is pinned in lab/inventory/group_vars/all.yml.",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["ghcr.io/renovatebot/renovate"],
+      "groupName": "renovate-image",
+      "groupSlug": "renovate-image",
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "syft release file.",
+      "matchDatasources": ["github-releases"],
+      "matchDepNames": ["anchore/syft"],
+      "groupName": "syft",
+      "groupSlug": "syft"
+    },
+    {
+      "description": "grype release file.",
+      "matchDatasources": ["github-releases"],
+      "matchDepNames": ["anchore/grype"],
+      "groupName": "grype",
+      "groupSlug": "grype"
+    },
+    {
+      "description": "trivy release file. The finisher also moves trivy's signing identity tag.",
+      "matchDatasources": ["github-releases"],
+      "matchDepNames": ["aquasecurity/trivy"],
+      "groupName": "trivy",
+      "groupSlug": "trivy"
+    },
+    {
+      "description": "ansible-community-general collection.",
+      "matchDatasources": ["galaxy-collection"],
+      "matchDepNames": ["community.general"],
+      "groupName": "ansible-community-general",
+      "groupSlug": "ansible-community-general"
+    }
+  ]
+}

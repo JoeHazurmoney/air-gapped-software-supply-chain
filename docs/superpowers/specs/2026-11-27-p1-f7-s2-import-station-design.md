@@ -1,6 +1,6 @@
 # P1-F7-S2: import station (design)
 
-- **Story:** P1-F7-S2, import station. Vault: [P1-F7 Target import and serve](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F7%20Target%20import%20and%20serve.md), section P1-F7-S2.
+- **Story:** P1-F7-S2, import station. Vault: [P1-F7 Target import and serve](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F7%20Target%20import%20and%20serve.md), section P1-F7-S2.
 - **Issue:** [#159](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/159)
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Pre-flight (2026-11-30):** the build checked this spec against the merged code of its neighbours before it began. It found wrong names and a few wrong rules. Those are fixed in place, and each fix has a note. Section 3 also records one order the build changed on purpose, and section 6 one limit. The text now says what was built. The live proof ran on 2026-11-30: run 2 imported `target-a-2026.11-3` at 06:13 UTC. The "Live proof" section holds the result.

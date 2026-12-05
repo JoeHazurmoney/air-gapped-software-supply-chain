@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-28T02:33:02.410Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    bin/check_rpm.py, update bin/evidence.py, update tests/test_check_rpm.py, update tests/test_evidence.py.'
+  iid: 8
+  labels: []
+  merge_commit_sha: d61148d513311c6f362db309717b9d21b97dd35c
+  merged_at: '2026-11-28T02:33:40.989Z'
+  merged_by:
+    username: root
+  sha: f525ef42d7567ec62be5eec17186ce91f428590c
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'vetting: check whole-repo rpm drops and the metadata key (P1-F2-S9)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/8
+notes:
+- author:
+    username: root
+  body: mentioned in commit d61148d513311c6f362db309717b9d21b97dd35c
+  created_at: '2026-11-28T02:33:41.117Z'
+  id: 35
+  resolvable: false
+  system: true
+  type: null

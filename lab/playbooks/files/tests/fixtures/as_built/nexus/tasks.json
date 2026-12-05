@@ -1,0 +1,30 @@
+{
+  "continuationToken": null,
+  "items": [
+    {
+      "id": "id-2",
+      "name": "zz-compact",
+      "type": "blobstore.compact",
+      "typeName": "Admin - Compact blob store",
+      "currentState": "WAITING",
+      "lastRun": "2026-11-30T01:00:00.000Z",
+      "lastRunResult": "OK",
+      "nextRun": "2026-12-01T01:00:00.000Z",
+      "message": null,
+      "enabled": true,
+      "alertEmail": "ops@example.invalid"
+    },
+    {
+      "id": "id-1",
+      "name": "aa-cleanup",
+      "type": "repository.cleanup",
+      "typeName": "Admin - Cleanup repositories",
+      "currentState": "RUNNING",
+      "lastRun": "2026-11-29T03:00:00.000Z",
+      "lastRunResult": "OK",
+      "nextRun": "2026-12-01T03:00:00.000Z",
+      "message": "working",
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+# Ansible managed
+# Where= is the real path: /media is a link to run/media, and systemd names the unit from the real path.
+# The transfer media m2 on tgta-import01 (reader). The label, not a device name,
+# finds the disk. context= lets a container read the drive with no relabel; a read-only
+# drive can't be relabelled. nodev, nosuid and noexec: the drive holds data, never programs.
+[Unit]
+Description=Transfer media m2 (SC-M2, read-only)
+
+[Mount]
+What=/dev/disk/by-label/SC-M2
+Where=/run/media/transfer
+Type=xfs
+Options=ro,nodev,nosuid,noexec,context=system_u:object_r:container_file_t:s0,nofail
+TimeoutSec=30

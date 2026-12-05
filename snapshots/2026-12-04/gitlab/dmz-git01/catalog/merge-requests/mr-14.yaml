@@ -1,0 +1,48 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-24T16:14:09.072Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    catalog/CHANGING.md, update catalog/README.md, update catalog/SIZING.md, update catalog/entries/ocp-operators.yaml,
+    update catalog/schema/acquisition-record.schema.json, update catalog/sizing/candidates.yaml, update
+    catalog/sizing/measure.py, update catalog/sizing/measured.json, create catalog/tools/tests/test_measure_ocp.py,
+    create catalog/tools/tests/test_record_schema.py.'
+  iid: 14
+  labels: []
+  merge_commit_sha: 4322dfe9a5a87b8f9938cc8704f18409e3704f4e
+  merged_at: '2026-11-24T16:18:27.124Z'
+  merged_by:
+    username: root
+  sha: c56ca670178522048118b6c34e1eb74ee323fe84
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/14
+notes:
+- author:
+    username: root
+  body: |-
+    added 1 commit
+
+    <ul><li>c56ca670178522048118b6c34e1eb74ee323fe84 - Import rpm only where it&#39;s used, so the catalog CI can import measure.py (P1-F2-S6)</li></ul>
+
+    [Compare with previous version](/supply-chain/catalog/-/merge_requests/14/diffs?diff_id=49&start_sha=af475f2f032c761da35863f2fad244d51816b9fb)
+  created_at: '2026-11-24T16:17:45.894Z'
+  id: 16
+  resolvable: false
+  system: true
+  type: null
+- author:
+    username: root
+  body: mentioned in commit 4322dfe9a5a87b8f9938cc8704f18409e3704f4e
+  created_at: '2026-11-24T16:18:27.282Z'
+  id: 17
+  resolvable: false
+  system: true
+  type: null

@@ -1,0 +1,108 @@
+[
+  {
+    "cronExpression": "0 0 1 * * ?",
+    "enabled": true,
+    "id": "f11b9181-e7b6-4dc8-95d8-49aa62b5d142",
+    "name": "Cleanup service",
+    "notificationCondition": "FAILURE",
+    "properties": {},
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-27T21:35:35.810+00:00",
+    "timeZoneOffset": "Z",
+    "type": "repository.cleanup",
+    "typeName": "Admin - Cleanup repositories using their associated policies"
+  },
+  {
+    "cronExpression": "0 */30 * * * ?",
+    "enabled": true,
+    "id": "566c4c06-055c-4ead-a056-ee1b5ab9f503",
+    "name": "Cleanup unused docker blobs from nexus",
+    "notificationCondition": "FAILURE",
+    "properties": {
+      "contentStore": "nexus",
+      "format": "docker"
+    },
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-27T21:35:42.575+00:00",
+    "timeZoneOffset": "Z",
+    "type": "assetBlob.cleanup",
+    "typeName": "Admin - Cleanup unused asset blobs"
+  },
+  {
+    "cronExpression": "0 */30 * * * ?",
+    "enabled": true,
+    "id": "c0596cbb-7e50-4a39-a7b8-98a0e0eba822",
+    "name": "Cleanup unused raw blobs from nexus",
+    "notificationCondition": "FAILURE",
+    "properties": {
+      "contentStore": "nexus",
+      "format": "raw"
+    },
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-27T21:35:42.816+00:00",
+    "timeZoneOffset": "Z",
+    "type": "assetBlob.cleanup",
+    "typeName": "Admin - Cleanup unused asset blobs"
+  },
+  {
+    "cronExpression": "0 30 2 * * ?",
+    "enabled": true,
+    "id": "297388cc-f2b3-4ecf-b9a1-55c17626dd30",
+    "name": "Compact blob store default",
+    "notificationCondition": "FAILURE",
+    "properties": {
+      "blobstoreName": "default"
+    },
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-27T21:35:46.321+00:00",
+    "timeZoneOffset": "Z",
+    "type": "blobstore.compact",
+    "typeName": "Admin - Compact blob store"
+  },
+  {
+    "cronExpression": "0 0 */6 * * ?",
+    "enabled": true,
+    "id": "ed6989f8-cce1-48bf-8a32-06be7c9e0b5c",
+    "name": "ECR Token Refresh",
+    "notificationCondition": "FAILURE",
+    "properties": {},
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-28T06:41:14.727+00:00",
+    "timeZoneOffset": "Z",
+    "type": "repository.docker.ecr.token.refresh",
+    "typeName": "Docker - ECR Token Refresh"
+  },
+  {
+    "cronExpression": null,
+    "enabled": true,
+    "id": "64dbb338-03d3-4ccb-a5aa-b539e404fc3c",
+    "name": "Malicious Risk On Disk - Auto enable Health Check for proxy repositories on startup",
+    "notificationCondition": "FAILURE",
+    "properties": {},
+    "recurringDays": null,
+    "schedule": "daily",
+    "startDate": "2026-12-03T14:31:59.822+00:00",
+    "timeZoneOffset": null,
+    "type": "malicious-risk-on-disk-auto-enable-rhc",
+    "typeName": "Malicious Risk On Disk - Auto enable Health Check for proxy repositories on startup"
+  },
+  {
+    "cronExpression": "0 0 12 * * ?",
+    "enabled": true,
+    "id": "29e01bd6-13cd-4c94-a605-356f20727a3b",
+    "name": "Repository Evaluation Scheduler",
+    "notificationCondition": "FAILURE",
+    "properties": {},
+    "recurringDays": null,
+    "schedule": "advanced",
+    "startDate": "2026-11-27T21:35:40.075+00:00",
+    "timeZoneOffset": "Z",
+    "type": "repository.evaluation.scheduler",
+    "typeName": "Repository Evaluation Scheduler"
+  }
+]

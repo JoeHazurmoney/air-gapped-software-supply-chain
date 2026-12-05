@@ -1,0 +1,49 @@
+{
+  "approval": {
+    "approved_at": "2026-11-29T05:41:26Z",
+    "approved_by": {
+      "policy": "d628e5b7ae2748f26c873c66403c74f09a4bf2db"
+    },
+    "environment": "promote/auto",
+    "pipeline": {
+      "id": 840,
+      "job_id": 583,
+      "project": "supply-chain/vetting",
+      "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/840"
+    }
+  },
+  "approved": {
+    "path": "sha256/4d8ed072801b07d887e95d4a68e5874d60660555f9772eb6be327c8c9563461f/repomd.xml.asc",
+    "repository": "approved-raw"
+  },
+  "decision": {
+    "decided_at": "2026-11-29T00:59:33Z",
+    "exceptions_sha256": "36881bbe254508300ee351d10c5072f1fa765343614315d8e3e0220a2c9ef652",
+    "policy_commit": "d628e5b7ae2748f26c873c66403c74f09a4bf2db",
+    "reasons": [],
+    "result": "auto",
+    "waived": []
+  },
+  "kind": "file",
+  "pipeline": {
+    "id": 840,
+    "job_id": 583,
+    "project": "supply-chain/vetting",
+    "url": "https://10.77.0.130/supply-chain/vetting/-/pipelines/840"
+  },
+  "product_id": "gitlab-runner-rpm",
+  "promoted_at": "2026-11-29T05:41:26Z",
+  "record": {
+    "path": "records/sha256/4d8ed072801b07d887e95d4a68e5874d60660555f9772eb6be327c8c9563461f/drop-20261128-191-rpm.686cffc17aad5c5f.json",
+    "sha256": "cd7f87658180cfd01003673dc768846a7949d06c17214e8c22c449748316643b"
+  },
+  "schema_version": 1,
+  "seen": [],
+  "sha256": "4d8ed072801b07d887e95d4a68e5874d60660555f9772eb6be327c8c9563461f",
+  "size_bytes": 833,
+  "vetting": {
+    "commit": "f1ac7ccb1b9e47d036e288f1a273bc6e0018965f",
+    "drop": "drop-20261128-191-rpm",
+    "record_path": "records/sha256/4d/4d8ed072801b07d887e95d4a68e5874d60660555f9772eb6be327c8c9563461f/drop-20261128-191-rpm/686cffc17aad5c5f.json"
+  }
+}

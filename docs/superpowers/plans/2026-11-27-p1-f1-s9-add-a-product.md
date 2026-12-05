@@ -90,7 +90,7 @@ Most likely first. Each line has its test in the task named.
 - Create: `.superpowers/sdd/2026-11-27-p1-f1-s9-add-a-product/run-tests.sh` (git-excluded, not committed)
 
 - [ ] **Step 1: Check and merge.** `git fetch`, then `git log --oneline origin/main | grep -E '\(#86\)|\(#87\)'`. Expected: two lines. Then `git merge origin/main`. Expected: no conflicts (this branch holds only the spec and this plan).
-- [ ] **Step 2: Write the runner.** Copy `C:/Users/user/Documents/claude-code/asc-87-p1-f4-s4-vetting-record/.superpowers/sdd/2026-11-26-p1-f4-s4-vetting-record/run-tests.sh`. Set `WT` to `/c/Users/user/Documents/claude-code/asc-100-p1-f1-s9-add-a-product` and the remote folder to `~/100-add-a-product-test`. Keep the targets `acquire`, `catalog`, `intake`, `helpers` and `vetting`, and `all`. Re-read every image tag from `lab/inventory/group_vars/all.yml`.
+- [ ] **Step 2: Write the runner.** Copy `C:/Users/joe/Documents/claude-code/asc-87-p1-f4-s4-vetting-record/.superpowers/sdd/2026-11-26-p1-f4-s4-vetting-record/run-tests.sh`. Set `WT` to `/c/Users/joe/Documents/claude-code/asc-100-p1-f1-s9-add-a-product` and the remote folder to `~/100-add-a-product-test`. Keep the targets `acquire`, `catalog`, `intake`, `helpers` and `vetting`, and `all`. Re-read every image tag from `lab/inventory/group_vars/all.yml`.
 - [ ] **Step 3: Baseline.** `bash <runner> all`. Expected: PASS. If not, stop and report.
 - [ ] **Step 4: Re-check the interfaces this plan builds on.** Read the merged code and confirm each one. If any differs, stop and report.
   - `scan.Scanning(nexus, tools, ledger, picker, root, min_mb, clamscan_factory=ClamScan, stager_factory=Stager)`, with `db_for(drop, dm, results)` and `scan_drop(drop, dm, ctx, results) -> (checks, db)`, and the `flush` closure deleting each batch's files in `finally`.
@@ -362,7 +362,7 @@ Most likely first. Each line has its test in the task named.
 **Files:**
 - Create: `catalog/entries/snort3-community-rules.yaml` (copied from dmz-git01's catalog `main`)
 - Modify: `docs/as-built/01-control-plane.md` and `docs/as-built/04-vetting-recheck.md` ("What was proven")
-- Vault: [implementation-notes](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md), [P1-F1 Control plane](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F1%20Control%20plane.md), [P1-F4 Vet](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F4%20Vet.md), [Kanban](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/Kanban.md)
+- Vault: [implementation-notes](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md), [P1-F1 Control plane](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F1%20Control%20plane.md), [P1-F4 Vet](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F4%20Vet.md), [Kanban](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/Kanban.md)
 
 - [ ] **Step 1: Copy the entry** (Plan's call 8). Check it is byte-equal to dmz-git01's copy, and that `validate_catalog.py` passes over the repo's entries.
 - [ ] **Step 2: Write the results:** the human steps and minutes, each page fix, the re-vet comparison, the W1 case lines, and this plan's calls. Put a P1-F1-S9 section in the implementation notes.

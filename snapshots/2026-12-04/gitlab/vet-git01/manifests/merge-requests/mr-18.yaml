@@ -1,0 +1,50 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: manifest-bot
+  created_at: '2026-11-30T07:36:20.392Z'
+  description: |-
+    Lock update for **target-a**, written by the manifest bot.
+    Check the vetting result and the decision of each row before you merge.
+
+    ### Changed entries
+
+    | Entry | Old | New | Vetting | Decision | Approver | Links |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | almalinux-10-baseos | channel | channel | passed | auto | policy (009d8aa) | [drop](https://10.77.0.130/supply-chain/bundles/-/tree/drops/drops/drop-20261130-223-rpm/) [record](https://10.77.0.130/supply-chain/bundles/-/blob/ef8595face159ede3a4fae205afe061e2cfa7553/records/sha256/b1/b1b33a3f5d03c270f2e79f452b4384955faaabb697df52c2885d1247b02c0c65/drop-20261130-223-rpm/d567974879fd573c.json) [promotion](https://10.77.0.130/supply-chain/vetting/-/pipelines/1167) [import](https://10.77.0.130/supply-chain/bundles/-/blob/drops/imports/drop-20261130-223-rpm.json) (first record; all are in the detail below) |
+
+    <details>
+    <summary>almalinux-10-baseos: 3 file(s) in detail</summary>
+
+    | File | Version | Vetting | Decision | Record |
+    | --- | --- | --- | --- | --- |
+    | tar-1.35-13.el10\_2.x86\_64.rpm | 2:1.35-13.el10\_2 | passed | auto | [record](https://10.77.0.130/supply-chain/bundles/-/blob/ef8595face159ede3a4fae205afe061e2cfa7553/records/sha256/b1/b1b33a3f5d03c270f2e79f452b4384955faaabb697df52c2885d1247b02c0c65/drop-20261130-223-rpm/d567974879fd573c.json) |
+    | oniguruma-6.9.9-7.el10.x86\_64.rpm | 6.9.9-7.el10 | passed | auto | [record](https://10.77.0.130/supply-chain/bundles/-/blob/ef8595face159ede3a4fae205afe061e2cfa7553/records/sha256/37/372a61b494d1288c52e00622e4b011e3227121f49e96124beb5327ce1c56f155/drop-20261130-223-rpm/85594d6d0c6feea6.json) |
+    | d9f40ac1237ecf238cbdfd526692c0b6c3bc848b59d493ac7a611769a5aa1d60-updateinfo.xml.gz | updateinfo | passed | auto | [record](https://10.77.0.130/supply-chain/bundles/-/blob/ef8595face159ede3a4fae205afe061e2cfa7553/records/sha256/d9/d9f40ac1237ecf238cbdfd526692c0b6c3bc848b59d493ac7a611769a5aa1d60/drop-20261130-223-rpm/bbee523ec7152dda.json) |
+
+    </details>
+  iid: 18
+  labels: []
+  merge_commit_sha: dfdbb1da42b640d994c6d3662b89ee52fff93d57
+  merged_at: '2026-11-30T07:37:35.995Z'
+  merged_by:
+    username: root
+  sha: 840311d0b43219b3b45e511e4a5b6097092bff03
+  source_branch: manifest-bot/target-a
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'target-a: lock update'
+  web_url: https://10.77.0.130/supply-chain/manifests/-/merge_requests/18
+notes:
+- author:
+    username: root
+  body: mentioned in commit dfdbb1da42b640d994c6d3662b89ee52fff93d57
+  created_at: '2026-11-30T07:37:36.370Z'
+  id: 90
+  resolvable: false
+  system: true
+  type: null

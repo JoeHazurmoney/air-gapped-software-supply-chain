@@ -1,6 +1,6 @@
 # P1-F6-S3: write the bundle to media 2 (design)
 
-- **Story:** P1-F6-S3, write the bundle to media #2. Vault: [P1-F6 Bundle build](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F6%20Bundle%20build.md), section P1-F6-S3.
+- **Story:** P1-F6-S3, write the bundle to media #2. Vault: [P1-F6 Bundle build](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F6%20Bundle%20build.md), section P1-F6-S3.
 - **Issue:** #162 *Changed at pre-flight (2026-11-30): the issue number, (A46).*
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F6-S2 (G5, the sealed bundle), P1-F0-S5 (G1, media m2 and `Move-TransferMedia.ps1`), P1-F4-S4 (`origin/87-p1-f4-s4-vetting-record`, the ledger branch pattern on `release`), and the runner pattern of `lab/playbooks/vetting_job.yml`.

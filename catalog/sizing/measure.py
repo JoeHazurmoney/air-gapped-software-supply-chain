@@ -599,13 +599,22 @@ def write_report(cand, results, measured_ecosystems=None):
     return total, budget
 
 
-def main():
-    args = sys.argv[1:]
+def find_candidate(cand, cid):
+    """(ecosystem, entry) for an id from candidates.yaml, looked up in rpm, oci, raw, then ocp. (None, None) if absent."""
+    for eco in ("rpm", "oci", "raw", "ocp"):
+        for e in cand.get(eco) or []:
+            if e["id"] == cid:
+                return eco, e
+    return None, None
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
     only = None
     if "--only" in args:
         i = args.index("--only")
         if i + 1 >= len(args) or args[i + 1].startswith("--"):
-            print("--only needs an rpm candidate id", file=sys.stderr)
+            print("--only needs a candidate id (an rpm, oci or raw entry)", file=sys.stderr)
             return 2
         only = args[i + 1]
         del args[i:i + 2]
@@ -618,13 +627,20 @@ def main():
         # First, so run.sh can read the refs with no root, no dnf and no network. One per line.
         print(chr(10).join(cand["baseline"]["images"]))
         return 0
-    rpm_only = "--rpm-only" in args or only is not None
+    only_eco = None
+    if only is not None:
+        only_eco, only_entry = find_candidate(cand, only)
+        if only_eco is None:
+            print(f"--only {only}: not a candidate in candidates.yaml", file=sys.stderr)
+            return 2
+        if only_eco == "ocp":
+            print(f"--only {only}: OCP entries are not measured one at a time yet (see #202)", file=sys.stderr)
+            return 2
+    # --only and --rpm-only both merge into the existing measured.json instead of rewriting it.
+    merge = "--rpm-only" in args or only is not None
     rpm_candidates = cand.get("rpm") or []
     if only is not None:
-        rpm_candidates = [e for e in rpm_candidates if e["id"] == only]
-        if not rpm_candidates:
-            print(f"--only {only}: not an rpm candidate in candidates.yaml", file=sys.stderr)
-            return 2
+        rpm_candidates = [only_entry] if only_eco == "rpm" else []
     needs_dnf = any("whole_repo_url" not in e for e in rpm_candidates)
     roots = os.environ.get("SIZING_BASELINE_ROOTS", "").split()
     if needs_dnf and not roots:
@@ -651,7 +667,14 @@ def main():
     for e in rpm_candidates:
         print("rpm", e["id"], flush=True)
         results.append(measure_rpm(e, baselines))
-    if rpm_only:
+    if only_eco == "oci":
+        print("oci", only, flush=True)
+        # Layers shared with other images are counted in full here: a one-record measure can't see them.
+        results.append(measure_oci(only_entry, seen))
+    elif only_eco == "raw":
+        print("raw", only, flush=True)
+        results.append(measure_raw(only_entry))
+    if merge:
         with open(os.path.join(HERE, "measured.json"), encoding="utf-8") as f:
             results = merge_rpm_records(json.load(f), results)
     else:
@@ -666,7 +689,7 @@ def main():
             results.append(measure_ocp(e, seen))
     with open(os.path.join(HERE, "measured.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(results, f, indent=1)
-    total, budget = write_report(cand, results, {"rpm"} if rpm_only else None)
+    total, budget = write_report(cand, results, ({only_eco} if only is not None else {"rpm"}) if merge else None)
     print(f"active total {fmt(total)} / budget {fmt(budget)}")
     return 0 if total <= budget else 1
 

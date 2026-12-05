@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "sha256": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+  "kind": "file",
+  "product_id": null,
+  "size_bytes": 2048,
+  "approved": {
+    "repository": "approved-raw",
+    "path": "sha256/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/notes.txt"
+  },
+  "record": {
+    "path": "records/sha256/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/drop-20261120-2-raw.11bb11bb11bb11bb.json",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "vetting": {
+    "drop": "drop-20261120-2-raw",
+    "record_path": "records/sha256/b2/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/drop-20261120-2-raw/11bb11bb11bb11bb.json",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "decision": {
+    "result": "auto",
+    "reasons": [],
+    "policy_commit": "5555555555555555555555555555555555555555",
+    "exceptions_sha256": null,
+    "decided_at": "2026-11-20T09:00:00Z"
+  },
+  "approval": {
+    "approved_by": {
+      "policy": "5555555555555555555555555555555555555555"
+    },
+    "approved_at": "2026-11-20T10:00:00Z",
+    "pipeline": {
+      "project": "supply-chain/promotions",
+      "id": 41,
+      "url": "https://gitlab.lab.example/supply-chain/promotions/-/pipelines/41",
+      "job_id": 77
+    },
+    "environment": "approved"
+  },
+  "promoted_at": "2026-11-20T10:05:00Z",
+  "pipeline": {
+    "project": "supply-chain/promotions",
+    "id": 41,
+    "url": "https://gitlab.lab.example/supply-chain/promotions/-/pipelines/41",
+    "job_id": 77
+  },
+  "seen": []
+}

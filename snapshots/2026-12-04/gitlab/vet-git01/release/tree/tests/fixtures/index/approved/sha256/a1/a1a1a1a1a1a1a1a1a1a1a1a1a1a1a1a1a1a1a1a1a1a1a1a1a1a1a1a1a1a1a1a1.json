@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+  "kind": "file",
+  "product_id": "rhel9-bash",
+  "size_bytes": 1802240,
+  "approved": {
+    "repository": "approved-raw",
+    "path": "sha256/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/bash-5.1.8-6.el9.x86_64.rpm"
+  },
+  "record": {
+    "path": "records/sha256/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/drop-20261120-1-rpm.00aa00aa00aa00aa.json",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "vetting": {
+    "drop": "drop-20261120-1-rpm",
+    "record_path": "records/sha256/a1/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/drop-20261120-1-rpm/00aa00aa00aa00aa.json",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "decision": {
+    "result": "auto",
+    "reasons": [],
+    "policy_commit": "5555555555555555555555555555555555555555",
+    "exceptions_sha256": null,
+    "decided_at": "2026-11-20T09:00:00Z"
+  },
+  "approval": {
+    "approved_by": {
+      "policy": "5555555555555555555555555555555555555555"
+    },
+    "approved_at": "2026-11-20T10:00:00Z",
+    "pipeline": {
+      "project": "supply-chain/promotions",
+      "id": 41,
+      "url": "https://gitlab.lab.example/supply-chain/promotions/-/pipelines/41",
+      "job_id": 77
+    },
+    "environment": "approved"
+  },
+  "promoted_at": "2026-11-20T10:05:00Z",
+  "pipeline": {
+    "project": "supply-chain/promotions",
+    "id": 41,
+    "url": "https://gitlab.lab.example/supply-chain/promotions/-/pipelines/41",
+    "job_id": 77
+  },
+  "seen": [],
+  "gpg_key": {
+    "path": "sha256/9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f/gpg-key.asc",
+    "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f"
+  }
+}

@@ -91,7 +91,7 @@ Most likely first. Each line has its test in the task named.
   - `lab/seed/intake/bin/intake_drop.py`: files at `sha256/<sha>/<basename>`; images at `<product_id>:<16 hex>`; `drops/<drop>/index.json` with `files` and `images`.
   - `lab/seed/vetting/.gitlab-ci.yml`: `vet-drops` has `resource_group: vetting`, tag `vet-job`, and no `environment`.
   - Nexus 3.98.3's docker cleanup task type id. Read it from `GET /service/rest/v1/tasks/types` as admin on the PXE VM (read-only). Write it in `nexus_servers.yml` in Task 8.
-- [ ] **Step 3: Write the runner.** Copy `C:/Users/user/Documents/claude-code/asc-87-p1-f4-s4-vetting-record/.superpowers/sdd/2026-11-26-p1-f4-s4-vetting-record/run-tests.sh`. Change `WT` to this story's worktree and the remote folder to `~/p1-f5-s1-test`. Re-read the image tags from `lab/inventory/group_vars/all.yml`.
+- [ ] **Step 3: Write the runner.** Copy `C:/Users/joe/Documents/claude-code/asc-87-p1-f4-s4-vetting-record/.superpowers/sdd/2026-11-26-p1-f4-s4-vetting-record/run-tests.sh`. Change `WT` to this story's worktree and the remote folder to `~/p1-f5-s1-test`. Re-read the image tags from `lab/inventory/group_vars/all.yml`.
 - [ ] **Step 4: Run** `bash <runner> all`. Everything passes before any change.
 
 ### Task 2: The index schema

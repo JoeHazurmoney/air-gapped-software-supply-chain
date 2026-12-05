@@ -1,0 +1,332 @@
+# The merge requests kept for this project, newest first. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+merge_requests:
+- author:
+    username: root
+  iid: 41
+  merged_at: '2026-11-30T06:41:50.364Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog:'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/41
+- author:
+    username: root
+  iid: 40
+  merged_at: '2026-11-30T06:38:49.099Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog:'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/40
+- author:
+    username: root
+  iid: 38
+  merged_at: '2026-11-29T11:07:43.742Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: ocp-set schema and ocp-archive promotion entries (P1-F5-S2, #147)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/38
+- author:
+    username: root
+  iid: 37
+  merged_at: '2026-11-29T05:16:05.969Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: approval by policy and the promotion index entry schema (P1-F5-S1)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/37
+- author:
+    username: root
+  iid: 36
+  merged_at: '2026-11-28T17:57:55.346Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/36
+- author:
+    username: root
+  iid: 35
+  merged_at: '2026-11-28T12:37:37.495Z'
+  merged_by:
+    username: root
+  source_branch: e2e/20261128T123654Z
+  state: merged
+  target_branch: main
+  title: 'catalog: re-send the ocp pin after a failed mirror (P1-F2-S7 e2e)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/35
+- author:
+    username: root
+  iid: 34
+  merged_at: '2026-11-28T12:31:30.359Z'
+  merged_by:
+    username: root
+  source_branch: e2e/20261128T123047Z
+  state: merged
+  target_branch: main
+  title: 'catalog: move ocp-operators to the current v4.22 index (P1-F2-S7 e2e)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/34
+- author:
+    username: root
+  iid: 33
+  merged_at: '2026-11-28T11:37:14.977Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: note change for ansible-community-general (P1-F4-S6)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/33
+- author:
+    username: root
+  iid: 32
+  merged_at: '2026-11-28T11:23:07.406Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: accept pipeline as a vetting record source (P1-F4-S6)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/32
+- author:
+    username: root
+  iid: 30
+  merged_at: '2026-11-28T04:42:34.023Z'
+  merged_by:
+    username: root
+  source_branch: snort3-20261128-0441
+  state: merged
+  target_branch: main
+  title: 'catalog: add snort3-community-rules'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/30
+- author:
+    username: root
+  iid: 29
+  merged_at: '2026-11-28T04:33:37.058Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: scan exceptions and pin_raw (P1-F1-S9)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/29
+- author:
+    username: root
+  iid: 28
+  merged_at: '2026-11-28T03:35:11.947Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: comment out the BaseOS snapshot after its proof (P1-F2-S9)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/28
+- author:
+    username: root
+  iid: 27
+  merged_at: '2026-11-28T02:38:16.471Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: turn on the BaseOS snapshot for its proof; pin GitLab metadata key (P1-F2-S9)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/27
+- author:
+    username: root
+  iid: 26
+  merged_at: '2026-11-28T02:31:18.933Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: whole-repo entries and the metadata key (P1-F2-S9)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/26
+- author:
+    username: root
+  iid: 25
+  merged_at: '2026-11-27T21:34:00.021Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog:'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/25
+- author:
+    username: root
+  iid: 24
+  merged_at: '2026-11-26T19:51:37.030Z'
+  merged_by:
+    username: root
+  source_branch: s57-evidence-schema-202611261943
+  state: merged
+  target_branch: main
+  title: 'schema: acquisition records for vendor evidence (P1-F4-S1 part A, #57)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/24
+- author:
+    username: root
+  iid: 23
+  merged_at: '2026-11-26T16:20:02.812Z'
+  merged_by:
+    username: root
+  source_branch: gitlab-runner-19.6.1
+  state: merged
+  target_branch: main
+  title: 'catalog: gitlab-runner 19.6.1'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/23
+- author:
+    username: root
+  iid: 22
+  merged_at: '2026-11-26T14:51:06.771Z'
+  merged_by:
+    username: root
+  source_branch: clamav-estimate-74
+  state: merged
+  target_branch: main
+  title: 'sizing: use the measured ClamAV database size (#74)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/22
+- author:
+    username: root
+  iid: 21
+  merged_at: '2026-11-26T13:32:27.460Z'
+  merged_by:
+    username: root
+  source_branch: s7-ocp-pin-202611261326
+  state: merged
+  target_branch: main
+  title: 'tools: a manifest can pin an ocp entry by its operator index digest (P1-F1-S7)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/21
+- author:
+    username: root
+  iid: 20
+  merged_at: '2026-11-26T13:11:55.484Z'
+  merged_by:
+    username: root
+  source_branch: s5-schema-202611260432
+  state: merged
+  target_branch: main
+  title: 'schema: the catalog travels inward (P1-F1-S5, #56)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/20
+- author:
+    username: root
+  iid: 19
+  merged_at: '2026-11-25T14:27:04.279Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: ocp records name their archives (#51)
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/19
+- author:
+    username: root
+  iid: 18
+  merged_at: '2026-11-25T06:17:36.328Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: re-measure ocp-operators at the moved index pin (2fa59008)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/18
+- author:
+    username: root
+  iid: 17
+  merged_at: '2026-11-25T04:34:07.889Z'
+  merged_by:
+    username: root
+  source_branch: s8-check-20261125043338
+  state: merged
+  target_branch: main
+  title: 'test: move ocp-operators for P1-F2-S8 check 3'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/17
+- author:
+    username: root
+  iid: 16
+  merged_at: '2026-11-24T22:50:14.679Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog:'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/16
+- author:
+    username: root
+  iid: 15
+  merged_at: '2026-11-24T17:45:37.760Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/15
+- author:
+    username: root
+  iid: 14
+  merged_at: '2026-11-24T16:18:27.124Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/14
+- author:
+    username: root
+  iid: 13
+  merged_at: '2026-11-24T00:50:20.161Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'acquire: final-review fixes for the drop (P1-F2-S5, #41)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/13
+- author:
+    username: root
+  iid: 12
+  merged_at: '2026-11-23T23:57:03.453Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'catalog: drop_path and the primary metadata type (P1-F2-S5, #41)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/12
+- author:
+    username: root
+  iid: 9
+  merged_at: '2026-11-22T22:42:45.345Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/9
+- author:
+    username: root
+  iid: 7
+  merged_at: '2026-11-22T21:02:30.863Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/7

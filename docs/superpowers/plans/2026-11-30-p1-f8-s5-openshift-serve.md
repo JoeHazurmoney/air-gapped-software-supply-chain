@@ -23,7 +23,7 @@ created: 2026-11-30
 
 **Spec:** `docs/superpowers/specs/2026-11-30-p1-f8-s5-openshift-serve-design.md`. Read it first. It is the authority where this plan is silent.
 
-**Branch:** `176-p1-f8-s5-openshift-serve`, worktree `C:/Users/user/Documents/claude-code/asc-176-p1-f8-s5-openshift-serve`, based on main. This plan replaces `docs/superpowers/plans/2026-11-27-p1-f8-s5-openshift-serve.md`.
+**Branch:** `176-p1-f8-s5-openshift-serve`, worktree `C:/Users/joe/Documents/claude-code/asc-176-p1-f8-s5-openshift-serve`, based on main. This plan replaces `docs/superpowers/plans/2026-11-27-p1-f8-s5-openshift-serve.md`.
 
 ## Global Constraints
 
@@ -101,7 +101,7 @@ The inputs and conditions that the spec implies, and the task that pins each one
 **Interfaces:**
 - Produces: the runner, `run-tests.sh [import|wrapper|all]`. Env: `WT` (the worktree), `PXE_IP`, `IMP` (the `import-tools` image tag), `PATTERN` (a unittest file pattern), `VERBOSE`.
 
-- [ ] **Step 1: Write the runner.** Copy `C:/Users/user/Documents/claude-code/asc-174-p1-f8-s2-podman-pilot/.superpowers/sdd/2026-11-30-p1-f8-s2-podman-pilot/run-tests.sh` if it exists. Otherwise write it from this description.
+- [ ] **Step 1: Write the runner.** Copy `C:/Users/joe/Documents/claude-code/asc-174-p1-f8-s2-podman-pilot/.superpowers/sdd/2026-11-30-p1-f8-s2-podman-pilot/run-tests.sh` if it exists. Otherwise write it from this description.
   - It tars `lab/import-station`, `lab/playbooks`, `lab/inventory`, `lab/seed` and `catalog` to a fresh `~/p1-f8-s5-test-<pid>-<n>` folder on the PXE VM over ssh. It removes the folder on exit.
   - `import` runs `python3 -m unittest discover -s tests` in `/t/lab/import-station`, in `$IMP`, with `--network none`.
   - `wrapper` runs `bash tests/test_wrapper.sh` and `bash tests/test_ocp_wrapper.sh` the same way.

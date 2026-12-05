@@ -1,0 +1,40 @@
+# When this snapshot was made, the GitLab versions and the limits used. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+date: '2026-12-04'
+hosts:
+  dmz-git01:
+    group: supply-chain
+    projects:
+    - catalog
+    - acquire
+    revision: 6ec1905561e
+    url: https://10.77.0.121
+    version: 19.6.1
+  vet-git01:
+    group: supply-chain
+    projects:
+    - catalog
+    - manifests
+    - bundles
+    - intake
+    - vetting
+    - promotions
+    - release
+    revision: 6ec1905561e
+    url: https://10.77.0.130
+    version: 19.6.1
+left_out:
+  deploy_keys: 0
+  webhooks: 0
+limits:
+  snap_jobs_limit: 100
+  snap_log_head: 1500
+  snap_log_tail: 1500
+  snap_mr_limit: 30
+  snap_pipeline_limit: 10
+  snap_records_max_age_h: 26
+records:
+  dmz-git01:
+    age_hours: 1.93
+    finished_at: '2026-12-04T02:04:08.422Z'
+    pipeline: 311
+started_at: '2026-12-04T04:00:04Z'

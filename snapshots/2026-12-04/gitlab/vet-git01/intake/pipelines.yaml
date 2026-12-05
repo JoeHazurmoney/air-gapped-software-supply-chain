@@ -1,0 +1,362 @@
+# The newest pipelines of this project, with their jobs and bridges. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+pipelines:
+- bridges: []
+  created_at: '2026-12-04T03:23:06.024Z'
+  id: 1343
+  iid: 277
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-04T03:23:06.040Z'
+    duration: 19.374445
+    finished_at: '2026-12-04T03:23:51.494Z'
+    id: 1323
+    name: catalog-import
+    runner:
+      description: vet-git01-intake
+    stage: import
+    started_at: '2026-12-04T03:23:32.119Z'
+    status: success
+    tag_list:
+    - intake
+  - allow_failure: false
+    created_at: '2026-12-04T03:23:06.040Z'
+    duration: 20.259321
+    finished_at: '2026-12-04T03:23:29.058Z'
+    id: 1322
+    name: intake-drop
+    runner:
+      description: vet-git01-intake
+    stage: intake
+    started_at: '2026-12-04T03:23:08.799Z'
+    status: success
+    tag_list:
+    - intake
+  ref: main
+  sha: b0f80b79be88e375d193f7e7318a58562d9e36b4
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/intake/-/pipelines/1343
+- bridges: []
+  created_at: '2026-12-04T02:23:09.374Z'
+  id: 1333
+  iid: 276
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-04T02:23:09.400Z'
+    duration: 19.904602
+    finished_at: '2026-12-04T02:23:55.884Z'
+    id: 1311
+    name: catalog-import
+    runner:
+      description: vet-git01-intake
+    stage: import
+    started_at: '2026-12-04T02:23:35.979Z'
+    status: success
+    tag_list:
+    - intake
+  - allow_failure: false
+    created_at: '2026-12-04T02:23:09.400Z'
+    duration: 20.698693
+    finished_at: '2026-12-04T02:23:32.926Z'
+    id: 1310
+    name: intake-drop
+    runner:
+      description: vet-git01-intake
+    stage: intake
+    started_at: '2026-12-04T02:23:12.227Z'
+    status: success
+    tag_list:
+    - intake
+  ref: main
+  sha: b0f80b79be88e375d193f7e7318a58562d9e36b4
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/intake/-/pipelines/1333
+- bridges: []
+  created_at: '2026-12-04T01:23:10.946Z'
+  id: 1330
+  iid: 275
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-04T01:23:10.966Z'
+    duration: 19.483801
+    finished_at: '2026-12-04T01:23:53.705Z'
+    id: 1303
+    name: catalog-import
+    runner:
+      description: vet-git01-intake
+    stage: import
+    started_at: '2026-12-04T01:23:34.221Z'
+    status: success
+    tag_list:
+    - intake
+  - allow_failure: false
+    created_at: '2026-12-04T01:23:10.966Z'
+    duration: 19.789118
+    finished_at: '2026-12-04T01:23:31.165Z'
+    id: 1302
+    name: intake-drop
+    runner:
+      description: vet-git01-intake
+    stage: intake
+    started_at: '2026-12-04T01:23:11.375Z'
+    status: success
+    tag_list:
+    - intake
+  ref: main
+  sha: b0f80b79be88e375d193f7e7318a58562d9e36b4
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/intake/-/pipelines/1330
+- bridges: []
+  created_at: '2026-12-04T00:23:11.742Z'
+  id: 1327
+  iid: 274
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-04T00:23:11.761Z'
+    duration: 20.598571
+    finished_at: '2026-12-04T00:23:58.854Z'
+    id: 1295
+    name: catalog-import
+    runner:
+      description: vet-git01-intake
+    stage: import
+    started_at: '2026-12-04T00:23:38.256Z'
+    status: success
+    tag_list:
+    - intake
+  - allow_failure: false
+    created_at: '2026-12-04T00:23:11.761Z'
+    duration: 20.163498
+    finished_at: '2026-12-04T00:23:35.182Z'
+    id: 1294
+    name: intake-drop
+    runner:
+      description: vet-git01-intake
+    stage: intake
+    started_at: '2026-12-04T00:23:15.018Z'
+    status: success
+    tag_list:
+    - intake
+  ref: main
+  sha: b0f80b79be88e375d193f7e7318a58562d9e36b4
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/intake/-/pipelines/1327
+- bridges: []
+  created_at: '2026-12-03T23:23:07.351Z'
+  id: 1324
+  iid: 273
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T23:23:07.372Z'
+    duration: 20.895311
+    finished_at: '2026-12-03T23:23:53.301Z'
+    id: 1287
+    name: catalog-import
+    runner:
+      description: vet-git01-intake
+    stage: import
+    started_at: '2026-12-03T23:23:32.406Z'
+    status: success
+    tag_list:
+    - intake
+  - allow_failure: false
+    created_at: '2026-12-03T23:23:07.372Z'
+    duration: 20.065041
+    finished_at: '2026-12-03T23:23:29.346Z'
+    id: 1286
+    name: intake-drop
+    runner:
+      description: vet-git01-intake
+    stage: intake
+    started_at: '2026-12-03T23:23:09.281Z'
+    status: success
+    tag_list:
+    - intake
+  ref: main
+  sha: b0f80b79be88e375d193f7e7318a58562d9e36b4
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/intake/-/pipelines/1324
+- bridges: []
+  created_at: '2026-12-03T22:23:11.370Z'
+  id: 1321
+  iid: 272
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T22:23:11.389Z'
+    duration: 19.789571
+    finished_at: '2026-12-03T22:23:56.270Z'
+    id: 1279
+    name: catalog-import
+    runner:
+      description: vet-git01-intake
+    stage: import
+    started_at: '2026-12-03T22:23:36.481Z'
+    status: success
+    tag_list:
+    - intake
+  - allow_failure: false
+    created_at: '2026-12-03T22:23:11.389Z'
+    duration: 19.999166
+    finished_at: '2026-12-03T22:23:33.417Z'
+    id: 1278
+    name: intake-drop
+    runner:
+      description: vet-git01-intake
+    stage: intake
+    started_at: '2026-12-03T22:23:13.418Z'
+    status: success
+    tag_list:
+    - intake
+  ref: main
+  sha: b0f80b79be88e375d193f7e7318a58562d9e36b4
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/intake/-/pipelines/1321
+- bridges: []
+  created_at: '2026-12-03T21:23:11.346Z'
+  id: 1318
+  iid: 271
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T21:23:11.364Z'
+    duration: 20.062998
+    finished_at: '2026-12-03T21:23:54.715Z'
+    id: 1271
+    name: catalog-import
+    runner:
+      description: vet-git01-intake
+    stage: import
+    started_at: '2026-12-03T21:23:34.652Z'
+    status: success
+    tag_list:
+    - intake
+  - allow_failure: false
+    created_at: '2026-12-03T21:23:11.364Z'
+    duration: 19.833543
+    finished_at: '2026-12-03T21:23:31.588Z'
+    id: 1270
+    name: intake-drop
+    runner:
+      description: vet-git01-intake
+    stage: intake
+    started_at: '2026-12-03T21:23:11.755Z'
+    status: success
+    tag_list:
+    - intake
+  ref: main
+  sha: b0f80b79be88e375d193f7e7318a58562d9e36b4
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/intake/-/pipelines/1318
+- bridges: []
+  created_at: '2026-12-03T20:23:13.136Z'
+  id: 1315
+  iid: 270
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T20:23:13.156Z'
+    duration: 19.544028
+    finished_at: '2026-12-03T20:23:59.285Z'
+    id: 1263
+    name: catalog-import
+    runner:
+      description: vet-git01-intake
+    stage: import
+    started_at: '2026-12-03T20:23:39.741Z'
+    status: success
+    tag_list:
+    - intake
+  - allow_failure: false
+    created_at: '2026-12-03T20:23:13.156Z'
+    duration: 20.371983
+    finished_at: '2026-12-03T20:23:36.682Z'
+    id: 1262
+    name: intake-drop
+    runner:
+      description: vet-git01-intake
+    stage: intake
+    started_at: '2026-12-03T20:23:16.310Z'
+    status: success
+    tag_list:
+    - intake
+  ref: main
+  sha: b0f80b79be88e375d193f7e7318a58562d9e36b4
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/intake/-/pipelines/1315
+- bridges: []
+  created_at: '2026-12-03T19:23:11.250Z'
+  id: 1312
+  iid: 269
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T19:23:11.269Z'
+    duration: 19.708087
+    finished_at: '2026-12-03T19:23:54.626Z'
+    id: 1255
+    name: catalog-import
+    runner:
+      description: vet-git01-intake
+    stage: import
+    started_at: '2026-12-03T19:23:34.918Z'
+    status: success
+    tag_list:
+    - intake
+  - allow_failure: false
+    created_at: '2026-12-03T19:23:11.269Z'
+    duration: 19.693334
+    finished_at: '2026-12-03T19:23:31.858Z'
+    id: 1254
+    name: intake-drop
+    runner:
+      description: vet-git01-intake
+    stage: intake
+    started_at: '2026-12-03T19:23:12.164Z'
+    status: success
+    tag_list:
+    - intake
+  ref: main
+  sha: b0f80b79be88e375d193f7e7318a58562d9e36b4
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/intake/-/pipelines/1312
+- bridges: []
+  created_at: '2026-12-03T18:23:06.509Z'
+  id: 1309
+  iid: 268
+  jobs:
+  - allow_failure: false
+    created_at: '2026-12-03T18:23:06.526Z'
+    duration: 19.649777
+    finished_at: '2026-12-03T18:23:50.317Z'
+    id: 1247
+    name: catalog-import
+    runner:
+      description: vet-git01-intake
+    stage: import
+    started_at: '2026-12-03T18:23:30.668Z'
+    status: success
+    tag_list:
+    - intake
+  - allow_failure: false
+    created_at: '2026-12-03T18:23:06.526Z'
+    duration: 19.608546
+    finished_at: '2026-12-03T18:23:27.591Z'
+    id: 1246
+    name: intake-drop
+    runner:
+      description: vet-git01-intake
+    stage: intake
+    started_at: '2026-12-03T18:23:07.982Z'
+    status: success
+    tag_list:
+    - intake
+  ref: main
+  sha: b0f80b79be88e375d193f7e7318a58562d9e36b4
+  source: schedule
+  status: success
+  web_url: https://10.77.0.130/supply-chain/intake/-/pipelines/1309

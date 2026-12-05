@@ -1,6 +1,6 @@
 # P1-F1-S8: a bot proposes each target's manifest change (design)
 
-- **Story:** P1-F1-S8, "A bot proposes each target's manifest change". It takes in P1-F6-S1, "Resolve the manifest". Vault: [P1-F1 Control plane](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F1%20Control%20plane.md) and [P1-F6 Bundle build](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F6%20Bundle%20build.md). Decisions P.14, P.16, P.17 and P.18.
+- **Story:** P1-F1-S8, "A bot proposes each target's manifest change". It takes in P1-F6-S1, "Resolve the manifest". Vault: [P1-F1 Control plane](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F1%20Control%20plane.md) and [P1-F6 Bundle build](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F6%20Bundle%20build.md). Decisions P.14, P.16, P.17 and P.18.
 - **Issue:** #146
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers"
 - **Builds on:** P1-F1-S4 (the `manifests` project and `target-a.yaml`), P1-F1-S7 (`catalog/CHANGING.md`, the 19.6.1 bump). P1-F4-S3 (`86-p1-f4-s3-catalog-match`) and P1-F4-S4 (`87-p1-f4-s4-vetting-record`), treated as merged. P1-F4-S7 (G3) and P1-F5-S1 and S2 (G4), designed in this batch.

@@ -1,0 +1,51 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-30T06:39:21.824Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    catalog/entries/almalinux-10-baseos.yaml.'
+  iid: 41
+  labels: []
+  merge_commit_sha: fa31d5dcb4f1e7e4734fe842a3b0ecfa0c9402b3
+  merged_at: '2026-11-30T06:41:50.364Z'
+  merged_by:
+    username: root
+  sha: fcaac405de3a1f1c6271f97b21c014d6889ff283
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog:'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/41
+notes:
+- author:
+    username: root
+  body: |-
+    Step 6 evidence (CHANGING.md), acquire01, 2026-11-30 about 06:31 UTC, folder `~/acquire/20261130-111-tar-oniguruma`.
+
+    - Key `RPM-GPG-KEY-AlmaLinux-10`: fingerprint matches `EE6DB7B98F5BF5EDD9DA0DE5DEE5C11CC2A1E572` ("key OK").
+    - `rpm -Kv`, both RPMs: every line `OK`, signature key ID `c2a1e572` (the fingerprint's last 8 hex).
+      - `oniguruma-6.9.9-7.el10.x86_64.rpm`
+      - `tar-1.35-13.el10_2.x86_64.rpm`
+    - `SHA256SUMS`:
+      - `372a61b494d1288c52e00622e4b011e3227121f49e96124beb5327ce1c56f155  rpms/oniguruma-6.9.9-7.el10.x86_64.rpm`
+      - `b1b33a3f5d03c270f2e79f452b4384955faaabb697df52c2885d1247b02c0c65  rpms/tar-1.35-13.el10_2.x86_64.rpm`
+
+    Drift: MR !40 sent three main files the DMZ lacked first, so this MR holds only the #111 change (GitHub PR #172).
+  created_at: '2026-11-30T06:39:36.537Z'
+  id: 63
+  resolvable: false
+  system: false
+  type: null
+- author:
+    username: root
+  body: mentioned in commit fa31d5dcb4f1e7e4734fe842a3b0ecfa0c9402b3
+  created_at: '2026-11-30T06:41:50.459Z'
+  id: 65
+  resolvable: false
+  system: true
+  type: null

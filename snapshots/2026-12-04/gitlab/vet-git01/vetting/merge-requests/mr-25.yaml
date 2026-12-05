@@ -1,0 +1,33 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T08:32:39.847Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    README.md, update bin/followup.py, update bin/promote.py, update bin/promote_move.py, update bin/promote_services.py,
+    update tests/test_promote.py, create promotion.json.'
+  iid: 25
+  labels: []
+  merge_commit_sha: bfb47bf2fc5c7a3ef421c551e7a738b70cc819b5
+  merged_at: '2026-11-29T08:34:44.017Z'
+  merged_by:
+    username: root
+  sha: fb99484e5fd3cd3880e4262e91e5918e6b6eaa60
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'vetting: approvals trust the job API (#142)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/25
+notes:
+- author:
+    username: root
+  body: mentioned in commit bfb47bf2fc5c7a3ef421c551e7a738b70cc819b5
+  created_at: '2026-11-29T08:34:44.289Z'
+  id: 66
+  resolvable: false
+  system: true
+  type: null

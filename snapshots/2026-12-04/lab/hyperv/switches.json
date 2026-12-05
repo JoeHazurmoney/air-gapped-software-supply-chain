@@ -1,0 +1,22 @@
+[
+  {
+    "AllowManagementOS": true,
+    "Name": "Default Switch",
+    "SwitchType": "Internal"
+  },
+  {
+    "AllowManagementOS": true,
+    "Name": "WSL (Hyper-V firewall)",
+    "SwitchType": "Internal"
+  },
+  {
+    "AllowManagementOS": false,
+    "Name": "bootc-lab",
+    "SwitchType": "Private"
+  },
+  {
+    "AllowManagementOS": false,
+    "Name": "wd2l-wire",
+    "SwitchType": "Private"
+  }
+]

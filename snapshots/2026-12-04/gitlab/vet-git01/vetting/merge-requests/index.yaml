@@ -1,0 +1,332 @@
+# The merge requests kept for this project, newest first. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+merge_requests:
+- author:
+    username: root
+  iid: 32
+  merged_at: '2026-11-29T21:34:18.568Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting: count each finding once per ID, package and version (#138)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/32
+- author:
+    username: root
+  iid: 31
+  merged_at: '2026-11-29T18:37:01.396Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: A re-vet skips items that are already promoted (#143)
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/31
+- author:
+    username: root
+  iid: 30
+  merged_at: '2026-11-29T17:07:57.866Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'fix(vetting): find a finished set before a clean folder (P1-F5-S2, #147)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/30
+- author:
+    username: root
+  iid: 29
+  merged_at: '2026-11-29T15:35:35.533Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'fix(vetting): the filtered catalog copy has child manifests (#147)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/29
+- author:
+    username: root
+  iid: 28
+  merged_at: '2026-11-29T14:34:00.685Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'fix(vetting): a missing repository has no tags (#147)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/28
+- author:
+    username: root
+  iid: 27
+  merged_at: '2026-11-29T13:04:52.123Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/27
+- author:
+    username: root
+  iid: 26
+  merged_at: '2026-11-29T08:38:43.309Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting: promotion.json ends in a real newline (#142)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/26
+- author:
+    username: root
+  iid: 25
+  merged_at: '2026-11-29T08:34:44.017Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting: approvals trust the job API (#142)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/25
+- author:
+    username: root
+  iid: 24
+  merged_at: '2026-11-29T07:34:01.676Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'fix(vetting): the vuln scan reads a promoted grype database (#142)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/24
+- author:
+    username: root
+  iid: 23
+  merged_at: '2026-11-29T07:01:59.123Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'fix(vetting): the scanner reads a promoted ClamAV database (#142)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/23
+- author:
+    username: root
+  iid: 22
+  merged_at: '2026-11-29T06:12:01.686Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'fix: trigger jobs name the parent pipeline (#142)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/22
+- author:
+    username: root
+  iid: 21
+  merged_at: '2026-11-29T05:36:58.604Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting: the promote stage and the approved store (P1-F5-S1)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/21
+- author:
+    username: root
+  iid: 20
+  merged_at: '2026-11-29T02:32:38.488Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/20
+- author:
+    username: root
+  iid: 19
+  merged_at: '2026-11-29T01:31:57.892Z'
+  merged_by:
+    username: root
+  source_branch: s7-exception-runner-remove
+  state: merged
+  target_branch: main
+  title: Remove the GO-2024-2887 test exception
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/19
+- author:
+    username: root
+  iid: 18
+  merged_at: '2026-11-29T01:05:21.709Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/18
+- author:
+    username: vet-dev
+  iid: 17
+  merged_at: '2026-11-29T01:06:47.051Z'
+  merged_by:
+    username: root
+  source_branch: s7-exception-runner
+  state: merged
+  target_branch: main
+  title: Accept GO-2024-2887 in the runner image for 30 days
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/17
+- author:
+    username: root
+  iid: 16
+  merged_at: '2026-11-29T01:00:49.214Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/16
+- author:
+    username: root
+  iid: 15
+  merged_at: '2026-11-29T00:33:50.553Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/15
+- author:
+    username: root
+  iid: 14
+  merged_at: '2026-11-28T23:04:21.228Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/14
+- author:
+    username: root
+  iid: 13
+  merged_at: '2026-11-28T21:32:52.931Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/13
+- author:
+    username: root
+  iid: 12
+  merged_at: '2026-11-28T20:40:49.845Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/12
+- author:
+    username: root
+  iid: 11
+  merged_at: '2026-11-28T18:31:41.643Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: Update from the GitHub repo
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/11
+- author:
+    username: root
+  iid: 10
+  merged_at: '2026-11-28T11:34:05.677Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting: start on a catalog merge (P1-F4-S6)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/10
+- author:
+    username: root
+  iid: 9
+  merged_at: '2026-11-28T04:36:36.490Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting: scan exceptions (P1-F1-S9)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/9
+- author:
+    username: root
+  iid: 8
+  merged_at: '2026-11-28T02:33:40.989Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting: check whole-repo rpm drops and the metadata key (P1-F2-S9)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/8
+- author:
+    username: root
+  iid: 7
+  merged_at: '2026-11-27T22:33:02.115Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting:'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/7
+- author:
+    username: root
+  iid: 6
+  merged_at: '2026-11-27T18:29:28.289Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting: catalog match (P1-F4-S3)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/6
+- author:
+    username: root
+  iid: 5
+  merged_at: '2026-11-27T15:25:01.067Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting:'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/5
+- author:
+    username: root
+  iid: 4
+  merged_at: '2026-11-27T03:17:41.654Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting:'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/4
+- author:
+    username: root
+  iid: 3
+  merged_at: '2026-11-25T15:56:11.655Z'
+  merged_by:
+    username: root
+  source_branch: seed-update
+  state: merged
+  target_branch: main
+  title: 'vetting: line endings (CRLF to LF), seed matches repo (#49 live check)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/3

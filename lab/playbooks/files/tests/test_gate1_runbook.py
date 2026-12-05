@@ -1,4 +1,4 @@
-"""Shape of docs/runbooks/gate-1-trace.md (P1-F8-S4, #183). Run through run-tests.sh helpers.
+"""Shape of docs/04-runbooks/gate-1-trace.md (P1-F8-S4, #183). Run through run-tests.sh helpers.
 
 The runbook is the by-hand version of the Gate 1 walk. These tests keep it complete (one section for
 each of the 16 links), keep secrets out of its commands, and keep the plain-language rules that the
@@ -10,7 +10,7 @@ import re
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RUNBOOK = os.path.join(HERE, "..", "..", "..", "..", "docs", "runbooks", "gate-1-trace.md")
+RUNBOOK = os.path.join(HERE, "..", "..", "..", "..", "docs", "04-runbooks", "gate-1-trace.md")
 LINKS = ["L%d" % n for n in range(1, 9)] + ["B%d" % n for n in range(1, 9)]
 FENCE = re.compile(r"^```.*?^```[ \t]*$", re.S | re.M)
 INLINE = re.compile(r"`[^`\n]*`")
@@ -205,7 +205,7 @@ class RunbookTests(unittest.TestCase):
         self.assertNotIn("Fill in the blanks first", l8)
 
     def test_links_to_page_09(self):
-        self.assertIn("../as-built/09-pilots-and-gate-1.md", _text())
+        self.assertIn("../03-as-built/09-pilots-and-gate-1.md", _text())
 
     def test_has_no_frontmatter(self):
         self.assertFalse(_text().startswith("---"))

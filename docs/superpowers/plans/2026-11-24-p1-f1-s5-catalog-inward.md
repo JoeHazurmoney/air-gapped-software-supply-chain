@@ -85,7 +85,7 @@
 No code is committed. Results go in "Builder check results" at the end of this plan.
 
 - [ ] **Step 1:** Make `.superpowers/sdd/2026-11-24-p1-f1-s5-catalog-inward/run-tests.sh`. Copy S8's (`asc-p1-f2-s8-changed/.superpowers/sdd/2026-11-24-p1-f2-s8-changed/run-tests.sh`), with these changes:
-  - `WT=/c/Users/user/Documents/claude-code/asc-56-catalog-inward`, and the remote folder is `~/p1-f1-s5-catalog-inward-test`;
+  - `WT=/c/Users/joe/Documents/claude-code/asc-56-catalog-inward`, and the remote folder is `~/p1-f1-s5-catalog-inward-test`;
   - the tar also copies `lab/playbooks/files`;
   - a `helpers` target runs `lab/playbooks/files/tests` in the intake image;
   - `all` runs acquire, catalog, intake and helpers.

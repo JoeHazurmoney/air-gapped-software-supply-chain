@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T07:00:06.328Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    bin/drop_map.py, update bin/nexus.py, update bin/scan_db.py, update tests/test_run.py, update tests/test_scan_db.py.'
+  iid: 23
+  labels: []
+  merge_commit_sha: eecc7207f2535c50719f620d2825d735f5fdee1f
+  merged_at: '2026-11-29T07:01:59.123Z'
+  merged_by:
+    username: root
+  sha: a59912134bc24234badff5656a856e1e7cf50d42
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'fix(vetting): the scanner reads a promoted ClamAV database (#142)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/23
+notes:
+- author:
+    username: root
+  body: mentioned in commit eecc7207f2535c50719f620d2825d735f5fdee1f
+  created_at: '2026-11-29T07:01:59.347Z'
+  id: 64
+  resolvable: false
+  system: true
+  type: null

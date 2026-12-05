@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<zone>
+  <short>Internal</short>
+  <description>For use on internal networks. You mostly trust the other computers on the networks to not harm your computer. Only selected incoming connections are accepted.</description>
+  <service name="ssh"/>
+  <service name="mdns"/>
+  <service name="samba-client"/>
+  <service name="dhcpv6-client"/>
+  <service name="cockpit"/>
+  <service name="ntp"/>
+  <service name="tftp"/>
+  <service name="http"/>
+  <service name="dhcp"/>
+  <port port="5000" protocol="tcp"/>
+  <rule family="ipv4">
+    <source address="10.77.0.131/32"/>
+    <port port="3128" protocol="tcp"/>
+    <accept/>
+  </rule>
+  <rule family="ipv4">
+    <source address="10.77.0.140/32"/>
+    <port port="3128" protocol="tcp"/>
+    <accept/>
+  </rule>
+  <interface name="eth1"/>
+  <forward/>
+</zone>

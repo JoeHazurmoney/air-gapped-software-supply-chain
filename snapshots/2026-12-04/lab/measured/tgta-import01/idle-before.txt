@@ -1,0 +1,3 @@
+containers besides nexus and caddy-nexus: none
+/var/lib/sc-import/.import.lock held: false
+idle: true

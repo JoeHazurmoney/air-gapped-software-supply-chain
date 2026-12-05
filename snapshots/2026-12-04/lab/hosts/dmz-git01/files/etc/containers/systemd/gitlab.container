@@ -1,0 +1,30 @@
+# Ansible managed
+# GitLab CE on dmz-git01 (DMZ). The image is the bootstrap copy in the lab registry,
+# pinned by digest (group_vars/all.yml bootstrap_images); Ansible pulls it,
+# so the unit never does.
+[Unit]
+Description=GitLab CE (DMZ)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=gitlab
+Image=10.77.0.10:5000/bootstrap/gitlab-ce@sha256:961f98f0ba6deb93da18fa6693770d1306a2211fc05d494f65070166a46360e6
+Pull=never
+HostName=dmz-git01
+PublishPort=80:80
+PublishPort=443:443
+PublishPort=2222:22
+Volume=/var/lib/gitlab/config:/etc/gitlab:Z
+Volume=/var/lib/gitlab/logs:/var/log/gitlab:Z
+Volume=/var/lib/gitlab/data:/var/opt/gitlab:Z
+ShmSize=256m
+
+[Service]
+Restart=always
+# Each start runs reconfigure, and the first one the database migrations
+TimeoutStartSec=900
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

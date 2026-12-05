@@ -1,0 +1,160 @@
+# The nightly pipeline the acquisition records came from. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+age_hours: 1.93
+jobs:
+- allow_failure: false
+  created_at: '2026-12-04T02:03:07.479Z'
+  duration: 2.642713
+  finished_at: '2026-12-04T02:04:08.342Z'
+  id: 1282
+  name: acquire-catalog
+  record_files:
+  - part-catalog.json
+  - pins-catalog.json
+  runner:
+    description: acquire01-acquire
+  stage: acquire
+  started_at: '2026-12-04T02:04:05.699Z'
+  status: success
+  sums_checked: 0
+  tag_list:
+  - acquire
+  - dmz
+- allow_failure: false
+  created_at: '2026-12-04T02:03:07.479Z'
+  duration: 20.004748
+  finished_at: '2026-12-04T02:04:02.640Z'
+  id: 1280
+  name: acquire-feed
+  record_files:
+  - SHA256SUMS
+  - part-feed.json
+  - pins-feed.json
+  - records/feed/clamav-db--bytecode.cvd.json
+  - records/feed/clamav-db--daily.cvd.json
+  - records/feed/clamav-db--main.cvd.json
+  - records/feed/grype-db--latest.json.json
+  - records/feed/grype-db--vulnerability-db_v6.1.10_2026-12-03T00-28-24Z_1796279251.tar.zst.json
+  runner:
+    description: acquire01-acquire
+  stage: acquire
+  started_at: '2026-12-04T02:03:42.636Z'
+  status: success
+  sums_checked: 5
+  tag_list:
+  - acquire
+  - dmz
+- allow_failure: false
+  created_at: '2026-12-04T02:03:07.479Z'
+  duration: 2.575603
+  finished_at: '2026-12-04T02:03:36.212Z'
+  id: 1277
+  name: acquire-oci
+  record_files:
+  - part-oci.json
+  - pins-oci.json
+  runner:
+    description: acquire01-acquire
+  stage: acquire
+  started_at: '2026-12-04T02:03:33.636Z'
+  status: success
+  sums_checked: 0
+  tag_list:
+  - acquire
+  - dmz
+- allow_failure: false
+  created_at: '2026-12-04T02:03:07.479Z'
+  duration: 2.499672
+  finished_at: '2026-12-04T02:04:05.197Z'
+  id: 1281
+  name: acquire-ocp
+  record_files:
+  - part-ocp.json
+  - pins-ocp.json
+  runner:
+    description: acquire01-acquire
+  stage: acquire
+  started_at: '2026-12-04T02:04:02.697Z'
+  status: success
+  sums_checked: 0
+  tag_list:
+  - acquire
+  - dmz
+- allow_failure: false
+  created_at: '2026-12-04T02:03:07.479Z'
+  duration: 2.528715
+  finished_at: '2026-12-04T02:03:42.160Z'
+  id: 1279
+  name: acquire-raw
+  record_files:
+  - part-raw.json
+  - pins-raw.json
+  runner:
+    description: acquire01-acquire
+  stage: acquire
+  started_at: '2026-12-04T02:03:39.631Z'
+  status: success
+  sums_checked: 0
+  tag_list:
+  - acquire
+  - dmz
+- allow_failure: false
+  created_at: '2026-12-04T02:03:07.479Z'
+  duration: 2.615069
+  finished_at: '2026-12-04T02:03:39.252Z'
+  id: 1278
+  name: acquire-rpm
+  record_files:
+  - part-rpm.json
+  - pins-rpm.json
+  runner:
+    description: acquire01-acquire
+  stage: acquire
+  started_at: '2026-12-04T02:03:36.637Z'
+  status: success
+  sums_checked: 0
+  tag_list:
+  - acquire
+  - dmz
+- allow_failure: false
+  created_at: '2026-12-04T02:03:07.479Z'
+  duration: 1.705851
+  finished_at: '2026-12-04T02:03:11.314Z'
+  id: 1275
+  name: fresh-container
+  runner:
+    description: acquire01-acquire
+  stage: preflight
+  started_at: '2026-12-04T02:03:09.608Z'
+  status: success
+  tag_list:
+  - acquire
+  - dmz
+- allow_failure: false
+  created_at: '2026-12-04T02:03:07.479Z'
+  duration: 17.986595
+  finished_at: '2026-12-04T02:03:30.578Z'
+  id: 1276
+  name: unit-tests
+  runner:
+    description: acquire01-acquire
+  stage: preflight
+  started_at: '2026-12-04T02:03:12.592Z'
+  status: success
+  tag_list:
+  - acquire
+  - dmz
+pipeline:
+  created_at: '2026-12-04T02:03:07.462Z'
+  duration: 52
+  finished_at: '2026-12-04T02:04:08.422Z'
+  id: 311
+  iid: 226
+  ref: main
+  sha: 09852af7c5afc59b2960eea210aebdf9358de506
+  source: schedule
+  started_at: '2026-12-04T02:03:09.653Z'
+  status: success
+  user:
+    username: root
+  web_url: https://10.77.0.121/supply-chain/acquire/-/pipelines/311
+schedule: acquire (nightly)

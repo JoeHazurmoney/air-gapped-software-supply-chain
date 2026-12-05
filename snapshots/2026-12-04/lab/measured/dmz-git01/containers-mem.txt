@@ -1,0 +1,2 @@
+gitlab 3.266GB / 5.938GB
+gitlab-runner 104.7MB / 5.938GB

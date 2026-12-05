@@ -153,7 +153,7 @@ The implementation notes live in the vault. The agents read them for history and
 
 ## Sources outside the repo, and how they're used (Claude's calls, after the builder check)
 
-- **The vault holds the history and the reasons.** Its root is `C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/`. The files that matter:
+- **The vault holds the history and the reasons.** Its root is `C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/`. The files that matter:
   - `implementation-notes.md`: per story, the decisions and reasons, the runbook as run, and the live results;
   - `plan/phased-plan.md`: the plan's decisions P.1 to P.14 and the "Lab stand-ins" table;
   - `plan/features/*.md`: each story's acceptance criteria;

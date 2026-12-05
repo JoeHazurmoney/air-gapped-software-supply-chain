@@ -10,7 +10,7 @@ created: 2026-11-27
 
 # P1-F8-S4: Gate 1 walk-through (design)
 
-- **Story:** P1-F8-S4, "Gate 1 walk-through". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S4.
+- **Story:** P1-F8-S4, "Gate 1 walk-through". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S4.
 - **Issue:** #TBD (created when the build starts).
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers".
 - **Builds on:** P1-F8-S1 dnf pilot and P1-F8-S3 bootc pilot (this group, G7); P1-F7-S2 import station (G6); P1-F6-S2 full bundle and P1-F1-S8 manifest bot (G5); P1-F5-S1 approved store (G4); P1-F4-S4 vetting record (branch `87-…`); P1-F2 acquire records (merged). All except P1-F2 are designed or in flight, not merged.
@@ -116,7 +116,7 @@ There is no B8. The vendor bootc image is not signed, so its pinned digest is th
 | `lab/playbooks/gate1_trace.yml` | Read-only. Vars `trace_file`, `trace_bootc`. Writes only `/work/.gate1/<stamp>/` | Joe, auditors, Phase 2 regression |
 | `lab/playbooks/files/trace_chain.py` | `check(facts_dir) -> list[Link]`; `Link(id, name, ok, shown_by, detail)`; CLI prints one line per link | P2-F6, which can rerun it with signatures |
 | `docs/runbooks/gate-1-trace.md` | Each link's command by hand | Auditors |
-| Draft Phase 2 stories | In the vault's [Phase 2 Trust](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/Phase%202%20Trust.md) note, marked draft | Joe, at Gate 1 |
+| Draft Phase 2 stories | In the vault's [Phase 2 Trust](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/Phase%202%20Trust.md) note, marked draft | Joe, at Gate 1 |
 
 **Assumed:**
 

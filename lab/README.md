@@ -1,5 +1,7 @@
 # Supply-chain lab: the proof of concept on one Windows PC
 
+New here? Read the [rebuild guide](../docs/05-rebuild/README.md) first. It puts these steps in order and explains them.
+
 This is a working prototype of the design in the numbered docs. It's built one
 step at a time and kept in step with the docs.
 Hosts are provisioned the way the platform backlog describes: PXE + Kickstart
@@ -362,6 +364,24 @@ lab/run-tools.sh ansible-playbook lab/playbooks/acquire_runner_checks.yml       
   - no PAT, no unexpected CI/CD variable, and no signing key on acquire01 or dmz-git01.
   - The checks create and delete test branches. Their pipelines stay in the project's history.
 
+#### Renovate on acquire01: P1-F1-S10 (VM)
+
+Renovate proposes catalog updates in the DMZ (P1-F1-S10). It needs its own project, token and runner registration. Run these after step 10, in this order:
+
+```bash
+lab/run-tools.sh ansible-playbook lab/playbooks/gitlab.yml --limit dmz-git01                  # makes the supply-chain/renovate project
+lab/run-tools.sh ansible-playbook lab/playbooks/renovate_bot.yml                              # bot token and CI variables
+lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_seed.yml --limit dmz-git01                           # config.js and the CI file (opens merge requests)
+lab/run-tools.sh ansible-playbook lab/playbooks/bootstrap_images.yml                          # puts the Renovate image in the registry
+lab/run-tools.sh ansible-playbook lab/playbooks/acquire_runner.yml                            # second registration and the daily schedule
+lab/run-tools.sh ansible-playbook lab/playbooks/acquire_runner_checks.yml                     # the acquire runner is unchanged
+```
+
+- The seed run opens merge requests. Add `-e gitlab_seed_merge=true`, as in step 10, to merge them too.
+- `renovate.json` reaches the live DMZ catalog by an ordinary merge request, because the catalog's seed runs only once.
+- The token lasts 364 days. To rotate it, run `renovate_bot.yml` again with `-e renovate_rotate=true`.
+- What Renovate can and can't find, its limits, and how to work its merge requests are in [catalog/RENOVATE.md](../catalog/RENOVATE.md).
+
 ### 11. Nexus and the intake on vet-store01 (VM)
 
 vet-store01 holds the vetting store (P1-F3-S1): Nexus CE with its five repositories and
@@ -691,9 +711,9 @@ lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags setup 
     The test signature and the exception live only in a temp folder that the play removes. They never reach the catalog or the scheduled job. Never run it from 01:40 to 02:20 UTC, or in minutes :47 to :58, when the hourly job runs.
 - **What the proof leaves behind.** Each `negative` or `negative-evidence` run adds ledger records, rejected verdicts and test files in quarantine. They are not removed, because nothing may be deleted from quarantine through the job's path.
 - **Live results (2026-11-25).** A dry run (pipeline 207) planned 39 drops and wrote nothing. The real run (pipeline 209) vetted 39 drops, with 0 failed and 0 rejected. The negative test rejected `drop-20261125-8083938-raw` (pipeline 252). A rerun added no commit (pipeline 254).
-- **Live results of the scan (2026-11-27).** Five drops were re-vetted with no `MALWARE_FOUND` on a real item, in 31 s to 1,138 s each. The EICAR test drop was `rejected MALWARE_FOUND` (pipeline 492). The `grype-db` archive stays a `SCAN_LIMIT` ([#97](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/97)). The 117-package drop (`177-rpm`) ended with 129 passed, 0 rejected and 7 not-checkable in 908 s, under the 1,800 MB cap. Details are in `docs/as-built/04-vetting-recheck.md`.
+- **Live results of the scan (2026-11-27).** Five drops were re-vetted with no `MALWARE_FOUND` on a real item, in 31 s to 1,138 s each. The EICAR test drop was `rejected MALWARE_FOUND` (pipeline 492). The `grype-db` archive stays a `SCAN_LIMIT` ([#97](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/97)). The 117-package drop (`177-rpm`) ended with 129 passed, 0 rejected and 7 not-checkable in 908 s, under the 1,800 MB cap. Details are in `docs/03-as-built/04-vetting-recheck.md`.
 - **Live results (2026-11-26, after #57).** Resent drops `drop-20261126-180-oci` and `-rpm` (acquire run 180) passed vetting (pipeline 457): 3 images, including both cosign checks, and both gitlab-runner 19.6.1 packages. `negative-evidence` rejected `drop-20261126-7232936-rpm` (4 items, `KEY_MISMATCH`, pipeline 464) and one image of `drop-20261126-6232936-oci` (`NOT_PINNED`, pipeline 466).
-- **Live results of the catalog match (2026-11-27).** Six real drops, one of each kind, were re-vetted (pipelines 92 to 99). Every item has a `catalog-match`, and none was rejected. The `extra` drop `drop-20261127-4212214-raw` ended 1 passed, 2 rejected `NOT_IN_CATALOG` (pipeline 561). Details are in `docs/as-built/04-vetting-recheck.md`.
+- **Live results of the catalog match (2026-11-27).** Six real drops, one of each kind, were re-vetted (pipelines 92 to 99). Every item has a `catalog-match`, and none was rejected. The `extra` drop `drop-20261127-4212214-raw` ended 1 passed, 2 rejected `NOT_IN_CATALOG` (pipeline 561). Details are in `docs/03-as-built/04-vetting-recheck.md`.
 - **Don't run it across 02:00 UTC.** The nightly drop would arrive mid-run, and the checks would vet it, so "a rerun adds nothing" fails. The check play refuses to start between 01:40 and 02:20, but it reads the clock only once.
 
 ### 16. Target A hosts (Windows, then the VM)
@@ -988,7 +1008,7 @@ lab/run-tools.sh ansible-playbook lab/playbooks/target_store_checks.yml         
 
 The lab switch is flat, so each supply-chain host runs its own firewalld to keep the enclaves
 apart. This is the lab's stand-in for the firewall the design draws between zones (plan P.11).
-The rules the policy states are in [docs/policy/dmz-to-vetting-firewall.md](../docs/policy/dmz-to-vetting-firewall.md).
+The rules the policy states are in [docs/06-reference/firewall-policy.md](../docs/06-reference/firewall-policy.md).
 
 ```bash
 lab/run-tools.sh ansible-playbook lab/playbooks/enclave_firewall.yml --check --diff   # see what it would write
@@ -1149,7 +1169,7 @@ lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags ocp 
 The `write-media` job copies one sealed bundle onto the transfer media, `m2`, and checks it there. Then it
 records the write on the `transfers` branch. It runs on its own runner, which is the only one that can reach
 the media. How it works, the checks and the live results are in
-[page 08](../docs/as-built/08-bundle-build.md#writing-the-bundle-to-media-p1-f6-s3). The operator's steps are in
+[page 08](../docs/03-as-built/08-bundle-build.md#writing-the-bundle-to-media-p1-f6-s3). The operator's steps are in
 [the seed README](seed/release/README.md#writing-a-bundle-to-the-media-p1-f6-s3-162).
 
 **Deploy.** Do steps 2 and 3 again first, so the PXE VM has this branch's playbooks. Step 18 must be done, so
@@ -1228,7 +1248,7 @@ at 2,622 MiB, during the unit tests.
 [the story's spec](../docs/superpowers/specs/2026-11-27-p1-f7-s2-import-station-design.md). The code and the list of every result code are in
 [lab/import-station/README.md](import-station/README.md).
 
-**Status: built, unit-tested and proven live.** The live run (issue #159) passed on 2026-11-30. Run 2 imported `target-a-2026.11-3` at 06:13 UTC. [Page 06 of the as-built pages](../docs/as-built/06-target-a-store.md) holds the results. Five paths did not run live yet (see the end of this step).
+**Status: built, unit-tested and proven live.** The live run (issue #159) passed on 2026-11-30. Run 2 imported `target-a-2026.11-3` at 06:13 UTC. [Page 06 of the as-built pages](../docs/03-as-built/06-target-a-store.md) holds the results. Five paths did not run live yet (see the end of this step).
 
 Run these on the PXE VM, from a fresh lab copy (step 2), after `nexus.yml` and `transfer_media_hosts.yml` (steps 19 and 18). Never run the checks from 01:40 to 02:20 UTC.
 
@@ -1271,12 +1291,12 @@ lab/run-tools.sh ansible-playbook lab/playbooks/import_station_checks.yml --tags
 ### 25. The dnf pilot: P1-F8-S1 (VM)
 
 tgta-pilot01 patches with plain `dnf` from target A's store (step 19), once a bundle is imported (step 24). The design is in
-[the story's spec](../docs/superpowers/specs/2026-11-27-p1-f8-s1-dnf-pilot-design.md), and the results are on [page 09](../docs/as-built/09-pilots-and-gate-1.md).
-The owner's two commands are in [the runbook](../docs/runbooks/patch-a-dnf-host.md).
+[the story's spec](../docs/superpowers/specs/2026-11-27-p1-f8-s1-dnf-pilot-design.md), and the results are on [page 09](../docs/03-as-built/09-pilots-and-gate-1.md).
+The owner's two commands are in [the runbook](../docs/04-runbooks/patch-a-dnf-host.md).
 
 **Status: the patch is proven live on bundle `target-a-2026.11-3`, and the runner install on bundle `target-a-2026.11-4` (both 2026-11-30).** Bundle -3 had no `tar`, which the runner needs. Catalog change #111 added it, and bundle -4 carries it.
 
-**Quiet windows.** Run every play here as [page 05](../docs/as-built/05-lab-and-operations.md#quiet-windows) says: not in :17 to :30 or :47 to :58 of any hour, and not from 01:40 to 02:35. Don't use the older "01:40 to 02:20" line from the steps above. It is a different rule and a shorter window.
+**Quiet windows.** Run every play here as [page 05](../docs/03-as-built/05-lab-and-operations.md#quiet-windows) says: not in :17 to :30 or :47 to :58 of any hour, and not from 01:40 to 02:35. Don't use the older "01:40 to 02:20" line from the steps above. It is a different rule and a shorter window.
 
 Run these on the PXE VM, from a fresh lab copy (step 2). The PXE VM can't resolve the name tgta-pilot01 for `ssh`, so the patch goes through Ansible. An owner on the host types the runbook's command. A `git archive` made on Windows drops the exec bit on `lab/**/*.sh`. Run `bash lab/run-tools.sh`, or `chmod +x` the scripts in the copy.
 
@@ -1300,12 +1320,12 @@ lab/run-tools.sh ansible-playbook lab/playbooks/pilot_dnf_checks.yml --limit tgt
 ### 26. The container pilot: P1-F8-S2 (VM)
 
 tgta-pilot02 pulls the approved runner image by digest from target A's registry (step 19), once a bundle is imported (step 24). It runs the image, and it is refused an image the bundle doesn't carry. The design is in
-[the story's spec](../docs/superpowers/specs/2026-11-30-p1-f8-s2-podman-pilot-design.md), and the results are on [page 09](../docs/as-built/09-pilots-and-gate-1.md).
-The service owner's commands are in [the runbook](../docs/runbooks/pull-an-approved-image.md).
+[the story's spec](../docs/superpowers/specs/2026-11-30-p1-f8-s2-podman-pilot-design.md), and the results are on [page 09](../docs/03-as-built/09-pilots-and-gate-1.md).
+The service owner's commands are in [the runbook](../docs/04-runbooks/pull-an-approved-image.md).
 
 **Status: proven live on bundle `target-a-2026.11-3` (2026-11-30).**
 
-**Quiet windows.** Follow [page 05](../docs/as-built/05-lab-and-operations.md#quiet-windows), as in step 25. Don't run the checks while an import is loading or committing, because the tags move then. Wait for `import-bundle` to report `imported`.
+**Quiet windows.** Follow [page 05](../docs/03-as-built/05-lab-and-operations.md#quiet-windows), as in step 25. Don't run the checks while an import is loading or committing, because the tags move then. Wait for `import-bundle` to report `imported`.
 
 Run these on the PXE VM, from a fresh lab copy (step 2). Nothing needs setting up first on the lab image. If the pilot is on the vendor image, step 27's prep has already put the CA in place. Run step 27's `post` only if it has not run since the switch. The pilot's image ships podman and skopeo.
 
@@ -1324,12 +1344,12 @@ lab/run-tools.sh ansible-playbook lab/playbooks/pilot_podman_checks.yml --limit 
 ### 27. The bootc upgrade: P1-F8-S3 (VM)
 
 tgta-pilot02 moves from the lab image to the vendor AlmaLinux bootc image in target A's registry (step 19). It then follows `:stable`, upgrades and rolls back. This needs a bundle that carries two builds of `almalinux-bootc-10.3`, imported by step 24. The design is in
-[the story's spec](../docs/superpowers/specs/2026-11-30-p1-f8-s3-bootc-upgrade-design.md), and the results are on [page 09](../docs/as-built/09-pilots-and-gate-1.md).
-The owner's commands are in [the runbook](../docs/runbooks/upgrade-an-image-mode-host.md).
+[the story's spec](../docs/superpowers/specs/2026-11-30-p1-f8-s3-bootc-upgrade-design.md), and the results are on [page 09](../docs/03-as-built/09-pilots-and-gate-1.md).
+The owner's commands are in [the runbook](../docs/04-runbooks/upgrade-an-image-mode-host.md).
 
 **Status: proven live on bundle `target-a-2026.11-4` (2026-11-30).** The spike was GO for switching in place. The pilot ended on the newer build, following `:stable`.
 
-**Quiet windows.** Follow [page 05](../docs/as-built/05-lab-and-operations.md#quiet-windows), as in step 25. Never run these while an import is loading or committing, because `:stable` moves then. Each step that pulls loads tgta-import01's Nexus. Start each step at :00 to :14 or :31 to :46 of an hour.
+**Quiet windows.** Follow [page 05](../docs/03-as-built/05-lab-and-operations.md#quiet-windows), as in step 25. Never run these while an import is loading or committing, because `:stable` moves then. Each step that pulls loads tgta-import01's Nexus. Start each step at :00 to :14 or :31 to :46 of an hour.
 
 **Before the first step,** check that the Hyper-V console login works for `labadmin`. The console is the way back if the vendor image does not boot.
 
@@ -1364,8 +1384,8 @@ lab/run-tools.sh ansible-playbook lab/playbooks/pilot_bootc_checks.yml --limit t
 ### 28. OpenShift content from target A's registry: P1-F8-S5 (VM)
 
 `ocp-load` runs on tgta-import01 after `import-bundle`. It loads a bundle's OpenShift archive into target A's registry with oc-mirror, disk to mirror, and it publishes the cluster files. This needs a bundle that step 24 already imported. The design is in
-[the story's spec](../docs/superpowers/specs/2026-11-30-p1-f8-s5-openshift-serve-design.md), and the results are on [page 09](../docs/as-built/09-pilots-and-gate-1.md).
-The operator's commands are in [the runbook](../docs/runbooks/load-openshift-content.md).
+[the story's spec](../docs/superpowers/specs/2026-11-30-p1-f8-s5-openshift-serve-design.md), and the results are on [page 09](../docs/03-as-built/09-pilots-and-gate-1.md).
+The operator's commands are in [the runbook](../docs/04-runbooks/load-openshift-content.md).
 
 **Status: proven live on bundle `target-a-2026.11-4` (2026-11-30).** The load took 39 seconds and served four images. A pilot read each one by digest with no login.
 
@@ -1403,7 +1423,7 @@ lab/run-tools.sh ansible-playbook lab/playbooks/import_station_checks.yml --tags
 
 ### 29. The Gate 1 walk: P1-F8-S4 (VM)
 
-`gate1_trace.yml` follows one file that tgta-pilot01 installed, and the image tgta-pilot02 booted, back to the vendor, in 16 links. It needs a bundle imported by step 24 and the pilots from steps 25 to 27. The results are on [page 09](../docs/as-built/09-pilots-and-gate-1.md), and the auditor's by-hand steps are in [the runbook](../docs/runbooks/gate-1-trace.md).
+`gate1_trace.yml` follows one file that tgta-pilot01 installed, and the image tgta-pilot02 booted, back to the vendor, in 16 links. It needs a bundle imported by step 24 and the pilots from steps 25 to 27. The results are on [page 09](../docs/03-as-built/09-pilots-and-gate-1.md), and the auditor's by-hand steps are in [the runbook](../docs/04-runbooks/gate-1-trace.md).
 
 **Status: ran live on 2026-11-30.** Walk 3 printed `TRACE OK 16/16 links  unsigned chain (Phase 1)`, and the before and after compare said SAME. Every PASS is a hash match, because Phase 1 signs nothing.
 
@@ -1423,6 +1443,58 @@ lab/run-tools.sh ansible-playbook lab/playbooks/gate1_trace.yml -e trace_file=/e
 - **What it writes.** It saves what each host and service prints into the facts folder, and `trace_chain.py` checks the folder. The one other write is a temp folder on tgta-pilot01, which it removes.
 - **The result.** One PASS or FAIL line per link, then a summary. The play fails if any link fails or the before and after compare differs.
 - **The unit tests** for `trace_chain.py` and the play run in the job image, as step 25's do.
+
+### 30. The GitLab snapshot: PC-F1-S1 (VM)
+
+`gitlab_snapshot.yml` reads both lab GitLabs and writes them as files for the repo: every project's files, its full history, its settings and examples of its activity. It only sends GET requests and runs `git clone`. The result is on [page 05](../docs/03-as-built/05-lab-and-operations.md#snapshots-of-the-lab-as-built), and the files are in [snapshots/](../snapshots/README.md).
+
+**Status: ran live twice on 2026-12-04.** Run 1 started at 03:31 UTC and run 2 at 04:00 UTC. Each ended with `failed=0` and `CHECK OK: 763 files`, and the scan said `SCAN CLEAN`. The files are about 17 MB. The compare showed four `DIFF` lines, all from one vetting pipeline that ran between the runs.
+
+**Timing rules.**
+- Only 01:40 to 02:35 UTC is blocked, and the first task stops there. Start at :00 or :31 so no commit lands mid-run. Reads in the hourly windows are fine.
+- Run it after that day's nightly has finished, so both runs of a pair share one UTC date.
+- Never trigger a pipeline while it runs. The snapshot only reads what exists.
+
+Run it on the PXE VM, from a fresh lab copy (step 2):
+
+```bash
+lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_snapshot.yml    # the work folder is .gitlab-snap/<stamp>
+```
+
+Then scan it. Run the scan on the PXE VM itself, not inside `run-tools.sh`, because it needs podman:
+
+```bash
+bash lab/tools/secret_scan/scan.sh .gitlab-snap/<stamp>/out           # must print SCAN CLEAN, exit 0
+lab/run-tools.sh python3 -I lab/playbooks/files/gitlab_snapshot.py compare .gitlab-snap/<stamp1>/out .gitlab-snap/<stamp2>/out   # two runs: each DIFF must be new lab activity
+```
+
+- **The people list.** The play prints every name and email address in the git history. Read the list in the play's output before you copy anything. An address you do not expect does not fail the play. If you see one, stop and ask the owner before copying.
+- **The vars.** `snap_date` names the date folder. `snap_hosts` limits the run to one GitLab. `snap_keep_raw=true` keeps the raw answers on the PXE VM for debugging. The playbook's header lists the rest.
+- **The scan.** It runs gitleaks and a search for every lab secret value. The commands and exit codes are in `lab/tools/secret_scan/README.md`.
+
+**Transfer to the repo** (Git Bash on Windows). Use the lab key, as in step 2. `scp` was not used.
+1. On the PXE VM: `cd ~/<the lab copy>/.gitlab-snap/<stamp> && tar cf gitlab-snap.tar -C out snapshots && sha256sum gitlab-snap.tar`.
+2. On Windows, fetch it with `ssh -o BatchMode=yes -o HostKeyAlias=bootc-lab-pxe -o UserKnownHostsFile=<the known_hosts_windows beside the key> -i $KEY labadmin@$IP 'cat ~/<the lab copy>/.gitlab-snap/<stamp>/gitlab-snap.tar' > gitlab-snap.tar`. Run `sha256sum gitlab-snap.tar`. The two hashes must match. A login without the key makes sshd block the PC for about 10 minutes.
+3. Extract with `tar xf gitlab-snap.tar --force-local -C <empty folder>`. Git Bash needs `--force-local` for a path with a drive letter. Then copy `snapshots/<date>/gitlab` into the repo.
+4. In `snapshots/<date>/gitlab`, run `sha256sum -c --quiet SHA256SUMS` and `git bundle verify` on each bundle. Check the longest path from the repo root is 200 characters or fewer. Set `git config core.longpaths true`.
+
+S1 owns step 30. S2 (PC-F1-S2, #187) adds its own step as step 31, after this one.
+
+### 31. Recording the lab as built: PC-F1-S2 (VM)
+
+`as_built.yml` records the rest of the lab: configs, ports, disks, memory, what runs and what booted. `run_proof.py` then runs 20 safe checks, and a second capture shows the proof left nothing behind. The commands and windows are in [lab/tools/as_built/README.md](tools/as_built/README.md).
+
+Run these in order, from a fresh lab copy (step 2). Run them only after S1's live snapshot runs, never at the same time.
+
+1. **Capture A.** `lab/run-tools.sh ansible-playbook lab/playbooks/as_built.yml`. It refuses to start from 01:25 to 02:34 UTC, and it checks that tgta-import01 is idle before and after it reads that host. Read `INDEX.tsv` and `compare.txt`, and never fix a `DRIFT` by changing the lab.
+2. **Hyper-V.** Run `Export-LabAsBuilt.ps1`, then `as_built_norm.py hyperv`, on Windows. Copy the result next to capture A.
+3. **Proof.** Run `run_proof.py` with `--dry-run`, then for real. It waits for its own windows and takes up to four hours.
+4. **Capture B.** The same command as step 1.
+5. **Compare.** `diff -r -x measured -x .raw .as-built/<A> .as-built/<B>` must print nothing. Moving data lives under `measured/`, so it is left out. `.raw` is scratch space that the play deletes, so the flag is a safety net.
+6. **Scan before commit.** Do this inside the lab copy on the PXE VM, because S1's scan exits 2 for a folder outside it. Pass each proof file through the redactor first, because it is raw Ansible output:
+   `python3 -I lab/playbooks/files/as_built_redact.py --path <file> < <file> > <file>.new`, then move the result back. Then run `lab/tools/secret_scan/scan.sh <folder>`. It must exit 0.
+
+`lab_health` can fail on one known check: vet-store01's Nexus H2 request limit (#188). The proof keeps it strict, so steps 1 and 20 can show FAIL for that one check. On 2026-12-04 it did not fail, and both steps passed. Any other failure is real.
 
 ## Power down and bring up (Windows)
 

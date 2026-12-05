@@ -1,0 +1,124 @@
+# step: 18 target_store_write
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/target_store_checks.yml --tags access,reach
+# start: 2026-12-04T05:00:15Z
+# end: 2026-12-04T05:00:23Z
+# rc: 0
+
+
+PLAY [Target store: tgta-import01] *********************************************
+
+TASK [Start with no results, and fix the values every section shares] **********
+ok: [tgta-import01]
+
+TASK [A password for the test user, kept nowhere] ******************************
+ok: [tgta-import01]
+
+TASK [A private directory with the registry auth file and the CA (control node)] ***
+ok: [tgta-import01 -> localhost]
+
+TASK [Registry credentials (the lab registry to read, import to write) and the CA] ***
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+
+TASK [AC3 | import writes a raw file] ******************************************
+ok: [tgta-import01 -> localhost]
+
+TASK [AC3 | import pushes an image (smoke/hello is a copy of the bootstrap caddy image, by digest)] ***
+ok: [tgta-import01 -> localhost]
+
+TASK [Read the pushed image back from Nexus (the digest of its manifest)] ******
+ok: [tgta-import01 -> localhost]
+
+TASK [Check | The writes by import] ********************************************
+ok: [tgta-import01]
+
+TASK [Create a test user with only tgt-read] ***********************************
+ok: [tgta-import01 -> localhost]
+
+TASK [Try the writes that must be refused] *************************************
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Read the raw file with no login (control node)] **************************
+ok: [tgta-import01 -> localhost]
+
+TASK [Check | The test user, the anonymous read and each refused write] ********
+ok: [tgta-import01]
+
+TASK [Check | Each refused write] **********************************************
+ok: [tgta-import01] => (item=anonymous PUT to raw-hosted)
+ok: [tgta-import01] => (item=anonymous upload to docker-hosted)
+ok: [tgta-import01] => (item=the tgt-read user PUT to raw-hosted)
+ok: [tgta-import01] => (item=the tgt-read user upload to docker-hosted)
+
+TASK [AC4 | From the pilot: GET the raw file with no login] ********************
+ok: [tgta-import01 -> tgta-pilot02(10.77.0.142)]
+
+TASK [AC4 | From the pilot: skopeo inspect the image by digest with no login] ***
+ok: [tgta-import01 -> tgta-pilot02(10.77.0.142)]
+
+TASK [Check | The pilot reads] *************************************************
+ok: [tgta-import01]
+
+TASK [AC5 | From outside: GET / on 443 and /v2/ on the registry port] **********
+ok: [tgta-import01 -> vet-git01(10.77.0.130)] => (item=https://10.77.0.140/)
+ok: [tgta-import01 -> vet-git01] => (item=https://10.77.0.140:5000/v2/)
+
+TASK [Check | The outsider is refused] *****************************************
+ok: [tgta-import01] => (item=https://10.77.0.140/)
+ok: [tgta-import01] => (item=https://10.77.0.140:5000/v2/)
+
+TASK [Cleanup | Delete the raw test files] *************************************
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Cleanup | Find the test image] *******************************************
+ok: [tgta-import01 -> localhost]
+
+TASK [Cleanup | Delete the test image] *****************************************
+ok: [tgta-import01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Cleanup | Delete the test user] ******************************************
+ok: [tgta-import01 -> localhost]
+
+TASK [Cleanup | Check that the test content is gone] ***************************
+ok: [tgta-import01 -> localhost] => (item=https://10.77.0.140/repository/raw-hosted/smoke/20261204050016.txt)
+
+TASK [Cleanup | Ask the registry for the test image's manifest] ****************
+ok: [tgta-import01 -> localhost]
+
+TASK [Check | The test content was deleted] ************************************
+ok: [tgta-import01]
+
+TASK [Cleanup | Remove the private directory] **********************************
+ok: [tgta-import01 -> localhost]
+
+TASK [Show the results] ********************************************************
+ok: [tgta-import01] => 
+    msg: |-
+        PASS import PUTs /smoke/20261204050016.txt to raw-hosted and gets 201 (got 201)
+        PASS import pushes smoke/hello to docker-hosted, and Nexus holds the same manifest digest (digest fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424)
+        PASS the test user (only tgt-read) could be created (got 200)
+        PASS an anonymous GET of the raw file gives 200 and the right content (got 200)
+        PASS anonymous PUT to raw-hosted is refused (401 or 403) (got 401)
+        PASS anonymous upload to docker-hosted is refused (401 or 403) (got 401)
+        PASS the tgt-read user PUT to raw-hosted is refused (403) (got 403)
+        PASS the tgt-read user upload to docker-hosted is refused (401 or 403) (got 403)
+        PASS tgta-pilot02 GETs the raw file with no login: 200 and the right content (got 200)
+        PASS tgta-pilot02 skopeo inspects smoke/hello by digest with no login (digest matches)
+        PASS vet-git01 gets no answer from https://10.77.0.140/ (got 000, curl: (7) Failed to connect to 10.77.0.140 port 443 after 1 ms: Could not connect to server)
+        PASS vet-git01 gets no answer from https://10.77.0.140:5000/v2/ (got 000, curl: (7) Failed to connect to 10.77.0.140 port 5000 after 0 ms: Could not connect to server)
+        PASS the raw test file is deleted (got 404)
+        PASS the test image is deleted from docker-hosted (a manifest GET for smoke/hello:check gives 404) (got 404)
+
+TASK [The verdict] *************************************************************
+ok: [tgta-import01] => 
+    changed: false
+    msg: all 14 checks passed
+
+PLAY RECAP *********************************************************************
+tgta-import01              : ok=28   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

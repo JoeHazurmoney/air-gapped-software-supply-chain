@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<zone target="%%REJECT%%">
+  <short>sc-lab</short>
+  <description>The lab NIC. Refuses and logs everything except the named flows in lab_fw_exceptions. Sources in sc-peers or sc-containers are matched first. Managed by Ansible (lab/playbooks/enclave_firewall.yml, P1-F0-S4).</description>
+  <rule family="ipv4">
+    <source address="10.77.0.120"/>
+    <port port="8443" protocol="tcp"/>
+    <accept/>
+  </rule>
+</zone>

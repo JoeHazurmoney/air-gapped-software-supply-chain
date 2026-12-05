@@ -1,0 +1,140 @@
+{
+  "acquire01": {
+    "CPUUsage": 0,
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 43289411584
+      }
+    ],
+    "MemoryAssigned": 2147483648,
+    "State": "Running",
+    "Status": "Operating normally",
+    "Uptime": 49800
+  },
+  "bootc-lab-pxe": {
+    "CPUUsage": 0,
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 89917489152
+      }
+    ],
+    "MemoryAssigned": 4294967296,
+    "State": "Running",
+    "Status": "Operating normally",
+    "Uptime": 49834
+  },
+  "dmz-git01": {
+    "CPUUsage": 0,
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 14701035520
+      }
+    ],
+    "MemoryAssigned": 6442450944,
+    "State": "Running",
+    "Status": "Operating normally",
+    "Uptime": 49807
+  },
+  "tgta-import01": {
+    "CPUUsage": 0,
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 27921481728
+      },
+      {
+        "ControllerLocation": 1,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 24196939776
+      },
+      {
+        "ControllerLocation": 2,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 7822376960
+      }
+    ],
+    "MemoryAssigned": 5368709120,
+    "State": "Running",
+    "Status": "Operating normally",
+    "Uptime": 49792
+  },
+  "tgta-pilot01": {
+    "CPUUsage": 0,
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 3091202048
+      }
+    ],
+    "MemoryAssigned": 2147483648,
+    "State": "Running",
+    "Status": "Operating normally",
+    "Uptime": 49784
+  },
+  "tgta-pilot02": {
+    "CPUUsage": 0,
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 5372903424
+      }
+    ],
+    "MemoryAssigned": 2147483648,
+    "State": "Running",
+    "Status": "Operating normally",
+    "Uptime": 49769
+  },
+  "vet-git01": {
+    "CPUUsage": 0,
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 63019417600
+      }
+    ],
+    "MemoryAssigned": 7516192768,
+    "State": "Running",
+    "Status": "Operating normally",
+    "Uptime": 49815
+  },
+  "vet-store01": {
+    "CPUUsage": 0,
+    "Disks": [
+      {
+        "ControllerLocation": 0,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 9869197312
+      },
+      {
+        "ControllerLocation": 1,
+        "ControllerNumber": 0,
+        "ControllerType": "SCSI",
+        "FileSize": 103452508160
+      }
+    ],
+    "MemoryAssigned": 6442450944,
+    "State": "Running",
+    "Status": "Operating normally",
+    "Uptime": 49822
+  }
+}

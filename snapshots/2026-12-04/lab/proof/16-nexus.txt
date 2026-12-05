@@ -1,0 +1,1891 @@
+# step: 16 nexus
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/nexus_checks.yml
+# start: 2026-12-04T04:59:00Z
+# end: 2026-12-04T04:59:56Z
+# rc: 0
+
+
+PLAY [AC1, AC5: Nexus and caddy-nexus] *****************************************
+
+TASK [Read the services and their containers] **********************************
+ok: [vet-store01]
+
+TASK [AC1 | All three are active, on the pinned digests] ***********************
+ok: [vet-store01] => 
+    changed: false
+    msg:
+    - nexus active sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d
+    - caddy-nexus active sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+    - caddy-intake active sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+
+TASK [Read the TCP listeners] **************************************************
+ok: [vet-store01]
+
+TASK [AC1, AC5 | caddy-nexus listens on 443, 5002, 5003, caddy-intake on the intake port; nothing on 8081-8083 (Nexus publishes no port)] ***
+ok: [vet-store01] => 
+    changed: false
+    msg: 'listening ports: 22 443 5002 5003 53 8443'
+
+TASK [AC1 | The certificate validates and Nexus is writable (via caddy-nexus)] ***
+ok: [vet-store01 -> localhost]
+
+TASK [AC5 | Anonymous read of the repository list is refused] ******************
+ok: [vet-store01 -> localhost]
+
+TASK [AC5 | Anonymous access is disabled] **************************************
+ok: [vet-store01 -> localhost]
+
+TASK [Nexus CE EULA status] ****************************************************
+ok: [vet-store01 -> localhost]
+
+TASK [#52 | Read the encryption status checks] *********************************
+ok: [vet-store01 -> localhost]
+
+TASK [#52 | Nexus uses the lab key, and nothing waits to be re-encrypted] ******
+ok: [vet-store01] => 
+    changed: false
+    msg: 'Default Secret Encryption Key and Re-encryption required: healthy'
+
+TASK [#52 | Read the key file's owner and mode] ********************************
+ok: [vet-store01]
+
+TASK [#52 | The key file is outside the data directory, uid 200, mode 0400] ****
+ok: [vet-store01] => 
+    changed: false
+    msg: '/var/lib/nexus-secrets/secrets.json: <redacted>
+
+TASK [AC1 | Nexus data is on the data disk] ************************************
+ok: [vet-store01]
+
+TASK [Nexus CE usage limits (if exposed)] **************************************
+ok: [vet-store01 -> localhost]
+
+TASK [Summary] *****************************************************************
+ok: [vet-store01] => 
+    msg:
+    - https://10.77.0.131 (Nexus CE 3.98.3), docker connectors 5002, 5003
+    - |-
+        usage limits (/system/license): HTTP 402 {
+          "id" : "*",
+          "message" : "\"Missing or invalid license\""
+        }
+
+PLAY [AC2, AC3: repositories and the access matrix] ****************************
+
+TASK [AC2 | The repository list] ***********************************************
+ok: [vet-store01 -> localhost]
+
+TASK [AC2 | The repositories of the table exist, and none of Nexus's defaults (maven-*, nuget*)] ***
+ok: [vet-store01 -> localhost] => 
+    changed: false
+    msg: 'repositories: approved-docker, approved-raw, intake-log, intake-raw, quarantine-docker,
+        quarantine-raw'
+
+TASK [AC2 | Read each repository's settings] ***********************************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [AC2 | Write policy, strict content type, blob store, docker connector] ***
+ok: [vet-store01 -> localhost] => (item=intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   format: raw
+        name: intake-raw
+        strict: false
+        write_policy: ALLOW_ONCE
+    - 200
+    -   cleanup: null
+        component:
+            proprietaryComponents: false
+        format: raw
+        name: intake-raw
+        online: true
+        raw:
+            contentDisposition: ATTACHMENT
+        storage:
+            blobStoreName: default
+            strictContentTypeValidation: false
+            writePolicy: ALLOW_ONCE
+        type: hosted
+        url: https://10.77.0.131/repository/intake-raw
+    msg: 'intake-raw (raw): ALLOW_ONCE, strict=False'
+ok: [vet-store01 -> localhost] => (item=intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   format: raw
+        name: intake-log
+        strict: false
+        write_policy: ALLOW
+    - 200
+    -   cleanup: null
+        component:
+            proprietaryComponents: false
+        format: raw
+        name: intake-log
+        online: true
+        raw:
+            contentDisposition: ATTACHMENT
+        storage:
+            blobStoreName: default
+            strictContentTypeValidation: false
+            writePolicy: ALLOW
+        type: hosted
+        url: https://10.77.0.131/repository/intake-log
+    msg: 'intake-log (raw): ALLOW, strict=False'
+ok: [vet-store01 -> localhost] => (item=quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   format: raw
+        name: quarantine-raw
+        strict: false
+        write_policy: ALLOW
+    - 200
+    -   cleanup: null
+        component:
+            proprietaryComponents: false
+        format: raw
+        name: quarantine-raw
+        online: true
+        raw:
+            contentDisposition: ATTACHMENT
+        storage:
+            blobStoreName: default
+            strictContentTypeValidation: false
+            writePolicy: ALLOW
+        type: hosted
+        url: https://10.77.0.131/repository/quarantine-raw
+    msg: 'quarantine-raw (raw): ALLOW, strict=False'
+ok: [vet-store01 -> localhost] => (item=quarantine-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   docker_port: 8082
+        format: docker
+        name: quarantine-docker
+        strict: true
+        write_policy: ALLOW
+    - 200
+    -   cleanup: null
+        component:
+            proprietaryComponents: false
+        docker:
+            forceBasicAuth: true
+            httpPort: 8082
+            httpsPort: null
+            pathEnabled: null
+            subdomain: null
+            v1Enabled: false
+        format: docker
+        name: quarantine-docker
+        online: true
+        storage:
+            blobStoreName: default
+            latestPolicy: false
+            strictContentTypeValidation: true
+            writePolicy: ALLOW
+        type: hosted
+        url: https://10.77.0.131/repository/quarantine-docker
+    msg: 'quarantine-docker (docker): ALLOW, strict=True, connector 8082'
+ok: [vet-store01 -> localhost] => (item=approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   format: raw
+        name: approved-raw
+        strict: false
+        write_policy: ALLOW_ONCE
+    - 200
+    -   cleanup: null
+        component:
+            proprietaryComponents: false
+        format: raw
+        name: approved-raw
+        online: true
+        raw:
+            contentDisposition: ATTACHMENT
+        storage:
+            blobStoreName: default
+            strictContentTypeValidation: false
+            writePolicy: ALLOW_ONCE
+        type: hosted
+        url: https://10.77.0.131/repository/approved-raw
+    msg: 'approved-raw (raw): ALLOW_ONCE, strict=False'
+ok: [vet-store01 -> localhost] => (item=approved-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   docker_port: 8083
+        format: docker
+        name: approved-docker
+        strict: true
+        write_policy: ALLOW_ONCE
+    - 200
+    -   cleanup: null
+        component:
+            proprietaryComponents: false
+        docker:
+            forceBasicAuth: true
+            httpPort: 8083
+            httpsPort: null
+            pathEnabled: null
+            subdomain: null
+            v1Enabled: false
+        format: docker
+        name: approved-docker
+        online: true
+        storage:
+            blobStoreName: default
+            latestPolicy: false
+            strictContentTypeValidation: true
+            writePolicy: ALLOW_ONCE
+        type: hosted
+        url: https://10.77.0.131/repository/approved-docker
+    msg: 'approved-docker (docker): ALLOW_ONCE, strict=True, connector 8083'
+
+TASK [S2 | quarantine-raw has strict content type validation off] **************
+ok: [vet-store01 -> localhost] => 
+    changed: false
+    msg: 'quarantine-raw: strict validation off'
+
+TASK [S2 | Read the scheduled tasks] *******************************************
+ok: [vet-store01 -> localhost]
+
+TASK [S2 | The blob store compact task exists, enabled, on the default blob store] ***
+ok: [vet-store01 -> localhost] => 
+    changed: false
+    msg: 'Compact blob store default: blobstore.compact, enabled'
+
+TASK [AC3 | Read each role] ****************************************************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [AC3 | Each role holds exactly its privileges (nothing more)] *************
+ok: [vet-store01 -> localhost] => (item=sc-dmz-intake) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: sc-dmz-intake
+        privileges:
+        - raw-intake-raw-add
+        - raw-intake-raw-edit
+    - 200
+    -   description: Supply chain service role (P1-F3-S1)
+        id: sc-dmz-intake
+        name: sc-dmz-intake
+        privileges:
+        - nx-repository-view-raw-intake-raw-add
+        - nx-repository-view-raw-intake-raw-edit
+        readOnly: false
+        roles: []
+        source: default
+    msg: 'sc-dmz-intake: 2 privileges'
+ok: [vet-store01 -> localhost] => (item=sc-intake-job) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: sc-intake-job
+        privileges:
+        - raw-intake-raw-read
+        - raw-intake-raw-browse
+        - raw-intake-raw-delete
+        - raw-intake-log-read
+        - raw-intake-log-browse
+        - raw-quarantine-raw-add
+        - raw-quarantine-raw-edit
+        - raw-quarantine-raw-read
+        - raw-quarantine-raw-browse
+        - docker-quarantine-docker-add
+        - docker-quarantine-docker-edit
+        - docker-quarantine-docker-read
+        - docker-quarantine-docker-browse
+    - 200
+    -   description: Supply chain service role (P1-F3-S1)
+        id: sc-intake-job
+        name: sc-intake-job
+        privileges:
+        - nx-repository-view-raw-intake-log-browse
+        - nx-repository-view-docker-quarantine-docker-browse
+        - nx-repository-view-raw-intake-raw-delete
+        - nx-repository-view-raw-quarantine-raw-browse
+        - nx-repository-view-raw-quarantine-raw-add
+        - nx-repository-view-docker-quarantine-docker-read
+        - nx-repository-view-raw-intake-raw-read
+        - nx-repository-view-raw-intake-log-read
+        - nx-repository-view-raw-quarantine-raw-edit
+        - nx-repository-view-docker-quarantine-docker-add
+        - nx-repository-view-raw-intake-raw-browse
+        - nx-repository-view-raw-quarantine-raw-read
+        - nx-repository-view-docker-quarantine-docker-edit
+        readOnly: false
+        roles: []
+        source: default
+    msg: 'sc-intake-job: 13 privileges'
+ok: [vet-store01 -> localhost] => (item=sc-intake-logger) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: sc-intake-logger
+        privileges:
+        - raw-intake-log-add
+        - raw-intake-log-edit
+    - 200
+    -   description: Supply chain service role (P1-F3-S1)
+        id: sc-intake-logger
+        name: sc-intake-logger
+        privileges:
+        - nx-repository-view-raw-intake-log-edit
+        - nx-repository-view-raw-intake-log-add
+        readOnly: false
+        roles: []
+        source: default
+    msg: 'sc-intake-logger: 2 privileges'
+ok: [vet-store01 -> localhost] => (item=sc-vetting) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: sc-vetting
+        privileges:
+        - raw-quarantine-raw-read
+        - raw-quarantine-raw-browse
+        - docker-quarantine-docker-read
+        - docker-quarantine-docker-browse
+        - raw-approved-raw-read
+    - 200
+    -   description: Supply chain service role (P1-F3-S1)
+        id: sc-vetting
+        name: sc-vetting
+        privileges:
+        - nx-repository-view-docker-quarantine-docker-browse
+        - nx-repository-view-raw-quarantine-raw-read
+        - nx-repository-view-raw-approved-raw-read
+        - nx-repository-view-raw-quarantine-raw-browse
+        - nx-repository-view-docker-quarantine-docker-read
+        readOnly: false
+        roles: []
+        source: default
+    msg: 'sc-vetting: 5 privileges'
+ok: [vet-store01 -> localhost] => (item=sc-promotion) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: sc-promotion
+        privileges:
+        - raw-quarantine-raw-read
+        - raw-quarantine-raw-browse
+        - raw-quarantine-raw-delete
+        - docker-quarantine-docker-read
+        - docker-quarantine-docker-browse
+        - docker-quarantine-docker-delete
+        - raw-approved-raw-add
+        - raw-approved-raw-edit
+        - raw-approved-raw-read
+        - raw-approved-raw-browse
+        - docker-approved-docker-add
+        - docker-approved-docker-edit
+        - docker-approved-docker-read
+        - docker-approved-docker-browse
+    - 200
+    -   description: Supply chain service role (P1-F3-S1)
+        id: sc-promotion
+        name: sc-promotion
+        privileges:
+        - nx-repository-view-docker-quarantine-docker-browse
+        - nx-repository-view-docker-approved-docker-edit
+        - nx-repository-view-raw-approved-raw-browse
+        - nx-repository-view-raw-quarantine-raw-browse
+        - nx-repository-view-docker-quarantine-docker-read
+        - nx-repository-view-raw-approved-raw-add
+        - nx-repository-view-docker-approved-docker-add
+        - nx-repository-view-docker-quarantine-docker-delete
+        - nx-repository-view-raw-approved-raw-edit
+        - nx-repository-view-raw-quarantine-raw-read
+        - nx-repository-view-raw-approved-raw-read
+        - nx-repository-view-docker-approved-docker-browse
+        - nx-repository-view-docker-approved-docker-read
+        - nx-repository-view-raw-quarantine-raw-delete
+        readOnly: false
+        roles: []
+        source: default
+    msg: 'sc-promotion: 14 privileges'
+ok: [vet-store01 -> localhost] => (item=sc-bundle) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: sc-bundle
+        privileges:
+        - raw-approved-raw-read
+        - raw-approved-raw-browse
+        - docker-approved-docker-read
+        - docker-approved-docker-browse
+    - 200
+    -   description: Supply chain service role (P1-F3-S1)
+        id: sc-bundle
+        name: sc-bundle
+        privileges:
+        - nx-repository-view-raw-approved-raw-read
+        - nx-repository-view-raw-approved-raw-browse
+        - nx-repository-view-docker-approved-docker-browse
+        - nx-repository-view-docker-approved-docker-read
+        readOnly: false
+        roles: []
+        source: default
+    msg: 'sc-bundle: 4 privileges'
+
+TASK [AC3 | Read each service account] *****************************************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [AC3 | Each account is active with its one role] **************************
+ok: [vet-store01 -> localhost] => (item=dmz-intake) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: dmz-intake
+        password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+        role: sc-dmz-intake
+    -   -   emailAddress: dmz-intake@vet-store01.lab
+            externalRoles: []
+            firstName: dmz-intake
+            lastName: service account
+            readOnly: false
+            roles:
+            - sc-dmz-intake
+            source: default
+            status: active
+            userId: dmz-intake
+    msg: 'dmz-intake: sc-dmz-intake'
+ok: [vet-store01 -> localhost] => (item=intake-job) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: intake-job
+        password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+        role: sc-intake-job
+    -   -   emailAddress: intake-job@vet-store01.lab
+            externalRoles: []
+            firstName: intake-job
+            lastName: service account
+            readOnly: false
+            roles:
+            - sc-intake-job
+            source: default
+            status: active
+            userId: intake-job
+    msg: 'intake-job: sc-intake-job'
+ok: [vet-store01 -> localhost] => (item=intake-logger) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: intake-logger
+        password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+        role: sc-intake-logger
+    -   -   emailAddress: intake-logger@vet-store01.lab
+            externalRoles: []
+            firstName: intake-logger
+            lastName: service account
+            readOnly: false
+            roles:
+            - sc-intake-logger
+            source: default
+            status: active
+            userId: intake-logger
+    msg: 'intake-logger: sc-intake-logger'
+ok: [vet-store01 -> localhost] => (item=vetting) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: vetting
+        password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+        role: sc-vetting
+    -   -   emailAddress: vetting@vet-store01.lab
+            externalRoles: []
+            firstName: vetting
+            lastName: service account
+            readOnly: false
+            roles:
+            - sc-vetting
+            source: default
+            status: active
+            userId: vetting
+    msg: 'vetting: sc-vetting'
+ok: [vet-store01 -> localhost] => (item=promotion) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: promotion
+        password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+        role: sc-promotion
+    -   -   emailAddress: promotion@vet-store01.lab
+            externalRoles: []
+            firstName: promotion
+            lastName: service account
+            readOnly: false
+            roles:
+            - sc-promotion
+            source: default
+            status: active
+            userId: promotion
+    msg: 'promotion: sc-promotion'
+ok: [vet-store01 -> localhost] => (item=bundle) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   id: bundle
+        password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+        role: sc-bundle
+    -   -   emailAddress: bundle@vet-store01.lab
+            externalRoles: []
+            firstName: bundle
+            lastName: service account
+            readOnly: false
+            roles:
+            - sc-bundle
+            source: default
+            status: active
+            userId: bundle
+    msg: 'bundle: sc-bundle'
+
+TASK [Matrix | This run's test directory] **************************************
+ok: [vet-store01]
+
+TASK [Matrix | The admin seeds one file per raw repository] ********************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Matrix | PUT a new file (201 only with add and edit, else 403)] **********
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Matrix | GET the seeded file (200 only with read, else 403)] *************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Matrix | A second PUT of the same path] **********************************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Matrix | dmz-intake at Nexus itself (AC4, directly)] *********************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Matrix | intake-job DELETE in intake-raw, and in approved-raw] ***********
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Matrix | Docker connectors without credentials] **************************
+ok: [vet-store01 -> localhost] => (item=quarantine-docker :5002)
+ok: [vet-store01 -> localhost] => (item=approved-docker :5003)
+
+TASK [Matrix | Docker connectors, each user (/v2/_catalog)] ********************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [AC3 | PUT results match the table] ***************************************
+ok: [vet-store01 -> localhost] => (item=dmz-intake PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - intake-raw
+    - 201
+    msg: 'dmz-intake PUT intake-raw: 201'
+ok: [vet-store01 -> localhost] => (item=dmz-intake PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - intake-log
+    - 403
+    msg: 'dmz-intake PUT intake-log: 403'
+ok: [vet-store01 -> localhost] => (item=dmz-intake PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - quarantine-raw
+    - 403
+    msg: 'dmz-intake PUT quarantine-raw: 403'
+ok: [vet-store01 -> localhost] => (item=dmz-intake PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - approved-raw
+    - 403
+    msg: 'dmz-intake PUT approved-raw: 403'
+ok: [vet-store01 -> localhost] => (item=intake-job PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - intake-raw
+    - 403
+    msg: 'intake-job PUT intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=intake-job PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - intake-log
+    - 403
+    msg: 'intake-job PUT intake-log: 403'
+ok: [vet-store01 -> localhost] => (item=intake-job PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - quarantine-raw
+    - 201
+    msg: 'intake-job PUT quarantine-raw: 201'
+ok: [vet-store01 -> localhost] => (item=intake-job PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - approved-raw
+    - 403
+    msg: 'intake-job PUT approved-raw: 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - intake-raw
+    - 403
+    msg: 'intake-logger PUT intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - intake-log
+    - 201
+    msg: 'intake-logger PUT intake-log: 201'
+ok: [vet-store01 -> localhost] => (item=intake-logger PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - quarantine-raw
+    - 403
+    msg: 'intake-logger PUT quarantine-raw: 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - approved-raw
+    - 403
+    msg: 'intake-logger PUT approved-raw: 403'
+ok: [vet-store01 -> localhost] => (item=vetting PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - intake-raw
+    - 403
+    msg: 'vetting PUT intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=vetting PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - intake-log
+    - 403
+    msg: 'vetting PUT intake-log: 403'
+ok: [vet-store01 -> localhost] => (item=vetting PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - quarantine-raw
+    - 403
+    msg: 'vetting PUT quarantine-raw: 403'
+ok: [vet-store01 -> localhost] => (item=vetting PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - approved-raw
+    - 403
+    msg: 'vetting PUT approved-raw: 403'
+ok: [vet-store01 -> localhost] => (item=promotion PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - intake-raw
+    - 403
+    msg: 'promotion PUT intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=promotion PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - intake-log
+    - 403
+    msg: 'promotion PUT intake-log: 403'
+ok: [vet-store01 -> localhost] => (item=promotion PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - quarantine-raw
+    - 403
+    msg: 'promotion PUT quarantine-raw: 403'
+ok: [vet-store01 -> localhost] => (item=promotion PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - approved-raw
+    - 201
+    msg: 'promotion PUT approved-raw: 201'
+ok: [vet-store01 -> localhost] => (item=bundle PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - intake-raw
+    - 403
+    msg: 'bundle PUT intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=bundle PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - intake-log
+    - 403
+    msg: 'bundle PUT intake-log: 403'
+ok: [vet-store01 -> localhost] => (item=bundle PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - quarantine-raw
+    - 403
+    msg: 'bundle PUT quarantine-raw: 403'
+ok: [vet-store01 -> localhost] => (item=bundle PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - approved-raw
+    - 403
+    msg: 'bundle PUT approved-raw: 403'
+
+TASK [AC3 | GET results match the table] ***************************************
+ok: [vet-store01 -> localhost] => (item=dmz-intake GET intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - intake-raw
+    - 403
+    msg: 'dmz-intake GET intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=dmz-intake GET intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - intake-log
+    - 403
+    msg: 'dmz-intake GET intake-log: 403'
+ok: [vet-store01 -> localhost] => (item=dmz-intake GET quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - quarantine-raw
+    - 403
+    msg: 'dmz-intake GET quarantine-raw: 403'
+ok: [vet-store01 -> localhost] => (item=dmz-intake GET approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - approved-raw
+    - 403
+    msg: 'dmz-intake GET approved-raw: 403'
+ok: [vet-store01 -> localhost] => (item=intake-job GET intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - intake-raw
+    - 200
+    msg: 'intake-job GET intake-raw: 200'
+ok: [vet-store01 -> localhost] => (item=intake-job GET intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - intake-log
+    - 200
+    msg: 'intake-job GET intake-log: 200'
+ok: [vet-store01 -> localhost] => (item=intake-job GET quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - quarantine-raw
+    - 200
+    msg: 'intake-job GET quarantine-raw: 200'
+ok: [vet-store01 -> localhost] => (item=intake-job GET approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - approved-raw
+    - 403
+    msg: 'intake-job GET approved-raw: 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger GET intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - intake-raw
+    - 403
+    msg: 'intake-logger GET intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger GET intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - intake-log
+    - 403
+    msg: 'intake-logger GET intake-log: 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger GET quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - quarantine-raw
+    - 403
+    msg: 'intake-logger GET quarantine-raw: 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger GET approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - approved-raw
+    - 403
+    msg: 'intake-logger GET approved-raw: 403'
+ok: [vet-store01 -> localhost] => (item=vetting GET intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - intake-raw
+    - 403
+    msg: 'vetting GET intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=vetting GET intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - intake-log
+    - 403
+    msg: 'vetting GET intake-log: 403'
+ok: [vet-store01 -> localhost] => (item=vetting GET quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - quarantine-raw
+    - 200
+    msg: 'vetting GET quarantine-raw: 200'
+ok: [vet-store01 -> localhost] => (item=vetting GET approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - approved-raw
+    - 200
+    msg: 'vetting GET approved-raw: 200'
+ok: [vet-store01 -> localhost] => (item=promotion GET intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - intake-raw
+    - 403
+    msg: 'promotion GET intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=promotion GET intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - intake-log
+    - 403
+    msg: 'promotion GET intake-log: 403'
+ok: [vet-store01 -> localhost] => (item=promotion GET quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - quarantine-raw
+    - 200
+    msg: 'promotion GET quarantine-raw: 200'
+ok: [vet-store01 -> localhost] => (item=promotion GET approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - approved-raw
+    - 200
+    msg: 'promotion GET approved-raw: 200'
+ok: [vet-store01 -> localhost] => (item=bundle GET intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - intake-raw
+    - 403
+    msg: 'bundle GET intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=bundle GET intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - intake-log
+    - 403
+    msg: 'bundle GET intake-log: 403'
+ok: [vet-store01 -> localhost] => (item=bundle GET quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - quarantine-raw
+    - 403
+    msg: 'bundle GET quarantine-raw: 403'
+ok: [vet-store01 -> localhost] => (item=bundle GET approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - approved-raw
+    - 200
+    msg: 'bundle GET approved-raw: 200'
+
+TASK [AC3 | A second PUT is 409 in ALLOW_ONCE repositories] ********************
+ok: [vet-store01 -> localhost] => (item=dmz-intake re-PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - intake-raw
+    - 409
+    msg: 'dmz-intake re-PUT intake-raw (ALLOW_ONCE): 409'
+ok: [vet-store01 -> localhost] => (item=dmz-intake re-PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - intake-log
+    - 403
+    msg: 'dmz-intake re-PUT intake-log (ALLOW): 403'
+ok: [vet-store01 -> localhost] => (item=dmz-intake re-PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - quarantine-raw
+    - 403
+    msg: 'dmz-intake re-PUT quarantine-raw (ALLOW): 403'
+ok: [vet-store01 -> localhost] => (item=dmz-intake re-PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        - approved-raw
+    - 403
+    msg: 'dmz-intake re-PUT approved-raw (ALLOW_ONCE): 403'
+ok: [vet-store01 -> localhost] => (item=intake-job re-PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - intake-raw
+    - 403
+    msg: 'intake-job re-PUT intake-raw (ALLOW_ONCE): 403'
+ok: [vet-store01 -> localhost] => (item=intake-job re-PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - intake-log
+    - 403
+    msg: 'intake-job re-PUT intake-log (ALLOW): 403'
+ok: [vet-store01 -> localhost] => (item=intake-job re-PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - quarantine-raw
+    - 201
+    msg: 'intake-job re-PUT quarantine-raw (ALLOW): 201'
+ok: [vet-store01 -> localhost] => (item=intake-job re-PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        - approved-raw
+    - 403
+    msg: 'intake-job re-PUT approved-raw (ALLOW_ONCE): 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger re-PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - intake-raw
+    - 403
+    msg: 'intake-logger re-PUT intake-raw (ALLOW_ONCE): 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger re-PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - intake-log
+    - 201
+    msg: 'intake-logger re-PUT intake-log (ALLOW): 201'
+ok: [vet-store01 -> localhost] => (item=intake-logger re-PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - quarantine-raw
+    - 403
+    msg: 'intake-logger re-PUT quarantine-raw (ALLOW): 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger re-PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        - approved-raw
+    - 403
+    msg: 'intake-logger re-PUT approved-raw (ALLOW_ONCE): 403'
+ok: [vet-store01 -> localhost] => (item=vetting re-PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - intake-raw
+    - 403
+    msg: 'vetting re-PUT intake-raw (ALLOW_ONCE): 403'
+ok: [vet-store01 -> localhost] => (item=vetting re-PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - intake-log
+    - 403
+    msg: 'vetting re-PUT intake-log (ALLOW): 403'
+ok: [vet-store01 -> localhost] => (item=vetting re-PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - quarantine-raw
+    - 403
+    msg: 'vetting re-PUT quarantine-raw (ALLOW): 403'
+ok: [vet-store01 -> localhost] => (item=vetting re-PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        - approved-raw
+    - 403
+    msg: 'vetting re-PUT approved-raw (ALLOW_ONCE): 403'
+ok: [vet-store01 -> localhost] => (item=promotion re-PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - intake-raw
+    - 403
+    msg: 'promotion re-PUT intake-raw (ALLOW_ONCE): 403'
+ok: [vet-store01 -> localhost] => (item=promotion re-PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - intake-log
+    - 403
+    msg: 'promotion re-PUT intake-log (ALLOW): 403'
+ok: [vet-store01 -> localhost] => (item=promotion re-PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - quarantine-raw
+    - 403
+    msg: 'promotion re-PUT quarantine-raw (ALLOW): 403'
+ok: [vet-store01 -> localhost] => (item=promotion re-PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        - approved-raw
+    - 409
+    msg: 'promotion re-PUT approved-raw (ALLOW_ONCE): 409'
+ok: [vet-store01 -> localhost] => (item=bundle re-PUT intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - intake-raw
+    - 403
+    msg: 'bundle re-PUT intake-raw (ALLOW_ONCE): 403'
+ok: [vet-store01 -> localhost] => (item=bundle re-PUT intake-log) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - intake-log
+    - 403
+    msg: 'bundle re-PUT intake-log (ALLOW): 403'
+ok: [vet-store01 -> localhost] => (item=bundle re-PUT quarantine-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - quarantine-raw
+    - 403
+    msg: 'bundle re-PUT quarantine-raw (ALLOW): 403'
+ok: [vet-store01 -> localhost] => (item=bundle re-PUT approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        - approved-raw
+    - 403
+    msg: 'bundle re-PUT approved-raw (ALLOW_ONCE): 403'
+
+TASK [AC4 | dmz-intake cannot read, list or delete at Nexus (403)] *************
+ok: [vet-store01 -> localhost] => (item=GET) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   method: GET
+        url: https://10.77.0.131/repository/intake-raw/checks/20261204045909/seed.txt
+    - 403
+    msg: 'GET /repository/intake-raw/checks/20261204045909/seed.txt: 403'
+ok: [vet-store01 -> localhost] => (item=HEAD) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   method: HEAD
+        url: https://10.77.0.131/repository/intake-raw/checks/20261204045909/seed.txt
+    - 403
+    msg: 'HEAD /repository/intake-raw/checks/20261204045909/seed.txt: 403'
+ok: [vet-store01 -> localhost] => (item=GET) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   method: GET
+        url: https://10.77.0.131/service/rest/v1/components?repository=intake-raw
+    - 403
+    msg: 'GET /service/rest/v1/components?repository=intake-raw: 403'
+ok: [vet-store01 -> localhost] => (item=DELETE) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   method: DELETE
+        url: https://10.77.0.131/repository/intake-raw/checks/20261204045909/seed.txt
+    - 403
+    msg: 'DELETE /repository/intake-raw/checks/20261204045909/seed.txt: 403'
+ok: [vet-store01 -> localhost] => (item=GET) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   method: GET
+        url: https://10.77.0.131/repository/intake-log/checks/20261204045909/seed.txt
+    - 403
+    msg: 'GET /repository/intake-log/checks/20261204045909/seed.txt: 403'
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   method: PUT
+        url: https://10.77.0.131/repository/intake-log/checks/20261204045909/dmz.txt
+    - 403
+    msg: 'PUT /repository/intake-log/checks/20261204045909/dmz.txt: 403'
+ok: [vet-store01 -> localhost] => (item=GET) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   method: GET
+        url: https://10.77.0.131/service/rest/v1/components?repository=intake-log
+    - 403
+    msg: 'GET /service/rest/v1/components?repository=intake-log: 403'
+
+TASK [S2 | intake-job deletes in intake-raw (204) but not in approved-raw (403)] ***
+ok: [vet-store01 -> localhost] => (item=intake-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        alt_svc: h3=":443"; ma=2592000
+        ansible_loop_var: item
+        ansible_parsed: true
+        changed: false
+        connection: close
+        content_security_policy: sandbox allow-forms allow-modals allow-popups allow-presentation
+            allow-scripts allow-top-navigation
+        cookies: {}
+        cookies_string: ''
+        date: Fri, 04 Dec 2026 04:59:27 GMT
+        elapsed: 0
+        failed: false
+        item: intake-raw
+        msg: OK (unknown bytes)
+        redirected: false
+        server: Nexus/3.98.3-01 (COMMUNITY)
+        status: 204
+        strict_transport_security: max-age=31536000; includeSubDomains;
+        url: https://10.77.0.131/repository/intake-raw/checks/20261204045909/seed.txt
+        via: 1.1 Caddy
+        x_content_type_options: nosniff
+        x_xss_protection: '0'
+    msg: 'intake-job DELETE intake-raw: 204'
+ok: [vet-store01 -> localhost] => (item=approved-raw) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+        alt_svc: h3=":443"; ma=2592000
+        ansible_loop_var: item
+        ansible_parsed: true
+        body: ''
+        changed: false
+        connection: close
+        content_length: '0'
+        content_security_policy: sandbox allow-forms allow-modals allow-popups allow-presentation
+            allow-scripts allow-top-navigation
+        date: Fri, 04 Dec 2026 04:59:27 GMT
+        elapsed: 0
+        failed: false
+        item: approved-raw
+        msg: 'HTTP Error 403: Forbidden'
+        redirected: false
+        server: Nexus/3.98.3-01 (COMMUNITY)
+        status: 403
+        strict_transport_security: max-age=31536000; includeSubDomains;
+        url: https://10.77.0.131/repository/approved-raw/checks/20261204045909/seed.txt
+        via: 1.1 Caddy
+        x_content_type_options: nosniff
+        x_xss_protection: '0'
+    msg: 'intake-job DELETE approved-raw: 403'
+
+TASK [AC3 | Docker connectors answer 401 without credentials] ******************
+ok: [vet-store01 -> localhost] => (item=quarantine-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   key: quarantine-docker
+        value:
+            caddy: 5002
+            nexus: 8082
+    - 401
+    msg: 'quarantine-docker /v2/ without credentials: 401'
+ok: [vet-store01 -> localhost] => (item=approved-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   key: approved-docker
+        value:
+            caddy: 5003
+            nexus: 8083
+    - 401
+    msg: 'approved-docker /v2/ without credentials: 401'
+
+TASK [AC3 | Docker connectors, each user (200 only with browse on that repository)] ***
+ok: [vet-store01 -> localhost] => (item=dmz-intake quarantine-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        -   key: quarantine-docker
+            value:
+                caddy: 5002
+                nexus: 8082
+    - 403
+    msg: 'dmz-intake quarantine-docker /v2/_catalog: 403'
+ok: [vet-store01 -> localhost] => (item=dmz-intake approved-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: dmz-intake
+            password_file: /bootc/lab/.lab-secrets/nexus-dmz-intake-password
+            role: sc-dmz-intake
+        -   key: approved-docker
+            value:
+                caddy: 5003
+                nexus: 8083
+    - 403
+    msg: 'dmz-intake approved-docker /v2/_catalog: 403'
+ok: [vet-store01 -> localhost] => (item=intake-job quarantine-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        -   key: quarantine-docker
+            value:
+                caddy: 5002
+                nexus: 8082
+    - 200
+    msg: 'intake-job quarantine-docker /v2/_catalog: 200'
+ok: [vet-store01 -> localhost] => (item=intake-job approved-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-job
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-job-password
+            role: sc-intake-job
+        -   key: approved-docker
+            value:
+                caddy: 5003
+                nexus: 8083
+    - 403
+    msg: 'intake-job approved-docker /v2/_catalog: 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger quarantine-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        -   key: quarantine-docker
+            value:
+                caddy: 5002
+                nexus: 8082
+    - 403
+    msg: 'intake-logger quarantine-docker /v2/_catalog: 403'
+ok: [vet-store01 -> localhost] => (item=intake-logger approved-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: intake-logger
+            password_file: /bootc/lab/.lab-secrets/nexus-intake-logger-password
+            role: sc-intake-logger
+        -   key: approved-docker
+            value:
+                caddy: 5003
+                nexus: 8083
+    - 403
+    msg: 'intake-logger approved-docker /v2/_catalog: 403'
+ok: [vet-store01 -> localhost] => (item=vetting quarantine-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        -   key: quarantine-docker
+            value:
+                caddy: 5002
+                nexus: 8082
+    - 200
+    msg: 'vetting quarantine-docker /v2/_catalog: 200'
+ok: [vet-store01 -> localhost] => (item=vetting approved-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: vetting
+            password_file: /bootc/lab/.lab-secrets/nexus-vetting-password
+            role: sc-vetting
+        -   key: approved-docker
+            value:
+                caddy: 5003
+                nexus: 8083
+    - 403
+    msg: 'vetting approved-docker /v2/_catalog: 403'
+ok: [vet-store01 -> localhost] => (item=promotion quarantine-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        -   key: quarantine-docker
+            value:
+                caddy: 5002
+                nexus: 8082
+    - 200
+    msg: 'promotion quarantine-docker /v2/_catalog: 200'
+ok: [vet-store01 -> localhost] => (item=promotion approved-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: promotion
+            password_file: /bootc/lab/.lab-secrets/nexus-promotion-password
+            role: sc-promotion
+        -   key: approved-docker
+            value:
+                caddy: 5003
+                nexus: 8083
+    - 200
+    msg: 'promotion approved-docker /v2/_catalog: 200'
+ok: [vet-store01 -> localhost] => (item=bundle quarantine-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        -   key: quarantine-docker
+            value:
+                caddy: 5002
+                nexus: 8082
+    - 403
+    msg: 'bundle quarantine-docker /v2/_catalog: 403'
+ok: [vet-store01 -> localhost] => (item=bundle approved-docker) => 
+    ansible_loop_var: item
+    changed: false
+    item:
+    -   -   id: bundle
+            password_file: /bootc/lab/.lab-secrets/nexus-bundle-password
+            role: sc-bundle
+        -   key: approved-docker
+            value:
+                caddy: 5003
+                nexus: 8083
+    - 200
+    msg: 'bundle approved-docker /v2/_catalog: 200'
+
+TASK [Matrix | The admin deletes this run's checks/ paths] *********************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+PLAY [AC2, AC4: the intake gateway] ********************************************
+
+TASK [This run's test directory] ***********************************************
+ok: [vet-store01]
+
+TASK [AC2 | Allowed PUT, repeat, and what the allow-list must refuse] **********
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [AC2, AC4 | Each request got the status expected (traversal 400 or 403)] ***
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw/checks/20261204045937/new.bin)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw/checks/20261204045937/new.bin)
+ok: [vet-store01 -> localhost] => (item=GET /repository/intake-raw/checks/20261204045937/new.bin)
+ok: [vet-store01 -> localhost] => (item=HEAD /repository/intake-raw/checks/20261204045937/new.bin)
+ok: [vet-store01 -> localhost] => (item=DELETE /repository/intake-raw/checks/20261204045937/new.bin)
+ok: [vet-store01 -> localhost] => (item=GET /)
+ok: [vet-store01 -> localhost] => (item=GET /service/rest/v1/status)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/quarantine-raw/x)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/approved-raw/x)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw/checks/20261204045937/q.bin?x=1)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw/../quarantine-raw/t1)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw/%2e%2e/quarantine-raw/t2)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw/a%2f..%2f..%2fquarantine-raw/t3)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw/a%5ct4)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw//t5)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw/.hidden)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw/a\b)
+ok: [vet-store01 -> localhost] => (item=PUT /repository/intake-raw/checks/20261204045937/s1/s2/s3/s4/s5/s6/s7)
+
+TASK [The status of each request, for the record] ******************************
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 201 PUT /repository/intake-raw/checks/20261204045937/new.bin
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 409 PUT /repository/intake-raw/checks/20261204045937/new.bin
+ok: [vet-store01 -> localhost] => (item=GET) => 
+    msg: 403 GET /repository/intake-raw/checks/20261204045937/new.bin
+ok: [vet-store01 -> localhost] => (item=HEAD) => 
+    msg: 403 HEAD /repository/intake-raw/checks/20261204045937/new.bin
+ok: [vet-store01 -> localhost] => (item=DELETE) => 
+    msg: 403 DELETE /repository/intake-raw/checks/20261204045937/new.bin
+ok: [vet-store01 -> localhost] => (item=GET) => 
+    msg: 403 GET /
+ok: [vet-store01 -> localhost] => (item=GET) => 
+    msg: 403 GET /service/rest/v1/status
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/quarantine-raw/x
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/approved-raw/x
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/intake-raw/checks/20261204045937/q.bin?x=1
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/intake-raw/../quarantine-raw/t1
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/intake-raw/%2e%2e/quarantine-raw/t2
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/intake-raw/a%2f..%2f..%2fquarantine-raw/t3
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/intake-raw/a%5ct4
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/intake-raw//t5
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/intake-raw/.hidden
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/intake-raw/a\b
+ok: [vet-store01 -> localhost] => (item=PUT) => 
+    msg: 403 PUT /repository/intake-raw/checks/20261204045937/s1/s2/s3/s4/s5/s6/s7
+
+TASK [AC2 | None of the refused targets exists afterwards (admin GET is 404)] ***
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Positive control | an admin request that reaches Nexus (404)] ************
+ok: [vet-store01 -> localhost]
+
+TASK [Positive control | control-1.bin shows up in request.log (polled for up to 30 s)] ***
+ok: [vet-store01]
+
+TASK [Positive control | the log is written at this path] **********************
+ok: [vet-store01 -> localhost] => 
+    changed: false
+    msg: control-1.bin is in request.log after 1 poll(s)
+
+TASK [AC4 | The gateway's response headers (a 403, no login needed)] ***********
+ok: [vet-store01 -> localhost]
+
+TASK [AC4 | The gateway answers over HTTP/1.1 or 2 and does not advertise HTTP/3 (no Alt-Svc)] ***
+ok: [vet-store01 -> localhost] => 
+    changed: false
+    msg: HTTP/2 403 , no Alt-Svc
+
+TASK [AC4 | No login and a wrong password are 401] *****************************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+TASK [Second control | after the 401s, one more request that reaches Nexus] ****
+ok: [vet-store01 -> localhost]
+
+TASK [Second control | control-2.bin shows up in request.log (polled for up to 30 s)] ***
+ok: [vet-store01]
+
+TASK [Lines of request.log that name the 401 requests' path] *******************
+ok: [vet-store01]
+
+TASK [AC4 | The gateway answered both 401s itself (neither reached Nexus's request.log)] ***
+ok: [vet-store01 -> localhost] => 
+    changed: false
+    msg: no request.log line for denied.bin, with control-1 and control-2 present
+
+TASK [Read the deployed Caddyfile and the access log] **************************
+ok: [vet-store01] => (item=/etc/caddy-intake/Caddyfile)
+ok: [vet-store01] => (item=/var/log/caddy-intake/access.log)
+
+TASK [AC2 | The size limit is in the deployed Caddyfile (its behaviour was proven by hand, see the task report)] ***
+ok: [vet-store01 -> localhost] => 
+    changed: false
+    msg: max_size 20GB
+
+TASK [AC4 | The access log has the first PUT with the control node as remote_ip] ***
+ok: [vet-store01 -> localhost] => 
+    changed: false
+    msg: PUT /repository/intake-raw/checks/20261204045937/new.bin -> 201 from 10.77.0.10
+
+TASK [AC4 | dmz-intake's repository list, directly at Nexus] *******************
+ok: [vet-store01 -> localhost]
+
+TASK [AC4 | That list holds no repository but intake-raw] **********************
+ok: [vet-store01 -> localhost] => 
+    changed: false
+    msg: 'HTTP 200, repositories: []'
+
+TASK [Clean up checks/<timestamp>/ through caddy-nexus as admin] ***************
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+ok: [vet-store01 -> localhost] => (item=(censored due to no_log))
+
+PLAY RECAP *********************************************************************
+vet-store01                : ok=64   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

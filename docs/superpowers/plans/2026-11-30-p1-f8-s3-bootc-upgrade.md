@@ -21,7 +21,7 @@ created: 2026-11-30
 
 **Spec:** `docs/superpowers/specs/2026-11-30-p1-f8-s3-bootc-upgrade-design.md`. Read it first. It is the authority where this plan is unclear.
 
-**Branch:** `175-p1-f8-s3-bootc-upgrade`, worktree `C:/Users/user/Documents/claude-code/asc-175-p1-f8-s3-bootc-upgrade`. It is based on main today, which lacks S1 and S2. See Tasks 1 and 3.
+**Branch:** `175-p1-f8-s3-bootc-upgrade`, worktree `C:/Users/joe/Documents/claude-code/asc-175-p1-f8-s3-bootc-upgrade`. It is based on main today, which lacks S1 and S2. See Tasks 1 and 3.
 
 ## Order and dependencies
 

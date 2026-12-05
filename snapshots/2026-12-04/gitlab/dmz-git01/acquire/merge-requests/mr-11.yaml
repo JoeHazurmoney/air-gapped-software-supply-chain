@@ -1,0 +1,35 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-24T18:41:17.057Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    .gitlab-ci.yml, update bin/acquire_oci.py, update bin/acquire_ocp.py, update bin/acquire_raw.py, update
+    bin/acquire_rpm.py, update bin/drop.py, create bin/ledger.py, create bin/README.md, update tests/test_acquire_oci.py,
+    update tests/test_acquire_ocp.py, update tests/test_acquire_raw.py, update tests/test_acquire_rpm.py,
+    create tests/test_ci.py, update tests/test_drop.py, create tests/test_ledger.py.'
+  iid: 11
+  labels: []
+  merge_commit_sha: 5d49c7ef2f1152d4a133b3e2f264a8247af61aec
+  merged_at: '2026-11-24T22:50:27.525Z'
+  merged_by:
+    username: root
+  sha: a73d2a09dbb686122c2f458c0c8cc2321961e656
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'acquire:'
+  web_url: https://10.77.0.121/supply-chain/acquire/-/merge_requests/11
+notes:
+- author:
+    username: root
+  body: mentioned in commit 5d49c7ef2f1152d4a133b3e2f264a8247af61aec
+  created_at: '2026-11-24T22:50:27.625Z'
+  id: 25
+  resolvable: false
+  system: true
+  type: null

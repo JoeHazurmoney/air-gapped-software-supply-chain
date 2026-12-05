@@ -234,71 +234,72 @@ def slide_07(prs) -> None:
     notes = """
 Enough theory. Let's follow one real update through the path.
 
-GitLab released version 19.6.1 of its runner. The runner is the program that runs our build jobs.
-Our catalog held 19.6.0. We will follow 19.6.1 from the vendor's website onto our servers.
+GitLab released version 19.6.2 of GitLab EE, the GitLab server product. Our catalog held 19.6.1.
+The update comes as two things: an RPM package and a container image. We will follow both from the vendor to target A, the first target in our lab.
 
 There are eight stops, and you can see them here. On the next slides, a small bar at the top shows where we are.
 At every stop, a person or a written rule decides before anything moves on.
 
-Every screenshot you will see comes from our real lab. One honest note. We ran this bump on November 26.
-The later stages were built November 28 to 30, so their screens are later runs. Slide 13's big picture is still from November 26.
-I will say what each one shows when we get there.
+Every screenshot comes from one day, December 4. We took each one live, as it happened.
+I will also tell you where we chose to stop short, and why.
 
 Takeaway: A concrete example makes the whole path easy to follow.
 """
-    slide = _new(prs, 7, "Follow one real update: gitlab-runner 19.6.0 to 19.6.1", notes,
+    slide = _new(prs, 7, "Follow one real update: GitLab EE 19.6.1 to 19.6.2", notes,
                  ACT_FOLLOW)
     add_bullets(slide, [
-        "A real vendor update, in the real lab",
-        "Eight stops, from vendor to running server",
+        "A real vendor update, found by a bot",
+        "Eight stops, from vendor to target A",
         "People decide at every merge",
-        "Every screenshot is from the real lab",
+        "Every screenshot is from December 4",
     ], size=BULLET_PT)
     diagrams.journey(slide, V)
 
 
 def slide_08(prs) -> None:
     notes = """
-Stop 1 is the catalog. It starts with a reviewed change, not a download.
+Stop 1 is the catalog. A bot finds the update, but a person decides.
 
-The catalog is a list in Git of everything we run. This is merge request 23, which is a proposed change that people review.
-It moves the runner from 19.6.0 to 19.6.1. Look at the red and green lines.
-The new size and the new digest were measured by a script, not typed by hand. A digest is a fingerprint of the file.
+Renovate is a bot that runs once a day on the DMZ's GitLab. It found GitLab EE 19.6.2 and opened a merge request for each catalog entry.
+A merge request is a proposed change that people review.
 
-Then a pipeline runs checks. It found 16 active entries and no errors.
-It also checked every dependency of the six package entries, 148 packages in all, and none were missing.
-That is the missing-dependency problem, caught at the very start.
-The merge button stays off until those checks are green.
+This is merge request 43, for the RPM. Look at the red and green lines. The version moves from 19.6.1 to 19.6.2, and the size changes with it.
+A finisher job measured that size. Nobody typed it.
 
-Takeaway: What we run is a reviewed list in Git, and it's checked before anything is fetched.
+The finisher also left a note. It lists what a person still checks: the support end date, the licence and the signing key. A bot cannot see those.
+Renovate never merges its own requests. The pipeline checks the catalog, and then the merge waits for a person.
+
+Takeaway: Nobody watches vendor sites any more, and every change is a reviewed merge request.
 """
-    slide = _new(prs, 8, "It starts with a reviewed change, not a download", notes,
+    slide = _new(prs, 8, "A bot proposes the change; a person reviews it", notes,
                  ACT_FOLLOW, stop=1)
     add_bullets(slide, [
-        "One merge request changes the version",
-        "Values measured, not typed",
-        "Checks find every dependency",
-        "Can't merge until it's green",
+        "Renovate checks daily, opens merge requests",
+        "A finisher job measures the size",
+        "A note lists what a person checks",
+        "A person merges; the bot never does",
     ], size=BULLET_PT)
-    add_image(slide, _img("bump-mr-changes.png"), Box(V.left, V.top, V.width, 3.8),
-              caption="Merge request !23: new size and digest, measured")
-    add_callout(slide, "Pipeline check: 16 entries, 0 errors; 148 dependencies found",
-                Box(V.left + 0.3, V.top + 3.95, V.width - 0.6, 0.7), color="target")
+    add_image(slide, _img("s5-mr43-changes-inset.png"), Box(V.left, V.top, V.width, 3.55),
+              caption="Merge request !43: new version, new measured size")
+    add_callout(slide, "The finisher's note: a person still checks support end date, "
+                "licence and signing key",
+                Box(V.left + 0.3, V.top + 3.7, V.width - 0.6, 0.85), color="target")
 
 
 def slide_09(prs) -> None:
     notes = """
-Stop 2 is the DMZ. Merging the change starts the acquire pipeline. That was pipeline 212.
+Stop 2 is the DMZ. Merging the change starts the acquire pipeline. That was pipeline 335.
 
 Every job runs in a fresh container, so nothing is left over from an earlier run.
-The jobs download version 19.6.1 and check the vendor's signature. Then each job seals a drop.
+The RPM job is called acquire-rpm, and this is its log. It downloads GitLab EE 19.6.2, checks the vendor's signature, and seals a drop.
 A drop is a folder of files plus a list of their hashes.
 
-Look at the job graph. There is one job for each kind of content, such as packages, images, the catalog and vendor feeds.
-Two jobs had nothing new to fetch, so they did nothing.
-A ledger remembers what we already sent, so nothing is sent twice.
+Look at the two SKIP lines above the seal. The old runner packages were already sent, so the ledger skips them. Nothing is sent twice.
 
-Nobody downloads by hand anymore. The same steps run the same way every time, and nothing gets forgotten.
+The image took a second run, number 236. It pulled the image by its digest, 1.44 GiB, and sealed its own drop.
+The vendor does not sign this image, so the digest pin is our proof.
+
+Nobody downloads by hand. The same steps run the same way every time.
 
 Takeaway: No more hand downloads, and nothing forgotten.
 """
@@ -307,12 +308,12 @@ Takeaway: No more hand downloads, and nothing forgotten.
     add_bullets(slide, [
         "The merge starts the pipeline",
         "Fresh container for every job",
-        "Vendor signature checked",
-        "Sealed drop with a hash list",
-        "Only new content is sent",
+        "RPM: vendor signature checked",
+        "Image: pulled by digest, sealed",
+        "Already-sent items are skipped",
     ], size=BULLET_PT)
-    add_image(slide, _img("acquire-pipeline.png"), V,
-              caption="Acquire pipeline #212: one job per kind of content")
+    add_image(slide, _img("s5-acquire-rpm-log-inset.png"), V,
+              caption="acquire-rpm: signature verified, drop 235 sealed")
 
 
 def slide_10(prs) -> None:
@@ -320,14 +321,14 @@ def slide_10(prs) -> None:
 Stop 3 is the first crossing. The DMZ pushes the drop through one door. At that door it can only add files.
 It cannot read or change anything. The firewall allows that one flow and nothing else.
 
-On top you can see the intake area in Nexus, our file store. Four sealed drops are waiting there.
+On top you can see the intake area in Nexus, our file store. Three sealed drops are waiting there: the catalog, the vendor feeds and the RPM.
 Nothing inside trusts them yet.
 
-Inside, an intake job runs every hour. It checks each file against the seal.
+Inside, an intake job runs on a schedule. It checks each file against the seal.
 It also checks that no extra file is present, and that the drop came from the DMZ's sender.
-If one file is wrong or missing, the whole drop is refused. The log below shows all four drops loaded.
+If one file is wrong or missing, the whole drop is refused. The log below shows all three drops loaded.
 
-After that they land in quarantine, which is a holding area. Nothing installs from quarantine.
+The RPM drop then waits in quarantine, which is a holding area. Nothing installs from quarantine.
 
 Takeaway: Content enters through one narrow, checked door.
 """
@@ -340,25 +341,26 @@ Takeaway: Content enters through one narrow, checked door.
         "One bad file rejects the drop",
         "Lands in quarantine, not in use",
     ], size=BULLET_PT)
-    add_image(slide, _img("nexus-intake-raw.png"), Box(V.left, V.top, V.width, 1.95),
-              caption="Four sealed drops wait in the intake area")
-    add_image(slide, _img("intake-drop-log.png"), Box(V.left, V.top + 2.05, V.width, 2.7),
-              caption="Intake log: all four drops loaded")
+    add_image(slide, _img("s5-intake-raw-inset.png"), Box(V.left, V.top, V.width, 1.95),
+              caption="Three sealed drops wait in the intake area")
+    add_image(slide, _img("s5-intake-drop-log-inset.png"),
+              Box(V.left, V.top + 2.1, V.width, 2.65),
+              caption="Intake log: all three drops loaded")
 
 
 def slide_11(prs) -> None:
     notes = """
 Stop 4 is vetting, and this is where we go well beyond antivirus. Vetting does not take the DMZ's word for anything.
 
-It re-checks the vendor's signature, using the key pinned in our catalog. It scans for malware with ClamAV.
-It checks that each file matches our reviewed catalog. It lists every part of the software in a bill of materials.
-Then it scans that list for known vulnerabilities. It also scans images for secrets.
+First, the vetting side reviews the catalog change again. This is import merge request 48, the same 19.6.1 to 19.6.2 change, now on the inside.
+Merging it starts vetting.
 
-This is the verdict for the package drop. The key matched, the signature passed, and the verdict says passed.
-The small strip is the reviewer page. The runner package has 277 components and no known vulnerabilities.
+Vetting re-checks the vendor's signature, using the key pinned in our catalog. It scans for malware with ClamAV.
+It checks each file against our reviewed catalog. It lists every part of the software in a bill of materials and scans that list for known vulnerabilities.
+It also scans images for secrets.
 
-One honest detail. The first time, vetting would not say passed, because the drop had no copy of the vendor's key.
-We fixed that the same evening and ran it again. Antivirus is one check of five.
+This is the log for the RPM drop. One file passed. Two were not checkable, because they are repo metadata files with no vendor signature.
+The last line says three items wait for a person.
 
 Takeaway: Every file is checked inside, by us, many ways.
 """
@@ -371,85 +373,88 @@ Takeaway: Every file is checked inside, by us, many ways.
         "Software bill of materials and vulnerability scan",
         "Secret scan",
     ], size=BULLET_PT)
-    add_image(slide, _img("vetting-verdict-rpm-passed-inset.png"),
-              Box(V.left, V.top, V.width, 2.95),
-              caption="Verdict for the runner package drop: signature and verdict passed")
-    add_image(slide, _img("reviewer-page-rpm-drop-inset.png"),
-              Box(V.left, V.top + 3.1, V.width, 1.65),
-              caption="Reviewer page: 277 components, 0 known vulnerabilities")
+    add_image(slide, _img("s5-import-mr48-inset.png"), Box(V.left, V.top, V.width, 2.25),
+              caption="Import MR !48: the inside reviews the DMZ's change again")
+    add_image(slide, _img("s5-vet-drops-rpm-inset.png"),
+              Box(V.left, V.top + 2.35, V.width, 2.4),
+              caption="vet-drops: the RPM drop is 1 passed, 0 rejected")
 
 
 def slide_12(prs) -> None:
     notes = """
-Stop 5 is promotion. I want to be honest here. We built promotion between November 28 and 30, after the bump.
-So this screen is a later run of the same stage, on another drop. Pipeline 859 re-vetted a raw drop. It was not the runner.
-I'm not claiming this screen carries 19.6.1.
-
-Rules written down in Git decide what happens next. Most items pass the rules and promote on their own.
+Stop 5 is promotion. Rules written down in Git decide what happens next. Most items pass the rules and promote on their own.
 If a finding is Critical or High and a fix exists, a person has to approve it.
-In this pipeline you can see the approve job waiting for a person.
 
-Once an item is approved, it is copied into the approved store by its hash. Then we read it back and compare.
-The store never overwrites, so approved content cannot be swapped later.
-People spend their time only where judgment is needed. The rest flows.
+Here the RPM waits for a person. Its record lists 35 Critical and 549 High findings with a fix. They sit in libraries bundled inside the package. The last version had 37 and 509.
+A person approved it in the next job. The job checks who clicked against a file in Git, and only that one item moved.
+
+The container image waited too. Its reasons were 17 Critical, 107 fixable High, 21 secret hits, and one large layer the scanner could not fully check.
+The secret hits are built-in SSH host keys and test strings.
+Joe approved the image as is, for the lab only, so we could finish this walk. That is the point: the rules stopped it, and a named person decided.
 
 Takeaway: People spend time only where judgment is needed.
 """
     slide = _new(prs, 12, "Rules handle the routine; people decide the risky items", notes,
                  ACT_FOLLOW, stop=5)
     add_bullets(slide, [
-        "The rules are written down in Git",
-        "Fixable Critical or High findings need a person",
-        "Everything else promotes on its own",
-        "The approved store never overwrites",
+        "Rules in Git decide what waits",
+        "Fixable Critical or High needs a person",
+        "RPM: a person approved it at 13:58",
+        "Image: Joe approved it, lab only",
+        "Only the approved item moves",
     ], size=BULLET_PT)
-    add_image(slide, _img("pipeline-with-approval.png"), V,
-              caption="Promotion pipeline: the approve job waits for a person")
+    add_image(slide, _img("s5-promote-auto-rpm-inset.png"), Box(V.left, V.top, V.width, 1.95),
+              caption="promote-auto: the RPM needs a person")
+    add_image(slide, _img("s5-approve-rpm-log-inset.png"),
+              Box(V.left, V.top + 2.05, V.width, 1.3),
+              caption="approve-promotion: the RPM is promoted")
+    add_callout(slide, "RPM findings with a fix: 35 Critical, 549 High (19.6.1 had 37 and 509)",
+                Box(V.left + 0.3, V.top + 3.55, V.width - 0.6, 0.85), color="danger")
 
 
 def slide_13(prs) -> None:
     notes = """
-Stop 6 is the target's lock. Like promotion, the bot was built after November 26.
-The small picture below is merge request 15 from November 29. It is the bot's lock for target A, and it adds only the lock file. Pinned means fixed to one exact version.
+Stop 6 is the target's lock. After something is approved, a bot checks each target's manifest. A manifest is the list of what that target wants.
+Where something changed, the bot opens a merge request with a lock file for that target.
 
-After something is approved, a bot opens a merge request for each target that uses it.
-A merge request is a proposed change that people review. The lock file lists every change the target would get.
-The target's owner reads a short list and decides. Nothing ships until a person merges.
+Here the bot ran after the approval and found nothing to change. GitLab EE was not in target A's manifest yet, so there was nothing to lock.
+So the target's owner opened merge request 19. It adds the RPM and the image. The lock lists exact versions, file hashes and the commits it was built from.
 
-The big picture is from the original run on November 26, and it shows a safety net.
-The catalog dropped 19.6.0, but target A still pinned it, so target A's checks went red.
-That red was the system working. The owner learned right away, before any bundle was built. Then the owner moved the pins, and it went green.
+Here is the honest gap. Today the bot cannot add a new product for an owner. We built this lock by hand, with the bot's own resolver code.
+Issue 223 fixes that, and it is planned for Phase 1.
+
+The safety net still held. The check-lock job re-resolves every entry, hand-built or not. It passed in 3 seconds. Then a person merged it.
 
 Takeaway: Each target team stays in control of what reaches them.
 """
-    slide = _new(prs, 13, "Each target's owner sees the change before it ships", notes,
-                 ACT_FOLLOW, stop=6)
+    slide = _new(prs, 13, "The target's owner decides what ships, and the lock is checked",
+                 notes, ACT_FOLLOW, stop=6)
     add_bullets(slide, [
-        "A bot opens a merge request per target",
-        "A lock file lists every change",
-        "Goes red if a pinned version is gone",
-        "A person merges; nothing ships before",
+        "Bot found nothing to lock for GitLab EE",
+        "Owner's merge request adds the RPM and image",
+        "check-lock re-resolves every entry",
+        "A person merged it; nothing ships before",
+        "Gap: new products need a hand-built lock",
     ], size=BULLET_PT)
-    add_image(slide, _img("manifests-main-red-then-green-inset.png"),
-              Box(V.left, V.top, V.width, 2.95),
-              caption="Target A's main: #373 green, #369 red")
-    add_image(slide, _img("first-lock-mr-inset.png"), Box(V.left, V.top + 3.05, V.width, 1.7),
-              caption="MR !15: the bot's lock for target A")
+    add_image(slide, _img("s5-lock-mr19-entry-inset.png"), Box(V.left, V.top, V.width, 3.0),
+              caption="MR !19: the lock entry for the GitLab EE RPM")
+    add_image(slide, _img("s5-check-lock-log-inset.png"),
+              Box(V.left, V.top + 3.1, V.width, 1.65),
+              caption="check-lock: commits match the lock; job succeeded")
 
 
 def slide_14(prs) -> None:
     notes = """
-Stop 7 builds the bundle. Like the last two stops, this was built after the bump.
-This picture is bundle 2026.11-2. The 279-file numbers are from 2026.11-3.
+Stop 7 builds the bundle. After the lock merged, a person pressed the build button for target A.
 
-The bundle is built from the merged lock file, and it holds only what that target's lock names.
-This is the bundle's own summary page. It lists the commits it was built from, the tool versions and its proofs.
-The page lists six proofs, and all of them pass. Five show here, because the picture cuts off the sixth.
+The bundle is built from the merged lock file, and it holds only what that target's lock names. This one is target-a-2026.12-1.
+This is the top of the bundle's own page. It lists the commits it was built from: the lock, the catalog and the approved index. It also names release pipeline 1456.
 
-Before the bundle leaves, the build proves the target can install every package with nothing else.
+Before the bundle is sealed, the build proves the target can install every package with nothing else.
 That is the missing-dependency problem again, caught before the crossing, not after.
-Then the bundle is written to media and checked with a hash. A custody log records every move.
-The bundle we imported, 2026.11-3, holds 279 files and 7.6 GB.
+
+Then the bundle is written to media. The log shows 293 files and 10.3 GB, and sha256sum passing on the media.
+A custody log records every move. The first write try failed on a missing variable before it touched the media, so we ran it again.
 
 Takeaway: A bundle arrives complete, or it doesn't leave.
 """
@@ -462,46 +467,48 @@ Takeaway: A bundle arrives complete, or it doesn't leave.
         "Written to media, then checked",
         "Custody log for every move",
     ], size=BULLET_PT)
-    add_image(slide, _img("bundle-summary.png"), Box(V.left, V.top, V.width, 3.9),
-              caption="The bundle's own summary page: sources, tools and proofs")
-    add_callout(slide, "Six proofs, all pass",
-                Box(V.left + 0.3, V.top + 4.05, V.width - 0.6, 0.65), color="target")
+    add_image(slide, _img("s5-bundle-built-from-inset.png"), Box(V.left, V.top, V.width, 3.3),
+              caption="The bundle's own page: what it was built from")
+    add_image(slide, _img("s5-write-media-log-inset.png"),
+              Box(V.left, V.top + 3.4, V.width, 1.35),
+              caption="write-media: 293 files, checksum passed")
 
 
 def slide_15(prs) -> None:
     notes = """
-Stop 8 is the target. The import runs on the target's side. Like the stops before it, this was built after the bump, so these are later runs.
+Stop 8 is the target. The import runs on the target's side. This is the terminal on tgta-import01.
 
-The import checks all 279 files first. Then it loads them, checks that every dependency is there, and commits.
-It is all or nothing. You can see it in the terminal. One note: the curl error line is real.
-It was one readiness try while a web server restarted, and the next try passed.
+It verifies the bundle first. Then it loads it, checks that every dependency is there, and commits. It is all or nothing.
+The counts are 293 files, 5 repos, 118 RPMs and 4 images. It took 12 minutes.
+In the full log, one curl error line appears. It was one readiness try while the web server restarted. The next line says the server serves the new alias.
 
-Then servers patch the normal way. A package host uses dnf upgrade. An image host uses bootc upgrade, and it can roll back.
-Our runner update installed 68 packages, all from the local store. The card shows the end of that install.
-The import above is bundle 2026.11-3. The install is from 2026.11-4, a later bundle that added the tar package.
-The pilot has no internet link, and dnf could see only our four local repos.
+Then the pilots. Pilot 1 fetched the 19.6.2 RPM from target A's local store. Its hash matches the vetting record, and the vendor signature checks out.
+Pilot 2 inspected the image in target A's registry. Its digest matches the lock.
+
+We did not upgrade the pilots. That was Joe's lab-only choice. Normal patching is dnf upgrade for packages and bootc upgrade for images, so admins learn nothing new.
 
 Takeaway: Nothing new for the target's admins to learn.
 """
-    slide = _new(prs, 15, "Patched with the tools we already use", notes, ACT_FOLLOW, stop=8)
+    slide = _new(prs, 15, "Target A imports it, and the pilots verify it", notes, ACT_FOLLOW,
+                 stop=8)
     add_bullets(slide, [
-        "Import checks all 279 files first",
+        "Import checks all 293 files first",
         "All or nothing, then served locally",
-        "dnf upgrade patches a package host",
-        "bootc upgrade updates an image host, with rollback",
-        "Runner 19.6.1 installs, 68 packages, all local",
+        "Pilots check the RPM and the image",
+        "Hash and digest match the records",
+        "Pilots not upgraded: Joe's lab-only choice",
     ], size=BULLET_PT)
-    add_image(slide, _img("import-terminal-inset.png"), Box(V.left, V.top, V.width, 2.2),
+    add_image(slide, _img("s5-import-terminal-inset.png"), Box(V.left, V.top, V.width, 2.2),
               caption="Import on tgta-import01: checked, loaded, committed")
     add_terminal(slide, [
-        "===== 13:59:11 3 dnf install gitlab-runner-19.6.1-1",
-        "tgta-pilot01 | CHANGED | rc=0 >>",
-        "Transaction Summary",
-        "Install  68 Packages",
-        "Total download size: 575 M",
-        "Complete!",
-    ], Box(V.left, V.top + 2.35, V.width, 2.0),
-        title="tgta-pilot01, bundle target-a-2026.11-4")
+        "tgta-pilot01  dnf download gitlab-ee-19.6.2 (1121870553 bytes)",
+        "sha256sum = vetted record  e587f097aa9d…e1555d",
+        "rpmkeys --checksig: digests signatures OK",
+        "rpm -q gitlab-ee: package gitlab-ee is not installed",
+        "tgta-pilot02  skopeo digest = lock digest",
+        "sha256:2ab3607fab50…c2d714  (9 layers)",
+    ], Box(V.left, V.top + 2.35, V.width, 2.4), size=12,
+        title="Pilots, December 4, nothing installed")
 
 
 def slide_16(prs) -> None:
@@ -662,8 +669,9 @@ We know it works, because we watched it work. We proved it end to end in the lab
 The code, the docs and every screenshot are in the repo, so you can read them yourselves.
 On this picture, the eight steps sit along the same path you saw on the first slide.
 
-I would like us to start with step 1, the catalog. It is a reviewed list of what we run, with its dependencies checked.
-It is small, and it pays off on its own. It also gives us the base for every step after it.
+I would like us to start with steps 1 and 2. Step 1 is the catalog, a reviewed list of what we run, with its dependencies checked.
+Step 2 fetches that list automatically, so the manual pulls end.
+Both are small, and they pay off on their own. They also give us the base for every step after them.
 
 I'm excited about this, and I hope you are too.
 What questions do you have?
@@ -674,7 +682,7 @@ Takeaway: Leave excited, with a clear first step.
     add_bullets(slide, [
         "Proven end to end in the lab",
         "Code, docs and screenshots in the repo",
-        "Start with step 1: the catalog",
+        "Start with steps 1 and 2: end manual pulls",
         "Questions",
     ], size=BULLET_PT)
     diagrams.whole_path(slide, V, steps=True)

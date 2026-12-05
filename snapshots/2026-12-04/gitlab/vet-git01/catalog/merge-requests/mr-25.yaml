@@ -1,0 +1,41 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: project_1_bot_b90736586ffec6770285cf9b394fcf94
+  created_at: '2026-11-26T15:23:56.408Z'
+  description: |-
+    Imports the DMZ catalog at `7e0f7ae9afd9e7d5444ac23256c2efc3d0eab48c` from drop `drop-20261126-161-catalog`.
+
+    The new commit descends from the last imported DMZ commit `a0dc60b068ba022c370e0dff06c6d74e89c047f3`.
+
+    DMZ commits since then, newest first:
+
+        7e0f7ae9afd9 Administrator: Merge branch 'clamav-estimate-74' into 'main'
+        46c5ac7869cb Claude Code (lab, for Taylor): sizing: use the measured ClamAV database size (#74)
+
+    The `.dmz-import` file records this commit as the baseline, so a squash merge is safe.
+  iid: 25
+  labels: []
+  merge_commit_sha: 213b699b496e326b26496d49dfb73b42bd8be26e
+  merged_at: '2026-11-26T15:54:20.217Z'
+  merged_by:
+    username: root
+  sha: 3a9d9dbec604ac13b43048f3f11ae8d818907337
+  source_branch: dmz/7e0f7ae9afd9
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: import DMZ catalog 7e0f7ae9afd9 (drop-20261126-161-catalog)'
+  web_url: https://10.77.0.130/supply-chain/catalog/-/merge_requests/25
+notes:
+- author:
+    username: root
+  body: mentioned in commit 213b699b496e326b26496d49dfb73b42bd8be26e
+  created_at: '2026-11-26T15:54:20.436Z'
+  id: 23
+  resolvable: false
+  system: true
+  type: null

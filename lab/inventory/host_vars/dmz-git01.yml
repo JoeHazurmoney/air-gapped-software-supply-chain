@@ -20,6 +20,13 @@ gitlab_projects:
   - name: acquire
     description: The acquire pipeline (P1-F2-S1 onwards)
     pipeline_must_pass: false
+  # Renovate's own project (P1-F1-S10, #203): its config and a daily schedule. The job runs on
+  # acquire01's second runner (tags dmz, renovate) and acts on the catalog with a project access token
+  # (renovate_bot.yml), so the catalog's job-token list below doesn't change. Its pipeline runs only
+  # from protected main, so MRs here have no pipeline to wait for.
+  - name: renovate
+    description: Renovate proposes catalog updates (P1-F1-S10)
+    pipeline_must_pass: false
 
 # The acquire pipeline reads the catalog's main with its job token (P1-F2-S2)
 gitlab_job_token_allowlist:
@@ -30,6 +37,12 @@ gitlab_job_token_allowlist:
 # not here: they need the tag acquire, which this runner doesn't have.
 gitlab_runner_name: dmz-git01-podman
 gitlab_runner_tags: [podman, dmz]
+
+# The project access token on the catalog that Renovate and the finisher use (P1-F1-S10, renovate_bot.yml).
+# Developer: it can push renovate/* branches and open merge requests, never merge to main. The file is on the
+# control node, in the lab secrets folder, and holds the token; it is never committed.
+renovate_bot: renovate-bot
+renovate_bot_token_file: "{{ lab_secrets_dir }}/{{ gitlab_secret_prefix }}renovate-bot-token"
 
 gitlab_dev_user: dmz-dev
 # The runner smoke test replaces the seeded .gitlab-ci.yml on its own branch
@@ -47,3 +60,11 @@ gitlab_seeds:
     title: "Seed the acquire pipeline (P1-F2-S1)"
     sources:
       - {dir: lab/seed/dmz-acquire, prefix: ""}
+  # Renovate's config and CI file (P1-F1-S10). The marker is the CI file, as for acquire. The catalog's own
+  # renovate.json (lab/seed/dmz-catalog) does not reach the live catalog by this seed: that project already
+  # has its marker, so Task 7 adds it by an ordinary merge request.
+  - project: renovate
+    marker: .gitlab-ci.yml
+    title: "Seed the Renovate project (P1-F1-S10)"
+    sources:
+      - {dir: lab/seed/dmz-renovate, prefix: ""}

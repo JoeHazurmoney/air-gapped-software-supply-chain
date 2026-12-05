@@ -1,0 +1,251 @@
+# step: 03 telemetry_proxy
+# command: lab/run-tools.sh ansible-playbook lab/playbooks/telemetry_proxy_checks.yml
+# start: 2026-12-04T04:33:08Z
+# end: 2026-12-04T04:33:21Z
+# rc: 0
+
+
+PLAY [Telemetry proxy | PXE VM: listener, firewall, files] *********************
+
+TASK [Start with no results] ***************************************************
+ok: [bootc-lab-pxe]
+
+TASK [Count the old 403 lines for example.com:443 (before the test requests)] ***
+ok: [bootc-lab-pxe]
+
+TASK [Look for the host rule in the Squid config] ******************************
+ok: [bootc-lab-pxe]
+
+TASK [Read the TCP listeners] **************************************************
+ok: [bootc-lab-pxe]
+
+TASK [Read the permanent firewall rule for each client] ************************
+ok: [bootc-lab-pxe] => (item=10.77.0.131)
+ok: [bootc-lab-pxe] => (item=10.77.0.140)
+
+TASK [Read the public zone] ****************************************************
+ok: [bootc-lab-pxe]
+
+TASK [Look for the squid package] **********************************************
+ok: [bootc-lab-pxe]
+
+TASK [Look for the spike backup file] ******************************************
+ok: [bootc-lab-pxe]
+
+TASK [Check | Squid listens on the lab IP] *************************************
+ok: [bootc-lab-pxe]
+
+TASK [Check | The permanent rule admits each client] ***************************
+ok: [bootc-lab-pxe] => (item=10.77.0.131)
+ok: [bootc-lab-pxe] => (item=10.77.0.140)
+
+TASK [Check | The public zone does not mention the port] ***********************
+ok: [bootc-lab-pxe]
+
+TASK [Check | The spike backup file is gone] ***********************************
+ok: [bootc-lab-pxe]
+
+TASK [Show the results] ********************************************************
+ok: [bootc-lab-pxe] => 
+    msg: |-
+        ok   Squid listens on 10.77.0.10:3128 (10.77.0.10:3128)
+        ok   the lab IP is the only :3128 listener (10.77.0.10:3128)
+        ok   the telemetry host rule is dstdomain -n (no reverse DNS) (grep rc 0, 1 line(s))
+        ok   permanent internal-zone rule for 10.77.0.131 (present) (firewall-cmd rc 0)
+        ok   permanent internal-zone rule for 10.77.0.140 (present) (firewall-cmd rc 0)
+        ok   public zone does not mention 3128
+        ok   /etc/squid/squid.conf.dist-spike is absent
+
+TASK [Keep the results for the verdict] ****************************************
+ok: [bootc-lab-pxe]
+
+PLAY [Telemetry proxy | Nexus host: through the proxy, no other way out, JVM flags] ***
+
+TASK [Start with no results] ***************************************************
+ok: [vet-store01]
+
+TASK [Try CONNECT through the proxy, from inside the Nexus container] **********
+ok: [vet-store01] => (item=nxrm.telemetry.sonatype.com)
+ok: [vet-store01] => (item=license.telemetry.sonatype.com)
+ok: [vet-store01] => (item=example.com)
+
+TASK [Try requests the proxy must refuse, from inside the Nexus container] *****
+ok: [vet-store01] => (item=CONNECT to port 8443 on a Sonatype host)
+ok: [vet-store01] => (item=plain HTTP (not CONNECT) to a Sonatype host)
+ok: [vet-store01] => (item=CONNECT to a Sonatype IP address)
+
+TASK [Read the default route] **************************************************
+ok: [vet-store01]
+
+TASK [Read the resolver config] ************************************************
+ok: [vet-store01]
+
+TASK [Look for the spike drop-in] **********************************************
+ok: [vet-store01]
+
+TASK [Read the running Java command line] **************************************
+ok: [vet-store01]
+
+TASK [Check | CONNECT results] *************************************************
+ok: [vet-store01] => (item=nxrm.telemetry.sonatype.com)
+ok: [vet-store01] => (item=license.telemetry.sonatype.com)
+ok: [vet-store01] => (item=example.com)
+
+TASK [Check | The proxy refuses what it should] ********************************
+ok: [vet-store01] => (item=CONNECT to port 8443 on a Sonatype host)
+ok: [vet-store01] => (item=plain HTTP (not CONNECT) to a Sonatype host)
+ok: [vet-store01] => (item=CONNECT to a Sonatype IP address)
+
+TASK [Check | No way out] ******************************************************
+ok: [vet-store01]
+
+TASK [Check | The Java command line can be read] *******************************
+skipping: [vet-store01]
+
+TASK [Check | The Java flags] **************************************************
+ok: [vet-store01] => (item=-Xmx2g)
+ok: [vet-store01] => (item=-XX:MaxDirectMemorySize=1g)
+ok: [vet-store01] => (item=-Dhttps.proxyHost=10.77.0.10)
+ok: [vet-store01] => (item=-Dhttps.proxyPort=3128)
+
+TASK [Show the results] ********************************************************
+ok: [vet-store01] => 
+    msg: |-
+        ok   CONNECT to nxrm.telemetry.sonatype.com gives 200 (got 200)
+        ok   CONNECT to license.telemetry.sonatype.com gives 200 (got 200)
+        ok   CONNECT to example.com gives 403 (got 403, curl: (7) CONNECT tunnel failed, response 403)
+        ok   CONNECT to port 8443 on a Sonatype host gives 403 (got 403, curl: (7) CONNECT tunnel failed, response 403)
+        ok   plain HTTP (not CONNECT) to a Sonatype host gives 403 (got 403)
+        ok   CONNECT to a Sonatype IP address gives 403 (got 403, curl: (7) CONNECT tunnel failed, response 403)
+        ok   no default route
+        ok   no nameserver in /etc/resolv.conf
+        ok   the spike drop-in spike-33-proxy.conf is absent
+        ok   Java command line has -Xmx2g
+        ok   Java command line has -XX:MaxDirectMemorySize=1g
+        ok   Java command line has -Dhttps.proxyHost=10.77.0.10
+        ok   Java command line has -Dhttps.proxyPort=3128
+
+TASK [Keep the results for the verdict] ****************************************
+ok: [vet-store01]
+
+PLAY [Telemetry proxy | PXE VM: Squid refused example.com] *********************
+
+TASK [Count the 403 lines for example.com:443 from a client] *******************
+ok: [bootc-lab-pxe]
+
+TASK [Check | Squid logged the refusal] ****************************************
+ok: [bootc-lab-pxe]
+
+PLAY [Telemetry proxy | vet-git01 cannot use the proxy] ************************
+
+TASK [Try to open the proxy port] **********************************************
+ok: [vet-git01]
+
+TASK [Check | The connection failed] *******************************************
+ok: [vet-git01]
+
+PLAY [Telemetry proxy | Nexus API: proxy settings, acknowledgement, last upload] ***
+
+TASK [Start with no results] ***************************************************
+ok: [vet-store01]
+
+TASK [Read the HTTP proxy settings] ********************************************
+ok: [vet-store01 -> localhost]
+
+TASK [Check | The proxy settings] **********************************************
+ok: [vet-store01]
+
+TASK [Read the telemetry acknowledgement] **************************************
+ok: [vet-store01 -> localhost]
+
+TASK [Read Nexus's own health checks] ******************************************
+ok: [vet-store01 -> localhost]
+
+TASK [Check | The acknowledgement] *********************************************
+ok: [vet-store01]
+
+TASK [Find the Baseline Telemetry message] *************************************
+ok: [vet-store01]
+
+TASK [Work out the age of the last upload] *************************************
+included: /work/lab/playbooks/tasks/telemetry_age.yml for vet-store01
+
+TASK [Telemetry age | Start with no problem] ***********************************
+ok: [vet-store01]
+
+TASK [Telemetry age | Cut the date out of the message] *************************
+ok: [vet-store01]
+
+TASK [Telemetry age | The message has no date] *********************************
+skipping: [vet-store01]
+
+TASK [Telemetry age | No upload yet] *******************************************
+skipping: [vet-store01]
+
+TASK [Telemetry age | Split the date into parts] *******************************
+ok: [vet-store01]
+
+TASK [Telemetry age | The date is in a form we don't know] *********************
+skipping: [vet-store01]
+
+TASK [Telemetry age | Parse the date and compare it] ***************************
+ok: [vet-store01]
+
+TASK [Check | The last upload is recent] ***************************************
+ok: [vet-store01]
+
+TASK [Show the results] ********************************************************
+ok: [vet-store01] => 
+    msg: |-
+        ok   Nexus HTTPS proxy is 10.77.0.10:3128 and enabled (https True 10.77.0.10:3128, http False)
+        ok   Nexus HTTP proxy is disabled (https True 10.77.0.10:3128, http False)
+        ok   mandatory telemetry is acknowledged (status 200, body {'acknowledgement': True})
+        ok   last telemetry upload is 7 days old or newer
+
+TASK [Keep the results for the verdict] ****************************************
+ok: [vet-store01]
+
+PLAY [Telemetry proxy | Verdict] ***********************************************
+
+TASK [Gather every host's failed checks] ***************************************
+ok: [localhost] => (item=bootc-lab-pxe)
+ok: [localhost] => (item=vet-store01)
+ok: [localhost] => (item=vet-git01)
+
+TASK [Show the checks that passed] *********************************************
+ok: [localhost] => (item=bootc-lab-pxe) => 
+    msg:
+    - 'ok: bootc-lab-pxe: Squid listens on 10.77.0.10:3128; the lab IP is the only :3128
+        listener; the telemetry host rule is dstdomain -n (no reverse DNS); permanent
+        internal-zone rule for 10.77.0.131 (present); permanent internal-zone rule for
+        10.77.0.140 (present); public zone does not mention 3128; /etc/squid/squid.conf.dist-spike
+        is absent; Squid logged a new TCP_DENIED/403 for example.com:443 from 10.77.0.131,
+        10.77.0.140'
+ok: [localhost] => (item=vet-store01) => 
+    msg:
+    - 'ok: vet-store01: CONNECT to nxrm.telemetry.sonatype.com gives 200; CONNECT to license.telemetry.sonatype.com
+        gives 200; CONNECT to example.com gives 403; CONNECT to port 8443 on a Sonatype
+        host gives 403; plain HTTP (not CONNECT) to a Sonatype host gives 403; CONNECT
+        to a Sonatype IP address gives 403; no default route; no nameserver in /etc/resolv.conf;
+        the spike drop-in spike-33-proxy.conf is absent; Java command line has -Xmx2g;
+        Java command line has -XX:MaxDirectMemorySize=1g; Java command line has -Dhttps.proxyHost=10.77.0.10;
+        Java command line has -Dhttps.proxyPort=3128; Nexus HTTPS proxy is 10.77.0.10:3128
+        and enabled; Nexus HTTP proxy is disabled; mandatory telemetry is acknowledged;
+        last telemetry upload is 7 days old or newer'
+ok: [localhost] => (item=vet-git01) => 
+    msg:
+    - 'ok: vet-git01: vet-git01 cannot connect to 10.77.0.10:3128'
+
+TASK [Fail once, listing every failed check] ***********************************
+skipping: [localhost]
+
+TASK [All checks passed] *******************************************************
+ok: [localhost] => 
+    msg: all telemetry proxy checks passed
+
+PLAY RECAP *********************************************************************
+bootc-lab-pxe              : ok=16   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+localhost                  : ok=3    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+vet-git01                  : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+vet-store01                : ok=28   changed=0    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   
+

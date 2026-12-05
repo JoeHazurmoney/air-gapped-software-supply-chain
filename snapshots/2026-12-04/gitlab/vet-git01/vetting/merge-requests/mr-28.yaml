@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T14:31:30.201Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    README.md, update bin/image_move.py, update tests/test_image_move.py.'
+  iid: 28
+  labels: []
+  merge_commit_sha: 16ad1851d2bf3a3661b0576f0b64e45a9c9cf438
+  merged_at: '2026-11-29T14:34:00.685Z'
+  merged_by:
+    username: root
+  sha: 8a9c4b3cf6bc689f8c955446e97a4b5b7ae4d0a6
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'fix(vetting): a missing repository has no tags (#147)'
+  web_url: https://10.77.0.130/supply-chain/vetting/-/merge_requests/28
+notes:
+- author:
+    username: root
+  body: mentioned in commit 16ad1851d2bf3a3661b0576f0b64e45a9c9cf438
+  created_at: '2026-11-29T14:34:00.880Z'
+  id: 70
+  resolvable: false
+  system: true
+  type: null

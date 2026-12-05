@@ -1,0 +1,54 @@
+---
+# Is the import station idle? Included on a target store, with become.
+# Input: __idle_save, a path under as_built_out where the answer is saved, or empty to save nothing.
+#
+# The import takes an flock on .import.lock for its whole run. This check never takes it: lslocks lists
+# who holds it, and an import's container shows in podman ps. Taking the lock here could block an import.
+- name: Idle | Which containers run
+  ansible.builtin.command:
+    argv: [podman, ps, --format, "{{ '{{' }}.Names{{ '}}' }}"]
+  register: __idle_ps
+  changed_when: false
+  check_mode: false
+
+- name: Idle | Who holds a lock
+  ansible.builtin.command:
+    argv: [lslocks, --noheadings, --output, PATH]
+  register: __idle_locks
+  changed_when: false
+  check_mode: false
+
+- name: Idle | Judge it
+  vars:
+    # The two containers that run on the store when nothing is importing.
+    __store_containers: [nexus, caddy-nexus]
+    __lock_file: "{{ import_state_dir }}/.import.lock"
+  ansible.builtin.set_fact:
+    __idle:
+      others: "{{ __idle_ps.stdout_lines | map('trim') | reject('equalto', '') | difference(__store_containers) | sort }}"
+      lock_held: "{{ __lock_file in (__idle_locks.stdout_lines | map('trim') | list) }}"
+      lock_file: "{{ __lock_file }}"
+      store_containers: "{{ __store_containers }}"
+
+- name: Idle | Save the answer
+  ansible.builtin.copy:
+    content: |
+      containers besides {{ __idle.store_containers | join(' and ') }}: {{ __idle.others | join(' ') or 'none' }}
+      {{ __idle.lock_file }} held: {{ __idle.lock_held | lower }}
+      idle: {{ ((__idle.others | length == 0) and not __idle.lock_held) | lower }}
+    dest: "{{ as_built_out }}/{{ __idle_save }}"
+    mode: "0644"
+  delegate_to: localhost
+  become: false
+  when: __idle_save | default('') | length > 0
+
+- name: Idle | The station is idle
+  ansible.builtin.assert:
+    that:
+      - __idle.others | length == 0
+      - not __idle.lock_held
+    fail_msg: >-
+      The import station is busy: containers {{ __idle.others | join(' ') or 'none' }},
+      lock held {{ __idle.lock_held | lower }}. Reading it during an import would record moving data.
+      Wait for the import to finish and run again.
+    quiet: true

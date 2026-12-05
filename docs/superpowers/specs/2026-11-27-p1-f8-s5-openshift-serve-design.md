@@ -10,7 +10,7 @@ created: 2026-11-27
 
 # P1-F8-S5: OpenShift content served from the target registry (design)
 
-- **Story:** P1-F8-S5, "OpenShift content served from the target registry". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S5.
+- **Story:** P1-F8-S5, "OpenShift content served from the target registry". Vault: [P1-F8 Pilots patched (Gate 1)](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/plan/features/P1-F8%20Pilots%20patched%20%28Gate%201%29.md), section P1-F8-S5.
 - **Issue:** #TBD (created when the build starts).
 - **Status:** approved by Joe 2026-11-27 (batch #103): every recommendation accepted; see the overview's "Joe's answers".
 - **Builds on:** P1-F6-S4 per-target OpenShift archive, P1-F7-S1 target store, P1-F7-S2 import station (all G6); P1-F6-S2 bundle (G5); P1-F2-S6 oc-mirror in the DMZ (built); P1-F8-S2 (this group). All but P1-F2-S6 are designed in batch #103 and not merged.

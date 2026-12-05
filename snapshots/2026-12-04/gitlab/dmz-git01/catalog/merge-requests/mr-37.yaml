@@ -1,0 +1,34 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T05:15:42.790Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    catalog/ADDING.md, update catalog/README.md, update catalog/SIZING.md, create catalog/schema/promotion-entry.schema.json,
+    update catalog/schema/vetting-record.schema.json, update catalog/sizing/candidates.yaml, update catalog/sizing/measured.json,
+    create catalog/tools/tests/test_promotion_entry_schema.py, update catalog/tools/tests/test_vetting_record_schema.py.'
+  iid: 37
+  labels: []
+  merge_commit_sha: 83d93eaf539b0160b2dc10751bacbe4a4ef631a7
+  merged_at: '2026-11-29T05:16:05.969Z'
+  merged_by:
+    username: root
+  sha: 573b188e98486f1c3e3109c2d0df562610dec766
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: approval by policy and the promotion index entry schema (P1-F5-S1)'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/37
+notes:
+- author:
+    username: root
+  body: mentioned in commit 83d93eaf539b0160b2dc10751bacbe4a4ef631a7
+  created_at: '2026-11-29T05:16:06.147Z'
+  id: 60
+  resolvable: false
+  system: true
+  type: null

@@ -1,0 +1,32 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-29T21:04:47.922Z'
+  description: 'Updated by lab/playbooks/gitlab_seed.yml (gitlab_seed_update) from the GitHub repo: update
+    .gitlab-ci.yml.'
+  iid: 16
+  labels: []
+  merge_commit_sha: b827f2b8348a0149c277700be7d943dca80c7794
+  merged_at: '2026-11-29T21:05:10.216Z'
+  merged_by:
+    username: root
+  sha: 1fe53253244e281db12694a4d2c0982fcd1c0274
+  source_branch: seed-update
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'manifests: the relock button no longer holds a bot MR (P1-F1-S8)'
+  web_url: https://10.77.0.130/supply-chain/manifests/-/merge_requests/16
+notes:
+- author:
+    username: root
+  body: mentioned in commit b827f2b8348a0149c277700be7d943dca80c7794
+  created_at: '2026-11-29T21:05:10.332Z'
+  id: 80
+  resolvable: false
+  system: true
+  type: null

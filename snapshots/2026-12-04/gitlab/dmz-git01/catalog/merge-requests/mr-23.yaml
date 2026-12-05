@@ -1,0 +1,77 @@
+# One merged merge request, its notes and approvals. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+approvals:
+  approved: false
+  approved_by: []
+merge_request:
+  author:
+    username: root
+  created_at: '2026-11-26T15:54:27.372Z'
+  description: |-
+    GitLab released **gitlab-runner 19.6.1** on 2026-11-25. This MR moves the catalog's two runner entries from 19.6.0 to it, following `catalog/CHANGING.md` section A.
+
+    ## What changes
+
+    | Entry | Before | After |
+    |---|---|---|
+    | `gitlab-runner-rpm` | `gitlab-runner-19.6.0-1.x86_64`, `gitlab-runner-helper-images-19.6.0-1.noarch` | the same two packages at **19.6.1-1** |
+    | `gitlab-runner-image` | `gitlab-runner:v19.6.0@sha256:fb454a09…` | `gitlab-runner:v19.6.1@sha256:d10e5671…` |
+
+    - Every version, digest and size was measured fresh on the PXE VM (`catalog/sizing/measured.json`), never typed by hand.
+    - The image entry's size goes from 85.8 MB to 120.5 MB. The image itself grew only 5 MB (115.6 to 120.5 MB). 19.6.0 shared a layer with another catalog image, so it cost less to send; 19.6.1 shares none.
+    - Support end stays 2027-02-18 (endoflife.date, the 19.6 line).
+    - No new dependency was needed: the closure check passes.
+
+    ## Evidence: downloaded and checked by hand on acquire01 (step 6)
+
+    Before this MR, the new packages and image were downloaded on acquire01 and checked. Nothing was uploaded.
+
+    ```
+    == rpm: gitlab-runner-rpm
+    key OK
+    rpms/gitlab-runner-19.6.1-1.x86_64.rpm:
+        Header V4 RSA/SHA512 Signature, key ID 6ba75a4e: OK
+        Payload SHA256 digest: OK
+    rpms/gitlab-runner-helper-images-19.6.1-1.noarch.rpm:
+        Header V4 RSA/SHA512 Signature, key ID 6ba75a4e: OK
+        Payload SHA256 digest: OK
+     34197538  gitlab-runner-19.6.1-1.x86_64.rpm
+    551952697  gitlab-runner-helper-images-19.6.1-1.noarch.rpm
+    == oci: gitlab-runner-image
+    amd64 manifests in the pinned index:
+    sha256:939239e4f7e0792de2aa55e5d472fa989dffe83e43a4fbc7928dec7c9034828b -
+    stored: sha256:939239e4f7e0792de2aa55e5d472fa989dffe83e43a4fbc7928dec7c9034828b
+    digest OK (equals amd64_digest)
+    ```
+
+    - `6ba75a4e` is the last 8 hex digits of the entry's pinned GitLab package key.
+    - The stored image digest equals the `amd64_digest` the entry pins.
+
+    ## What merging starts
+
+    1. **Acquire run (DMZ):** `acquire-rpm` and `acquire-oci` download the new builds, check them again and seal one drop each. `acquire-catalog` seals the changed catalog, and `acquire-feed` the vendor feeds. `raw` and `ocp` say `NOTHING NEW`.
+    2. **Intake (vetting enclave, about :23 past the hour):** the drops are loaded into quarantine, and an import MR opens in vet-git01's catalog.
+    3. **Target A turns red:** it pins runner 19.6.0, which the catalog no longer carries, until its owner moves the pin.
+
+    Opened by Claude Code for Taylor (GitHub issue #16, P1-F1-S7 AC5).
+  iid: 23
+  labels: []
+  merge_commit_sha: b51b63f8ee986db33b348a1ca7ea3bb460ca3097
+  merged_at: '2026-11-26T16:20:02.812Z'
+  merged_by:
+    username: root
+  sha: 88e14141a36dfeadc70d3e74c36896d85ef06752
+  source_branch: gitlab-runner-19.6.1
+  squash_commit_sha: null
+  state: merged
+  target_branch: main
+  title: 'catalog: gitlab-runner 19.6.1'
+  web_url: https://10.77.0.121/supply-chain/catalog/-/merge_requests/23
+notes:
+- author:
+    username: root
+  body: mentioned in commit b51b63f8ee986db33b348a1ca7ea3bb460ca3097
+  created_at: '2026-11-26T16:20:02.957Z'
+  id: 35
+  resolvable: false
+  system: true
+  type: null

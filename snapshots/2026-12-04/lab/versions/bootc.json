@@ -1,0 +1,80 @@
+{
+  "acquire01": {
+    "booted": {
+      "digest": "sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6",
+      "ref": "10.77.0.10:5000/bootc/server:stable",
+      "version": "10.2-lab.1.1"
+    },
+    "rollback": {
+      "digest": "sha256:42c51a5c0b0d0899b04da281e1a3d7fd51272b2ca4bd8397375afe9dc58c7134",
+      "ref": "10.77.0.10:5000/bootc/server:stable",
+      "version": "10.2-lab.1.0"
+    },
+    "staged": null
+  },
+  "dmz-git01": {
+    "booted": {
+      "digest": "sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6",
+      "ref": "10.77.0.10:5000/bootc/server:stable",
+      "version": "10.2-lab.1.1"
+    },
+    "rollback": {
+      "digest": "sha256:42c51a5c0b0d0899b04da281e1a3d7fd51272b2ca4bd8397375afe9dc58c7134",
+      "ref": "10.77.0.10:5000/bootc/server:stable",
+      "version": "10.2-lab.1.0"
+    },
+    "staged": null
+  },
+  "tgta-import01": {
+    "booted": {
+      "digest": "sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6",
+      "ref": "10.77.0.10:5000/bootc/server:stable",
+      "version": "10.2-lab.1.1"
+    },
+    "rollback": {
+      "digest": "sha256:42c51a5c0b0d0899b04da281e1a3d7fd51272b2ca4bd8397375afe9dc58c7134",
+      "ref": "10.77.0.10:5000/bootc/server:stable",
+      "version": "10.2-lab.1.0"
+    },
+    "staged": null
+  },
+  "tgta-pilot02": {
+    "booted": {
+      "digest": "sha256:1dcb742af9ae2c25d5a05b5fc98b43d10b0c0f0d34c90dc179befdee803f559f",
+      "ref": "10.77.0.140:5000/almalinux-bootc-10.3:stable",
+      "version": "10.3.20261121.0"
+    },
+    "rollback": {
+      "digest": "sha256:32d6ada827761b63a578291da6f2cf75e995701a445e7f064a3a4ee7441bfea7",
+      "ref": "10.77.0.140:5000/almalinux-bootc-10.3:stable",
+      "version": "10.3.20261117.0"
+    },
+    "staged": null
+  },
+  "vet-git01": {
+    "booted": {
+      "digest": "sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6",
+      "ref": "10.77.0.10:5000/bootc/server:stable",
+      "version": "10.2-lab.1.1"
+    },
+    "rollback": {
+      "digest": "sha256:42c51a5c0b0d0899b04da281e1a3d7fd51272b2ca4bd8397375afe9dc58c7134",
+      "ref": "10.77.0.10:5000/bootc/server:stable",
+      "version": "10.2-lab.1.0"
+    },
+    "staged": null
+  },
+  "vet-store01": {
+    "booted": {
+      "digest": "sha256:8c6c8802f40a7b325fa1fbc1ae2074b1c52b9cf0bbbdebb33b02907202dcfde6",
+      "ref": "10.77.0.10:5000/bootc/server:stable",
+      "version": "10.2-lab.1.1"
+    },
+    "rollback": {
+      "digest": "sha256:42c51a5c0b0d0899b04da281e1a3d7fd51272b2ca4bd8397375afe9dc58c7134",
+      "ref": "10.77.0.10:5000/bootc/server:stable",
+      "version": "10.2-lab.1.0"
+    },
+    "staged": null
+  }
+}

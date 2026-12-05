@@ -1,0 +1,31 @@
+{
+  "eco": "feed",
+  "feeds": [
+    {
+      "file": "main.cvd",
+      "id": "clamav-db",
+      "sha256": "0b2182d229f46981ec8f535382222f7c9dfdd656b250ad47988b910a8d302365"
+    },
+    {
+      "file": "daily.cvd",
+      "id": "clamav-db",
+      "sha256": "8b5017967f6f1c6c64cad0ef2f0d107330ecd52edc18ae36ffea866dcb6eb721"
+    },
+    {
+      "file": "bytecode.cvd",
+      "id": "clamav-db",
+      "sha256": "6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb"
+    },
+    {
+      "file": "vulnerability-db_v6.1.10_2026-12-03T00-28-24Z_1796279251.tar.zst",
+      "id": "grype-db",
+      "sha256": "3030378cd7719f1e50ff2117e9a339e033f9c0a656785843df45ab3d99c65811"
+    },
+    {
+      "file": "latest.json",
+      "id": "grype-db",
+      "sha256": "c3190350676e038805727f996af5a41d3ff7bc5b328efdba6dd6bcd0c7f96b23"
+    }
+  ],
+  "pins": []
+}

@@ -1,0 +1,2 @@
+LibClamAV Error: cl_cvdhead: Can't read CVD header in /tmp/empty.cvd
+ERROR: cvdinfo: Can't read/parse CVD header of /tmp/empty.cvd

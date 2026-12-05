@@ -1,0 +1,54 @@
+Running with gitlab-runner 19.6.0 (9e4c6b50)
+  on vet-git01-bundle tmDcncEwp, system ID: r_uj5Kvqewb9Hl
+  UUID: 01a229bf-b207-73db-b717-f85d7fb5ad1d
+Preparing the "docker" executor
+Using Docker executor with image 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614
+Using docker image sha256:d17d79f44a8dc11bf730b580679c1663268065d6faba8983dfecf985c3d5b108 for 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614 with digest 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614 ...
+Preparing environment
+Using helper image:  10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62  (overridden, default would be  registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v19.6.0 )
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62
+Using docker image sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db for 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 with digest 10.77.0.10:5000/bootstrap/gitlab-runner-helper@sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62 ...
+Using effective pull policy of [never] for container sha256:43ebb75ad10403a469a92c3877c4e085d6b25d980e98940636b94d39d535b0db
+Running on runner-tmdcncewp-project-7-concurrent-0 via 3bee672bdefe...
+Running on CPU: AMD Ryzen 5 9600X 6-Core Processor (avx, avx2, avx512f)
+Getting source from Git repository
+Gitaly correlation ID: 01M8NQGZAAKBVABXB2D5JSXJRW
+Fetching changes with git depth set to 20...
+Initialized empty Git repository in /builds/supply-chain/release/.git/
+Created fresh repository.
+Checking out 6542e5eb as detached HEAD (ref is main)...
+
+Skipping Git submodules setup
+Executing "step_script" stage of the job script
+Using effective pull policy of [never] for container 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614
+Using docker image sha256:d17d79f44a8dc11bf730b580679c1663268065d6faba8983dfecf985c3d5b108 for 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614 with digest 10.77.0.10:5000/bootstrap/release-tools@sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614 ...
+$ env -u MANIFEST_BOT_TOKEN -u NEXUS_PASSWORD -u RELEASE_BOT_TOKEN python3 -m unittest discover -s tests
+...................................................................................................................................................................................sssssssssssssssssssssssssssssssssssssssss......................................./builds/supply-chain/release/tests/test_gitops.py:64: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gitops-uy74_f9z/work/manifests/a.yaml' mode='r' encoding='UTF-8'>
+  self.assertEqual(open(os.path.join(self.repo, "a.yaml")).read(), "one\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/builds/supply-chain/release/tests/test_gitops.py:77: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/gitops-uy74_f9z/work/manifests/a.yaml' mode='r' encoding='UTF-8'>
+  self.assertEqual(open(os.path.join(self.repo, "a.yaml")).read(), "one\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.............................................................................................................................................................................................................................................................................................sss........................................................................................................................................................................................................s................................................................
+----------------------------------------------------------------------
+Ran 812 tests in 34.023s
+
+OK (skipped=45)
+$ env -u MANIFEST_BOT_TOKEN python3 bin/build_bundle.py
+RUN build-bundle target-a at dfdbb1da42b6, started 2026-11-30T08:01:21.886838+00:00
+INFO building target-a-2026.11-4 in /bundles/target-a-2026.11-4.partial
+INFO repository almalinux-10-baseos: 34 packages, 3 advisories
+INFO repository almalinux-10-appstream: 79 packages, 2 advisories
+INFO repository epel-10: 2 packages, 0 advisories
+INFO repository gitlab-runner-rpm: 2 packages, 0 advisories
+OK sealed target-a-2026.11-4: 128 files, 7642629245 bytes
+OK build record builds/target-a-2026.11-4.json pushed
+Cleaning up project directory and file based variables
+Job succeeded

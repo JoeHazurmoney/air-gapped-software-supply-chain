@@ -94,7 +94,7 @@ Most likely first. Each line has its test in the task named.
 - Produces, in `validate_catalog.py`: `is_whole_repo(entry: dict) -> bool` (`ecosystem == "rpm"` and `source.whole_repo is True`). Tasks 2 and 3 import it. A `dependentRequired` error under `verification` is `MISSING_PIN`, like `required`.
 
 - [ ] **Step 0: Merge `main`** (only after PR #61 merged): `git fetch && git merge origin/main`. Confirm `lab/seed/dmz-acquire/bin/evidence.py` exists. Re-check this plan's Interfaces as Global Constraints says.
-- [ ] **Step 1: Write the test runner.** It's a copy of `C:/Users/user/Documents/claude-code/asc-50-scope-secrets/.superpowers/sdd/2026-11-24-50-scope-secrets/run-tests.sh` with a new path, folder and `vetting` target. Re-read the three image tags from `lab/inventory/group_vars/all.yml` (`bootstrap_built_images`, the `inputs-…` in each pin's comment) after the merge. On `2666a3a` they are:
+- [ ] **Step 1: Write the test runner.** It's a copy of `C:/Users/joe/Documents/claude-code/asc-50-scope-secrets/.superpowers/sdd/2026-11-24-50-scope-secrets/run-tests.sh` with a new path, folder and `vetting` target. Re-read the three image tags from `lab/inventory/group_vars/all.yml` (`bootstrap_built_images`, the `inputs-…` in each pin's comment) after the merge. On `2666a3a` they are:
 
 ```bash
 #!/bin/bash
@@ -105,8 +105,8 @@ Most likely first. Each line has its test in the task named.
 # Copies the worktree's lab/seed, lab/inventory and catalog/ to ~/82-repo-snapshots-test on the PXE VM,
 # then runs unittest in acquire-tools (acquire, catalog), intake-tools (intake) or vet-tools (vetting).
 set -euo pipefail
-WT=/c/Users/user/Documents/claude-code/asc-82-p1-f2-s9-repo-snapshots
-SEC=/c/Users/user/Documents/claude-code/architecture-bootc-airgap/lab/.lab-secrets
+WT=/c/Users/joe/Documents/claude-code/asc-82-p1-f2-s9-repo-snapshots
+SEC=/c/Users/joe/Documents/claude-code/architecture-bootc-airgap/lab/.lab-secrets
 PXE_IP=${PXE_IP:-172.20.209.115}
 SSH=(C:/Windows/System32/OpenSSH/ssh.exe -i "$SEC/id_ed25519" -o HostKeyAlias=bootc-lab-pxe
      -o "UserKnownHostsFile=$SEC/known_hosts_windows" -o BatchMode=yes -o ConnectTimeout=15
@@ -452,7 +452,7 @@ exit $rc
 - [ ] **Step 13: Regression and #58** (spec 6.7, acceptance criteria 6 and 7). With no whole-repo entry active, run `acquire_rpm_checks.yml` (its own check run, `DROP_PUSH=false`). Expected: every check passes for all six subset entries. AC3 shows `pinned-metadata-key` for `gitlab-runner-rpm`, and AC7 shows its `gpg-metadata-key` record.
 - [ ] **Step 14: After the next 02:00 nightly,** confirm it's green. Its rpm ledger file, if any, holds no `rpm-repo:` key.
 - [ ] **Step 15: Screenshots,** one to three, with `lab/tools/screenshots/`: the run-1 rpm job's summary line, the drop's folder in `quarantine-raw`, and the vetting verdict. No secrets visible. Save them under the vault's `screenshots/P1-F2-S9/`.
-- [ ] **Step 16: Notes.** Add the size, package count, run times, peak memory and vetting time to [implementation-notes](/C:/Users/user/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md). Say that the peak memory feeds P1-F0-S7.
+- [ ] **Step 16: Notes.** Add the size, package count, run times, peak memory and vetting time to [implementation-notes](/C:/Users/joe/OneDrive/Documents/obsidian/architecture-software-supply-chain/implementation-notes.md). Say that the peak memory feeds P1-F0-S7.
 
 ### Task 13: Record the proof, and the PR
 

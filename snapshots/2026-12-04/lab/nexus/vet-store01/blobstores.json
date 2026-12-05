@@ -1,0 +1,8 @@
+[
+  {
+    "globalDistributionEnabled": false,
+    "name": "default",
+    "softQuota": null,
+    "type": "File"
+  }
+]

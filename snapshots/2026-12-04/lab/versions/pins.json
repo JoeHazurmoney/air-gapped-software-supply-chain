@@ -1,0 +1,77 @@
+{
+  "images": {
+    "acquire_tools": {
+      "built": true,
+      "digest": "sha256:2a5430be8c5503b07cad987a6a095192080a0ad08ffd715f0faed3b1496e68e0",
+      "repo": "acquire-tools"
+    },
+    "almalinux": {
+      "built": false,
+      "digest": "sha256:f1846ccee6d9fc8d4a544ac29e5c4a3d8d0c00a8d5c1b6ea23ebe2e6898aa578",
+      "repo": "almalinux",
+      "tag": "10.3-20261116"
+    },
+    "caddy": {
+      "built": false,
+      "digest": "sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424",
+      "repo": "caddy",
+      "tag": "2.11.9"
+    },
+    "catalog_tools": {
+      "built": true,
+      "digest": "sha256:3c4fb8e019bf23eda15cfab94cc3e125c9ea5306c4d715d62f580fd561ee2859",
+      "repo": "catalog-tools"
+    },
+    "gitlab_ce": {
+      "built": false,
+      "digest": "sha256:961f98f0ba6deb93da18fa6693770d1306a2211fc05d494f65070166a46360e6",
+      "repo": "gitlab-ce",
+      "tag": "19.6.1-ce.0"
+    },
+    "gitlab_runner": {
+      "built": false,
+      "digest": "sha256:f956cf0b730474e739f84ed325e346e3e46c38c3cf30b2413312cb0278d11b59",
+      "repo": "gitlab-runner",
+      "tag": "v19.6.0"
+    },
+    "gitlab_runner_helper": {
+      "built": false,
+      "digest": "sha256:e94b4704b3bc1263e6d7fe9700a9d040bed8cd4e78276ef3c0c66988add55d62",
+      "repo": "gitlab-runner-helper",
+      "tag": "x86_64-v19.6.0"
+    },
+    "import_tools": {
+      "built": true,
+      "digest": "sha256:5e8cc40006b699c3e84d14ebbdfb450436d436c254106f892c147e28daa62807",
+      "repo": "import-tools"
+    },
+    "intake_tools": {
+      "built": true,
+      "digest": "sha256:8214d1f50ad2324ec4227c1233606aa0d106d83877caee1e07c6ff3f3dbe5297",
+      "repo": "intake-tools"
+    },
+    "job_almalinux": {
+      "built": false,
+      "digest": "sha256:7f600f1321c6b2a333868cb84dcf53ec3eb39d5103514efb825b68aaf20b9968",
+      "repo": "almalinux-10-minimal",
+      "tag": "10.3"
+    },
+    "nexus": {
+      "built": false,
+      "digest": "sha256:29abd49cd52d9984b452a0ddf02d61ea3f36504886ee851b2fecfbbed6bde03d",
+      "repo": "nexus3",
+      "tag": "3.98.3"
+    },
+    "release_tools": {
+      "built": true,
+      "digest": "sha256:cfae6bf3c46d156424c3b8d1edf803fdba830f91d6a43f795c2c7cf1e40d1614",
+      "repo": "release-tools"
+    },
+    "vet_tools": {
+      "built": true,
+      "digest": "sha256:10f036ce622ef236d2515d769616f93d04006a9956d283224517e07ea5324201",
+      "repo": "vet-tools"
+    }
+  },
+  "roles_commit": "a00a79460d6775635821a322b8730b153f873719"
+}

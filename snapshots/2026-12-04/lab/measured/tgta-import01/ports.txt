@@ -1,0 +1,8 @@
+tcp 0.0.0.0:22 sshd
+tcp 0.0.0.0:443 conmon
+tcp 0.0.0.0:5000 conmon
+tcp 10.89.0.1:53 aardvark-dns
+tcp [::]:22 sshd
+udp 10.89.0.1:53 aardvark-dns
+udp 127.0.0.1:323 chronyd
+udp [::1]:323 chronyd

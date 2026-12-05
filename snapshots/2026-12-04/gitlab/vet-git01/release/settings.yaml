@@ -1,0 +1,161 @@
+# Settings of this project, with no secret values. Made by lab/playbooks/gitlab_snapshot.yml (PC-F1-S1, #186). Do not edit.
+access_tokens:
+- access_level: 30
+  active: true
+  created_at: '2026-11-30T04:31:14.355Z'
+  expires_at: '2027-11-29'
+  id: 43
+  name: media-bot
+  revoked: false
+  scopes:
+  - write_repository
+  user_id: 14
+- access_level: 30
+  active: true
+  created_at: '2026-11-29T23:59:00.314Z'
+  expires_at: '2027-11-28'
+  id: 42
+  name: release-bot
+  revoked: false
+  scopes:
+  - write_repository
+  user_id: 13
+approval_rules:
+  note: not available in GitLab CE
+  status: 404
+approvals:
+  note: not available in GitLab CE
+  status: 404
+environments:
+- name: media/write
+  state: available
+  tier: other
+job_token:
+  allowlist:
+  - supply-chain/manifests
+  - supply-chain/release
+  groups_allowlist: []
+  scope:
+    inbound_enabled: true
+    outbound_enabled: false
+members:
+- access_level: 20
+  expires_at: null
+  name: vetting enclave manifest bot (proposes lock merge requests, P1-F1-S8)
+  state: active
+  username: manifest-bot
+- access_level: 30
+  expires_at: null
+  name: media-bot
+  state: active
+  username: project_7_bot_0d9dbb3d7324b4890dbe770ff99a4b56
+- access_level: 30
+  expires_at: null
+  name: release-bot
+  state: active
+  username: project_7_bot_3fd83a01169df3da1cdc5e70a4212190
+project:
+  allow_merge_on_skipped_pipeline: null
+  auto_cancel_pending_pipelines: enabled
+  build_timeout: 3600
+  builds_access_level: enabled
+  ci_config_path: null
+  ci_default_git_depth: 20
+  ci_forward_deployment_enabled: true
+  ci_job_token_scope_enabled: false
+  ci_pipeline_variables_minimum_override_role: developer
+  ci_separated_caches: true
+  default_branch: main
+  description: Lock proposals and bundle builds (P1-F1-S8, P1-F6)
+  group_runners_enabled: true
+  id: 7
+  issues_access_level: enabled
+  keep_latest_artifact: true
+  merge_method: merge
+  merge_requests_access_level: enabled
+  name: release
+  only_allow_merge_if_all_discussions_are_resolved: false
+  only_allow_merge_if_pipeline_succeeds: true
+  path_with_namespace: supply-chain/release
+  printing_merge_request_link_enabled: true
+  public_jobs: true
+  remove_source_branch_after_merge: true
+  resolve_outdated_diff_discussions: false
+  restrict_user_defined_variables: false
+  shared_runners_enabled: true
+  squash_option: default_off
+  topics: []
+  visibility: private
+  wiki_access_level: enabled
+protected_branches:
+- allow_force_push: false
+  merge_access_levels:
+  - access_level: 0
+    access_level_description: No one
+  name: builds
+  push_access_levels:
+  - access_level: 30
+    access_level_description: Developers + Maintainers
+    deploy_key_id: null
+- allow_force_push: false
+  merge_access_levels:
+  - access_level: 40
+    access_level_description: Maintainers
+  name: main
+  push_access_levels:
+  - access_level: 0
+    access_level_description: No one
+    deploy_key_id: null
+- allow_force_push: false
+  merge_access_levels:
+  - access_level: 0
+    access_level_description: No one
+  name: transfers
+  push_access_levels:
+  - access_level: 30
+    access_level_description: Developers + Maintainers
+    deploy_key_id: null
+protected_tags: []
+schedules:
+- active: true
+  cron: 10 6 * * *
+  cron_timezone: UTC
+  description: propose-locks daily
+  id: 3
+  owner:
+    username: root
+  ref: refs/heads/main
+  variables: []
+variables:
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: MANIFEST_BOT_TOKEN
+  masked: true
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: media/*
+  hidden: false
+  key: MEDIA_BOT_TOKEN
+  masked: true
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: NEXUS_PASSWORD
+  masked: true
+  protected: true
+  raw: true
+  variable_type: env_var
+- description: null
+  environment_scope: '*'
+  hidden: false
+  key: RELEASE_BOT_TOKEN
+  masked: true
+  protected: true
+  raw: true
+  variable_type: env_var

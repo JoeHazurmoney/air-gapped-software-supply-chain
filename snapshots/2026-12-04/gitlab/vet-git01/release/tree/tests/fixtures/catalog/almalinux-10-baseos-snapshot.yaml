@@ -1,0 +1,15 @@
+# Cut down from the entry in catalog/entries/almalinux-10-baseos-snapshot.yaml, which is commented
+# out there. Here it is active, so the resolver has a whole-repo entry to refuse.
+id: almalinux-10-baseos-snapshot
+description: "AlmaLinux 10.3 BaseOS, every package (one snapshot per run)"
+ecosystem: rpm
+license: LicenseRef-per-package
+support_end: 2035-05-31
+owner: supply-chain
+size_bytes: 4400819228
+source:
+  repo_url: https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/
+  whole_repo: true
+verification:
+  method: gpg
+  gpg_fingerprint: EE6DB7B98F5BF5EDD9DA0DE5DEE5C11CC2A1E572
