@@ -206,7 +206,7 @@ class FakeIndex(promo_git.IndexBranch):
         if w.fail_push:
             raise GitError("git push failed (exit 1): remote said no")
         changed = False
-        for sub in ("approved", "refused"):
+        for sub in ("approved", "refused", "removed"):
             for f in sorted((Path(self.workdir) / sub).rglob("*.json")):
                 rel, text = f.relative_to(self.workdir).as_posix(), f.read_text(encoding="utf-8")
                 if w.remote["index"].get(rel) != text:
@@ -1148,7 +1148,7 @@ class AutoFileTests(Base):
 OCP_DROP = "drop-20261127-30-ocp"
 
 
-def add_ocp_records(w, drop=OCP_DROP, pid="ocp-mirror", n=2, decision="approval", verdict="passed"):
+def add_ocp_records(w, drop=OCP_DROP, pid="ocp-mirror", n=2, decision="approval", verdict="passed", **rec_kw):
     """An OpenShift drop with `n` archives and one vetting record each. Only records: the set mover has its own tests."""
     folder = "content/ocp/%s" % pid
     content = {"%s/mirror_%06d.tar" % (folder, i + 1): b"archive %s %d" % (pid.encode(), i) for i in range(n)}
@@ -1157,7 +1157,7 @@ def add_ocp_records(w, drop=OCP_DROP, pid="ocp-mirror", n=2, decision="approval"
     out = []
     for path, data in sorted(content.items()):
         rec = make_record(drop, sha(data), path, product_id=pid, kind="ocp-archive", item_path=folder,
-                          decision=decision, verdict=verdict)
+                          decision=decision, verdict=verdict, **rec_kw)
         rec["subject"]["set"] = listed
         w.add_record(rec)
         out.append(rec)
@@ -2117,6 +2117,428 @@ class OutputsAfterAFaultTests(Base):
         self.assertNotIn("propose-manifests-auto", self.child())
 
 
+OLD = "2026-10-01T10:00:00Z"  # 58 days before NOW: past the default window of 30
+
+
+def days_before(days, extra_seconds=0):
+    return (NOW - datetime.timedelta(days=days, seconds=extra_seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class PurgeTests(Base):
+    """The purge step (P1-F5-S3, #239): rejected, blocked and refused items leave quarantine after the window."""
+
+    def removal(self, hx):
+        text = self.w.remote["index"].get(promo_index.removal_path(hx))
+        return json.loads(text) if text else None
+
+    def removals(self):
+        return sorted(p for p in self.w.remote["index"] if p.startswith("removed/"))
+
+    def refuse_directly(self, drop, hx, at):
+        """A refusal as the refuse job writes it, for the record the World holds for (drop, hx)."""
+        w = self.w
+        rec = w.items[(drop, hx)]
+        rel = records.path_for(drop, rec["subject"])
+        entry = {"schema_version": 1, "sha256": hx, "kind": rec["subject"]["kind"], "drop": drop, "record_path": rel,
+                 "record_sha256": sha(w.remote["vetting"][rel].encode()), "refused_by": {"login": "approver", "id": 5},
+                 "refused_at": at, "pipeline": {}, "environment": "promote/refused"}
+        w.remote["index"][promo_index.refusal_path(hx, drop, rel.rsplit("/", 1)[1][:-len(".json")])] = json.dumps(entry)
+
+    def test_a_rejected_file_past_the_window_is_purged_and_its_record_is_pushed_first(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("PURGED %s file removed from quarantine after 58 days (rejected)" % hx[:12], out)
+        self.assertNotIn(qpath(hx), w.repos["quarantine-raw"])
+        self.assertIn("drops/%s/SHA256SUMS" % RAW_A, w.repos["quarantine-raw"])  # the drop's map stays
+        # The order: the removal record is pushed, then the copy goes.
+        self.assertEqual(w.writes(), [("PUSH", "purge %s file (#239)" % hx[:12]), ("DELETE", "quarantine-raw", qpath(hx))])
+        rec = w.items[(RAW_A, hx)]
+        rel = records.path_for(RAW_A, rec["subject"])
+        self.assertEqual(self.removals(), [promo_index.removal_path(hx)])
+        self.assertEqual(self.removal(hx), {
+            "schema_version": 1, "sha256": hx, "kind": "file", "removed_at": "2026-11-28T12:00:00Z", "window_days": 30,
+            "newest_decision_at": OLD,
+            "records": [{"drop": RAW_A, "record_path": rel, "record_sha256": sha(w.remote["vetting"][rel].encode()),
+                         "why": "rejected", "code": "MALWARE_FOUND"}],
+            "pipeline": {"project": "supply-chain/vetting", "id": 77, "url": "https://git.lab/p/77", "job_id": 901}})
+        # The record stays and nothing was approved.
+        self.assertIn(rel, w.remote["vetting"])
+        self.assertEqual(w.approved_files(), [])
+        self.assertIsNone(w.entry(hx))
+
+    def test_a_purge_is_no_promotion(self):
+        w = self.w
+        w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertCodes("PURGED")
+        self.assertFalse(os.path.exists(os.path.join(w.out, "promote.env")))
+        report = w.report()
+        self.assertEqual((report["promoted"], report["faults"]), (False, 0))
+        self.assertEqual(w.waiting(), [])
+        with open(os.path.join(w.out, "follow-up.yml"), encoding="utf-8") as f:
+            self.assertNotIn("propose-manifests-auto", yaml.safe_load(f))
+
+    def test_a_purge_next_to_a_promotion_hands_on_only_the_promotion(self):
+        w = self.w
+        good = w.add_file(RAW_A)
+        w.add_file(RAW_B, name="bad.bin", data=b"bad bytes", verdict="rejected", decision="blocked", vetted_at=OLD)
+        pushed = []
+        w.on_hook["indexed"] = lambda: pushed.append(w.head_of("index"))
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertCodes("PROMOTED", "PURGED")
+        self.assertIsNotNone(w.entry(good))
+        self.assertEqual(len(pushed), 1)
+        self.assertNotEqual(pushed[0], w.head_of("index"))  # the purge pushed after the promotion
+        with open(os.path.join(w.out, "promote.env"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "PROMOTED_COMMIT=%s\n" % pushed[0])
+
+    def test_an_rpm_is_purged(self):
+        w = self.w
+        hx, _ = w.add_rpm(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        self.assertIn(qpath(hx, "tool-1.0.rpm"), w.repos["quarantine-raw"])
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("PURGED %s file removed from quarantine after 58 days (rejected)" % hx[:12], out)
+        self.assertNotIn(qpath(hx, "tool-1.0.rpm"), w.repos["quarantine-raw"])
+        self.assertEqual(self.removal(hx)["kind"], "file")
+
+    def test_an_image_is_purged_one_platform_at_a_time(self):
+        w = self.w
+        got = w.add_image("drop-20261127-5-oci", platforms=("linux/amd64", "linux/arm64"),
+                          verdict="rejected", decision="blocked", vetted_at=OLD)
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        for hx, raw, platform in got:
+            self.assertIn("PURGED %s image removed from quarantine after 58 days (rejected)" % hx[:12], out)
+            self.assertEqual(self.removal(hx)["kind"], "image")
+        self.assertEqual(len(self.removals()), 2)
+        self.assertEqual(w.repos["quarantine-docker"], {})
+        self.assertEqual(w.repos["approved-docker"], {})
+        self.assertEqual(len([e for e in w.events if e[0] == "PUSH"]), 2)
+
+    def test_an_image_platform_with_a_live_sibling_record_is_judged_on_its_own_hash(self):
+        w = self.w
+        old, live = ("blocked", "approval")
+        got = w.add_image("drop-20261127-5-oci", platforms=("linux/amd64", "linux/arm64"), verdict="passed",
+                          decisions=[old, live], vetted_at=OLD)
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        (dead, _, _), (waits, _, _) = got
+        self.assertIn("PURGED %s image" % dead[:12], out)
+        self.assertNotIn("PURGED %s" % waits[:12], out)
+        self.assertEqual(len(w.repos["quarantine-docker"]), 1)
+
+    def test_an_image_with_no_usable_product_id_is_skipped_quietly(self):
+        w = self.w
+        got = w.add_image("drop-20261127-5-oci", product_id=None, verdict="rejected", decision="blocked", vetted_at=OLD)
+        before = dict(w.repos["quarantine-docker"])
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertNoCode("PURGED", "FAULT", "KEEP", "PLAN")
+        self.assertEqual(w.repos["quarantine-docker"], before)
+        self.assertEqual(w.writes(), [])
+        self.assertEqual(self.removals(), [])
+
+    def test_an_openshift_archive_is_purged_like_a_file(self):
+        w = self.w
+        recs = add_ocp_records(w, n=2, decision="blocked", verdict="rejected", vetted_at=OLD)
+        paths = [qpath(r["subject"]["sha256"], os.path.basename(r["subject"]["drop_path"])) for r in recs]
+        for p in paths:
+            self.assertIn(p, w.repos["quarantine-raw"])
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        for r in recs:
+            self.assertIn("PURGED %s ocp-archive removed from quarantine after 58 days (rejected)" % r["subject"]["sha256"][:12], out)
+            self.assertEqual(self.removal(r["subject"]["sha256"])["kind"], "ocp-archive")
+        for p in paths:
+            self.assertNotIn(p, w.repos["quarantine-raw"])
+
+    def test_a_refused_item_is_dated_from_its_refusal(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="passed", decision="approval")  # vetted on 2026-11-27: young
+        self.refuse_directly(RAW_A, hx, OLD)
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("PURGED %s file removed from quarantine after 58 days (refused)" % hx[:12], out)
+        entry = self.removal(hx)
+        self.assertEqual((entry["newest_decision_at"], entry["records"][0]["why"]), (OLD, "refused"))
+        self.assertEqual(entry["records"][0]["code"], "NEEDS_APPROVAL")
+        self.assertNotIn(qpath(hx), w.repos["quarantine-raw"])
+
+    def test_a_refusal_newer_than_the_record_keeps_the_copy(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="passed", decision="approval", vetted_at=OLD)
+        self.refuse_directly(RAW_A, hx, days_before(10))
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertNoCode("PURGED")
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+        self.assertEqual(w.run("auto", PROMOTE_REJECTED_DAYS="10")[0], 0)
+        self.assertCodes("PURGED")
+
+    def test_a_waiting_item_is_never_purged(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="passed", decision="approval", vetted_at=OLD)
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertCodes("WAITING")
+        self.assertNoCode("PURGED")
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+        self.assertEqual([i["sha256"] for i in w.waiting()], [hx])
+
+    def test_inside_the_window_it_stays(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=days_before(18))
+        rc, out = w.run("auto")
+        self.assertEqual((rc, out), (0, ""))
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+        self.assertEqual(w.writes(), [])
+
+    def test_the_default_window_is_30_days_to_the_second(self):
+        w = self.w
+        young = w.add_file(RAW_A, name="a.bin", data=b"young", verdict="rejected", decision="blocked",
+                           vetted_at=days_before(30, -1))
+        edge = w.add_file(RAW_B, name="b.bin", data=b"edge", verdict="rejected", decision="blocked",
+                          vetted_at=days_before(30))
+        rc, out = w.run("auto")  # PROMOTE_REJECTED_DAYS is not set
+        self.assertEqual(rc, 0, out)
+        self.assertIn("PURGED %s" % edge[:12], out)
+        self.assertNotIn("PURGED %s" % young[:12], out)
+        self.assertIn(qpath(young, "a.bin"), w.repos["quarantine-raw"])
+        self.assertEqual(self.removal(edge)["window_days"], 30)
+
+    def test_the_window_comes_from_the_setting(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=days_before(18))
+        self.assertEqual(w.run("auto", PROMOTE_REJECTED_DAYS="19")[0], 0)
+        self.assertNoCode("PURGED")
+        rc, out = w.run("auto", PROMOTE_REJECTED_DAYS="18")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("PURGED %s file removed from quarantine after 18 days" % hx[:12], out)
+        self.assertEqual(self.removal(hx)["window_days"], 18)
+
+    def test_a_window_of_zero_purges_every_dead_item_at_once(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=days_before(0))
+        rc, out = w.run("auto", PROMOTE_REJECTED_DAYS="0")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("PURGED %s file removed from quarantine after 0 days" % hx[:12], out)
+
+    def test_a_live_record_in_another_drop_saves_the_hash(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.add_file(RAW_B, verdict="passed", decision="approval", vetted_at=OLD)  # same bytes: waits for a person
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertNoCode("PURGED")
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+        self.assertEqual(self.removals(), [])
+
+    def test_every_record_of_a_dead_hash_is_named_in_the_removal_record(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.add_file(RAW_B, verdict="passed", decision="blocked", vetted_at=days_before(40))
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        entry = self.removal(hx)
+        self.assertEqual([(r["drop"], r["why"]) for r in entry["records"]], [(RAW_A, "rejected"), (RAW_B, "blocked")])
+        self.assertEqual(entry["newest_decision_at"], days_before(40))
+        self.assertIn("after 40 days (blocked)", out)
+
+    def test_a_copy_an_unvetted_drop_lists_is_kept_and_nothing_is_written(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.load_only("drop-20261128-9-raw", {"content/raw/tool/tool-1.0.tar.gz": qpath(hx)})
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("KEEP %s needed by drop-20261128-9-raw" % hx[:12], out)
+        self.assertNoCode("PURGED")
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+        self.assertEqual(w.writes(), [])
+        self.assertEqual(w.remote["index"], {})  # no removal record for a copy that stays
+
+    def test_an_image_an_unvetted_drop_lists_is_kept(self):
+        w = self.w
+        (hx, raw, platform), = w.add_image("drop-20261127-5-oci", verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.repos["quarantine-raw"]["drops/drop-20261128-9-oci/index.json"] = json.dumps(
+            {"drop": "drop-20261128-9-oci", "images": {"x": [{"digest": "sha256:" + hx}]}}).encode()
+        w.set_ledger("drop-20261128-9-oci", {"status": "loaded", "sums_sha256": "0" * 64})
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("KEEP %s needed by drop-20261128-9-oci" % hx[:12], out)
+        self.assertEqual(len(w.repos["quarantine-docker"]), 1)
+        self.assertEqual(w.remote["index"], {})
+
+    def test_an_approved_hash_is_left_to_promotion(self):
+        w = self.w
+        hx = w.add_file(RAW_A)
+        self.assertEqual(w.run("auto")[0], 0)
+        self.assertIsNotNone(w.entry(hx))
+        # A re-vet now says rejected, and the copy is back in quarantine. The index entry still wins.
+        w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        del w.events[:]
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertNoCode("PURGED")
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+        self.assertEqual(w.writes(), [])
+        self.assertEqual(self.removals(), [])
+
+    def test_a_removal_record_with_the_copy_still_there_deletes_without_a_new_push(self):
+        # The crash case: the push worked and the delete did not.
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.remote["index"][promo_index.removal_path(hx)] = json.dumps(
+            {"sha256": hx, "newest_decision_at": OLD, "marker": "first run"})
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("PURGED %s file" % hx[:12], out)
+        self.assertEqual(w.writes(), [("DELETE", "quarantine-raw", qpath(hx))])
+        self.assertEqual(json.loads(w.remote["index"][promo_index.removal_path(hx)])["marker"], "first run")
+
+    def test_bytes_sent_and_rejected_again_get_a_fresh_removal_record(self):
+        # An older removal record names an older decision. The copy came back, so the record is rewritten.
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.remote["index"][promo_index.removal_path(hx)] = json.dumps(
+            {"sha256": hx, "newest_decision_at": "2026-08-01T10:00:00Z", "marker": "older removal"})
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(w.writes(), [("PUSH", "purge %s file (#239)" % hx[:12]), ("DELETE", "quarantine-raw", qpath(hx))])
+        self.assertEqual(self.removal(hx)["newest_decision_at"], OLD)
+        self.assertNotIn("marker", self.removal(hx))
+
+    def test_a_delete_that_fails_after_the_push_is_finished_by_the_next_run(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.search_lag = True  # Nexus's search does not list the copy yet, so the delete refuses
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAULT %s" % hx[:12], out)
+        self.assertNoCode("PURGED")
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+        self.assertIsNotNone(self.removal(hx))
+        w.search_lag = False
+        del w.events[:]
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 0, out)
+        self.assertCodes("PURGED")
+        self.assertEqual(w.writes(), [("DELETE", "quarantine-raw", qpath(hx))])
+
+    def test_a_push_failure_keeps_the_copy_and_stops_the_step(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.add_file(RAW_B, name="bad.bin", data=b"bad bytes", verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.fail_push = True
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 1, out)
+        self.assertCodes("FAULT")
+        self.assertNoCode("PURGED")
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+        self.assertEqual([e for e in w.events if e[0] == "DELETE"], [])
+        self.assertEqual(w.remote["index"], {})
+        self.assertEqual(w.report()["faults"], 1)  # one stop, not one fault per hash
+
+    def test_a_fault_on_one_hash_does_not_stop_the_others(self):
+        w = self.w
+        bad = w.add_file(RAW_A, name="a.bin", data=b"first", verdict="rejected", decision="blocked", vetted_at=OLD)
+        good = w.add_file(RAW_B, name="b.bin", data=b"second", verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.repos["quarantine-raw"][qpath(bad, "a.bin")] = b"not the bytes the record names"
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("HASH_MISMATCH %s" % bad[:12], out)
+        self.assertIn("PURGED %s" % good[:12], out)
+        self.assertIn(qpath(bad, "a.bin"), w.repos["quarantine-raw"])
+        self.assertNotIn(qpath(good, "b.bin"), w.repos["quarantine-raw"])
+        self.assertEqual(w.report()["faults"], 1)
+
+    def test_a_hash_with_no_copy_left_is_skipped_quietly(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        del w.repos["quarantine-raw"][qpath(hx)]
+        rc, out = w.run("auto")
+        self.assertEqual((rc, out), (0, ""))
+        self.assertEqual(w.remote["index"], {})
+        self.assertEqual(w.writes(), [])
+
+    def test_a_second_run_does_nothing(self):
+        w = self.w
+        w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        self.assertEqual(w.run("auto")[0], 0)
+        del w.events[:]
+        rc, out = w.run("auto")
+        self.assertEqual((rc, out), (0, ""))
+        self.assertEqual(w.writes(), [])
+
+    def test_a_dry_run_plans_and_writes_nothing(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        rc, out = w.run("auto", VET_DRY_RUN="true")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("PLAN %s would remove file tool after 58 days (rejected)" % hx[:12], out)
+        self.assertNoCode("PURGED")
+        self.assertEqual(w.writes(), [])
+        self.assertEqual(w.remote["index"], {})
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+
+    def test_a_dry_run_still_says_keep(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        w.load_only("drop-20261128-9-raw", {"content/raw/tool/tool-1.0.tar.gz": qpath(hx)})
+        rc, out = w.run("auto", VET_DRY_RUN="true")
+        self.assertEqual(rc, 0, out)
+        self.assertCodes("KEEP")
+        self.assertNoCode("PLAN")
+
+    def test_a_bad_setting_is_bad_config_before_any_clone_or_move(self):
+        w = self.w
+        w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        for bad in ("abc", "-1", "3651", "1.5", " 30", "30 days"):
+            w.services.touched.clear()
+            rc, out = w.run("auto", PROMOTE_REJECTED_DAYS=bad)
+            self.assertEqual(rc, 1, (bad, out))
+            self.assertTrue(out.startswith("BAD_CONFIG - PROMOTE_REJECTED_DAYS"), (bad, out))
+            self.assertEqual(w.services.touched, [], bad)
+            self.assertEqual(w.writes(), [])
+
+    def test_the_other_modes_ignore_the_setting(self):
+        env = self.w.env(PROMOTE_REJECTED_DAYS="not a number")
+        for mode in ("approve", "refuse"):
+            self.assertEqual(promote.check_config(mode, env), set())
+        with self.assertRaises(promote.ConfigError) as cm:
+            promote.check_config("auto", env)
+        self.assertEqual(cm.exception.code, "BAD_CONFIG")
+
+    def test_a_record_with_a_bad_time_never_reaches_the_purge(self):
+        # The schema holds the time to UTC form, so a bad one is RECORD_INVALID and its hash is held. purge.py
+        # also treats a bad time as "not old enough" (see test_purge), in case a record ever got past.
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at="soon")
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 1, out)
+        self.assertCodes("RECORD_INVALID")
+        self.assertNoCode("PURGED")
+        self.assertEqual(w.writes(), [])
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+
+    def test_a_record_that_fails_validation_holds_its_hash(self):
+        w = self.w
+        hx = w.add_file(RAW_A, verdict="rejected", decision="blocked", vetted_at=OLD)
+        bad = make_record(RAW_B, hx, "content/raw/tool/tool-1.0.tar.gz", verdict="passed", decision="auto")
+        bad["verdict"] = "no such verdict"  # not in the schema
+        w.put_record_json(records.path_for(RAW_B, bad["subject"]), bad)
+        rc, out = w.run("auto")
+        self.assertEqual(rc, 1, out)
+        self.assertCodes("RECORD_INVALID")
+        self.assertNoCode("PURGED")
+        self.assertIn(qpath(hx), w.repos["quarantine-raw"])
+
+
 class ConfigTests(unittest.TestCase):
     def test_vetting_job_does_not_import_the_promotion_modules(self):
         bindir = os.path.join(os.path.dirname(HERE), "bin")
@@ -2128,7 +2550,7 @@ class ConfigTests(unittest.TestCase):
             with open(os.path.join(bindir, name), encoding="utf-8") as f:
                 text = f.read()
             for mod in ("promote", "promote_move", "approved", "image_move", "promo_git", "followup", "promote_services",
-                        "ocp_promote"):
+                        "ocp_promote", "purge"):
                 if "import %s\n" % mod in text or "from %s import" % mod in text:
                     offenders.append((name, mod))
         self.assertEqual(offenders, [])

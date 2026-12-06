@@ -1,6 +1,6 @@
 # Reference
 
-This section holds lookup pages. You do not read them from start to finish. You come here when you need a term, a code, a host or a rule.
+These are lookup pages, not a read-through. Come here when you need a term, a code, a host or a rule.
 
 | Page | What it gives you |
 |---|---|

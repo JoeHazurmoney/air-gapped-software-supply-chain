@@ -4,7 +4,7 @@
 
 This stage builds target A, the zone that gets content only on one-way media. It adds three hosts with no uplink: `tgta-import01`, `tgta-pilot02` and `tgta-pilot01`. It also makes the transfer media, a virtual disk named `m2`, and target A's own Nexus store on `tgta-import01`.
 
-It builds the ground for three wins from [page 10](../01-overview/03-small-wins.md):
+It lays the ground for three wins from [starting from zero](../01-overview/03-small-wins.md):
 
 - [Pack a bundle per target](../01-overview/03-small-wins.md#win-6-pack-a-bundle-per-target). The media is what carries a bundle across, one way.
 - [Import and serve](../01-overview/03-small-wins.md#win-7-import-and-serve). The store is the place inside the target that only the import can write.
@@ -25,15 +25,15 @@ Time: each network install took about 80 seconds. A second install of the packag
 ## Steps
 
 1. In Windows PowerShell, create the first two hosts with [step 16](../../lab/README.md#16-target-a-hosts-windows-then-the-vm). Make `tgta-import01` first. When it has installed and rebooted, make `tgta-pilot02`. Then run `-ApplyRunMemory` on `tgta-pilot02`.
-   - Wait for each install. Do not run two at once. A host has installed and rebooted when its console shows a login prompt. Open the console with `vmconnect`. The same is true when `ssh` to its address from the PXE VM answers.
+   - Wait for each install. Do not run two at once. A host has installed and rebooted when its console shows a login prompt. Open the console with `vmconnect`. It has also rebooted when `ssh` to its address from the PXE VM answers.
    - `-ApplyRunMemory` shuts the VM down. It cuts the VM from its 4 GB install size to its 2 GB run size and starts it again. It does nothing if the size is already right.
    - The installer needs about 3 GB. So every new VM starts at the larger of 4 GB and its table size.
    - Do not start an install in the [quiet windows](../03-as-built/05-lab-and-operations.md#quiet-windows).
 2. On the PXE VM, check the two new hosts with `isolated.yml --limit tgta-import01,tgta-pilot02`. [Step 16](../../lab/README.md#16-target-a-hosts-windows-then-the-vm) writes `--limit target_a`, but that group also holds `tgta-pilot01`, which item 3 builds later. The play would wait up to 30 minutes for a host that does not exist.
    - It proves that `tgta-import01` has XFS on its 100 GB data disk. It also proves that no host has a default route, and that `quay.io` and `1.1.1.1:443` are unreachable.
    - **After item 3**, run `isolated.yml` once on all of `isolated`. Then, in Windows PowerShell, run the `Get-VMNetworkAdapter` check from [step 16](../../lab/README.md#16-target-a-hosts-windows-then-the-vm). It names all three hosts, so it needs `tgta-pilot01` too.
-   - The `Get-VMNetworkAdapter` check shows one adapter on each host, on the `bootc-lab` switch. That is how you know no uplink NIC exists.
-3. Build the package-mode pilot with [step 17](../../lab/README.md#17-package-mode-pilot-tgta-pilot01-p1-f0-s3). The section has its own numbered list, so this guide calls them items 1 to 7 of that list.
+   - The `Get-VMNetworkAdapter` check shows one adapter on each host, on the `bootc-lab` switch. So no uplink NIC exists.
+3. Build the package-mode pilot with [step 17](../../lab/README.md#17-package-mode-pilot-tgta-pilot01-p1-f0-s3). This guide calls the section's own numbered list items 1 to 7.
    - On Windows, check that 8 GB of RAM is free first (item 1).
    - On the PXE VM, run `lab/tools/pilot-install-repo.sh build` (item 2), then `package_pilot_media.yml` and `pxe_hosts.yml` (item 3).
    - Back on Windows, create `tgta-pilot01` and, when it answers on SSH, run `-ApplyRunMemory` (item 4).
@@ -42,7 +42,7 @@ Time: each network install took about 80 seconds. A second install of the packag
    - Do not start an install in the [quiet windows](../03-as-built/05-lab-and-operations.md#quiet-windows).
    - The install repo, about 550 MB of signed packages on the PXE VM, is a path around the chain. That is why `remove` follows at once. The Kickstart also holds the admin password hash, so never print or commit it.
 4. Make the transfer media with [step 18](../../lab/README.md#18-transfer-media-crossing-2-p1-f0-s5-windows). On the PXE VM run `transfer_media_hosts.yml` once. Both `vet-git01` and `tgta-import01` must be running. Before the first move, record the PXE VM's host key once, as the first bullet says. Then, in Windows PowerShell, make `m2` with `Move-TransferMedia.ps1 -Media m2 -To vet-git01 -Wipe`.
-   - **Record the PXE VM's host key first.** The move script runs `ssh` with `StrictHostKeyChecking=yes`. So it refuses a host whose key is not in a file named known_hosts_windows. That file sits in the lab secrets folder of the bootc-airgap checkout on Windows. The PXE VM has a different lab secrets folder of its own, so do not mix them up. `Start-Lab.ps1 -RecordPxeHostKey` does not help on your build, because it accepts only the original lab's fingerprint. Run this once in Git Bash, from this repo's root. It uses the lab key and `BatchMode=yes`, so it never asks for a password:
+   - **Record the PXE VM's host key first.** The move script runs `ssh` with `StrictHostKeyChecking=yes`. So it refuses a host whose key is not in a file named known_hosts_windows. That file sits in the lab secrets folder of the bootc-airgap checkout on Windows. The PXE VM has its own, different lab secrets folder, so do not mix them up. `Start-Lab.ps1 -RecordPxeHostKey` does not help on your build, because it accepts only the original lab's fingerprint. Run this once in Git Bash, from this repo's root. It uses the lab key and `BatchMode=yes`, so it never asks for a password:
 
      ```bash
      SECRETS=../architecture-bootc-airgap/lab/.lab-secrets
@@ -53,9 +53,9 @@ Time: each network install took about 80 seconds. A second install of the packag
      ```
 
    - If `PXE VM:` shows no address, the VM is off. Start `bootc-lab-pxe` and run the block again.
-   - The first `ssh` saves whatever host key the VM presents at that moment. `ssh-keygen -l` then prints each saved key's fingerprint, as `SHA256:` followed by a value. The key type is in brackets at the end of the line. Nothing in these commands proves the key is your VM's. The lab key does not help here, because a client key never proves who the server is.
+   - The first `ssh` saves whatever host key the VM presents at that moment. `ssh-keygen -l` then prints each saved key's fingerprint, as `SHA256:` followed by a value. The key type is in brackets at the end of the line. Nothing in these commands proves the key is your VM's. The lab key does not help, because a client key never proves who the server is.
    - **Check the fingerprint on a second channel before you trust it.** The PXE VM has no console password, so you cannot log in at its console. Use the ED25519 fingerprint that you wrote down in [stage 2](02-provisioning-vm.md) from the console on the first boot. It must match the saved line of the same key type. If it does not, remove the PXE line with the `ssh-keygen -R` command below, and stop.
-   - If you did not capture a fingerprint in stage 2, you cannot check it now. Cloud-init prints host key fingerprints to the console only on first boot. So a login prompt is all that `vmconnect` shows today. A reboot does not print them again. Then you are trusting the network path between Windows and the VM on your own PC. You trust it at the moment of the first connection. State that choice in your build notes. Later moves check the key strictly.
+   - If you did not capture a fingerprint in stage 2, you cannot check it now. Cloud-init prints host key fingerprints to the console only on first boot. A reboot does not print them again, so a login prompt is all that `vmconnect` shows today. Then you are trusting the network path between Windows and the VM on your own PC. You trust it at the moment of the first connection. State that choice in your build notes. Later moves check the key strictly.
    - If you rebuilt the PXE VM and ssh warns that the key changed, remove only the old PXE line. Then repeat the steps above. Do not delete the file, because it also holds the keys of other hosts:
 
      ```bash
@@ -83,7 +83,7 @@ Time: each network install took about 80 seconds. A second install of the packag
 
 ## Compare with the lab as built
 
-Compare target A with the lab as built. Capture your build first (see [how to capture and diff your build](12-record-and-compare.md#steps)). Run this compare only after stage 11, when the whole lab exists. A capture needs tgta-import01, which stage 8 builds, so an earlier capture fails ([#211](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/211) covers capturing a partly built lab). Expected: only the lines in the [expected differences](12-record-and-compare.md#expected-differences).
+Capture your build first (see [how to capture and diff your build](12-record-and-compare.md#steps)). Run this compare only after stage 11, when the whole lab exists. A capture needs tgta-import01, which stage 8 builds, so an earlier capture fails ([#211](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/211) covers capturing a partly built lab). Expected: only the lines in the [expected differences](12-record-and-compare.md#expected-differences).
 
 - **The hosts.** Compare `snapshots/2026-12-04/lab/hosts/tgta-import01/`, `snapshots/2026-12-04/lab/hosts/tgta-pilot01/` and `snapshots/2026-12-04/lab/hosts/tgta-pilot02/` with the same folders in your capture. Use `diff -r`. The two pilot hosts have a `missing` line for `/etc/containers/systemd` in `INDEX.tsv`, and yours should too.
 - **Target A's Nexus.** Compare `snapshots/2026-12-04/lab/nexus/tgta-import01/`, especially `repositories.json` and `roles.json`, with your `nexus/tgta-import01/`. Use `diff -r -x tasks.json`, because `tasks.json` holds ids and start dates that are always new.
@@ -95,7 +95,7 @@ Compare target A with the lab as built. Capture your build first (see [how to ca
 
 - **Free RAM is too low.** Stop and free memory. The two installs peak at 9 GB, and the package pilot needs 8 GB free on its own.
 - **The first `target_store_checks.yml` run fails two checks.** The `import` push of `smoke/hello` and the anonymous `skopeo inspect` failed once on a cold Nexus. They did not come back. Run the checks again. If they repeat, read the failure line.
-- **A media move stops part way.** The message says where the disk is. Before the attach, no custody line is written, so fix the cause and run the same move again. After the attach, do not move it again. Run the failed guest step by hand. [The media section](../../lab/README.md#18-transfer-media-crossing-2-p1-f0-s5-windows) lists each case.
+- **A media move stops part way.** The message says where the disk is. Before the attach, no custody line is written, so fix the cause and run the same move again. After the attach, do not move it again; run the failed guest step by hand. [The media section](../../lab/README.md#18-transfer-media-crossing-2-p1-f0-s5-windows) lists each case.
 - **A refusal such as `PARTIAL`, `MANY_BUNDLES` or `BUSY`.** `BUSY` often means your own shell sits inside the mount. Leave the folder and move again.
 - **The move says the host key is unknown or has changed.** The file known_hosts_windows has no line for `bootc-lab-pxe`, or the line holds an old key. Do the host-key step in item 4, including its `ssh-keygen -R` block if the key changed. Never switch off the check.
 - **`-Verify` misses an edit to the last custody line.** Never edit the log. It is a hash chain, and only the final line is unprotected.

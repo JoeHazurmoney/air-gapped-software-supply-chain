@@ -1,14 +1,14 @@
 # 02. DMZ acquire
 
-This page covers stage two. It covers the DMZ GitLab and the runner with a fresh container per job. It also covers the acquisition records, the drop pushed to the intake, and change-only acquiring.
+Stage two: the DMZ GitLab, the fresh-container runner, acquisition records, the drop pushed to the intake, and change-only acquiring.
 
 ## What it's for
 
-Pulling software by hand leaves room for mistakes. A person could skip a signature check, or take a file from a mirror instead of the vendor. A long-lived download host could carry leftovers from one job to the next. A hand pull could leave no trail.
+Pulling software by hand leaves room for mistakes. A person could skip a signature check, or take a file from a mirror instead of the vendor. A long-lived download host could carry leftovers between jobs. A hand pull could leave no trail.
 
-Acquiring in the DMZ removes those risks. Every pull follows the reviewed catalog and runs in a clean container. It checks the vendor's own proof before a file is kept. Each file leaves with a record of what was checked.
+Acquiring in the DMZ removes those risks. Every pull follows the reviewed catalog in a clean container. The vendor's own proof is checked before a file is kept. Each file leaves with a record of what was checked.
 
-The [DMZ](../06-reference/glossary.md#dmz) is the zone with internet access. It holds no signing keys and no system manifests. A [drop](../06-reference/glossary.md#drop) is one folder of checked files, their records and a hash list. The DMZ pushes it to the intake in the vetting enclave.
+The [DMZ](../06-reference/glossary.md#dmz) is the zone with internet access. It holds no signing keys or system manifests. A [drop](../06-reference/glossary.md#drop) is one folder of checked files, their records and a hash list. The DMZ pushes it to the intake in the vetting enclave.
 
 ## How it works
 
@@ -49,9 +49,9 @@ flowchart LR
 
 **The records.** Each file or image gets one record: source, digest, check method and result, catalog commit and job. The job checks it against `catalog/schema/acquisition-record.schema.json`. An `ocp` record also lists its tar files and their hashes.
 
-**The evidence (#57).** Drops from the `oci` and `rpm` jobs also carry the vendor's proof that the job checked. It sits under `evidence/<eco>/<name>/`, and each file has a record. An image carries `index-manifest.json`, plus `cosign.pub` and `cosign-signature.json` if it has a cosign key. An RPM entry with a new package adds `gpg-key.asc`. One with a pinned metadata key adds `gpg-metadata-key.asc` too. A whole-repo entry adds its key files on every run. The job fetches the signature right after it checks it. So the enclave can verify it offline against the pinned key. A keyless image carries only the index manifest, because Sigstore keyless can't be checked offline yet. Only new drops carry evidence. Send an older item again with `RESEND`. Vetting re-checks the evidence ([page 04](04-vetting-recheck.md)).
+**The evidence (#57).** Drops from the `oci` and `rpm` jobs also carry the vendor's proof that the job checked. It sits under `evidence/<eco>/<name>/`, and each file has a record. An image carries `index-manifest.json`, plus `cosign.pub` and `cosign-signature.json` if it has a cosign key. An RPM entry with a new package adds `gpg-key.asc`. One with a pinned metadata key adds `gpg-metadata-key.asc` too. A whole-repo entry adds its key files on every run. The job fetches the signature right after it checks it, so the enclave can verify it offline. A keyless image carries only the index manifest, because Sigstore keyless can't be checked offline yet. Vetting re-checks the evidence ([page 04](04-vetting-recheck.md)).
 
-**The drop.** Each job makes its own drop, `drop-<date>-<pipeline>-<kind>`. It checks the 25 GiB budget, uploads the files, then uploads `SHA256SUMS` last. The intake ignores a drop until that file is there. A file the list doesn't name rejects the drop. A kind with nothing new sends no drop. The kinds are `oci`, `rpm`, `raw`, `feed`, `ocp` and `catalog`. A drop looks like this:
+**The drop.** Each job makes its own drop, `drop-<date>-<pipeline>-<kind>`. It checks the 25 GiB budget, uploads the files, then uploads `SHA256SUMS` last. The intake ignores a drop until that file is there, and a file the list doesn't name rejects the drop. A kind with nothing new sends no drop. The kinds are `oci`, `rpm`, `raw`, `feed`, `ocp` and `catalog`. A drop looks like this:
 
 ```text
 drop-<date>-<pipeline>-<kind>/
@@ -61,7 +61,7 @@ drop-<date>-<pipeline>-<kind>/
   SHA256SUMS                 the closed list of every file, uploaded last
 ```
 
-Here is one run where the `ocp` job failed. The other kinds still cross, and each drop is still loaded whole or not at all.
+In this run the `ocp` job failed. The other kinds still cross, and each drop still loads whole or not at all.
 
 ```mermaid
 flowchart LR
@@ -82,21 +82,21 @@ flowchart LR
   IN --> JOB["intake-drop job:<br/>each drop on its own,<br/>still all or nothing"]
 ```
 
-**Change-only.** The `sent` branch of `acquire` holds one file per sealed drop, listing its pins. Each job skips those pins before downloading. It writes its file after the seal, with the job token, so no new secret is needed. `RESEND` sends chosen entries again. A catalog merge starts a run, and the nightly run is the safety net.
+**Change-only.** The `sent` branch of `acquire` holds one file per sealed drop, listing its pins. Each job skips those pins before downloading. It writes its file after the seal, with the job token, so no new secret is needed. `RESEND` sends chosen entries again. A catalog merge starts a run, with the nightly run as the safety net.
 
 ## Key decisions
 
-- **The DMZ has its own GitLab.** A runner can't poll the enclave's GitLab. Secrets differ between the two, so a stolen DMZ secret can't open the enclave's GitLab.
+- **The DMZ has its own GitLab.** A runner can't poll the enclave's GitLab. Secrets differ between the two, so a stolen DMZ secret can't open the enclave's.
 - **The runner enforces the rules.** Anyone who can push a branch can change that branch's `.gitlab-ci.yml`. So the runner itself takes protected refs only and allows one image.
 - **A fresh container for every job.** A compromised job then leaves nothing for the next one. `fresh-container` runs in every pipeline.
-- **Every later gate repeats the check.** The DMZ's checks save time, but vetting repeats each one against the reviewed catalog, never against the DMZ's records. A failed check stops that file in the DMZ. Its kind's drop is never sealed. The ledger doesn't mark the pin as sent, so the next run tries again.
+- **Every later gate repeats the check.** The DMZ's checks save time, but vetting repeats each one against the reviewed catalog, never against the DMZ's records. A failed check stops that file in the DMZ, and its kind's drop is never sealed. The ledger doesn't mark the pin as sent, so the next run tries again.
 - **Verify, then keep.** A signature failure stops an image before it downloads. Unit tests feed in wrong digests and signatures, and each must fail with its own code.
 - **RPMs get a whole-file check too.** The `acquire_rpm.py` header records a 2026-11-22 check where a flipped byte in the IMA signature tag still passed `rpm -K`. So each sha256 is also matched to the repo metadata. `test_sha256_mismatch_even_when_rpm_says_ok` checks that catch, with a fake `rpmkeys`.
 - **Trust is recorded as found.** AlmaLinux signs its repository metadata, and the pinned key verifies it. EPEL and GitLab's repos don't, or use a key the catalog doesn't pin, so those records say `https-only`.
 - **One drop per kind, and feeds on their own.** A Red Hat outage should stop only OpenShift, and a bad raw file shouldn't hold back the scanner feeds. Each drop still loads whole or not at all. See [drops and the all-or-nothing rule](03-crossing-1-and-intake.md).
 - **The seal comes before the ledger write.** If the write fails, the next run sends those pins again. That is a resend, never a loss.
 - **Each secret goes only to the jobs that need it.** An attack on one job, for example a poisoned package it installs, then can't read every secret. GitLab gives a scoped variable only to a job that names a matching environment. The six drop jobs each name one. Only `acquire-ocp` gets the Red Hat pull secret. The scopes are set once in `lab/inventory/group_vars/acquire.yml`, and a unit test checks the CI file against them.
-- **oc-mirror's archive crosses as it is.** A disconnected install loads content with oc-mirror's own step, which needs that archive. One record lists every image in it. The archive is 4.91 GiB and its bytes change every run. So quarantine can't share it between drops.
+- **oc-mirror's archive crosses as it is.** A disconnected install loads content with oc-mirror's own step, which needs that archive. One record lists every image in it. The archive is 4.91 GiB and its bytes change every run, so quarantine can't share it between drops.
 - **Sealing needs one kind to pass, not all of them.** At first, a drop was sealed only if every acquire job passed. A Red Hat outage, a revoked credential or an oc-mirror bug then stopped everything, feeds included. Joe chose one drop per kind on 2026-11-24, and #47 built it. Nothing is lost, only delayed, because the next good run sends every pin not yet sent. The design record is [page 14 of the design](../02-design/14-from-the-internet-to-the-approved-store.md). The intake's own rule is unchanged: each drop still loads whole or not at all.
 - **Each kind queues on its own.** A `resource_group` per kind stops two runs of one kind from overlapping. So a merge-triggered run and the nightly run can't send the same pin twice. A pin counts as sent only when its kind's drop is sealed.
 - **A kind with nothing new sends nothing.** The job prints `NOTHING NEW <kind>` and passes. Feeds are never skipped, so a `feed` drop crosses every run. The scheduled run once skipped OpenShift with `ACQUIRE_OCP=false`. The ledger now skips an unchanged `ocp` entry, and the variable stays for runs by hand.
@@ -134,13 +134,13 @@ The drop check compares `SHA256SUMS` with Nexus's own hashes, not a download. Th
 
 ## Limits and open items
 
-- **A job that names a drop environment can still see its secret.** `RH_PULL_SECRET_B64` is scoped to `drop/ocp` and `INTAKE_TOKEN` to `drop/*`, so `fresh-container` and `unit-tests` get neither ([#50](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/50), built). A compromised drop job still holds the intake password, because it has to push. A compromised `acquire-ocp` also holds the Red Hat pull secret. Scoping limits the damage to one job's needs. It doesn't remove it.
+- **A job that names a drop environment can still see its secret.** `RH_PULL_SECRET_B64` is scoped to `drop/ocp` and `INTAKE_TOKEN` to `drop/*`, so `fresh-container` and `unit-tests` get neither ([#50](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/50), built). A compromised drop job still holds the intake password, because it has to push. A compromised `acquire-ocp` also holds the Red Hat pull secret. Scoping limits the damage to one job's needs but doesn't remove it.
 - **Only new drops carry evidence.** Drop evidence is [#57](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/57), merged to `main` in [PR #61](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/61). Images and RPMs sent before it have none. Vetting marks them not-checkable `NO_EVIDENCE` until `RESEND` sends them again. Page 04 records the live proof of 2026-11-26.
 - **The catalog travels inward as a reviewed change, but its own check hasn't run.** That is [#56](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/56), merged to `main` in [PR #60](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/60). Page 01 gives the detail.
 - **The admin-token rule isn't applied everywhere.** Some shared playbook tasks could print the GitLab admin token if they fail. The rule is [#62](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/62), in [PR #70](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/70).
 - **A re-sent seed merge request could keep an old pipeline.** The fix is [#49](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/49), merged to `main` in [PR #54](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/54).
 - **Whole repos are proven, then turned off.** P1-F2-S9 (#82) took all 1,121 AlmaLinux 10.3 BaseOS packages (4.1 GiB) in one 4-minute job on 2026-11-28. A second run skipped every package it had sent. The `almalinux-10-baseos-snapshot` entry is commented out again, so the nightly carries the subset.
-- **The end-to-end run found two stale checks and one fragile job, now fixed.** `intake_reach_checks.yml` (AC8) and `intake_drop_checks.yml` (check 13) expect a 403 from caddy-nexus's other ports. Since the enclave firewall (P1-F0-S4), acquire01 gets a refused connection instead, so both rows failed on 2026-11-28. The ports are closed, which is the stronger result. One dropped CDN read failed `acquire-ocp` in pipeline 203. The job now retries each oc-mirror call itself ([#127](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/127)). It makes up to 3 attempts, waiting 60 s and then 180 s. It retries only on a network error in the output. These are `unexpected EOF`, `connection reset by peer`, `i/o timeout`, `TLS handshake timeout`, or a 502, 503 or 504 reply. Any other failure stops at once. Each retry logs one `RETRY` line, and the retry limit ends in `MIRROR_FAILED` with the attempt count. Before a retry the job deletes the failed attempt's `mirror_*.tar` files and oc-mirror's history. So no part-written archive reaches the drop. It keeps the dry run's `mapping.txt` and the cache, so the retry fetches only what is missing. All of this happens before anything is sealed or uploaded. The runner bump, [#16](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/16), hasn't run.
+- **The end-to-end run found two stale checks and one fragile job, now fixed.** `intake_reach_checks.yml` (AC8) and `intake_drop_checks.yml` (check 13) expect a 403 from caddy-nexus's other ports. Since the enclave firewall (P1-F0-S4), acquire01 gets a refused connection instead, so both rows failed on 2026-11-28. The ports are closed, which is the stronger result. One dropped CDN read failed `acquire-ocp` in pipeline 203. The job now retries each oc-mirror call itself ([#127](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/127)), up to 3 attempts, waiting 60 s and then 180 s. It retries only on a network error in the output. These are `unexpected EOF`, `connection reset by peer`, `i/o timeout`, `TLS handshake timeout`, or a 502, 503 or 504 reply. Any other failure stops at once. Each retry logs one `RETRY` line, and the retry limit ends in `MIRROR_FAILED` with the attempt count. Before a retry the job deletes the failed attempt's `mirror_*.tar` files and oc-mirror's history. So no part-written archive reaches the drop. It keeps the dry run's `mapping.txt` and the cache, so the retry fetches only what is missing. All of this happens before anything is sealed or uploaded. The runner bump, [#16](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/16), hasn't run.
 - **An unprotected branch's job can run on dmz-git01's own runner.** That runner is rootful with a cache, but sees no protected variables.
 - **Egress isn't limited.** acquire01 can reach more than the catalog's sources. Its firmware timer may call out to LVFS. Production would limit it to the vendor sources.
 - **Retries need care.** A retried job usually fails with a 409. After a catalog change, a retry could add files to a sealed drop, which the intake rejects. Start a new pipeline.

@@ -4,7 +4,7 @@ This runbook is for anyone who works in the lab from a Windows PC. It shows how 
 
 **Scope:** Lab only.
 
-The job exists because the lab's private Hyper-V switch has no address for Windows. A production site would reach these services over its own network.
+This is needed because the lab's private Hyper-V switch has no address for Windows. A production site would reach these services over its own network.
 
 ## When to use it
 
@@ -12,9 +12,9 @@ Use it when you need to look at a merge request, a pipeline, or a Nexus reposito
 
 ## Why you cannot just open the address
 
-The three services sit on the private switch `bootc-lab`. Only VMs can use that switch. Typing `https://10.77.0.130` into your normal browser times out.
+The three services sit on the private switch `bootc-lab`, which only VMs can use. Typing `https://10.77.0.130` into your normal browser times out.
 
-One VM is on both networks: the [PXE](../06-reference/glossary.md#pxe) VM, `bootc-lab-pxe`. It has an uplink address that Windows can reach, and the lab address 10.77.0.10. Its uplink address can change when the PC restarts. So step 1 looks it up with a script.
+One VM is on both networks: the [PXE](../06-reference/glossary.md#pxe) VM, `bootc-lab-pxe`. It has the lab address 10.77.0.10 and an uplink address that Windows can reach. The uplink address can change when the PC restarts, so step 1 looks it up with a script.
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ flowchart LR
   P --> VS["vet-store01 Nexus<br/>https://10.77.0.131"]
 ```
 
-The tunnel is a proxy on your PC at `127.0.0.1` port `1080`. The `-D` flag makes it. The PXE VM then makes each connection for the browser.
+The `-D` flag makes a proxy on your PC at `127.0.0.1` port `1080`. The PXE VM then makes each connection for the browser.
 
 You need two PowerShell windows. Window 1 holds the tunnel open. Window 2 runs everything else.
 
@@ -53,11 +53,11 @@ $pxe = powershell -ExecutionPolicy Bypass -File "$HOME\Documents\claude-code\arc
 ssh.exe -N -D 127.0.0.1:1080 -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=yes -o HostKeyAlias=bootc-lab-pxe -o UserKnownHostsFile="$k\known_hosts_windows" -i "$k\id_ed25519" labadmin@$pxe
 ```
 
-This is the tunnel line that `Start-Lab.ps1` prints when it finishes. [The catalog adding guide](../../catalog/ADDING.md) shows the same tunnel. So does [the catalog changing guide](../../catalog/CHANGING.md).
+`Start-Lab.ps1` prints this tunnel line when it finishes. [The catalog adding guide](../../catalog/ADDING.md) and [the catalog changing guide](../../catalog/CHANGING.md) show the same tunnel.
 
-**What you should see:** nothing. The cursor sits there with no prompt and no output. That means the tunnel is up. The `-N` flag means "hold the tunnel and open no shell".
+**What you should see:** nothing, with no prompt and no output. That means the tunnel is up. The `-N` flag means "hold the tunnel and open no shell".
 
-**Do not close this window.** A silent terminal is not a hang. Closing it, or pressing Ctrl+C in it, ends the tunnel. If a tunnel from an earlier session is still open, reuse it. The same tunnel reaches all three services.
+**Do not close this window.** A silent terminal is not a hang. Closing it, or pressing Ctrl+C in it, ends the tunnel. If a tunnel from an earlier session is still open, reuse it, because one tunnel reaches all three services.
 
 What each piece does:
 - `$k` is the folder with the lab's SSH key and its list of known hosts.
@@ -83,7 +83,7 @@ The command prints nothing and leaves the password on your clipboard. The lab's 
 & "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" --user-data-dir="$env:TEMP\gitlab-lab" --proxy-server="socks5://127.0.0.1:1080" https://10.77.0.130
 ```
 
-This opens a separate Chrome window with its own profile. Only that window uses the tunnel. Your normal Chrome is untouched. Use the new window for all three services, in new tabs. Typing a lab address into your normal Chrome will not work.
+This opens a separate Chrome window with its own profile. Only that window uses the tunnel, and your normal Chrome is untouched. Use the new window for all three services, in new tabs.
 
 For the DMZ GitLab or Nexus, change the address at the end to the one in the table.
 

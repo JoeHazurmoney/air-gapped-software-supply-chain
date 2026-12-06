@@ -1,16 +1,16 @@
 # DMZ-to-vetting firewall policy
 
-This page states the rules for the firewall between the DMZ and the vetting enclave. It is written for a firewall administrator who has not read the rest of this repo. It is also for a compliance reader who wants to see what the network allows and why.
+The rules for the firewall between the DMZ and the vetting enclave. It is for a firewall administrator who has not read the rest of this repo. It is also for a compliance reader who wants to see what the network allows and why.
 
 ## What this firewall protects
 
-The DMZ is where the supply chain pulls content from outside vendors. Anything it holds can be hostile. The vetting enclave is where that content is checked before anyone trusts it.
+The DMZ is where the supply chain pulls content from outside vendors, so anything it holds can be hostile. The vetting enclave checks that content before anyone trusts it.
 
-The aim is this: an attacker in the DMZ can add untrusted content to quarantine and do nothing else. The network enforces that, so it does not depend on every application behaving.
+The aim: an attacker in the DMZ can add untrusted content to quarantine and do nothing else. The network enforces that, so it does not depend on every application behaving.
 
 ## The rule table
 
-The diagram shows the two flows the table allows. The vetting enclave starts no connection to the DMZ.
+The diagram shows the two allowed flows. The vetting enclave starts no connection to the DMZ.
 
 ```mermaid
 flowchart LR
@@ -34,11 +34,11 @@ Rules are read top to bottom. The first match wins.
 | 10.77.0.120 (acquire01) | 10.77.0.121 (dmz-git01) | 443 | tcp | allow | The runner on acquire01 talks to the DMZ GitLab over HTTPS (decision P.12). Both hosts are in the DMZ. |
 | any | any | any | any | deny and log | Everything else between zones. Nothing is open by default. |
 
-The second row sits between two DMZ hosts. It appears here because, in the lab, each host enforces the rules itself. A real firewall that sits only on the DMZ edge would not see this flow.
+The second row sits between two DMZ hosts. It appears here because each lab host enforces the rules itself. A real firewall on the DMZ edge would not see this flow.
 
 ## Default deny
 
-Anything the table does not allow is refused. A refusal may be a reject or a drop. Either is correct. The lab uses a reject so that its checks fail fast and show clearly.
+Anything the table does not allow is refused. A refusal may be a reject or a drop; either is correct. The lab uses a reject so that its checks fail fast and show clearly.
 
 Rules cover traffic to a host and traffic forwarded to a container on it. The lab publishes container ports with address translation, so a packet for a service often never reaches the host itself. A rule that covers only the first path leaves the second open.
 
@@ -58,11 +58,11 @@ The enclave also has no route to the internet. One exception exists: vet-store01
 
 A host accepts every port from the other hosts in its own enclave. It also accepts every port from the management host, 10.77.0.10, so that an administrator is never locked out. The DMZ GitLab, dmz-git01, is the one exception inside a zone. It accepts only management and acquire01's runner, so a compromised DMZ host gets nothing else from it.
 
-These rules sit inside a zone, not between zones. A firewall appliance would not see them.
+These rules sit inside a zone, so a firewall appliance would not see them.
 
 ## How the lab enforces it
 
-The lab has one flat switch and no firewall appliance. Each host runs its own firewalld instead, as plan decision P.11 sets out. The rules come from one data block, `lab_enclaves` and `lab_fw_exceptions` in `lab/inventory/group_vars/all.yml`. The playbook `lab/playbooks/enclave_firewall.yml` turns them into zones and forward policies.
+The lab has one flat switch and no firewall appliance. Each host runs its own firewalld, as plan decision P.11 sets out. The rules come from one data block, `lab_enclaves` and `lab_fw_exceptions` in `lab/inventory/group_vars/all.yml`. The playbook `lab/playbooks/enclave_firewall.yml` turns them into zones and forward policies.
 
 A unit test compares the rule table above with the data, so the two cannot drift apart. The playbook `lab/playbooks/enclave_checks.yml` probes from every zone and proves each row.
 
@@ -70,7 +70,7 @@ To add a flow, add one row to the data and one row to this table in the same cha
 
 ## Published container ports
 
-Lab services run in containers, and the container engine publishes their ports with address translation. A packet for such a port is forwarded to a container. It is not delivered to the host.
+Lab services run in containers, and the container engine publishes their ports with address translation. A packet for such a port is forwarded to a container, not delivered to the host.
 
 The lab's host firewall, firewalld, accepts every translated packet before it applies its own forward rules. So the zone rules alone leave every published port open. The lab found this in its first live run.
 
@@ -88,7 +88,7 @@ A real appliance must also cover published ports, as the list below says. They a
 
 ## What the lab's walls trust
 
-The lab's rules match on the sender's address. On one flat switch, nothing proves the address is true. A root user on acquire01 could claim another host's address and pass a rule meant for that host.
+The lab's rules match on the sender's address, and on one flat switch nothing proves the address is true. A root user on acquire01 could claim another host's address and pass a rule meant for that host.
 
 The rule for forwarded traffic has a second gap. After address translation, the packet's destination is a container, and the rule matches only the sender and the port. It does not pin the destination.
 
@@ -96,7 +96,7 @@ A real deployment must not rely on addresses alone. Separate the zones by interf
 
 ## The known limit
 
-The lab's provisioning server is a path around this firewall. acquire01 holds the lab registry's push login. That is the same login used to publish the images that every lab host boots. The provisioning server also hands out install files that carry the login.
+The lab's provisioning server is a path around this firewall. acquire01 holds the lab registry's push login, the same login used to publish the images that every lab host boots. The provisioning server also hands out install files that carry the login.
 
 So an attacker with full control of acquire01 could push a changed host image. The lab hosts would then apply it. This is setup plumbing for the lab. It is not part of the chain's own design, which has a separate registry in each enclave.
 

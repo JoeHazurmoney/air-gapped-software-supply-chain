@@ -1,14 +1,14 @@
 # Back up the lab secrets
 
-This runbook is for the lab admin. It copies the lab's secrets folder from the PXE VM to a dated folder on the PC's D drive. It also says when to do it. The owner runs this backup by hand.
+This runbook is for the lab admin. It copies the lab's secrets folder from the PXE VM to a dated folder on the PC's D drive. It also says when. The owner runs it by hand.
 
 **Scope:** Lab only.
 
-The job exists because the lab keeps every secret in one folder on one VM, on one PC. A production site would use a secrets service with its own backup.
+The lab keeps every secret in one folder on one VM, on one PC, so the job exists. A production site would use a secrets service with its own backup.
 
 ## When to use it
 
-Run it after any new secret is made, for example a new bot token. Run it before any work that could lose the PXE VM's disk. The history at the end of this page lists the backups so far.
+Run it after any new secret is made, for example a new bot token. Run it before any work that could lose the PXE VM's disk. The history at the end lists the backups so far.
 
 ## What must be backed up
 
@@ -23,9 +23,9 @@ The folder holds:
 
 The folder belongs to [the `architecture-bootc-airgap` checkout](find-the-provisioning-vm-and-run-ansible.md#the-architecture-bootc-airgap-checkout) on the PXE VM, not to this repo. The repo records no owner or mode for it.
 
-The second copy of the secrets is on the Windows PC. It has the lab's SSH key and `known_hosts_windows`. That copy is what lets Windows sign in to the PXE VM. This backup does not cover it. The copy command reads only the PXE VM's folder.
+The second copy of the secrets is on the Windows PC. It has the lab's SSH key and `known_hosts_windows`, which let Windows sign in to the PXE VM. This backup does not cover it, because the copy command reads only the PXE VM's folder.
 
-Two related backups are separate. The GitLab backup, `gitlab_backup.yml`, copies `gitlab-secrets.json` beside GitLab's own tar, on the GitLab host. Without that file, CI variables and runner tokens cannot be read after a restore. That backup stays on the GitLab host.
+Two related backups are separate. The GitLab backup, `gitlab_backup.yml`, copies `gitlab-secrets.json` beside GitLab's own tar, on the GitLab host, where it stays. Without that file, CI variables and runner tokens cannot be read after a restore.
 
 ```mermaid
 flowchart LR
@@ -58,7 +58,7 @@ $pxe = powershell -ExecutionPolicy Bypass -File "$HOME\Documents\claude-code\arc
 & "$env:SystemRoot\System32\OpenSSH\scp.exe" -r -o HostKeyAlias=bootc-lab-pxe -o BatchMode=yes -o "UserKnownHostsFile=$s\known_hosts_windows" -i "$s\id_ed25519" "labadmin@${pxe}:bootc/lab/.lab-secrets" $d
 ```
 
-- **Get the address from the script.** The PXE VM's uplink address is assigned by DHCP, and it can change after a restart. The line above looks it up. Never copy an address from an old note.
+- **Get the address from the script.** The PXE VM's uplink address comes from DHCP and can change after a restart. The line above looks it up. Never copy an address from an old note.
 - **Use a new folder each time.** If the folder already exists, `scp` puts the copy in a folder inside it. It does not update the old copy.
 - **`$s` is not the folder you back up.** It is the Windows copy that holds the SSH key.
 
@@ -72,7 +72,7 @@ List the new folder.
 Get-ChildItem $d
 ```
 
-It should list about 30 files. That was the count on 2026-11-26. The count grows when a new secret is added. The list should include `nexus-secrets-key` and the `*-token` files.
+It should list about 30 files, the count on 2026-11-26. The count grows with each new secret. The list should include `nexus-secrets-key` and the `*-token` files.
 
 Do not open the files to check them. Reading a secret into a terminal or a note puts it somewhere new.
 

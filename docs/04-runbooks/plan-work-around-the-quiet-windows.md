@@ -2,7 +2,7 @@
 
 **Scope:** Mostly lab. The two hourly windows exist because the lab's hosts are small, but the nightly window carries to production.
 
-This runbook is for anyone who schedules work on the lab's vetting hosts. It says when you may change things and when you may only read. It also shows how to spot a job that a window stopped. Other runbooks link here for the times, so this page lists all of them.
+This runbook is for anyone who schedules work on the lab's vetting hosts. It says when you may change things and when you may only read. It also shows how to spot a job a window stopped. Other runbooks link here for the times.
 
 A [quiet window](../06-reference/glossary.md#quiet-window) is a time of day when nobody should change the lab. All times are UTC. The design is on [page 05](../03-as-built/05-lab-and-operations.md#quiet-windows).
 
@@ -27,7 +27,7 @@ Use it before you start any change, play, merge, check run or bundle build on ve
 
 A bundle build may not start from 01:10 to 01:14, and not from 02:00 to 02:14. The build's code refuses those starts. The media write has no such check.
 
-The rest is the nightly pattern, so you can see why it is long. The DMZ's nightly acquire run starts at 02:00. The Nexus cleanup of unused images runs at 02:25. The compaction runs at 02:30.
+The nightly window is long because of these jobs. The DMZ's nightly acquire run starts at 02:00. The Nexus cleanup of unused images runs at 02:25. The compaction runs at 02:30.
 
 ## One hour, one night
 
@@ -58,7 +58,7 @@ gantt
 
 The sources give start times for the cleanup and the compaction, not how long they run.
 
-The tables below say the same thing in words.
+The tables below give the same times in words.
 
 | Minutes of an hour | What you may do |
 |---|---|
@@ -77,7 +77,7 @@ The tables below say the same thing in words.
 
 ## What a window bans and what it allows
 
-A window bans changes, merges, installs, plays and check runs on the vetting hosts. It allows reads. A call that only reads is fine at any minute.
+A window bans changes, merges, installs, plays and check runs on the vetting hosts. It allows reads, so a call that only reads is fine at any minute.
 
 A read that starts work is not a read. If a call makes a pipeline run, or writes a record, treat it as a change.
 
@@ -99,7 +99,7 @@ The lab's proof run (`run_proof.py`) waits out the :17 and :47 windows by itself
 
 ## Why the nightly window is different
 
-The two hourly windows are lab only. The lab's hosts are small. vet-git01 has 7 GB of memory, and GitLab shares it with the jobs. A larger host and automated proofs would not need them.
+The two hourly windows are lab only because the lab's hosts are small. vet-git01 has 7 GB of memory, and GitLab shares it with the jobs. A larger host and automated proofs would not need them.
 
 The nightly window is not lab only. It keeps two jobs from changing the Nexus store at once. In production, two jobs that change one store need a real lock that the system holds. A written rule is not one.
 
@@ -107,7 +107,7 @@ Today, people and docs keep every window. The system enforces only the bundle bu
 
 ## Check it worked
 
-Before you begin a change, the check is simple. Confirm the time is outside every window, and that no job is running on the host. Then look again at the end.
+Before a change, confirm the time is outside every window and no job is running on the host. Look again at the end.
 
 After a job, check that it did not run into a window. The job's log shows its start and end times. If it ended before the next window opened, it was clear.
 

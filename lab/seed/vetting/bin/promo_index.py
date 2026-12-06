@@ -49,6 +49,16 @@ def refusal_path(hex64, drop, path_hash):
     return "refused/sha256/%s/%s/%s.%s.json" % (hex64[:2], hex64, drop, path_hash)
 
 
+def removal_path(hex64):
+    """Where the record of a purge goes: removed/sha256/<first two hex>/<hex>.json (story P1-F5-S3, #239).
+
+    One file for each hash, written before the quarantine copy is deleted. It says who removed the
+    bytes and when, so a copy that is gone can be traced.
+    """
+    _need(_HEX64, hex64, "the sha256")
+    return "removed/sha256/%s/%s.json" % (hex64[:2], hex64)
+
+
 def _record_path(record):
     """The record's path on the vetting branch (S4)."""
     return records.path_for(record["drop"], record["subject"])

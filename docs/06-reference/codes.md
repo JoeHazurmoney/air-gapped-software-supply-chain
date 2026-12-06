@@ -4,7 +4,7 @@ This page lists the codes the supply chain prints, one table for each stage. Use
 
 Every code here appears in the code for its stage. Each stage's README also explains its own codes. This page adds the codes those READMEs leave out. Some "what to do" steps are not in a README. Those are a plain reading of what the code checks.
 
-A code is a short upper-case name such as `HASH_MISMATCH`. The same name can appear in more than one stage. Each stage's table says what it means there.
+A code is a short upper-case name such as `HASH_MISMATCH`. The same name can appear in more than one stage, and each stage's table says what it means there.
 
 ```mermaid
 flowchart LR
@@ -21,13 +21,13 @@ flowchart LR
   IMP -->|"result code"| C6["Import codes"]
 ```
 
-How to read the diagram. Thick arrows are the path of the content. Thin arrows show which family of codes each stage prints.
+Thick arrows are the path of the content. Thin arrows show which codes each stage prints.
 
 ## Acquire
 
 The [acquire](glossary.md#drop) jobs run on acquire01 in the [DMZ](glossary.md#acronyms). They fetch what the [catalog](glossary.md#catalog) lists and check it against the catalog's pins. A failure prints `ERROR <CODE> <text>`. A failed fetch fails that image or entry with a coded line, and no half-evidence is written.
 
-In general, do not loosen a pin to make a failure go away. A pin that no longer matches the vendor needs a reviewed catalog change. The runbook [Move a product to a new version](../04-runbooks/move-a-product-to-a-new-version.md) shows how.
+Do not loosen a pin to make a failure go away. A pin that no longer matches the vendor needs a reviewed catalog change. The runbook [Move a product to a new version](../04-runbooks/move-a-product-to-a-new-version.md) shows how.
 
 ### Pins, keys and signatures
 
@@ -163,7 +163,7 @@ Two lines are not errors. `NOTHING NEW <eco>` ends a job that has nothing to sen
 
 ## Intake
 
-The [intake](glossary.md#intake) job runs on vet-git01. It checks each sealed [drop](glossary.md#drop) in [quarantine](glossary.md#quarantine) against its `SHA256SUMS`. A drop it rejects is a verdict, not a fault. The record in the ledger holds the reason code. A rejected drop means tampering, a swapped transfer or an acquire bug. A person must look at the bytes.
+The [intake](glossary.md#intake) job runs on vet-git01. It checks each sealed [drop](glossary.md#drop) in [quarantine](glossary.md#quarantine) against its `SHA256SUMS`. A drop it rejects is a verdict, not a fault, and the ledger record holds the reason code. A rejected drop means tampering, a swapped transfer or an acquire bug. A person must look at the bytes.
 
 ### Reject reasons
 
@@ -231,7 +231,7 @@ A fault prints `ERROR <CODE> <name> <text>`, then `SUMMARY stopped, no record wr
 
 ## Vetting
 
-The vetting job checks each loaded [drop](glossary.md#drop) and writes a [verdict](glossary.md#verdict) for each file. The verdict is `passed`, `rejected` or `not-checkable`. A `rejected` verdict beats `not-checkable`, which beats `passed`. Each verdict carries a code. The runbook [Read a vetting verdict](../04-runbooks/read-a-vetting-verdict.md) shows where to find it.
+The vetting job checks each loaded [drop](glossary.md#drop) and writes a [verdict](glossary.md#verdict) for each file: `passed`, `rejected` or `not-checkable`. A `rejected` verdict beats `not-checkable`, which beats `passed`. Each verdict carries a code. The runbook [Read a vetting verdict](../04-runbooks/read-a-vetting-verdict.md) shows where to find it.
 
 ### Not checkable
 
@@ -344,7 +344,7 @@ A fault prints `ERROR <CODE> <drop> <text>`. No verdict is written, and the next
 | `CATALOG` | The catalog cannot be read, or its record schema is missing. It stops the run. | Check the catalog project. |
 | `BAD_CONFIG` | A required variable is missing or wrong, such as `VET_TOOLS_IMAGE` or `VET_SCAN_MIN_MB`. | Fix the variable. |
 
-The log also has `WARN` lines for `EXCEPTIONS`, `ISSUE`, `ANALYSIS_FAILED`, `PAGE_FAILED`, `CATALOG_WAIT_OVER` and `CATALOG_WAIT_INPUT`. It has `WAIT` lines when a drop waits for memory or for a catalog import in review. It also has `PLAN` and `SUMMARY` lines. None of these is a fault.
+The log also has `WARN` lines for `EXCEPTIONS`, `ISSUE`, `ANALYSIS_FAILED`, `PAGE_FAILED`, `CATALOG_WAIT_OVER` and `CATALOG_WAIT_INPUT`. `WAIT` lines show a drop waiting for memory or a catalog import in review. It also has `PLAN` and `SUMMARY` lines. None of these is a fault.
 
 ## Promotion
 
@@ -360,6 +360,7 @@ The promotion job moves approved items from quarantine to the [approved store](g
 | `WAITING` | The item needs a person to approve it. The line names the reasons. | Approve it in the `approve-promotion` job. |
 | `STALE` | The item's record changed after the approval list was made. Nothing moves. | Run the drop again with `VET_AGAIN`, then approve what is there now. |
 | `REFUSED` | A person refused the item. | Nothing. |
+| `PURGED` | A rejected, blocked or refused item left quarantine after the review window. A removal record is in the index. | Nothing. To vet it again, send the drop again. |
 | `PLAN` | A dry run line. Nothing was written. | Nothing. |
 | `MATCH`, `EXEMPT`, `MATCHED`, `ORPHAN` | OpenShift set lines. They show how each archive matches its set. | Nothing. They exit 0. |
 
@@ -463,7 +464,7 @@ The `write-media` job copies a built bundle to the transfer media `m2`. Nothing 
 
 ## Import
 
-The [import station](glossary.md#import-station) on tgta-import01 prints one JSON result. It holds `"result"`, which is `imported`, `already-imported`, `refused` or `failed`, and `"code"`. The command exits 0 for `imported` and `already-imported`. It exits 1 for other failures, and 2 if it is not run as root. The runbook [Import a bundle at a target](../04-runbooks/import-a-bundle-at-a-target.md) shows the steps. The runbook [Review an import and handle a reject](../04-runbooks/review-an-import-and-handle-a-reject.md) covers what follows.
+The [import station](glossary.md#import-station) on tgta-import01 prints one JSON result. It holds `"result"`, which is `imported`, `already-imported`, `refused` or `failed`, and `"code"`. The command exits 0 for `imported` and `already-imported`, 1 for other failures, and 2 if not run as root. The runbook [Import a bundle at a target](../04-runbooks/import-a-bundle-at-a-target.md) shows the steps. The runbook [Review an import and handle a reject](../04-runbooks/review-an-import-and-handle-a-reject.md) covers what follows.
 
 A refusal comes before anything is loaded and changes nothing. A failure rolls back what the run wrote.
 
@@ -490,7 +491,7 @@ A refusal comes before anything is loaded and changes nothing. A failure rolls b
 
 ### ocp-load
 
-The `ocp-load` command runs after `import-bundle` says `imported`. A refusal comes before any push. A failure after the push puts the tags back from the snapshot. The wrapper exits 0 for `loaded` and `already-loaded`, and 1 for other results.
+The `ocp-load` command runs after `import-bundle` says `imported`. A refusal comes before any push. A failure after the push puts the tags back from the snapshot. The wrapper exits 0 for `loaded` and `already-loaded`, else 1.
 
 | Code | Result | What it means | What to do |
 |---|---|---|---|

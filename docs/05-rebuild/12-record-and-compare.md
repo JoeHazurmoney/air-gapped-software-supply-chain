@@ -29,7 +29,7 @@ This stage closes the build. You record what you made and compare it with the la
    - **Time and windows.** Each tool has its own edges, because they guard different things.
      - Capture A refuses to start from 01:25 to 02:34 UTC, so a 15-minute run can't reach the 01:40 blackout. It also stops if tgta-import01 is busy.
      - [Step 30](../../lab/README.md#30-the-gitlab-snapshot-pc-f1-s1-vm) blocks only 01:40 to 02:35 UTC. Start it at :00 or :31 so no commit lands mid-run, and run it after that day's nightly has finished.
-   - **Bring your capture to your PC.** The play prints `/work/.as-built/<stamp>`, which is a path inside the tools container. On the PXE VM the same folder is `~/supply-chain/.as-built/<stamp>`. Run this in Git Bash from the repo root. It needs the host-key step from [stage 8](08-target-a-and-media.md) item 4, and it uses the lab key and `BatchMode=yes`:
+   - **Bring your capture to your PC.** The play prints `/work/.as-built/<stamp>`, a path inside the tools container. On the PXE VM the same folder is `~/supply-chain/.as-built/<stamp>`. Run this in Git Bash from the repo root. It needs the host-key step from [stage 8](08-target-a-and-media.md) item 4, and it uses the lab key and `BatchMode=yes`:
 
      ```bash
      SECRETS=../architecture-bootc-airgap/lab/.lab-secrets
@@ -40,7 +40,7 @@ This stage closes the build. You record what you made and compare it with the la
 
      Git ignores `.as-built/`. Your capture folder is then `.as-built/<your-stamp>`.
    - **Bring your GitLab files too.** Use the transfer items 1 to 3 in [step 30](../../lab/README.md#30-the-gitlab-snapshot-pc-f1-s1-vm), with `~/supply-chain` as the lab copy. Extract into an empty folder such as `.gitlab-snap/<gitlab-stamp>` in the repo, which Git also ignores. Your GitLab folder is then `.gitlab-snap/<gitlab-stamp>/snapshots/<your-date>/gitlab`.
-   - **Your own Hyper-V files (optional).** Stages 2, 3 and 8 check `hyperv/vms.json` and `hyperv/switches.json`. `as_built.yml` doesn't make them. Make yours in Windows PowerShell from the repo root. The raw file goes in your temp folder, not the repo:
+   - **Your own Hyper-V files (optional).** Stages 2, 3 and 8 check `hyperv/vms.json` and `hyperv/switches.json`, which `as_built.yml` doesn't make. Make yours in Windows PowerShell from the repo root. The raw file goes in your temp folder, not the repo:
 
      ```powershell
      powershell -ExecutionPolicy Bypass -File lab/hyperv/Export-LabAsBuilt.ps1 -OutFile $env:TEMP\hyperv-raw.json
@@ -55,13 +55,13 @@ This stage closes the build. You record what you made and compare it with the la
      ```
 
    - **What the flags skip.** `measured` holds values that move. `.raw` is scratch space. `hyperv` and `proof` come from the Hyper-V export and the proof run, not from `as_built.yml`. `tasks.json` holds Nexus task ids and dates that are new on every build. `README.md` is the snapshot's own page.
-   - **How to read the result.** The diff is not empty, even for a good build. Read each line against the [expected differences](#expected-differences). A line that is not on that list is a real difference unless it records what you did. Look at that file. If it is a real difference, fix your build, not the snapshot.
+   - **How to read the result.** The diff is not empty, even for a good build. Read each line against the [expected differences](#expected-differences). A line that is not on that list is a real difference unless it records what you did. Look at that file. If it is real, fix your build, not the snapshot.
 2. [Power down and bring up](../../lab/README.md#power-down-and-bring-up-windows) stops and starts the lab. It runs in Windows PowerShell.
    - **Why:** the lab doesn't have to run all the time. The PXE VM hands every other host its address by DHCP, so it goes off last and comes on first. Target A starts last and stops first, because nothing depends on it.
    - **Stop:** run `Stop-Lab.ps1`. It re-applies each VM's policy, checks for running jobs, and shuts each VM down gracefully. It never saves state.
    - **Start:** run `Start-Lab.ps1`. It starts the PXE VM, waits for SSH, `dnsmasq` and the registry, then starts the other seven in order. It ends with `lab_health.yml`, unless you pass `-SkipHealth`.
    - **Preview first:** both scripts take `-WhatIf`. It shows the plan and changes nothing.
-   - **Record the PXE VM's host key once.** If you did the host-key step in [stage 8](08-target-a-and-media.md) item 4, it is already done, so skip this. If you did not, do it now, as in that item. `Start-Lab.ps1 -RecordPxeHostKey` accepts only the original lab's key fingerprint, so it fails on a lab you built yourself. The key is checked under the name `bootc-lab-pxe`, so the PXE VM's changing uplink address doesn't matter.
+   - **Record the PXE VM's host key once.** If you did the host-key step in [stage 8](08-target-a-and-media.md) item 4, skip this. If not, do it now, as in that item. `Start-Lab.ps1 -RecordPxeHostKey` accepts only the original lab's key fingerprint, so it fails on a lab you built yourself. The key is checked under the name `bootc-lab-pxe`, so the PXE VM's changing uplink address doesn't matter.
    - **Run the scripts like this,** in Windows PowerShell from the repo root. PowerShell 5.1 may refuse a plain `.\Stop-Lab.ps1`, so pass the policy flag, as the lab README does:
 
      ```powershell
@@ -86,7 +86,7 @@ This stage closes the build. You record what you made and compare it with the la
 
 ## Compare with the lab as built
 
-Compare the lab's health with the lab as built. Capture your build first (item 1 under Steps).
+Capture your build first (item 1 under Steps).
 
 - **The health summary.** `snapshots/2026-12-04/lab/proof/01-lab_health.txt` is the output of `lab_health.yml` before the proof, and `snapshots/2026-12-04/lab/proof/20-lab_health_end.txt` is the same check after it. Run `lab_health.yml` on your lab and compare. Every check should pass, with one known exception. Nexus's H2 request limit on vet-store01 ([#188](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/188)) can fail the check. It did not fail on 2026-12-04, and the lab snapshot README says any other failure is real.
 - **The whole proof.** `snapshots/2026-12-04/lab/proof/SUMMARY.md` lists the 20 safe checks, with times and results. All 20 passed. The lab snapshot README says what each group of checks covers.

@@ -1,10 +1,12 @@
 # 03. Content pipelines
 
-This page says how each kind of content gets from the internet to the approved store. Designers use it to plan what to bring in. Reviewers use it to check that each kind has the right checks. Each kind uses the tool that is native to it. All of them feed one evidence model (page [04](04-vetting-and-evidence.md)) and one policy gate (page [05](05-approval-and-findings.md)).
+How each kind of content gets from the internet to the approved store. Designers use it to plan what to bring in, and reviewers to check that each kind has the right checks. Each kind uses its native tool. All feed one evidence model (page [04](04-vetting-and-evidence.md)) and one policy gate (page [05](05-approval-and-findings.md)).
+
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** [OS-F1](../07-roadmap/02-phase-1-one-shot.md#os-f1-write-down-what-we-run) builds the catalog, [OS-F2](../07-roadmap/02-phase-1-one-shot.md#os-f2-fetch-it-automatically) the acquire jobs and drops, and [OS-F3](../07-roadmap/02-phase-1-one-shot.md#os-f3-send-it-through-one-door) the intake. [OS-F4](../07-roadmap/02-phase-1-one-shot.md#os-f4-check-it-again-inside) to [OS-F8](../07-roadmap/02-phase-1-one-shot.md#os-f8-patch-and-prove-it) build the later RHEL and OpenShift steps. [OS-F9](../07-roadmap/02-phase-1-one-shot.md#os-f9-carry-module-data-for-rhel-8-and-9) builds the module data, for a team with RHEL 8 or 9 hosts. No story builds the Windows, network device, VMware or Helm sections.
 
 ## The catalog
 
-The [catalog](../06-reference/glossary.md#catalog) is the intake list. It names every product the program may use. Admins change it by merge request in GitLab. A second person approves the request, and the merge starts the acquire run.
+The [catalog](../06-reference/glossary.md#catalog) is the intake list. It names every product the program may use. Admins change it by merge request in GitLab, a second person approves, and the merge starts the acquire run.
 
 Each entry is an exact [pin](../06-reference/glossary.md#pin): a version or a digest, plus the vendor's check.
 
@@ -50,9 +52,13 @@ The pipeline rejects an entry that:
 
 A person captures the vendor hash from the vendor's page, by a path separate from the download. Each system's manifest says which catalog entries it runs, and its lock file fixes the exact files. Page [02](02-architecture.md#the-control-plane-in-brief) describes both.
 
+**Closure is checked at review.** A catalog change runs a [closure](../06-reference/glossary.md#closure) check before anything is fetched. The check solves each new package against every target's stored baseline. A baseline is an image-mode host's package database or a package host's installed list. Any unmet dependency fails the merge request and names the missing package. A new host image updates its baseline by merge request, and the check runs again. The bundle build proves closure once more (page [06](06-transfer-and-import.md#the-bundle)).
+
+**A new release waits 14 days.** A version bump is merged only once the release is 14 days old. A security fix may go sooner, with its advisory named. The rule is written today, and code enforces it in Phase 2 ([#219](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/219)).
+
 ## What each kind of content needs
 
-"Wrapped file" means the file is stored as an OCI artifact. Evidence can then attach to it and travel with it. A plain-URL view is generated for consumers that need one, such as PXE servers and Ansible `get_url`. Page [04](04-vetting-and-evidence.md#oci-artifacts-and-oras) has the detail.
+"Wrapped file" means the file is stored as an OCI artifact. Evidence can then attach and travel with it. A plain-URL view is generated for consumers that need one, such as PXE servers and Ansible `get_url`. Page [04](04-vetting-and-evidence.md#oci-artifacts-and-oras) has the detail.
 
 | Content | Acquire with | Stored and served as | Integrity | Authenticity | Malware | SBOM | Vulnerability assessment | Other checks |
 |---|---|---|---|---|---|---|---|---|
@@ -74,9 +80,11 @@ Every row runs the same stages (page [04](04-vetting-and-evidence.md#the-ten-sta
 
 ## RHEL repositories
 
-RHEL repositories are acquired with `reposync --download-metadata`. Each repository tree is carried with Red Hat's metadata intact. A target serves it as a static repository. That keeps errata and module data, so `dnf updateinfo` and security reports work.
+RHEL repositories are acquired with `reposync --download-metadata`. A target serves each tree as a static repository. Three vendor items must survive: the signature on every RPM, the errata and the module data. With them, `gpgcheck`, `dnf updateinfo` and security reports work.
 
-**Why not Nexus yum repositories?** Nexus rebuilds the metadata of a hosted yum repository. It does not support yum v4 features. The vendor's errata and the bundle's hashes would be lost.
+The vendor's index (`repomd.xml`) survives only when a bundle carries the whole repository. A pinned subset can't keep it. That index lists every package, and trimming it breaks its signature. So acquire and vetting check the vendor's signed index, and the bundle build writes a new one with `createrepo_c`. It copies the vendor's errata, filtered to the packages carried. Hosts then set `repo_gpgcheck=0` and still check every package. Module data needs more care. See [module data for RHEL 8 and 9](#module-data-for-rhel-8-and-9).
+
+**Why not Nexus yum repositories?** Nexus rebuilds the metadata of a hosted yum repository and does not support yum v4 features. The vendor's errata and the bundle's hashes would be lost.
 
 **Why not Satellite?** The first design used Satellite and its Inter-Satellite Sync, for dated content views. The later design vets once and carries only changes by hash. A pinned package list per entry gives the same frozen baseline. Satellite's provisioning role is outside this design's scope.
 
@@ -96,13 +104,50 @@ flowchart LR
 **Vetting specifics**
 
 - **Signatures.** The Red Hat GPG keys are pinned in the catalog and loaded into the vetting image. An unsigned or wrongly signed package is a hard fail.
-- **Vulnerabilities.** Do not scan the repository itself, because it holds old vulnerable versions by design. Scan reference builds instead. Kickstart one minimal host per RHEL major version and role, such as base or Zeek sensor. Update it fully from the candidate content, and add the matching UBI images. That answers "what CVEs remain in what we will deploy".
-- **Errata delta.** List the RHSAs, RHBAs and RHEAs added since the last baseline. It shows what the month's update fixes.
-- **Incremental transfer.** The first transfer is a full copy, and it is large. Afterwards only new builds cross. Size the media for the first full bundle.
+- **Vulnerabilities.** Do not scan the repository itself, because it holds old vulnerable versions by design. Scan reference builds instead. Kickstart one minimal host per RHEL major version and role, such as base or Zeek sensor, update it fully from the candidate content, and add the matching UBI images. That answers "what CVEs remain in what we will deploy".
+- **Errata delta.** List the RHSAs, RHBAs and RHEAs added since the last baseline, to show what the month's update fixes.
+- **Incremental transfer.** The first transfer is a large full copy. Afterwards only new builds cross. Size the media for the first full bundle.
+
+### Module data for RHEL 8 and 9
+
+**A limit of the Phase 1 lab.** The lab build does not carry module data. The lab has no RHEL 8 or 9 host. Its one PC has no memory or disk left for one. Its pilots run AlmaLinux 10, which has no modules, so nothing there could test it. Issue [#240](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/240) tracks the gap. A production team with RHEL 8 or 9 hosts must close it in Phase 1.
+
+**Why it matters.** RHEL 8 and 9 ship some AppStream software as module streams, such as `nodejs:20`. One file in the vendor's metadata, `modules.yaml`, says which packages belong to which stream. Without it, `dnf` treats the packages of every stream as one pool. A host can then install the wrong stream, or mix two. RHEL 10 has no modules, so it needs none of this.
+
+**The rule.** A bundle carries the vendor's module data, cut down to the streams it holds. Nobody writes module data by hand. Every line in a bundle comes from the vendor's signed copy.
+
+```mermaid
+flowchart LR
+    CAT["Catalog<br/>the entry names the stream,<br/>such as nodejs:20"] --> ACQ["Acquire<br/>fetch modules.yaml,<br/>check it against the signed index,<br/>check the stream is whole"]
+    ACQ --> DROP["rpm drop<br/>packages and module data"]
+    DROP --> VET["Vetting<br/>check the hash again,<br/>match each modular RPM to its stream"]
+    VET --> BLD["Bundle build<br/>keep only the streams carried,<br/>add them to the new index"]
+    BLD --> REH["Rehearsal<br/>dnf solves the baseline<br/>from the bundle alone"]
+    REH --> HOST["RHEL 8 or 9 host<br/>dnf module list,<br/>installs from the pinned stream"]
+```
+
+Each step adds one thing.
+
+1. **Catalog.** An RPM entry that pins modular packages names their module and stream. A baseline uses one stream of a module. The validators reject a modular package whose entry names no stream.
+2. **Acquire.** The job fetches `modules.yaml` and checks its hash against the vendor's signed index. For each pinned stream it finds the module build that the pins belong to. It then checks that the pins hold every package of that build that the repository holds. A stream with a gap fails with `STREAM_INCOMPLETE`. The module data travels in the drop as vendor evidence.
+3. **Vetting.** The enclave checks the module data against the signed index again. A modular RPM carries its stream in its own header. Vetting matches that label to a pinned stream, and rejects a package from any other stream. The vetting record names the module, stream, version and context.
+4. **Bundle build.** The build keeps the module documents whose packages the bundle carries. It keeps a module's default only when the bundle carries that default stream. It adds the result to the new index with `modifyrepo_c`, and the bundle's hash list covers it.
+5. **Rehearsal.** The closure check runs `dnf` in a container of the same RHEL major version. It solves each baseline from the bundle alone, with module filtering on.
+6. **Hosts.** Nothing changes for an owner. `dnf module list` shows the carried streams, and `dnf` installs from the pinned one.
+
+**What stays the same.** Every RPM's own signature is still checked on the host. The bundle's index is still rebuilt, so hosts keep `repo_gpgcheck=0`. The errata are still filtered the same way.
+
+**What a spike must settle first.** These are untested, because the lab could not run them.
+
+- Which tool filters the module data. The vendor's own library (`libmodulemd`) is the first choice, from the distro's packages.
+- How `dnf` on RHEL 8 and on RHEL 9 acts when the module data names a package the bundle lacks.
+- Whether the vendor's stream retirement notes must cross too, so an owner sees that a stream has ended.
+
+The work is one feature, [OS-F9](../07-roadmap/02-phase-1-one-shot.md#os-f9-carry-module-data-for-rhel-8-and-9), with six stories. A team with only RHEL 10 hosts skips it.
 
 ## OpenShift
 
-Nexus is a fine registry for OpenShift. It is not the right mirroring tool. oc-mirror resolves the release payload, the operator catalogs and their dependency graph. It writes the release signature config maps and the `ImageDigestMirrorSet` and `ImageTagMirrorSet` resources that the cluster needs.
+Nexus is a fine registry for OpenShift, but not the right mirroring tool. oc-mirror resolves the release payload, the operator catalogs and their dependency graph. It writes the release signature config maps and the `ImageDigestMirrorSet` and `ImageTagMirrorSet` resources that the cluster needs.
 
 ```mermaid
 flowchart LR
@@ -118,20 +163,20 @@ flowchart LR
 
 - **Curate operators.** Full operator catalogs are enormous, so unlike RHEL the full-catalog approach does not work. The image set configuration is the intake list for OpenShift, and it goes through the same merge request.
 - **The release payload is about 200 images.** Scan all of them. Expect a steady baseline of findings, and note that Red Hat's VEX data, already inside the Trivy and Grype databases, cuts the "will not fix" noise.
-- **Mirror once, then again per target.** The DMZ mirrors what every target needs, combined. Vetting loads that archive into the approved registry. The bundle builder then mirrors again for each target, from its manifest, so it gets only its release and operators. This route is settled, and no DMZ fallback is needed.
+- **Mirror once, then again per target.** The DMZ mirrors what every target needs, combined, and vetting loads that archive into the approved registry. The bundle builder then mirrors again for each target, from its manifest, so it gets only its release and operators. This route is settled, and no DMZ fallback is needed.
 - **Two catalog digests.** oc-mirror rebuilds the filtered catalog. The bundle records both, and the target must use the rebuilt one.
 
 ## Container images and Helm charts
 
 - Pull by digest with `skopeo copy`, into the quarantine registry. Copy only the platforms the catalog lists, which keeps a drop to about a third of the full size. Check the pinned index first, because that is what a vendor signature covers.
-- **Iron Bank** images come with cosign signatures, SBOMs and VAT findings, which are Iron Bank's own vulnerability justifications. Verify the signature against the pinned key. Ingest the SBOM and the VAT as **vendor evidence**. They do not replace your scans. They show the approver Iron Bank's justifications next to your findings.
-- **Helm.** Render the chart with the values you will use. Scan the rendered manifests. Extract every image reference. The pipeline fails the chart if any referenced image is not also in the catalog, pinned by digest. So a chart cannot pull in an image that was never vetted. Store the chart in a trusted GitLab repository with its image references rewritten to digests, through values overrides.
+- **Iron Bank** images come with cosign signatures, SBOMs and VAT findings, which are Iron Bank's own vulnerability justifications. Verify the signature against the pinned key. Ingest the SBOM and the VAT as **vendor evidence**. They do not replace your scans, but show the approver Iron Bank's justifications next to your findings.
+- **Helm.** Render the chart with the values you will use, scan the rendered manifests and extract every image reference. The pipeline fails the chart if any referenced image is not also in the catalog, pinned by digest. So a chart cannot pull in an image that was never vetted. Store the chart in a trusted GitLab repository with its image references rewritten to digests, through values overrides.
 
 ## Windows
 
 The later design acquires Windows updates through an **upstream WSUS** that syncs only the products and classifications in the catalog. A bundle carries the WSUS metadata export plus the update files that the lock lists. Each target runs a disconnected WSUS, with approvals set from the lock file.
 
-- WSUS is deprecated and gets no new features. It is still supported, and it is included in Windows Server 2025. Microsoft kept driver sync in April 2025 after feedback about disconnected use.
+- WSUS is deprecated and gets no new features, but is still supported and included in Windows Server 2025. Microsoft kept driver sync in April 2025 after feedback about disconnected use.
 - WSUS sits only at the acquire end and the serve end, so swapping it later leaves the pipeline untouched.
 - The metadata is small, so each target gets all of it but only the update files it needs. The metadata cabinet file is opaque.
 - The first design started with per-KB downloads from the Microsoft Update Catalog, and vetted each file on its own. The sources do not say whether the later design keeps that path.
@@ -164,16 +209,16 @@ The pipeline writes an **advisory assessment**. An example is "version X is affe
 
 ClamAV costs little and is worth running on firmware, but expect low value.
 
-**Optional deep inspection.** Firmware tools such as EMBA can unpack some images and produce an SBOM. They are heavy, and results vary. Treat this as a future "best" item, not a baseline control.
+**Optional deep inspection.** Firmware tools such as EMBA can unpack some images and produce an SBOM, but they are heavy and results vary. Treat this as a future "best" item, not a baseline control.
 
 ## VMware
 
 - Download by hand from the Broadcom support portal, and record the SHA-256 shown there. The Broadcom download token applies only to automated depot access, such as vLCM or UMDS pulling over the internet. Manual downloads do not need it.
-- **vSphere 6.7 and 7 are past general support.** 6.7 ended in October 2022 and 7.0 on October 2, 2025. No new patches come without an extended support contract. The catalog flags both. Record it as an accepted risk until the upgrade. That is a program risk, not a pipeline problem.
+- **vSphere 6.7 and 7 are past general support.** 6.7 ended in October 2022 and 7.0 on October 2, 2025. No new patches come without an extended support contract. The catalog flags both. Record it as an accepted risk until the upgrade, because it is a program risk, not a pipeline problem.
 
 ## Open-source binaries
 
-- Download from an allowlisted URL. Verify whichever checksum and signature the project publishes. Unpack into an isolated directory before the checks in the matrix.
+- Download from an allowlisted URL, verify whichever checksum and signature the project publishes, and unpack into an isolated directory before the checks in the matrix.
 - Use Trivy's licence check, or `grant` on the Syft SBOM, for the licence scan.
 - If the project publishes nothing, the policy flags **unverifiable provenance**, and the item goes to the approver. See page [05](05-approval-and-findings.md).
 
@@ -194,8 +239,8 @@ flowchart LR
     GATE --> AS["Approved store"]
 ```
 
-- The source tarball goes through the catalog first. Build dependencies come only from the approved store. If the build needs something that is not approved, the build fails. That is the point: a hermetic build catches hidden dependencies.
-- Produce SLSA provenance. It records what was built, from which source digest, on which runner and with which inputs. Sign the RPM with an internal GPG key. Sign the provenance with cosign.
+- The source tarball goes through the catalog first. Build dependencies come only from the approved store, so the build fails if it needs something not approved. That is the point: a hermetic build catches hidden dependencies.
+- Produce SLSA provenance. It records what was built, from which source digest, on which runner and with which inputs. Sign the RPM with an internal GPG key and the provenance with cosign.
 - Aim for SLSA Build Level 2 at first: a hosted build and signed provenance. Aim for Level 3 later, with hardened, isolated builders.
 
 ## Scanner feeds
@@ -204,7 +249,7 @@ Scanner databases, antivirus signatures and Tenable plugins cross on a weekly ca
 
 ## The drop and the intake
 
-A [drop](../06-reference/glossary.md#drop) is everything one acquire job sends to the vetting enclave for one kind of content. It is a folder named `drop-<yyyymmdd>-<pipeline number>-<kind>`.
+A [drop](../06-reference/glossary.md#drop) is what one acquire job sends the vetting enclave for one kind of content. It is a folder named `drop-<yyyymmdd>-<pipeline number>-<kind>`.
 
 ```text
 drop-20261124-57-rpm/
@@ -220,7 +265,7 @@ drop-20261124-57-rpm/
 
 ### Each kind seals its own drop
 
-There are two all-or-nothing rules, and they protect different things.
+Two all-or-nothing rules protect different things.
 
 | | Completeness rule | Integrity rule |
 |---|---|---|
@@ -235,7 +280,7 @@ There are two all-or-nothing rules, and they protect different things.
 
 A Red Hat registry outage would stop everything under the old rule. So would a revoked credential or an oc-mirror bug. That includes RPM patches and the scanner feeds. The real risk is the feeds, because an unrelated vendor outage would hold back the databases that vetting relies on.
 
-The design therefore gives **one drop per kind**. Each acquire job seals its own drop. A Red Hat outage stops only the OpenShift drop, and the integrity rule is unchanged.
+The design therefore gives **one drop per kind**, and each acquire job seals its own. A Red Hat outage stops only the OpenShift drop, and the integrity rule is unchanged.
 
 ```mermaid
 flowchart LR
@@ -268,12 +313,12 @@ The costs are differences, not drawbacks. A run makes several drops, so the ledg
 
 Every catalog entry is an exact pin, so "did it change?" means "has this pin been sent?". The DMZ keeps a **ledger of sent pins** in its GitLab, one file for each sealed drop.
 
-- A job reads the ledger first and skips pins already sent, before any download. A kind with nothing new sends no drop.
+- A job reads the ledger first and skips pins already sent, before any download, so a kind with nothing new sends no drop.
 - A job writes the ledger only after its drop is sealed. If the write fails, the next run sends those pins again, which is a duplicate and never a loss.
 - The ledger can only make the DMZ send less. The vetting enclave checks every file whatever the ledger says, so a changed ledger cannot let content in.
 - Feeds have no pin, so a feed drop crosses on every run.
 - A `RESEND` setting sends named entries again, or all of them, and ignores the ledger. Use it when the vetting side reports that a drop was rejected or lost. Nothing else tells the DMZ.
-- A merge to the catalog starts a run. A change to one entry sends only that entry. A nightly run stays as a safety net.
+- A merge to the catalog starts a run, and a change to one entry sends only that entry. A nightly run stays as a safety net.
 - A large archive, such as an OpenShift mirror, changes its bytes on every run. Quarantine cannot share it between drops, so a resend adds the full size again.
 
 ### What the intake job checks
@@ -285,7 +330,7 @@ An intake job inside the vetting enclave, which the DMZ cannot reach, checks eac
 - records that do not cover the content, so there is no trail back to the vendor;
 - an upload from an address that is not the acquire host, taken from the gateway's own log and never from the drop.
 
-A drop that passes is loaded into quarantine repositories, keyed by SHA-256. Only vetting reads them. Every drop gets a record in a ledger, loaded or rejected. The job loads from its own checked copy. It writes each drop's index last, so a half-finished load is never taken for a loaded drop. A fault such as a network error is not a verdict. The job fails, writes no record and tries again next run.
+A drop that passes is loaded into quarantine repositories, keyed by SHA-256. Only vetting reads them. Every drop gets a record in a ledger, loaded or rejected. The job loads from its own checked copy. It writes each drop's index last, so a half-finished load is never taken for a loaded drop. A fault such as a network error is no verdict. The job fails, writes no record and retries next run.
 
 The vetting side cleans up the intake, because the DMZ can only add files. The record is always written before anything is deleted.
 
@@ -301,11 +346,11 @@ The intake refuses a re-upload. A failed kind can leave an incomplete drop with 
 
 ### The catalog crosses as a drop
 
-The catalog is maintained in the DMZ, because the acquire pipeline needs it. The enclave keeps its own reviewed copy and rejects anything not in that copy. So the DMZ catalog travels in as a drop of its own.
+The catalog is maintained in the DMZ, because the acquire pipeline needs it. The enclave keeps its own reviewed copy and rejects anything not in it. So the DMZ catalog travels in as a drop of its own.
 
 - It is one git bundle with full history. The enclave needs the history to check that each new commit descends from the last one it imported.
 - Its pin is the tree of the `catalog/` folder, not the commit. A commit that changes only files outside it sends nothing. The ledger skips only the newest catalog drop's tree, so a revert to an earlier tree crosses again.
-- A job in the enclave puts the bundle's catalog on a branch and opens a merge request. Its token cannot merge. A person reads the diff and merges. Any edit made only in the enclave shows in that diff.
+- A job in the enclave puts the bundle's catalog on a branch and opens a merge request. Its token cannot merge, so a person reads the diff and merges. Any edit made only in the enclave shows in that diff.
 - A file at the repository root records the last imported DMZ commit. A missing file means a first import. A malformed one is refused.
 - The new commit must descend from that baseline, or the import is refused and a person decides. So an older catalog cannot undo a newer one.
 - The enclave's catalog checks never run the DMZ's own tools on an import branch. They run the reviewed tools from `main` against the branch's entries. Otherwise a tampered DMZ catalog could run code before a person reads it.
@@ -371,9 +416,9 @@ flowchart LR
 - **A drop sent before the evidence feature has none.** Vetting marks its images and RPMs as not checkable until they are resent.
 - **Vetting matches each item against the catalog, one by one.** A drop never holds "everything for a commit", so a drop with part of a commit is fine. An item the catalog does not name is rejected, and the rest of the drop is judged on its own. **Promotion may move only items that passed.**
 - **A drop waits while a catalog import is in review.** The wait is at most 7 days, and only drops with an item that the change could affect wait. If the change is unknown, every item counts. A catalog change then cannot falsely reject the new product's files. A manual re-vet never waits.
-- **OpenShift is matched at the operator level.** Images that no pin reaches are counted, not rejected. That makes an OpenShift pass weaker than an image or RPM pass.
+- **OpenShift is matched at the operator level.** Vetting flags an image that no pin reaches. Promotion then stops and names it. The lab only counts such images, so its OpenShift pass is weaker than an image or RPM pass ([#95](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/95)).
 - **Promotion treats "already approved" as done.** A resend can bring back a file that is already approved. If the same hash is approved, promotion records that and removes the quarantine copy. A different hash at the same path is still an error.
-- **The bundle builder resolves by hash, never by drop.** That makes split arrivals safe. If an entry has no approved content yet, the build fails and names the missing product. That is the expected signal that a kind has not crossed yet. It is not a fault.
+- **The bundle builder resolves by hash, never by drop.** That makes split arrivals safe. If an entry has no approved content yet, the build fails and names the missing product. That is the expected signal that a kind has not crossed yet, not a fault.
 - **Vetting can start on a loaded drop, and when the enclave's catalog merges.** An hourly schedule stays as the backstop. Each kind is vetted on its own, so the feed drop need not wait on a large OpenShift archive.
 
 ## What the lab built
@@ -392,6 +437,8 @@ flowchart LR
 - The lab acquires with GitLab and a runner in the DMZ, not a WSUS or a Broadcom depot.
 - OpenShift is re-mirrored inside the vetting enclave, from the approved registry.
 
+**A lab limit.** Bundle repositories carry no module data, so RHEL 8 and 9 module streams are unproven. The lab has no RHEL 8 or 9 host and no room for one. The design is in [module data for RHEL 8 and 9](#module-data-for-rhel-8-and-9), and issue [#240](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/240) tracks it.
+
 **Planned for Phase 2 or 3.** Own-built software joins in Phase 3, as internal builds. Signed vetting attestations are Phase 2.
 
-**Not built, and in no phase.** These are Windows and VMware content, network firmware, Helm charts and Kubernetes manifests. Also the Python and Ansible package path, host-scanned reference builds and the manual ingest workstation. The Windows, VMware and network sections above are design only. See [lab versus production](../03-as-built/11-lab-vs-production.md) and the [phase 1 overview](../07-roadmap/01-phases-and-gates.md).
+**Not built, and in no phase.** Windows and VMware content, network firmware, Helm charts and Kubernetes manifests. Also the Python and Ansible package path, host-scanned reference builds and the manual ingest workstation. The Windows, VMware and network sections above are design only. See [lab versus production](../03-as-built/11-lab-vs-production.md) and the [phase 1 overview](../07-roadmap/01-phases-and-gates.md).

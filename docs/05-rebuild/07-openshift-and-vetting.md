@@ -2,19 +2,19 @@
 
 ## What this stage builds
 
-This stage adds two things. The first is the `acquire-ocp` job. It mirrors OpenShift operator content with oc-mirror and sends it through the same drop path. The second is the vetting job on `vet-git01`, which re-checks each drop in quarantine and writes a verdict.
+This stage adds two things. The `acquire-ocp` job mirrors OpenShift operator content with oc-mirror and sends it through the same drop path. The vetting job on `vet-git01` re-checks each drop in quarantine and writes a verdict.
 
-It serves two wins from [page 10](../01-overview/03-small-wins.md):
+It serves two wins from [starting from zero](../01-overview/03-small-wins.md):
 
 - [Fetch it automatically](../01-overview/03-small-wins.md#win-2-fetch-it-automatically). OpenShift content joins the other kinds the pipeline fetches.
-- [Check it again inside](../01-overview/03-small-wins.md#win-4-check-it-again-inside). The enclave no longer trusts the DMZ's word. It checks signatures, malware and the catalog itself.
+- [Check it again inside](../01-overview/03-small-wins.md#win-4-check-it-again-inside). The enclave no longer trusts the DMZ's word. It checks signatures, malware and the catalog.
 
 Time: the OpenShift checks take about 6 minutes (two live runs took 323 s and 354 s). Vetting a 117-package drop took 908 s, and a drop of 1,125 files took 23.3 minutes. The rest of the stage was not timed on a first build.
 
 ## Before you start
 
 - Finish [stage 6](06-store-and-first-drop.md). The intake must be loading drops into quarantine, because the vetting job reads from there.
-- Check that a `-feed` drop has loaded. The scanner's virus database comes from the newest feed drop that passed vetting. A feed that is loaded but not yet vetted is fine. Each run vets feed drops first, and the other drops in that run use the new database. Until one has passed, other drops wait with `NO_SCAN_DB`.
+- Check that a `-feed` drop has loaded. The scanner's virus database comes from the newest feed drop that passed vetting. A loaded but unvetted feed is fine. Each run vets feed drops first, and the other drops in that run use the new database. Until one has passed, other drops wait with `NO_SCAN_DB`.
 - Use the PXE VM for every playbook, from the lab copy that stage 2 made. Copy it again after any edit on Windows.
 - You need a Red Hat registry service account. [Stage 1](01-bare-pc.md) says what the file is and where it comes from. Its auth file is the pull secret that `acquire_pull_secret.yml` reads. It must end up on the PXE VM at the path below, with mode 600.
 
@@ -23,12 +23,12 @@ Time: the OpenShift checks take about 6 minutes (two live runs took 323 s and 35
 ~/bootc/lab/.lab-secrets/rh-registry-auth.json
 ```
 
-- The file is JSON in the shape of a container `auth.json`. It has an `auths` entry for `registry.redhat.io`, with an `auth` value that holds the service account's user name and token. The value below is a fake, to show the shape only:
+- The file is JSON in the shape of a container `auth.json`. Its `auths` entry for `registry.redhat.io` has an `auth` value that holds the service account's user name and token. The value below is a fake, to show the shape only:
 
   `{"auths": {"registry.redhat.io": {"auth": "ZmFrZS11c2VyOmZha2UtdG9rZW4="}}}` <!-- secret-scan:allow: a made-up value that decodes to fake-user and fake-token -->
 
 
-- Copy it in Git Bash on Windows. Run the command from this repo's root, because the `KEY` path is relative to it. Put the downloaded file's own path after the `<`, in place of the one shown. The lab key and `BatchMode=yes` make a wrong key fail at once, instead of hanging on a password prompt. `KEY` and `IP` are the same as in [step 2](../../lab/README.md#2-copy-this-repos-lab-to-the-vm-git-bash-on-windows).
+- Copy it in Git Bash on Windows. Run the command from this repo's root, because the `KEY` path is relative to it. Put the downloaded file's own path after the `<`. The lab key and `BatchMode=yes` make a wrong key fail at once, instead of hanging on a password prompt. `KEY` and `IP` are the same as in [step 2](../../lab/README.md#2-copy-this-repos-lab-to-the-vm-git-bash-on-windows).
 
   ```bash
   KEY=../architecture-bootc-airgap/lab/.lab-secrets/id_ed25519
@@ -67,7 +67,7 @@ Time: the OpenShift checks take about 6 minutes (two live runs took 323 s and 35
 
 ## Compare with the lab as built
 
-Compare the vetting job with the lab as built. Capture your build first. Run [step 30](../../lab/README.md#30-the-gitlab-snapshot-pc-f1-s1-vm) for the GitLab files. Run [step 31](../../lab/README.md#31-recording-the-lab-as-built-pc-f1-s2-vm) for the host files, in the order [stage 12](12-record-and-compare.md#steps) item 1 gives. Below, "your GitLab folder" and "your capture folder" are the two folders that item names. Run this compare only after stage 11, when the whole lab exists. A capture needs tgta-import01, which stage 8 builds, so an earlier capture fails ([#211](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/211) covers capturing a partly built lab). The GitLab snapshot holds each project as files, so compare shapes. Ids and times will differ (see the [expected differences](12-record-and-compare.md#expected-differences)).
+Capture your build first. Run [step 30](../../lab/README.md#30-the-gitlab-snapshot-pc-f1-s1-vm) for the GitLab files. Run [step 31](../../lab/README.md#31-recording-the-lab-as-built-pc-f1-s2-vm) for the host files, in the order [stage 12](12-record-and-compare.md#steps) item 1 gives. Below, "your GitLab folder" and "your capture folder" are the two folders that item names. Run this compare only after stage 11, when the whole lab exists. A capture needs tgta-import01, which stage 8 builds, so an earlier capture fails ([#211](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/211) covers capturing a partly built lab). The GitLab snapshot holds each project as files, so compare shapes. Ids and times will differ (see the [expected differences](12-record-and-compare.md#expected-differences)).
 
 - **The vetting project.** `snapshots/2026-12-04/gitlab/vet-git01/vetting/settings.yaml` holds its schedule, protection and variable names. The schedule is `vet-drops`, with the cron `47 * * * *`. Check that yours matches. Read the same file in your GitLab folder's `vet-git01/vetting/`. Variables show names only.
 - **The runner.** `snapshots/2026-12-04/lab/hosts/vet-git01/files/var/lib/gitlab-runner-vetting/config/config.toml` and `snapshots/2026-12-04/lab/hosts/vet-git01/files/etc/containers/systemd/gitlab-runner-vetting.container` set up the vetting runner. Compare them with the same paths in your capture folder, under `hosts/vet-git01/`.

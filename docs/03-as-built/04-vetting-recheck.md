@@ -1,14 +1,14 @@
 # 04. The vetting re-check
 
-This page covers stage four: the hourly vetting job on vet-git01. It re-checks each drop in quarantine against the reviewed catalog and scans it for malware. It also matches each item to the catalog and records a verdict. It builds an SBOM and a vulnerability scan for each image and RPM, with a reviewer page. It writes a vetting record for each file. Last, it gives each item a promotion decision by written rules, and opens an issue for each rejected item.
+Stage four: the hourly vetting job on vet-git01. It re-checks each drop in quarantine against the reviewed catalog and scans it for malware. It matches each item to the catalog and records a verdict. For each image and RPM it builds an SBOM and a vulnerability scan, with a reviewer page. It writes a vetting record for each file. Last, it gives each item a promotion decision by written rules and opens an issue for each rejected item.
 
 For the whole path through Nexus, see [A drop's path through Nexus](../01-overview/05-a-drop-through-nexus.md).
 
 ## What it's for
 
-The DMZ checks every vendor signature and hash before it sends a drop. But the DMZ faces the internet. If it were compromised, its own records could say "verified" about anything. The intake only proves a drop arrived as the DMZ sealed it. It can't prove the DMZ fetched the right thing.
+The DMZ checks every vendor signature and hash before it sends a drop. But the DMZ faces the internet, so a compromised one could say "verified" about anything. The intake only proves a drop arrived as the DMZ sealed it, not that the DMZ fetched the right thing.
 
-The re-check removes that risk. Every file and image in quarantine is judged again, inside the enclave, against the reviewed catalog. Nothing the DMZ says counts as a pass. A record from the DMZ may say where to look, never whether something is good.
+The re-check removes that risk. Every file and image in quarantine is judged again, inside the enclave, against the reviewed catalog. A record from the DMZ may say where to look, never whether something is good.
 
 The re-check is gate 3 of four. A later gate never trusts an earlier one.
 
@@ -27,7 +27,7 @@ flowchart LR
   A -->|"sealed drop"| I -->|"whole drop, or nothing"| Q --> T -->|"per file"| P
 ```
 
-The reference for every check is a pin in the reviewed catalog, set by a person. The DMZ's own hashes and "verified" records are never the reference. Vetting checks a vendor's evidence against reviewed pins that the DMZ can't forge. Those are a key's fingerprint or sha256, or an image's pinned digest. So the evidence may safely travel in the drop.
+The reference for every check is a pin in the reviewed catalog, set by a person. It is never the DMZ's own hashes or "verified" records. Vetting checks a vendor's evidence against reviewed pins that the DMZ can't forge. Those are a key's fingerprint or sha256, or an image's pinned digest. So the evidence may safely travel in the drop.
 
 The re-check (P1-F4-S1) checks integrity against pins. A hash or a signature can't say that a vendor's own content is clean. So the malware scan (P1-F4-S2) looks at the bytes themselves. Neither decides what may leave quarantine.
 
@@ -37,7 +37,7 @@ The vetting record (P1-F4-S4) answers three questions about one file. What was c
 
 The SBOM and scan pass (P1-F4-S5) answers a reviewer's question. What is inside this drop, and what is known to be wrong with it? The pass lists each package and scans the list against a vulnerability database. It reports and never decides, so a finding can't reject a file. The promotion decision (P1-F4-S7) reads it.
 
-The promotion decision (P1-F4-S7) answers the approver's first question: does a person need to look at this at all? If every update needed a click, people would stop clicking and go around the chain. If none did, a Critical could slip through. So each item gets `auto`, `approval` or `blocked`, with reasons. A person is asked only where one is needed.
+The promotion decision (P1-F4-S7) answers the approver's first question: does a person need to look at this at all? If every update needed a click, people would stop clicking and go around the chain. If none did, a Critical could slip through. So each item gets `auto`, `approval` or `blocked`, with reasons.
 
 Scan exceptions (P1-F1-S9) answer another question. What if a vendor's file trips a signature, and a person has looked and knows it is harmless? Without an answer, every update of that product would be rejected. With a careless one, a real hit could slip through. The job lets one reviewed hit pass, for one product, and checks again that nothing else hides behind it.
 
@@ -68,9 +68,9 @@ flowchart LR
 
 **The trigger.** The `vet-drops` schedule runs at minute 47 of every hour, UTC (`lab/inventory/group_vars/gitlab_servers.yml`). That is 30 minutes after the intake job's minute 17. It runs on `main` or by hand. A second pipeline waits.
 
-**The catalog trigger.** A merge to the vet catalog's `main` also starts the job. The catalog's `trigger-vetting` job is a trigger to `supply-chain/vetting`, on `main` only, with `strategy: depend`. So the catalog pipeline stays red if the vetting pipeline fails. The trigger sends no variables. Vetting accepts the source `pipeline` on protected `main`, and the resource group still makes a second run wait. It runs after `validate-catalog` passes, on a push to `main`. The hourly schedule stays as the backstop.
+**The catalog trigger.** A merge to the vet catalog's `main` also starts the job. The catalog's `trigger-vetting` job triggers `supply-chain/vetting`, on `main` only, with `strategy: depend`. So the catalog pipeline stays red if the vetting pipeline fails. It runs after `validate-catalog` passes, on a push to `main`, and sends no variables. Vetting accepts the source `pipeline` on protected `main`, and the resource group still makes a second run wait. The hourly schedule stays as the backstop.
 
-**The runner.** The job has its own runner on vet-git01. It is locked, takes protected branches only, and takes only the tag `vet-job`. The Nexus password and ledger token are protected CI variables. Only jobs on protected branches get them, and the pipeline sends those jobs to the locked runner. The job doesn't use the shared runner's `vetting` tag. The runner caps the job container's memory at 2,000 MB, with no swap (`vetting_runner_memory_mb`). If ClamAV runs away on hostile input, the kernel stops the job, not GitLab. When the kernel kills `clamscan` for lack of memory, the job sees it in the kernel's OOM kill counters. The drop gets the fault `NO_MEMORY`, never a verdict on a file.
+**The runner.** The job has its own runner on vet-git01. It is locked, takes protected branches only, and takes only the tag `vet-job`. The Nexus password and ledger token are protected CI variables. Only jobs on protected branches get them, and the pipeline sends those jobs to the locked runner. The job doesn't use the shared runner's `vetting` tag. The runner caps the job container's memory at 2,000 MB, with no swap (`vetting_runner_memory_mb`). If ClamAV runs away on hostile input, the kernel stops the job, not GitLab. The job sees a kernel kill of `clamscan` in the OOM kill counters. The drop gets the fault `NO_MEMORY`, never a verdict on a file.
 
 **What one run does.**
 1. It reads the ledger and picks each drop that is `loaded` and has no verdict. It skips `-catalog` drops (a drop kind #56 adds), because the catalog is reviewed by merge request. It vets `-feed` drops first, so a new ClamAV database can serve the same run.
@@ -96,9 +96,9 @@ flowchart LR
 | A GitHub release file | its sha256 | re-hash the bytes in quarantine and compare with the pin | None |
 | A Docker Hub image | its digest | the stored image must link back to the pinned digest | One file: the index manifest (#57) |
 
-- **Why an image needs the index manifest.** A Docker Hub digest usually names a multi-arch index. The index manifest is the small vendor file that links that digest to the platform images that arrived. The job checks that it hashes to the pin and names the stored image.
+- **Why an image needs the index manifest.** A Docker Hub digest usually names a multi-arch index. The index manifest is the small vendor file that links that digest to the platform images that arrived..
 - **A simpler option.** An entry can pin one image manifest's digest directly. Then the pin is the stored manifest, and the index check passes on that.
-- **A common misreading.** "The DMZ computes a hash and quarantine recomputes it" is not the check. That only proves the bytes were not changed on the way, and the intake's seal already proves it. It can't catch a DMZ that fetched the wrong thing and hashed it honestly. The check that matters compares the bytes with the reviewed pin.
+- **A common misreading.** "The DMZ computes a hash and quarantine recomputes it" is not the check. That only proves the bytes were not changed on the way, and the intake's seal already proves it. It can't catch a DMZ that fetched the wrong thing and hashed it honestly.
 - **What a hash pin can't do.** It proves these are exactly the bytes a person approved. It doesn't prove the project published them. If a release was swapped before the pin was taken, the pin approves the swapped file.
 - **Where the pin came from matters.** The strongest source is independent, such as the project's checksums file, its release page, or a second machine. The weakest is the DMZ's own output, which just trusts the DMZ.
 
@@ -106,10 +106,10 @@ flowchart LR
 - **What evidence is needed.** An image needs its index manifest. An image signed with a cosign key also needs the public key and the signature. An RPM needs the vendor's public key.
 - **When it happens.** Every image and RPM drop sent before #57 lacks the evidence. To vet one properly, resend its entry from the DMZ with `RESEND`. The new drop then carries the evidence.
 - **After #57 it should not happen.** The DMZ always adds the evidence it used. A newer drop without it points to a DMZ bug or tampering. Either way, the file stays blocked.
-- **What it does.** The file is `not-checkable`, never `passed`, so promotion never takes it. It is not `rejected`, because nothing was found wrong. Vetting just couldn't judge it.
+- **What it does.** The file is `not-checkable`, never `passed`, so promotion never takes it. It is not `rejected`, because nothing was found wrong; vetting couldn't judge it.
 - **Other `not-checkable` codes.** `NO_VENDOR_SIGNATURE` means repo metadata the vendor doesn't sign. `NO_OFFLINE_CHECK` means a feed with no check that works offline, such as the Grype database's listing.
 - **Two more codes.** `NO_PIN` means the entry pins nothing the check could compare. For OpenShift that is no operator package and no additional image. `BAD_ENTRY` means the catalog entry is not shaped as the check expects. The catalog is at fault, not the drop.
-- **`NOT_IN_CATALOG` is not among them.** Since P1-F4-S3 it is `rejected`. An item the catalog doesn't name is never promoted, and it is not left as a gap.
+- **`NOT_IN_CATALOG` is not among them.** Since P1-F4-S3 it is `rejected`, never promoted and not left as a gap.
 
 **What an OpenShift `passed` means.** It is weaker than an image `passed`, and promotion (P1-F5) must treat the two differently.
 - **What it doesn't prove.** An archive can hold more image revisions than the entry names. Those extra images pass unchecked.
@@ -128,14 +128,14 @@ flowchart LR
   CK --> V["Verdict file<br/>with scan_db"]
 ```
 
-- **What is scanned.** It covers every file and every RPM's payload. It also covers every layer and config blob of each image platform, and every member of each OpenShift archive. It also scans every member of a raw `.tar`, `.tar.gz` or `.tgz` file. ClamAV can't open the zstd payloads of EL10 RPMs or `.tar.zst` files, so the job unpacks those first. It leaves everything else to ClamAV's own unpackers. The job reads each RPM's payload as a cpio stream and scans each member as its own file. ClamAV's scan-size budget is per file, so one 550 MB payload of packed images used it all up (`SCAN_LIMIT`).
+- **What is scanned.** It covers every file and every RPM's payload. It also covers each image platform's layers and config blobs. Every member of an OpenShift archive or raw `.tar`, `.tar.gz` or `.tgz` file is covered too. ClamAV can't open the zstd payloads of EL10 RPMs or `.tar.zst` files, so the job unpacks those first. It leaves everything else to ClamAV's own unpackers. The job reads each RPM's payload as a cpio stream and scans each member as its own file. ClamAV's scan-size budget is per file, so one 550 MB payload of packed images used it all up (`SCAN_LIMIT`).
 - **The database.** It is the newest `-feed` drop whose `main`, `daily` and `bytecode` files all passed vetting. A feed drop vetted earlier in the same run counts. The job fetches the files from quarantine and checks that each hashes to what the verdict recorded.
 - **No database means no verdict.** The drop waits and the next run tries again. This is the fault `NO_SCAN_DB`. A drop never gets a verdict that skipped the scan, unless its drop check failed and it has no items.
 - **The main limits are loud.** ClamAV skips what is over its limits and says nothing by default. The job turns the alerts on. A file over the size limit, a count or recursion limit, or 10 minutes of scan time is `not-checkable`. Its code is `SCAN_LIMIT`. An encrypted archive or a failed unpack is `SCAN_UNREADABLE`. A file that crashes ClamAV is `SCAN_CRASHED`. None can be `passed`.
-- **One quiet gap.** ClamAV runs PCRE subsignatures only on files up to 100 MB, its default. A larger file is still scanned by the other signature types. Raising the limit needs about the whole file in memory, so the job leaves it. See Known limits.
+- **One quiet gap.** ClamAV runs PCRE subsignatures only on files up to 100 MB, its default. A larger file is still scanned by the other signature types. See [Limits and open items](#limits-and-open-items).
 - **A detection rejects.** Any signature hit, heuristics included, is `rejected` with `MALWARE_FOUND`. It beats every other code, so a file that is malware and has a hash mismatch shows as malware.
 - **A big file fails loudly.** ClamAV 1.4.6 can't scan a single file over 2 GiB minus 1 byte. The job sets both size limits to 2047 MB, so such a file is a `SCAN_LIMIT`, never a pass.
-- **Memory is checked first.** Before each batch the job needs 1,500 MB of room (`vetting_scan_min_available_mb`). Room counts the cgroup's reclaimable page cache. With less, the drop gets the fault `NO_MEMORY`. A lack of memory is never blamed on a file. A run that the kernel kills for lack of memory is the same fault, so it is not `SCAN_CRASHED` either.
+- **Memory is checked first.** Before each batch the job needs 1,500 MB of room (`vetting_scan_min_available_mb`). Room counts the cgroup's reclaimable page cache. With less, the drop gets the fault `NO_MEMORY`, never blamed on a file. A run that the kernel kills for lack of memory is the same fault, not `SCAN_CRASHED`.
 
 **Raw tar files, and scan exceptions (P1-F1-S9).** ClamAV may skip the inside of an archive it cannot open. So the job reads a raw tar itself and scans the files in it. Then it scans the whole file as before. A product's catalog entry may also list known false positives. The code is in `lab/seed/vetting/bin/stage.py` and `scan.py`.
 
@@ -164,7 +164,6 @@ flowchart LR
 - **Where exceptions come from.** The job reads the item's passed `catalog-match` check. Its `entry` names the catalog entry, and that entry's `scan_exceptions` are used. The DMZ's label is never used, so a file whose bytes match no entry gets no exceptions. A malformed list waives nothing and never stops the job.
 - **The re-scan.** A plain scan names one hit per file, so it could hide a second hit behind a listed one. When a hit is listed, the job scans that file again with `clamscan --allmatch`, which names every hit. Any hit that is not listed rejects the item with `MALWARE_FOUND`.
 - **The re-scan must agree.** If it does not repeat the listed hit, the two scans disagree and neither is trusted. The item is `not-checkable` with `NOT_SCANNED`. A listed hit with no re-scan is the same. A crash, a limit or an unreadable result in the re-scan has its usual code, `SCAN_CRASHED`, `SCAN_LIMIT` or `SCAN_UNREADABLE`.
-- **Only a hit can be waived.** A limit or an encrypted result never can, whatever the list says.
 - **What it looks like.** The item is `passed`, with `code: null`. The `malware-scan` detail ends `nothing found except waived: <names>`. The check carries a `waived` list. Each entry has the `signature`, the `file` (a member is named as one) and the catalog's `reason`. The list is unique by signature and file. A check with no waived hit has no `waived` key.
 - **Scope.** An exception covers its signature in any file of the item. It stays in the entry, so it also applies to later updates of the product.
 
@@ -181,7 +180,7 @@ flowchart LR
 ```
 
 - **Identity comes from the bytes.** An RPM is matched by the NEVRA in its own signed header, read only after the signature passed. A record whose `nevra` differs is `rejected RECORD_MISMATCH`. An image is matched by the pinned index that names every stored manifest. A raw file is matched by its hash or its file name, and a feed's file by the vendor's listing.
-- **A stray item is rejected on its own.** `NOT_IN_CATALOG` and `WRONG_ECOSYSTEM` moved from `not-checkable` (S1) to `rejected`. One stray file never changes another item's verdict. Only a broken map rejects the whole drop.
+- **A stray item is rejected on its own.** `NOT_IN_CATALOG` and `WRONG_ECOSYSTEM` moved from `not-checkable` (S1) to `rejected`. Only a broken map rejects the whole drop.
 - **`catalog_match` is `null` for any rejected item.** A passed item carries `{entry, by, value}`, for example `{"entry": "almalinux-10-baseos", "by": "nevra", "value": "jq-1.7.1-13.el10_3.x86_64"}`. The later per-file record (P1-F4-S4) reads it.
 - **Repomd files must match their role.** `repomd.xml` and `repomd.xml.asc` match by name. The other metadata files match when the signed `repomd.xml` lists them. Any other file in an RPM group is rejected.
 - **Whole-repo entries are built, and dormant.** For a `whole_repo` entry, a package matches when its header NEVRA and sha256 are in the group's verified `primary.xml`. No active entry uses it yet, so only unit tests exercise it. Without a verified `primary.xml`, the code is `NO_PRIMARY`.
@@ -193,7 +192,7 @@ flowchart LR
 - **When it applies.** The newest loaded `-catalog` drop has no import record, or its record is `mr-opened` and not yet merged. A content drop waits only if it is that drop's date and number or later. It must also have an item the change could affect. That is a product with no entry on `main`, or an entry the import's branch changes. When the import is unknown, every product counts as changed.
 - **What it looks like.** The log says `WAIT <drop> catalog <catalog drop> in review`. No verdict is written, and the run still exits 0. The `SUMMARY` line contains `, <n> waiting`. In a dry run it comes before `, nothing written`.
 - **The cap.** `VET_CATALOG_WAIT_HOURS` defaults to 168, a week, counted from the drop's `handled_at`. A missing or unreadable `handled_at` counts as past it. After that, the drop is vetted against `main` as it is, with `WARN CATALOG_WAIT_OVER`.
-- **Unknown means wait, up to the cap.** With no import record yet, every newer drop waits. It also waits when the branch can't be cloned or parsed. The same holds when the branch is too big. That means over 1 MiB a file, 5,000 files, or 8 MiB in all. That is Joe's ruling of 2026-11-27. The alternative falsely rejected a bump of an existing product. So an unreadable branch delays vetting by up to the cap. A future handled_at counts as past the cap, so no drop waits forever. It prints `WARN CATALOG_WAIT_INPUT`. If the imports folder or `.dmz-import` can't be read, nothing waits. This happens because the job can't tell a pending import from a merged one.
+- **Unknown means wait, up to the cap.** With no import record yet, every newer drop waits. It also waits when the branch can't be cloned or parsed. The same holds when it is too big. That means over 1 MiB a file, 5,000 files, or 8 MiB in all. That is Joe's ruling of 2026-11-27. The alternative falsely rejected a bump of an existing product. So an unreadable branch delays vetting by up to the cap. A future handled_at counts as past the cap, so no drop waits forever. It prints `WARN CATALOG_WAIT_INPUT`. If the imports folder or `.dmz-import` can't be read, nothing waits. The job can't tell a pending import from a merged one.
 - **`VET_AGAIN` never waits.** A person asked for it.
 - **`VET_AGAIN` skips a file that is already promoted (#143).** Promotion deletes the quarantine copy, so the job could not read it and the whole drop failed with a 404. Now the job treats a file as promoted when quarantine-raw has no copy and `approved-raw` holds the same path. It prints `PROMOTED <hex12> already approved; not re-vetted`. It leaves the file's old record, if any, alone, because that record holds the approval. The rest of the drop is vetted as usual, and the drop counts as vetted. The skipped file stays in the drop's map as context (Ruling AJ). Other checks still read it from `approved-raw`, with its hash checked. Those are a `repomd.xml`, a vendor listing, and the drop's own ClamAV database. It gets no checks, scan or analysis of its own. The verdict lists the skipped file under `skipped`, with its product and its old checks. So a later drop can still pick this drop's database. A 404 for a file that is not in `approved-raw` is still an error. The hourly run never looks in `approved-raw`.
 
@@ -221,9 +220,9 @@ flowchart LR
 - **The database is checked twice more.** The job imports it with `grype db import`, then opens it with SQLite. It needs at least 100,000 vulnerability rows and 10 operating-system rows. Anchore signs nothing, so these checks and the age on the page are all the proof there is. With no usable database, a drop that has images or RPMs gets the fault `NO_VULN_DB`.
 - **Coverage.** A scan with no match means little if the database doesn't know the operating system. Each scan records the distro, the version and whether the database covers it. An RPM has no `/etc/os-release`. So the job reads the number from its `.el<N>` tag and takes the name from `VET_EL_DISTRO`.
 - **No-network mode.** The job container must reach Nexus, so it can't run with no network. Each tool run is wrapped in `unshare --user --map-root-user --net --`, which gives it a fresh network namespace. The tools' offline switches are set as well, and only `PATH`, the locale and `HOME` reach them. The job's tokens never do. If `unshare` could not run, the agreed fallback is the offline switches alone.
-- **Memory.** `VET_ANALYSE_MIN_MB` is 1,500, the same room the malware scan needs. It is checked before each tool run and before the page. `GOMEMLIMIT` is 1,000 MiB on each tool, so Go collects garbage before the cap kills it. The gate is judged on the working set. `memory.peak` counts file cache, so it sits near the cap even when little is in use. Joe chose this on 2026-11-28. Low memory, or a kill during a run, is the fault `NO_MEMORY`.
+- **Memory.** `VET_ANALYSE_MIN_MB` is 1,500, the same room the malware scan needs. It is checked before each tool run and before the page. `GOMEMLIMIT` is 1,000 MiB on each tool, so Go collects garbage before the cap kills it. The gate is judged on the working set, not `memory.peak`. Low memory, or a kill during a run, is the fault `NO_MEMORY`.
 - **Where the reports go.** Git keeps `reports/<drop>/index.html` and each image's `reports/<drop>/<hex>/secrets.json` on the `vetting` branch. The gzipped SBOMs and grype scans, `reports/<drop>/<hex>/spdx.json.gz`, `cyclonedx.json.gz` and `grype.json.gz`, are job artifacts kept 30 days. Each record's `reports` list names every file with its sha256 and where it is.
-- **Phase 1 makes the files. Phase 2 presents them.** Phase 1's job is to produce the full SBOM and scan files for each image and RPM. The reviewer page is the only view of their results in Phase 1. A fuller way to present the results is Phase 2 work. That is why the [2026-12-04 snapshot](../../snapshots/2026-12-04/gitlab/README.md) holds the pages but not the full files.
+- **Phase 1 makes the files. Phase 2 presents them.** Phase 1's job is to produce the full SBOM and scan files for each image and RPM. The reviewer page is the only view of their results in Phase 1. A fuller view is Phase 2 work. That is why the [2026-12-04 snapshot](../../snapshots/2026-12-04/gitlab/README.md) holds the pages but not the full files.
 - **How a reviewer opens the page.** Open `reports/<drop>/index.html` on the `vetting` branch, click Download, and open the file in a browser. GitLab shows HTML in a repository as text. The page works offline. The steps are in `lab/seed/vetting/README.md`.
 - **The page may be missing.** If the page process fails, or the files are too big for the room, the log says `WARN PAGE_FAILED`. The SBOMs and scans are still stored, and the records have no `page` entry. Trying again every hour would not help, so it isn't a fault.
 - **Cleanup.** The job's own copies of the files are removed in a `finally`. No path of the job reaches a record, a verdict or a log line.
@@ -233,7 +232,7 @@ flowchart LR
 | Verdict | Meaning |
 |---|---|
 | `passed` | Every check ran and passed. |
-| `rejected` | A check ran and failed. The file stays in quarantine. |
+| `rejected` | A check ran and failed. The file stays in quarantine until the promotion job's purge removes it. |
 | `not-checkable` | A pin or a piece of evidence is missing, or the scan couldn't look at all of it. It always has a code, and it never counts as `passed`. |
 
 When checks combine, `rejected` beats `not-checkable`, and `not-checkable` beats `passed`. The drop's map may have changed since the intake, or be unreadable. Then the whole drop gets one file with `MAP_CHANGED` or `BAD_MAP`, and no item can pass.
@@ -263,7 +262,7 @@ flowchart LR
 - **The map check is stricter, so every record has a real hash.** An image with no digest, a bad digest, a missing or odd platform, or a digest listed twice is `BAD_MAP`. So is an OpenShift folder with no archive. The drop gets a verdict file and no records.
 - **A re-vet replaces the records.** The job removes the drop's old records in the same commit as the new ones. Records for the same hash from other drops stay.
 - **A bad run variable is one error.** A missing or wrong GitLab variable, including a `CI_PIPELINE_URL` that isn't `https://`, is one `ERROR BAD_CONFIG` before any work.
-- **A failed push stops the run.** The job deletes its clone when it ends. So a commit that wasn't pushed is never carried to the next run.
+- **A failed push stops the run.** The job deletes its clone when it ends, so an unpushed commit is never carried to the next run.
 - **No backfill.** Drops vetted before this change have no records. `VET_AGAIN=<drop>` makes them.
 
 **A fault is not a verdict.** A Nexus error, a full disk or a failed push writes nothing for that drop. The next run tries again.
@@ -283,7 +282,7 @@ flowchart LR
 - **The path is the index.** A folder named for the hash needs no separate index file to keep in step.
 - **The schema comes from the reviewed catalog.** The job reads one schema, as the DMZ does. A copy that the job kept itself could drift. A test checks the job's test copy against the catalog's.
 - **The record names who started the run, not who approved.** Naming the schedule's owner as an approver would read as an approval that never happened. Promotion fills `approval`.
-- **Rejected files stay.** The job's Nexus role, `sc-vetting`, can read quarantine and nothing else. It can't write or delete. A late mismatch likely means the DMZ was tampered with, so the bytes are evidence.
+- **This job can't delete a rejected file.** The job's Nexus role, `sc-vetting`, can read quarantine and nothing else. It can't write or delete. A late mismatch likely means the DMZ was tampered with, so the bytes are evidence. The promotion job removes them after a review window ([page 07](07-promote.md)).
 - **One job, own project.** Folding it into the intake would tie "did it arrive whole" to "is it good". A fault in one would block the other.
 - **Corrupt input is a verdict.** A broken RPM or a truncated ClamAV database is `rejected`. A scan that runs past its limit is `rejected ARCHIVE_UNREADABLE`. A fault would retry the same hostile file every hour.
 - **An OpenShift `passed` is weaker than an image `passed`.** It proves integrity and the pinned images. The catalog pins only the index, so bundle digests come from a catalog the DMZ made. The item notes say so.
@@ -291,22 +290,21 @@ flowchart LR
 - **The scan sits in the job, not on a new host.** One `clamscan` run per batch needs no new runner, VM or long-lived daemon. Memory is held only while a drop is scanned. A measurement gated this choice (see What was proven).
 - **The database comes through the chain.** It is never fetched from the internet. The signatures are checked twice, by `sigtool` in the re-check and by `clamscan` as it loads each file.
 - **Unpack only where ClamAV is blind.** The job unpacks RPM payloads and zstd files, and leaves the rest to ClamAV. Fewer unpackers means less hostile parsing outside ClamAV.
-- **The scan can't be skipped quietly.** Every limit, encrypted file, failed unpack and crash is a `not-checkable` code. A drop with no database waits. A scan that is short of memory, or killed for lack of it, is a fault, not a verdict.
 - **Exceptions are not a quiet allowlist.** The first design had none, because a quiet list would hide a real hit. P1-F1-S9 allows a list that is loud. Each exception is named and reasoned, and it is reviewed in two merge requests. It covers one product, and it is checked again with `--allmatch`. Each use is written in the verdict and the record.
-- **The entry comes from the match, not the label.** The DMZ chose the label, and it could name a product that has exceptions. Only the entry that the item's passed `catalog-match` found, from the item's own bytes, counts.
+- **The entry comes from the match, not the label.** The DMZ chose the label, and it could name a product that has exceptions.
 - **The re-scan must repeat the hit.** A plain scan shows one hit per file. A second scan that finds nothing, or something else, means the scans disagree. So the item is `NOT_SCANNED` rather than a pass.
 - **A waiver never covers a gap.** Limits, encrypted files and crashes can't be waived, because "ClamAV could not look" is not a false positive.
-- **A raw tar is read by the job.** ClamAV may not look inside every archive. Reading the members ourselves, with caps, means a hit inside a rules file is seen and named.
-- **Findings inform, they never decide.** A High finding does not reject a file here. The decision story (P1-F4-S7) holds the rule, so the policy can change without touching the checks. The verdict stays what the checks said.
+- **A raw tar is read by the job.** Reading the members ourselves, with caps, means a hit inside a rules file is seen and named.
+- **Findings inform, they never decide.** A High finding does not reject a file here. The decision story (P1-F4-S7) holds the rule, so the policy can change without touching the checks.
 - **A Critical or High needs approval only when a fix exists.** This is wd2l's gate, unchanged. The first design made every Critical need approval. Joe dropped that on 2026-11-28. View 0 of `drop-20261126-180-oci` has 31,797 findings, and only 141 have a fix and a High or Critical rating. Joe also confirmed that the change covers vulnerability findings only. Secrets, failed scans and the other reasons still need approval.
 - **Every item gets a decision, and every reason is kept.** Promotion (P1-F5-S1) reads one field for every item, and a reviewer sees the whole picture in one place. A rejected item is `blocked` with one reason.
 - **A bad exceptions file sends every analysed item to approval.** Nothing auto-promotes on a broken policy. The job never faults on the file, so vetting carries on. A file that fails the shape tests can't merge, because the MR pipeline runs them. If one reached `main` anyway, the job's unit-test step would stop the run until it is fixed. Only problems the shape tests can't see, such as expiry and the 90-day limit, reach the job as `WARN EXCEPTIONS`.
-- **The only control over exceptions is who can merge.** GitLab CE has no code owners. The security owner is the only Maintainer of the vetting project, and `main` takes no pushes.
+- **The only control over exceptions is who can merge.** GitLab CE has no code owners. The security officer is the only Maintainer of the vetting project, and `main` takes no pushes.
 - **One issue per rejected item, kept without extra state.** The key is in the issue's description, and the bot checks the last 14 days each run. A closed issue is never reopened.
-- **A failed tool is `failed`, never clean.** An empty scan result and a scan that did not run look alike to a reader. So a failure is written down with a code, and a grype run with no `matches` list is a failure.
-- **The vulnerability database comes through the chain, and it can't be proven.** It is never fetched from the internet. Anchore signs nothing, so a hostile DMZ could ship one with CVEs removed. The listing match, the row counts and the age on the page limit that risk. They do not remove it.
+- **A failed tool is `failed`, never clean.** An empty scan result and a scan that did not run look alike to a reader. So a failure is written down with a code.
+- **The vulnerability database comes through the chain, and it can't be proven.** Anchore signs nothing, so a hostile DMZ could ship one with CVEs removed. The listing match, the row counts and the age on the page limit that risk. They do not remove it.
 - **Two places for reports, chosen by size.** The page and `secrets.json` are small and stay in git. The full files are about 100 MB for one RPM drop, so they are job artifacts for 30 days. Joe chose this on 2026-11-28 after Task 1 measured the files.
-- **The tools run with no network.** They read hostile input, so each run gets a fresh network namespace, and its own offline switches too. This is the same worry as P.14, with a cheaper fix than a new worker.
+- **The tools run with no network.** They read hostile input. This is the same worry as P.14, with a cheaper fix than a new worker.
 - **Memory is judged on the working set.** `memory.peak` counts file cache, so it would block a run that is in fact fine. Joe chose the working set on 2026-11-28.
 - **No part of a secret enters git.** Trivy masks its match, and the job drops the match and code lines anyway. It keeps the rule, category, severity, title, file and line numbers.
 - **The P.14 exception now covers `clamscan`.** Plan decision P.14 asks for scanners in disposable workers with no network. In Phase 1, `clamscan` parses hostile content in the same container that can reach Nexus. The re-check's own tools already do the same. The memory cap and the throw-away container limit the damage. A no-network scan worker waits for P1-F0-S4 or Phase 2.
@@ -330,7 +328,7 @@ The `NO_EVIDENCE` result for images and RPMs is expected, not a failure. Those d
 
 ### The malware scan (P1-F4-S2)
 
-The scan was proven on the lab on 2026-11-27 UTC. The record is story issue [#85](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/85). The job's code reached vet-git01 in two merge requests on its `vetting` project. Merge request !4 added the scan. Merge request !5 added the per-member scan of RPM payloads. Joe said to merge both.
+The scan was proven on the lab on 2026-11-27 UTC. The record is story issue [#85](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/85). The job's code reached vet-git01 in two merge requests on its `vetting` project. Merge request !4 added the scan, and !5 added the per-member scan of RPM payloads. Joe said to merge both.
 
 **Measured first (Task 1).** This ran before any code was written, with ClamAV 1.4.6 in the `vet-tools` image.
 
@@ -366,7 +364,7 @@ The scan was proven on the lab on 2026-11-27 UTC. The record is story issue [#85
 
 **The test file.** The `malware` check built a drop whose `grype-db` file holds the standard antivirus test file (EICAR). The file is put together at run time. The job rejected it in pipeline 492. The drop is `drop-20261127-5050629-raw`, and the verdict is `MALWARE_FOUND`: "ClamAV found Eicar-Test-Signature in content/raw/grype-db/vetting-s2-eicar.txt". Its verdict carries the scan database `drop-20261127-181-feed`. The bytes stayed in quarantine. The check passed with ok=91 and failed=0, and the rerun (pipeline 494) added no commit.
 
-**`NO_MEMORY` on the 117-package drop, and the 1,800 MB cap.** After Task 13, `drop-20261126-177-rpm` stopped with `ERROR NO_MEMORY drop-20261126-177-rpm need 1500 MB, 1444 MB available` (pipeline 519, 190 s). It was a fault, nothing was written, and the schedule was restored. vet-git01 had 3,268 MB free, so the limit was the cap. The room inside the cap is 1,700 MB minus the job's own memory. That was about 256 MB on this drop. The cap left the job only 200 MB above the check. Joe chose a 1,800 MB cap. It was applied with `vetting_job.yml -e vetting_schedule_active=true`. Without that flag the playbook turns `vet-drops` off. That happened once, in Task 11's first step at 02:59, and was fixed within a minute.
+**`NO_MEMORY` on the 117-package drop, and the 1,800 MB cap.** After Task 13, `drop-20261126-177-rpm` stopped with `ERROR NO_MEMORY drop-20261126-177-rpm need 1500 MB, 1444 MB available` (pipeline 519, 190 s). It was a fault, nothing was written, and the schedule was restored. vet-git01 had 3,268 MB free, so the limit was the cap. The room inside the cap is 1,700 MB minus the job's own memory, about 256 MB on this drop. The cap left only 200 MB above the check. Joe chose a 1,800 MB cap. It was applied with `vetting_job.yml -e vetting_schedule_active=true`. Without that flag the playbook turns `vet-drops` off. That happened once, in Task 11's first step at 02:59, and was fixed within a minute.
 
 **The 117-package drop, clean.** After the cap change, `drop-20261126-177-rpm` ran in pipeline 521 in 908 s. It ended with 129 passed, 0 rejected and 7 not-checkable. All 7 are repodata files with `NO_VENDOR_SIGNATURE`, the same as before the scan. Every item's `malware-scan` passed. The log shows `INFO memory cap 1800 MB, available 1781 MB`. The `180-rpm` re-vet in pipeline 517 took 268 s. It had 2 passed and 2 not-checkable (the same repodata files), and the helper-images file now passed.
 
@@ -589,17 +587,16 @@ Screenshots are in the vault's `screenshots/P1-F4-S7/`: a record's decision bloc
 | Report storage | The page and `secrets.json` in git. The full files as job artifacts for 30 days, with a 2,048 MB limit on vet-git01. | A retention period that matches the customer's audit rule. This is not designed yet. |
 | Database age | One `-feed` drop every night. The age is recorded. Over 14 days old sends items to approval. | A weekly cadence. A note says when `daily.cvd` is over 8 days old. |
 | Trust anchor | Whoever merges to the catalog's `main` on vet-git01. | A reviewed, signed change. Signed commits are Phase 2. |
-| Exceptions file | `root` is the Maintainer of the vetting project and merges changes to `vuln-exceptions.json`. Any admin can merge. | A named security owner is the only Maintainer, and `main` takes no pushes. |
+| Exceptions file | `root` is the Maintainer of the vetting project and merges changes to `vuln-exceptions.json`. Any admin can merge. | A named security officer is the only Maintainer, and `main` takes no pushes. |
 | Issue bot | A project access token, `vetting-issue-bot`, with the Reporter role. The list of issues has no author filter. | The same token pattern, backed up like the other secrets. |
 
 ## Limits and open items
 
 - **Follow-ups from the P1-F1-S9 review** are in [#119](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/119). They are a blank exception reason, the end of a raw tar, and a cap on empty tar members. Two more are `Heuristics.*` waivers and a whole-repo exception.
-- **Verdicts now drive promotion.** The promote job (P1-F5-S1) reads each record's decision and acts on it ([07](07-promote.md)).
 - **Old drops need a resend to carry evidence.** Images and RPMs pass only when the drop carries vendor evidence (#57, proven live on 2026-11-26). Drops from before that stay not-checkable.
 - **The admin-token rule for shared playbooks** is [#62](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/62), in [PR #70](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/70).
 - **A drop with no `SHA256SUMS` faults every run.** It never gets a verdict, so a person needs to look at it.
-- **An untagged job could get the protected variables.** The shared runner takes untagged jobs. A Maintainer who adds one on a protected branch could reach them there. The intake has the same gap.
+- **An untagged job could get the protected variables.** The shared runner takes untagged jobs, so a Maintainer who adds one on a protected branch could reach them there. The intake has the same gap.
 - **The `grype-db` archive is a scan limit.** Its unpacked size is over ClamAV's budget, so it is `not-checkable` with `SCAN_LIMIT`. It could not be promoted before either. [#97](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/97) tracks it.
 - **The scan's peak feeds P1-F0-S7.** The job's cap is 2,000 MB on a 7 GB vet-git01. `clamscan` peaked at 1,381 MB. The job's own memory was about 256 MB on a 117-package drop. It was about 336 MB once the catalog match was added. The sizing story must keep that room.
 - **A DMZ memory bug is filed apart.** [#96](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/96) bounds the memory of the `primary.xml` parse in acquire.
@@ -610,38 +607,30 @@ Screenshots are in the vault's `screenshots/P1-F4-S7/`: a record's decision bloc
 - **bzip2 and xz content under a `.tar`, `.tar.gz` or `.tgz` name is `unreadable`.** Only plain and gzip streams are read member by member. A real `.tar.xz` is not read that way: it is scanned whole, as before. A vendor that ships bzip2 or xz under a tar name needs a code change.
 - **The scan reads hostile content next to Nexus.** This is the P.14 exception under Key decisions. It stays until P1-F0-S4 or Phase 2.
 - **A scan is only as good as its database.** The database can't be proven, because Anchore signs nothing. The page shows the database's feed drop, build date and age.
-- **A distro the database doesn't cover is not "no findings".** The page and the record show coverage for each scan. An RPM's distro comes from its `.el<N>` tag and `VET_EL_DISTRO`, which is `almalinux` in the lab.
-- **The full SBOMs and scans expire after 30 days.** After that, `VET_AGAIN=<drop>` writes them again. The page, `secrets.json` and the records stay in git. Phase 1 only makes these files. Presenting their results beyond the page is Phase 2 work.
-- **The page can be missing.** A page that fails or is too big for the room is `WARN PAGE_FAILED`. The records then have no `page` entry.
+- **A distro the database doesn't cover is not "no findings".** The page and the record show coverage for each scan. In the lab, `VET_EL_DISTRO` is `almalinux`.
+- **The full SBOMs and scans expire after 30 days.** After that, `VET_AGAIN=<drop>` writes them again. The page, `secrets.json` and the records stay in git.
 - **The secret scan covers images only.** An RPM gets an SBOM and a vulnerability scan.
-- **The analysis adds time and disk.** One drop's time and disk cost are in the Measured cost table above. A drop of about 1,000 RPMs was not measured live.
 - **A page with big images is heavy.** The image drop's page is 35 MB, with about 32,000 findings in each bootc view. The screenshot browser on the 3.9 GB PXE VM could not open it. Free memory sat at 0 MB for about 15 minutes. [#135](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/135) tracks a lighter page.
 - **A verdict with no `scan_db` was not scanned.** It is from before the scan existed, or its drop check failed. Promotion (P1-F5) must not treat it as scanned.
 - **A promoted image or OpenShift archive still fails a re-vet with a 404.** Only files are skipped. The vetting account cannot read `approved-docker`, and an archive has no copy in `approved-raw`. Skipping them needs new read access, so it was left out ([#143](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/143)).
 - **Drops vetted before the scan are not scanned again.** A verdict means "vetted", and there is no automatic retry. Use `VET_AGAIN=<drop>` by hand.
 - **PCRE subsignatures skip files over 100 MB.** This is ClamAV's default (`--pcre-max-filesize`), and it is a known gap. A larger file is still scanned by the other signature types. Raising the limit needs about the whole file in memory (2.4 GB for a 1.5 GB file). That is more than the 2,000 MB cap allows.
-- **A file over 2 GiB minus 1 byte** is `not-checkable` with `SCAN_LIMIT`, because ClamAV 1.4.6 can't scan it. It is never `passed`.
 - **Scan limits.** An OpenShift scan has a 2-hour limit (`SCAN_SECONDS` in `check_ocp.py`), inside the job's 3-hour timeout. A huge honest archive could be rejected. The fix is to raise the limit and resend.
 - **Disk.** The OpenShift check needs free space of 1.1 times the archives' size (`SPACE_FACTOR` in `check_ocp.py`). Less is a fault, and the next run tries again.
 - **GitLab repository metadata** can now have a pinned repo key ([#58](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/58), built in #82). The vetting job checks `repomd.xml` against it. The catalog entry for `gitlab-runner-rpm` doesn't pin it yet. So that repo's `repomd.xml` stays `not-checkable UNPINNED_REPO_KEY` until a catalog change adds the pin. Promotion needs it first.
-- **OpenShift images that no pin reaches are counted, not rejected.** The catalog match rejects an extra operator package. It can't reject unreached images until something walks from each pinned bundle to its images. That is [#95](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/95). An OpenShift `passed` stays weaker than an image `passed`.
+- **OpenShift images that no pin reaches are counted, not rejected.** The catalog match rejects an extra operator package. It can't reject unreached images until something walks from each pinned bundle to its images. That is [#95](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/95).
 - **The extra-package rule is proven on one archive.** `EXTRA_PACKAGES_REJECT` in `check_ocp.py` passed the real `177-ocp` drop. A later oc-mirror could add packages of its own. If it does, turn the rule off and file an issue.
 - **The whole-repo rule is dormant.** No active catalog entry uses `whole_repo` now. Its one live proof (P1-F2-S9, 2026-11-28) vetted 1,125 files in 23 minutes, with every check passed.
 - **The catalog wait can hold a drop for a week.** A closed, unmerged import MR delays drops that touch the changed products until the cap. The `WAIT` line names the catalog drop.
-- **The vetting record is proven on the lab, and only there.** It ran on eight real drops and made 165 records. The promote job (P1-F5-S1) reads each record ([07](07-promote.md)).
+- **The vetting record is proven on the lab, and only there.** It ran on eight real drops and made 165 records.
 - **Records are unsigned.** Nothing proves a record is unaltered except git history. Any Developer on `bundles` can push to `vetting`. History keeps every change, because force-push is off. Phase 2 signs records with a detached signature.
-- **`started_by` is not an approval.** For the hourly schedule it names the schedule's owner. The promote job adds the approver, or the policy, in the record's `approval` block ([07](07-promote.md)).
+- **`started_by` is not an approval.** The promote job adds the approver, or the policy, in the record's `approval` block ([07](07-promote.md)).
 - **The record is not stored beside the file yet.** The vetting job writes it to the `vetting` branch. Promotion stores a copy beside the file in the approved store.
-- **No records before this change.** Drops vetted earlier have none. Use `VET_AGAIN=<drop>`.
-- **The `vetting` branch grows.** Each run clones it, and every record is checked out. If the clone gets slow, a sparse checkout can help. The job lists a drop's old records from git's index. So it removes them even when they are not checked out. Any sparse checkout should still include the drop's record folders, so the clone shows what the job sees.
+- **The `vetting` branch grows.** Each run clones it, and every record is checked out. If the clone gets slow, a sparse checkout can help. The job lists a drop's old records from git's index. So it removes them even when they are not checked out. A sparse checkout should still include the drop's record folders, so the clone shows what the job sees.
 - **The schema must reach vet-git01 first.** It travels inward with the catalog import. Without it, every run stops with `ERROR CATALOG`.
-- **Promotion reads the decision.** The promote job (P1-F5-S1) moves `auto` items at once and waits for a click on `approval` items ([07](07-promote.md)).
-- **The schema text for `decision` is out of date.** It still says "Reserved". Fix it in the next schema story.
 - **A merged exception covers a finding in every item.** It matches on `id` and `package` alone. Keep the list short and the dates near.
 - **An exceptions-file problem stops all `auto` for analysed items.** That is meant, but it surprises people. The `WARN EXCEPTIONS` line names the line to fix.
-- **In the lab, `root` can merge an exception.** Production needs a named security owner as the only Maintainer.
 - **The grype-db feed item needs approval every week.** It is always `not-checkable`, so it gets `NOT_CHECKABLE`.
-- **The issue bot's list has no author filter.** A Reporter could forge a key line to hide one issue. The verdict still blocks the item.
 - **The bot's token expires in 364 days.** `vetting_job.yml` makes a new one when GitLab refuses it.
 - **Promotion is built** (P1-F5-S1, [07](07-promote.md)). It moves `auto` files out of quarantine, and `approval` files after a person approves. It never moves a `blocked` one.
 - **Keyless signatures can't be checked offline yet.** Many open-source projects sign keyless with Sigstore, as syft and grype do. Checking one needs a trust root and transparency-log data inside the enclave. Until then the job checks those projects by hash. Phase 2's trust work fits this.

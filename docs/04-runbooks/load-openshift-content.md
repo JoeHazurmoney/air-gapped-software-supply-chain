@@ -6,22 +6,22 @@
 
 This runbook is for the OpenShift platform owner and for the operator on tgta-import01. You run `ocp-load` to put a bundle's operator images into target A's own registry. You also get the cluster files that point a cluster at that registry. Nothing comes from the internet.
 
-In the lab, the registry is `10.77.0.140:5000` and the store is `https://10.77.0.140`. The design is on [page 09](../03-as-built/09-pilots-and-gate-1.md).
+The design is on [page 09](../03-as-built/09-pilots-and-gate-1.md).
 
 ## When to use it
 
-Run it after `import-bundle` says `imported`. The bundle must be imported first, because `ocp-load` reads the bundle's OpenShift archive from the store. It does not read the media.
+Run it after `import-bundle` says `imported`. The bundle must be imported first, because `ocp-load` reads the bundle's OpenShift archive from the store, not the media.
 
 The two commands are separate on purpose. A failed OpenShift load never rolls back the packages and images that the pilots use.
 
-An import and a load can't run together. Both take the same lock. The second one says `OCP_BUSY` and changes nothing. In the lab, keep out of the quiet windows on [page 05](../03-as-built/05-lab-and-operations.md#quiet-windows).
+An import and a load can't run together, because both take the same lock. The second says `OCP_BUSY` and changes nothing. In the lab, keep out of the quiet windows on [page 05](../03-as-built/05-lab-and-operations.md#quiet-windows).
 
 ## Before you start
 
 - You need a root shell on tgta-import01, through `sudo`.
 - Know the bundle name, such as `target-a-2026.11-4`. The `import-bundle` result line names it.
 - Check the free space. The load needs about 10 GB of scratch space in `/var/tmp/sc-import-scratch`, and it deletes that space when it ends. It refuses with `OCP_NO_SPACE` when free space is under 2.2 times the archive.
-- Check the memory. In the lab the host has about 4.6 GB. The load stays inside a 1,900 MB container cap. Stop and ask the admin if available memory is under 800 MB.
+- Check the memory. The lab host has about 4.6 GB, and the load stays inside a 1,900 MB container cap. Stop and ask the admin if available memory is under 800 MB.
 
 ## The command
 
@@ -35,7 +35,7 @@ Use the full path. The bootc image's `/usr` is read-only, so the command lives i
 
 **What the lab ran.** The live run used `systemd-run --unit=... --collect`, with its output sent to a file, because Ansible has no terminal. The command above, with `--wait --pty`, was not run as typed in the lab.
 
-**What it does.** It checks the archive's hashes, and it runs oc-mirror once as a dry run. It then pushes the images to the registry, and it checks the cluster files and every image. It publishes the files last. The lab load took 39 seconds.
+**What it does.** It checks the archive's hashes and runs oc-mirror once as a dry run. It then pushes the images to the registry, checks the cluster files and every image, and publishes the files last. The lab load took 39 seconds.
 
 ## Read the last line
 
@@ -49,7 +49,7 @@ journalctl -t sc-ocp-load -n 3 -o cat
 
 In the lab, the first load ended with `loaded`, `"code": null` and `"images": 4`. It named `catalog_pinned` and `catalog_rebuilt`, which are two different digests. It listed three cluster files: an IDMS, a CatalogSource and a ClusterCatalog.
 
-For a bad result, see "If something goes wrong" below.
+For a bad result, see "If something goes wrong".
 
 ## Where the cluster files are
 
@@ -80,7 +80,7 @@ The lab has no cluster, so nothing here was applied. This is the way it is meant
 3. Apply the CatalogSource, or the ClusterCatalog on a cluster that uses it. It names the rebuilt catalog by a tag that holds the catalog's digest, so it can't move.
 4. Install the operator from the catalog, as usual. The cluster pulls every image by digest from `10.77.0.140:5000`.
 
-The cluster also needs to trust the registry's CA. That is part of the cluster's own setup.
+The cluster also needs to trust the registry's CA, as part of its own setup.
 
 ## Check it worked
 
@@ -103,7 +103,7 @@ lab/run-tools.sh ansible-playbook lab/playbooks/ocp_load_checks.yml --tags pilot
 
 **A bad result.** `"result": "refused"` means nothing was pushed. `"result": "failed"` means oc-mirror had started, and the load put the tags back. Both exit 1. A usage error or a missing `sudo` exits 2.
 
-Each one carries a `"code"`.
+Each carries a `"code"`.
 
 | Code | What it means | What to do |
 |---|---|---|
@@ -126,7 +126,7 @@ Each one carries a `"code"`.
 
 - **After `already-loaded`:** nothing to do. The bundle is loaded.
 - **After a refusal:** nothing was pushed. Fix the cause in the table, then run the same command.
-- **After a failure:** the load put the tags back, and it deleted its work folder. Run the same command. oc-mirror skips every blob that is already in the registry.
+- **After a failure:** the load put the tags back and deleted its work folder. Run the same command. oc-mirror skips every blob that is already in the registry.
 - **After a crash, a kill or a dropped session:** the next run clears the old work folder first. A kill does not put the tags back, so read the next item. If `already-loaded` appears, check that the files exist.
 - **To stop a run:** press Ctrl-C once and wait. The load then puts the tags back and cleans up. A kill (`kill -9`, or the out-of-memory killer) skips both, so `ocp/` tags may stay changed. The journal in `/var/lib/sc-import/ocp-runs/` lists every tag as it was before the push. Tell the admin.
 - **A load never deletes an image by digest.** A digest is shared with earlier bundles, so a delete could break one that works.

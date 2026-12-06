@@ -1,18 +1,20 @@
 # 13. SLSA build levels
 
-This page explains the SLSA build levels and maps Phase 1 against them. It also sets out the path. Gate 2 requires Build L1 and L2. Build L3 follows by the end of Phase 3. [SLSA](../06-reference/glossary.md#acronyms) stands for Supply-chain Levels for Software Artifacts.
+This page explains the SLSA build levels, maps Phase 1 against them and sets out the path. Gate 2 requires Build L1 and L2, and Build L3 follows by the end of Phase 3. [SLSA](../06-reference/glossary.md#acronyms) stands for Supply-chain Levels for Software Artifacts.
 
 It is for security reviewers and for anyone who must say how far the build side can be trusted. It sits beside page [10](10-control-mapping-example.md), the example control mapping.
 
 This page is not an assessment. It rates only what the lab did, and it does not round up. Where the docs do not show a thing, it counts as not met.
 
-The SLSA text was checked on 2026-12-04 against SLSA specification version 1.2. That is the newest approved version. The pages used were [build track basics](https://slsa.dev/spec/v1.2/build-track-basics), [build requirements](https://slsa.dev/spec/v1.2/build-requirements), [verifying artifacts](https://slsa.dev/spec/v1.2/verifying-artifacts) and [tracks](https://slsa.dev/spec/v1.2/tracks).
+The SLSA text was checked on 2026-12-04 against SLSA specification version 1.2, the newest approved version. The pages used were [build track basics](https://slsa.dev/spec/v1.2/build-track-basics), [build requirements](https://slsa.dev/spec/v1.2/build-requirements), [verifying artifacts](https://slsa.dev/spec/v1.2/verifying-artifacts) and [tracks](https://slsa.dev/spec/v1.2/tracks).
+
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** Context. No story builds this page. Phase 2 feature P2-F8 builds the path.
 
 ## What SLSA is
 
 SLSA is a set of levels for how far you can trust the way software was built. Each level blocks more ways to tamper with it. A consumer checks a signed record, called [provenance](../06-reference/glossary.md#provenance), before it trusts the software.
 
-Version 1.2 has two tracks. The Build Track covers how an artifact is made. The Source Track covers how source code is changed and kept. This page covers only the Build Track. The Source Track is out of scope for now.
+Version 1.2 has two tracks. The Build Track covers how an artifact is made. The Source Track covers how source code is changed and kept. This page covers only the Build Track, and the Source Track is out of scope for now.
 
 ### The four build levels
 
@@ -38,7 +40,7 @@ SLSA splits the work between the producer and the build platform. The producer i
 | Hosted | Platform | | Yes | Yes | Every step runs on a build platform, never on a person's workstation. |
 | Isolated | Platform | | | Yes | Each build starts fresh. One build cannot change another, share a poisoned cache, or reach platform secrets. |
 
-The spec also asks every platform to follow general security good practice. This page does not rate that.
+The spec also asks every platform to follow general security good practice, which this page does not rate.
 
 ### How a consumer checks
 
@@ -46,7 +48,7 @@ The spec asks the consumer to set roots of trust once. These are the builder ide
 
 For each artifact, the consumer checks three things. The signature is valid. The digest in the record matches the artifact. The record names the expected builder, source and inputs. An input it does not expect should fail the check.
 
-The spec does not say how to check without a network. This design checks offline at the target's import station. See [the air-gap angle](#the-air-gap-angle) below.
+The spec does not say how to check without a network. This design checks offline at the target's import station. See [the air-gap angle](#the-air-gap-angle).
 
 ## What counts as a build here
 
@@ -54,8 +56,8 @@ A build here is a step that makes a new artifact that a target installs or runs.
 
 **What the project builds today.**
 
-- **The bundle.** The `build-bundle` job turns one merged lock into one bundle for one target. It also writes new repository metadata and a re-mirrored OpenShift archive. Those count as part of the bundle. See [the bundle build](../03-as-built/08-bundle-build.md).
-- **The job images.** These are the container images the jobs run in, such as `release-tools` and `import-tools`. Ansible builds them with Podman on the lab's provisioning VM. The play is `lab/playbooks/built_images.yml`.
+- **The bundle.** The `build-bundle` job turns one merged lock into one bundle for one target, and writes new repository metadata and a re-mirrored OpenShift archive, which count as part of the bundle. See [the bundle build](../03-as-built/08-bundle-build.md).
+- **The job images.** These are the container images the jobs run in, such as `release-tools` and `import-tools`. Ansible builds them with Podman on the lab's provisioning VM, in the play `lab/playbooks/built_images.yml`.
 
 **What the project will build later.** Phase 3 feature P3-F6 adds the program's own images, such as `bootc/server`. Page [03](03-content-pipelines.md#open-source-software-built-from-source) also plans open-source software built from source.
 
@@ -93,7 +95,7 @@ The bundle is close to L1, and the gap is small. Build L1 was not a Phase 1 goal
 
 ## The path: L1 and L2 at Gate 2, L3 by the end of Phase 3
 
-Joe set two goals on 2026-12-04. Gate 2 requires Build L1 and Build L2 for the bundle and the job images. Build L3 is the goal by the end of Phase 3. The first table lists the planned work that moves a level. The second lists the gaps, which are now issues in Phase 2.
+Joe set two goals on 2026-12-04. Gate 2 requires Build L1 and Build L2 for the bundle and the job images. Build L3 is the goal by the end of Phase 3. The first table lists the planned work that moves a level. The second lists the gaps, now issues in Phase 2.
 
 ### Planned work that helps
 
@@ -103,7 +105,7 @@ Joe set two goals on 2026-12-04. Gate 2 requires Build L1 and Build L2 for the b
 | Phase 2 | P2-F5 Signed bundles | The bundle key signs `BUNDLE-MANIFEST` at build time. | L2 for the bundle's file list |
 | Phase 2 | P2-F6 Import fails closed | The import station checks both signatures offline, before anything installs. | Consumer check for L2 |
 | Phase 2 | Issues [#62](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/62) and [#109](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/109) | Tokens kept out of failed task output. A fix for the DMZ's push login to the lab registry. | Secret handling for L3 |
-| Phase 2 | Issues [#156](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/156) and [#158](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/158) | Controls the system enforces, in place of quiet windows. | Helps L3 isolation |
+| Phase 2 | Issues [#156](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/156) and [#158](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/158) | Controls the system enforces, in place of quiet windows. The one-shot backlog builds the store lock in Phase 1 (OS-F5-S9). | Helps L3 isolation |
 | Phase 2 | Issue [#165](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/165) | `import-bundle` is baked into the target image, not copied by hand. | Moves one job image onto a tracked path |
 | Phase 3 | P3-F6 Internal builds join | The program's own images build in the vetting enclave. They get the same checks and signatures. | The build platform for L3 |
 
@@ -111,7 +113,7 @@ P2-F5 alone gives a signed file list, not SLSA provenance. If the bundle job its
 
 ### Gap list: the Phase 2 issues
 
-Each gap is now a GitHub issue. Joe assigned all seven to Phase 2. They sit under feature P2-F8 in the [Phase 2 plan](<../superpowers/plan/features/Phase 2 Trust.md>). Four are needed for Gate 2. The other three start later work early.
+Each gap is now a GitHub issue. Joe assigned all seven to Phase 2, under feature P2-F8 in the [Phase 2 plan](<../superpowers/plan/features/Phase 2 Trust.md>). Four are needed for Gate 2, and the other three start later work early.
 
 | Issue | Work | Needed for Gate 2 | Why it is needed |
 |---|---|---|---|
@@ -127,7 +129,7 @@ Each gap is now a GitHub issue. Joe assigned all seven to Phase 2. They sit unde
 
 The build platform is the self-hosted GitLab in the vetting enclave. No public build service is involved, and none can be.
 
-Public SLSA tools often lean on a public log of signatures and a time service. An air gap has neither. The plan uses cosign with no log and no time service. So trust rests on public keys, sent by a separate channel. See page [08](08-signing-and-keys.md#trust-anchors).
+Public SLSA tools often lean on a public log of signatures and a time service, which an air gap lacks. The plan uses cosign with neither, so trust rests on public keys, sent by a separate channel. See page [08](08-signing-and-keys.md#trust-anchors).
 
 The consumer check runs offline at the import station. It needs the public key and the expected builder ID ahead of time. P2-F5 plans for Ansible to install the public keys on the import stations. Issue [#232](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/232) covers the builder ID. A bundle that fails is not imported.
 
@@ -135,7 +137,7 @@ GitLab Community Edition has fewer controls than a licensed edition. Whether it 
 
 ## SLSA and NIST SP 800-53 Rev 5
 
-This is an example reading, not an assessment. It says where a SLSA level supports a control. It never says a level satisfies one. A team must confirm each control against its own baseline.
+This is an example reading, not an assessment. It says where a SLSA level supports a control, never that a level satisfies one. A team must confirm each control against its own baseline.
 
 The control IDs and titles come from page [10](10-control-mapping-example.md). That page checked them against NIST's machine-readable copy of the catalog, release 5.2.0.
 

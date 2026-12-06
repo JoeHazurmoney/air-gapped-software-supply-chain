@@ -709,7 +709,7 @@ lab/run-tools.sh ansible-playbook lab/playbooks/vetting_checks.yml --tags setup 
     - `scope`: the marker file, as another product, is `MALWARE_FOUND`.
 
     The test signature and the exception live only in a temp folder that the play removes. They never reach the catalog or the scheduled job. Never run it from 01:40 to 02:20 UTC, or in minutes :47 to :58, when the hourly job runs.
-- **What the proof leaves behind.** Each `negative` or `negative-evidence` run adds ledger records, rejected verdicts and test files in quarantine. They are not removed, because nothing may be deleted from quarantine through the job's path.
+- **What the proof leaves behind.** Each `negative` or `negative-evidence` run adds ledger records, rejected verdicts and test files in quarantine. The vetting job can't remove them, because its account only reads quarantine. The promotion job's purge deletes the rejected files after `PROMOTE_REJECTED_DAYS` (30). The records stay.
 - **Live results (2026-11-25).** A dry run (pipeline 207) planned 39 drops and wrote nothing. The real run (pipeline 209) vetted 39 drops, with 0 failed and 0 rejected. The negative test rejected `drop-20261125-8083938-raw` (pipeline 252). A rerun added no commit (pipeline 254).
 - **Live results of the scan (2026-11-27).** Five drops were re-vetted with no `MALWARE_FOUND` on a real item, in 31 s to 1,138 s each. The EICAR test drop was `rejected MALWARE_FOUND` (pipeline 492). The `grype-db` archive stays a `SCAN_LIMIT` ([#97](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/97)). The 117-package drop (`177-rpm`) ended with 129 passed, 0 rejected and 7 not-checkable in 908 s, under the 1,800 MB cap. Details are in `docs/03-as-built/04-vetting-recheck.md`.
 - **Live results (2026-11-26, after #57).** Resent drops `drop-20261126-180-oci` and `-rpm` (acquire run 180) passed vetting (pipeline 457): 3 images, including both cosign checks, and both gitlab-runner 19.6.1 packages. `negative-evidence` rejected `drop-20261126-7232936-rpm` (4 items, `KEY_MISMATCH`, pipeline 464) and one image of `drop-20261126-6232936-oci` (`NOT_PINNED`, pipeline 466).
@@ -1108,6 +1108,7 @@ lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_seed.yml --limit vet-git0
     -e '{"gitlab_seed_update":["catalog","vetting"]}'                                          # opens two MRs; merge both
 lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags setup              # the pieces are as designed
 lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags separation         # the identities stay apart
+lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags purge \n    -e purge_days=0 -e purge_dry_run=true                                                      # lists what a purge would remove; writes nothing
 ```
 
 Only the seed step needs an `-e` flag. The vetting job's `vet_job_image` must already be pinned by digest. Run the live proof between the last two steps, and never from 01:40 to 02:20 UTC or in minutes :47 to :58. The `separation` tag also needs the account `vet-dev`, which `gitlab_checks.yml` makes.
@@ -1128,7 +1129,14 @@ Only the seed step needs an `-e` flag. The vetting job's `vet_job_image` must al
   - **The pinned address.** The API address is in `promotion.json`, not in `CI_API_V4_URL`, so a job variable can't send the token elsewhere. The job sends the request with the lab CA, and it follows no redirect.
   - **The approver list.** It is `promotion.json` on the vetting project's `main`. The seed renders it from `promotion_approvers` and `gitlab_external_url`, using the `rendered:` list of the seed entry in `host_vars/vet-git01.yml`. Changing the list is a merge request that a Maintainer must merge.
   - **What is left.** `LAB_CA` is still a variable that a manual job could set. That only helps an attacker who can also sit on the network path to GitLab. The record names who clicked, so the audit trail stays true.
-- **The proof.** `promotion_checks.yml` has two tags. Each check says in one line what it proves.
+- **The purge (P1-F5-S3, #239).** Rejected content must not pile up in quarantine. So each hourly `promote-auto` run ends with a purge.
+  - **The rule.** A quarantine copy goes when every record of its hash is rejected, blocked or refused, and the newest is older than the window. A record with no decision keeps its copy.
+  - **The window.** `PROMOTE_REJECTED_DAYS` in the vetting project's `.gitlab-ci.yml`, in whole days. The default is 30.
+  - **The record.** The job pushes `removed/sha256/<xx>/<hash>.json` to `supply-chain/promotions` first. Then it deletes the copy and prints `PURGED`.
+  - **The `purge` tag runs the real job.** It plays the schedule with `PROMOTE_REJECTED_DAYS` set to `purge_days`. Without `purge_dry_run=true` it deletes what the rule allows. It refuses to start near a quiet window.
+  - **What it checks.** Each `PURGED` hash has a removal record that names this window. Nexus no longer holds the file. Each hash in `purge_keep` is still there. A second run purges nothing.
+  - **Start with a dry run.** `-e purge_days=0 -e purge_dry_run=true` prints a `PLAN` line for every dead item, with its age.
+- **The proof.** `promotion_checks.yml` has three tags here. Each check says in one line what it proves.
   - `setup` reads only:
     - the runner is online, locked, protected-only and tagged, and it belongs to the vetting project;
     - the six variables exist once each, with the scope `promote/*`, protected, and masked where they hold a secret. `PROMOTION_APPROVERS` exists at no scope;

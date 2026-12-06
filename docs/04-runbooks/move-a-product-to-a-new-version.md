@@ -1,6 +1,6 @@
 # Move a product to a new version
 
-This runbook is for a catalog reviewer. A vendor has shipped a newer release of a product the catalog carries. Renovate finds most of them. A person edits the rest. The steps are in [`catalog/CHANGING.md`](../../catalog/CHANGING.md), part A.
+This runbook is for a catalog reviewer. A vendor has shipped a newer release of a product the catalog carries. Renovate finds most of them, and a person edits the rest. The steps are in [`catalog/CHANGING.md`](../../catalog/CHANGING.md), part A.
 
 **Scope:** Carries to production
 

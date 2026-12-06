@@ -6,7 +6,7 @@ These fourteen pages describe the design as it should work in production. They a
 
 The design says what the system should do. The [as-built pages](../03-as-built/README.md) say what the home-lab proof of concept does today. The two differ on purpose. The lab is smaller, and it builds the design in phases.
 
-Each design page ends with `## What the lab built`. That section is a short, honest note. It says what is built and what changed while building. It also says what is planned for Phase 2 or 3, and what is not. It links to the matching as-built page. When the two disagree, the as-built page tells you what runs today.
+Each design page ends with `## What the lab built`, a short, honest note. It says what is built and what changed while building. It also says what is planned for Phase 2 or 3, and what is not. It links to the matching as-built page. When the two disagree, the as-built page tells you what runs today.
 
 ## The pages
 
@@ -28,5 +28,7 @@ Each design page ends with `## What the lab built`. That section is a short, hon
 | [14. From the internet to the approved store](14-from-the-internet-to-the-approved-store.md) | Why content crosses as one drop per kind, and its whole path from a vendor to the approved store. |
 
 ## Phases
+
+The [Phase 1 one-shot backlog](../07-roadmap/02-phase-1-one-shot.md) maps each of its stories to a design section. Each design page names the features that build it, just above its first heading.
 
 Phase 1 (Foundation) is done. Phase 2 (Trust) adds signing keys in a hardware module, signed records and imports that fail closed. Phase 3 (Automate) adds automated policy gates, change-only bundles, drift reports, signed recall lists and internal builds. The status notes on each page use these names.

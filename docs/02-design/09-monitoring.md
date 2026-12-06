@@ -1,8 +1,10 @@
 # 09. Continuous monitoring
 
-This page says how the design keeps watching content it has already approved. It is for the security owner, the approvers and anyone who acts on a new flaw in an approved item.
+This page says how the design keeps watching approved content. It is for the security officer, the approvers and anyone who acts on a new flaw in an approved item.
 
-Approval is a snapshot. A clean image today can have new known flaws next month. So the design re-checks approved content on a schedule. It also has a written way to pull an item back.
+Approval is a snapshot. A clean image today can have new known flaws next month. So the design re-checks approved content on a schedule and has a written way to pull an item back.
+
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** [OS-F4](../07-roadmap/02-phase-1-one-shot.md#os-f4-check-it-again-inside) builds the hourly run, the 14-day data rule and the reviewer page. [OS-F5](../07-roadmap/02-phase-1-one-shot.md#os-f5-approve-and-promote) opens the issue. Recall waits for Phase 3.
 
 ## The loop
 
@@ -32,7 +34,7 @@ flowchart LR
 
 ## How often the design re-checks
 
-The plan is for production to acquire and vet about once a week. That keeps a vetted set of patches ready, and the team cuts a bundle when it chooses. In production the scanner database arrives weekly too. The lab runs both nightly to build and test.
+The plan is for production to acquire and vet about once a week. That keeps a vetted set of patches ready, and the team cuts a bundle when it chooses. The scanner database arrives weekly too. The lab runs both nightly to build and test.
 
 | What | Cadence | Tool |
 |---|---|---|
@@ -43,13 +45,13 @@ The plan is for production to acquire and vet about once a week. That keeps a ve
 
 Every scan records its database build time. A database more than 14 days old sends every analysed item to a person. A stale scan is never read as clean.
 
-SBOM matching only sees what an SBOM lists. Windows patches and network firmware are not in that view. The monthly advisory assessment covers them.
+SBOM matching only sees what an SBOM lists. Windows patches and network firmware are not in that view, so the monthly advisory assessment covers them.
 
 ## Dependency-Track and DefectDojo
 
 The first design used [Dependency-Track](../06-reference/glossary.md#dependency-track) as the watcher. It holds one project for each approved digest and one for each bundle, tagged by baseline and environment. It answers "CVE-X dropped today, which approved items and baselines contain it?" in seconds. Inside an enclave it uses Trivy as its analyzer. The weekly Trivy database feeds it, so it needs no separate vulnerability mirror. It sends findings to [DefectDojo](../06-reference/glossary.md#defectdojo) and notices to issues or email.
 
-The current design does not depend on either tool. Its baseline is the scheduled re-scan above, the reviewer page and an issue for each finding. A team that wants continuous matching of stored SBOMs can add Dependency-Track as described. Page [11](11-options.md) lists the choices.
+The current design does not depend on either tool. Its baseline is the scheduled re-scan, the reviewer page and an issue for each finding. A team that wants continuous matching of stored SBOMs can add Dependency-Track as described. Page [11](11-options.md) lists the choices.
 
 Two later features cover the same questions. Phase 3 adds a per-system SBOM index, so "do we run package X, version Y, anywhere?" takes minutes. It also adds a three-way drift report that compares what is approved, what was delivered and what is installed.
 
@@ -78,8 +80,9 @@ An approver reviews an already approved item when any of these happens:
 |---|---|---|
 | Approved artifacts | 1 year after last use in any active bundle | The clock starts at last use, not at intake. Otherwise cleanup could delete content a deployed target still needs. |
 | Evidence for approved artifacts | As long as the artifact is deployed anywhere, plus 1 year | Authorization evidence must outlive the deployment. Confirm the period against your audit-record rule and records schedule. |
-| Rejected artifacts | Deleted after the decision, for example after 30 days for an appeal | The content is not worth keeping once rejected. |
-| Evidence for rejected artifacts | 1 year | It is stored apart from the rejected item, because the item gets deleted. Keep it in the findings record and an evidence archive. |
+| Drops rejected at intake | A review window, then deleted. The window is a setting, 7 days in the lab. | Someone can inspect the bytes first. The content is not worth keeping after that. |
+| Items rejected or blocked in vetting, or refused by an approver | A review window, then deleted from quarantine. The window is a setting, 30 days by default. | A late mismatch may mean tampering, so someone can inspect the bytes first. Without the delete, quarantine grows with no limit. |
+| Records for rejected artifacts | Kept in git, with no end date | The record is stored apart from the bytes. The drop's ledger record notes when its bytes were removed. A removal record names each hash purged after vetting. |
 | Pipeline logs, approvals and audit events | Per your audit-record rule | Export them from GitLab and the stores. |
 
 Nexus Pro cleanup policies enforce artifact retention. Nothing cleans up the evidence archive except one dedicated job, and that job logs what it does.

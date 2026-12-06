@@ -1,6 +1,6 @@
 # Find the provisioning VM and run Ansible on it
 
-This runbook is for the lab admin. It shows how to find the provisioning VM and sign in to it. It then copies this repo's lab files onto it and runs [Ansible](../06-reference/glossary.md#ansible) there. Nearly every lab change starts this way.
+This runbook is for the lab admin. It shows how to find the provisioning VM, sign in, copy this repo's lab files over, and run [Ansible](../06-reference/glossary.md#ansible) there. Nearly every lab change starts this way.
 
 **Scope:** Lab only.
 
@@ -8,7 +8,7 @@ The job exists because the lab's hosts sit on a private Hyper-V switch. Ansible 
 
 ## When to use it
 
-Use it before any playbook run: a health check, a host registration, a seed, or a story's checks. The provisioning VM is the [PXE](../06-reference/glossary.md#pxe) VM, `bootc-lab-pxe`. It serves DHCP, the lab registry and Kickstart files. It also holds the lab secrets and runs Ansible.
+Use it before any playbook run: a health check, a host registration, a seed, or a story's checks. The provisioning VM is the [PXE](../06-reference/glossary.md#pxe) VM, `bootc-lab-pxe`. It serves DHCP, the lab registry and Kickstart files, holds the lab secrets, and runs Ansible.
 
 ```mermaid
 flowchart LR
@@ -23,20 +23,20 @@ flowchart LR
 
 `architecture-bootc-airgap` is a sibling repository. This lab reuses its provisioning: the PXE VM, the lab registry, the lab CA and the pinned roles. Its `lab/README.md` steps 1 to 3 build the PXE VM. See the as-built page [lab and operations](../03-as-built/05-lab-and-operations.md).
 
-Clone it into the same parent folder as this repo, so both sit side by side. The runbooks reach it by the relative path `../architecture-bootc-airgap`. It is called `architecture-bootc-airgap`. It holds the lab's SSH key and the `Get-BootcLabPxeIp.ps1` lookup script. On the PXE VM, its copy sits in `~/bootc`.
+Clone it into the same parent folder as this repo. The runbooks reach it by the relative path `../architecture-bootc-airgap`. It holds the lab's SSH key and the `Get-BootcLabPxeIp.ps1` lookup script. On the PXE VM, its copy sits in `~/bootc`.
 
 ## Before you start
 
 - The PXE VM must be running. See [start up and shut down the lab](start-up-and-shut-down-the-lab.md).
 - [The `architecture-bootc-airgap` checkout](#the-architecture-bootc-airgap-checkout) must sit beside this repo. The key and the lookup script live in it.
-- On the PXE VM, `~/bootc` holds the bootc-airgap checkout and the lab secrets. The tools image, `localhost/bootc-tools:latest`, must exist. The bootc-airgap playbook `lab_site.yml` builds it. This is first-time setup, and the first lab README step covers it.
+- On the PXE VM, `~/bootc` holds the bootc-airgap checkout and the lab secrets. The tools image, `localhost/bootc-tools:latest`, must exist. The bootc-airgap playbook `lab_site.yml` builds it, as first-time setup in the first lab README step.
 - Keep out of the quiet windows for anything that changes the lab or runs checks. They are `:47` to `:58` and `:17` to `:30` each hour, and 01:40 to 02:35 UTC. Reads are fine. See [plan work around the quiet windows](plan-work-around-the-quiet-windows.md).
 - Windows PowerShell scripts need `-ExecutionPolicy Bypass` on this PC.
 - Do not run the GitLab playbooks with `-vvv`. At that level Ansible prints the API token in each request's headers.
 
 ## Step 1: find the PXE VM's address
 
-The VM's lab address is always `10.77.0.10`. Windows cannot reach that one. You need its uplink address, which DHCP assigns and which can change after a restart. Never copy an address from a note. Get it with the lookup script, in Windows PowerShell:
+The VM's lab address is always `10.77.0.10`. Windows cannot reach that one. You need its uplink address, which DHCP assigns and can change after a restart. Never copy an address from a note. Get it with the lookup script, in Windows PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File ..\architecture-bootc-airgap\lab\hyperv\Get-BootcLabPxeIp.ps1
@@ -48,7 +48,7 @@ It prints the current address. `Start-Lab.ps1` prints it too, when it finishes.
 
 SSH to the PXE VM needs four things. They are the host key alias `bootc-lab-pxe`, the lab known-hosts file `known_hosts_windows`, the lab key `id_ed25519` and batch mode.
 
-A try without the key hangs. Then sshd blocks Windows for about ten minutes. So do not type a plain `ssh labadmin@<address>`.
+A try without the key hangs, and sshd then blocks Windows for about ten minutes. So do not type a plain `ssh labadmin@<address>`.
 
 In Windows PowerShell:
 
@@ -58,7 +58,7 @@ $pxe = powershell -ExecutionPolicy Bypass -File "$HOME\Documents\claude-code\arc
 & "$env:SystemRoot\System32\OpenSSH\ssh.exe" -o HostKeyAlias=bootc-lab-pxe -o BatchMode=yes -o UserKnownHostsFile="$s\known_hosts_windows" -i "$s\id_ed25519" labadmin@$pxe
 ```
 
-Use that `ssh.exe` from PowerShell. Git Bash's own `ssh` cannot use the Windows ssh-agent. Git Bash's `ssh` can still sign in with `-i`, as step 3 does.
+Use that `ssh.exe` from PowerShell. Git Bash's own `ssh` cannot use the Windows ssh-agent, but can still sign in with `-i`, as step 3 does.
 
 The `Start-Lab.ps1` health step signs in with the same options, plus a connect timeout. See `Get-PxeSshArgs` in `lab/hyperv/LabCommon.ps1`. All four options also appear in [the catalog adding guide](../../catalog/ADDING.md), [record and compare](../05-rebuild/12-record-and-compare.md) and `lab/README.md`.
 
@@ -68,7 +68,7 @@ Do this whenever `lab/` or `catalog/` changed on Windows. The copy replaces both
 
 Each worktree has its own copy on the VM, such as `~/57-drop-evidence-lab`. The main one is `~/supply-chain`.
 
-This block runs in Git Bash, from the repo root. The paths are Git Bash paths. The `powershell` call inside it runs the lookup script.
+This block runs in Git Bash, from the repo root, with Git Bash paths. The `powershell` call inside it runs the lookup script.
 
 ```bash
 bash lab/fetch-roles.sh          # pinned bootc-airgap roles -> lab/vendor/
@@ -94,7 +94,7 @@ cd ~/supply-chain
 lab/run-tools.sh ansible-playbook lab/playbooks/pxe_hosts.yml
 ```
 
-This block runs on the PXE VM, in its shell. That is step 3 of the lab README. It registers the lab's hosts on the PXE server. `lab/run-tools.sh` runs any command you give it inside the tools container, with `--network host`. The health check works the same way:
+This block runs in the PXE VM's shell. It is step 3 of the lab README and registers the lab's hosts on the PXE server. `lab/run-tools.sh` runs any command you give it inside the tools container, with `--network host`. The health check works the same way:
 
 ```bash
 lab/run-tools.sh ansible-playbook lab/playbooks/lab_health.yml
@@ -108,7 +108,7 @@ lab/run-tools.sh ansible-playbook lab/playbooks/lab_health.yml
 
 - Step 1 prints an address.
 - Step 2 gives a shell prompt on the PXE VM, with no password question.
-- After step 3, `ls ~/supply-chain/lab` on the VM lists the playbooks. It also lists `vendor`.
+- After step 3, `ls ~/supply-chain/lab` on the VM lists the playbooks and `vendor`.
 - After step 4, Ansible ends with a recap, and no host shows `failed`.
 
 ## If something goes wrong

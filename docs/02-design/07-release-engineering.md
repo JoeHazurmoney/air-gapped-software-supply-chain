@@ -2,9 +2,11 @@
 
 This page says how a target's software baseline is defined, versioned and proven before it crosses. Read it if you own a target's baseline, cut releases or plan a rehearsal. It follows [06 transfer and import](06-transfer-and-import.md). The first design called the quarterly release a "CS release", short for Cybersecurity Patch release. This page says "baseline release".
 
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** [OS-F6](../07-roadmap/02-phase-1-one-shot.md#os-f6-pack-a-bundle-per-target) builds the lock. No story builds baseline releases, the rehearsal, overlays or bare-metal provisioning.
+
 ## Two cadences, two different questions
 
-The bulk data and the decision about what a system runs move on different clocks. Keeping them apart makes the decision small enough to review.
+The bulk data and the decision about what a system runs move on different clocks. That keeps the decision small enough to review.
 
 | | Content transfer | Baseline release |
 |---|---|---|
@@ -14,11 +16,11 @@ The bulk data and the decision about what a system runs move on different clocks
 | Lands in | Each target's store | Each target |
 | Deploys anything? | No | Yes |
 
-A release is a short, reviewable decision: "pin these digests". That is far easier to review than a drive full of files.
+A release is a short decision, "pin these digests", far easier to review than a drive full of files.
 
 ## The baseline is a lock
 
-In the current design each target system's software baseline is a tagged lock file in git. Each bundle number maps one to one to that tag. That single link makes bought and open-source software controllable the same way as the program's own code.
+In the current design each target system's software baseline is a tagged lock file in git. Each bundle number maps one to one to that tag. That link makes bought and open-source software controllable like the program's own code.
 
 Under control: catalog entries, system manifests, lock files, bundles, pipeline code and the public trust anchors.
 
@@ -36,7 +38,7 @@ Rollback comes free. The approved store keeps earlier baselines. Each target kee
 
 ## Baseline releases for many baselines
 
-A program with many similar systems can add one more layer. A release has a common layer shared by all baselines and a small overlay for each one. The first design assumed five baselines across twelve environments. Treat those numbers as an example.
+A program with many similar systems can add a layer. A release has a common layer for all baselines and a small overlay for each. The first design assumed five baselines across twelve environments. Treat those numbers as an example.
 
 ```mermaid
 flowchart TB
@@ -81,11 +83,9 @@ baseline: B2
 supersedes: REL-B2-2026Q4-r2
 common: common/2027Q1-r1.yaml          # pinned common layer
 content:
-  satellite:
-    - content_view: RHEL9-base
-      version: "2026.12"                # content view version already transferred
-    - content_view: RHEL8-legacy
-      version: "2026.12"
+  repos:
+    - ref: store/repos/rhel-9-baseos@sha256:5c3e...   # a pinned RPM tree, already transferred
+    - ref: store/repos/rhel-8-baseos@sha256:d04a...
   images:
     - ref: store/ocp/release@sha256:9a7c...
     - ref: store/apps/zeek@sha256:41be...
@@ -115,7 +115,7 @@ docs:
 5. Build the release index, an OCI artifact that lists every digest. Sign it with the bundle key. See [08](08-signing-and-keys.md).
 6. Run the reference build and the rehearsal below.
 7. Render the release evidence report.
-8. The security approver signs off the release, in a protected environment.
+8. The approver signs off the release, in a protected environment.
 9. Hand the release to the media custodians.
 
 ### Versioning
@@ -148,8 +148,8 @@ flowchart LR
 *Dashed boxes are not built. The lab's closure proof and Gate 1 walk cover part of the same question.*
 
 - The simulator's mirrors are wiped and hydrated from the bundle every time. Nothing is left from earlier runs.
-- The missing-content detector collects store 404s, package-manager "nothing provides" errors and image-pull failures during the rebuild. Any hit fails the rehearsal. It is the dependency you would otherwise find at the target.
-- The scans of the built systems are the pre-deploy picture: what B2 looks like after the release is applied, before it goes anywhere.
+- The missing-content detector collects store 404s, package-manager "nothing provides" errors and image-pull failures during the rebuild. Any hit fails the rehearsal, catching the dependency you would otherwise find at the target.
+- The scans of the built systems show what B2 looks like after the release is applied, before it goes anywhere.
 - You do not need five full environments. Rehearse the baselines with the most change each quarter, and always rehearse the common layer. Size the lab for one representative environment plus a network pod.
 - Limit: the lab holds only vetting-side configuration. Target-side overlays are not exercised there.
 
@@ -172,14 +172,14 @@ Ansible roles and templates are generic and come from the vetting side. Inventor
 
 ## Bare-metal provisioning
 
-A release carries what the provisioning stack needs. The design of that stack is out of scope here. These are the touchpoints.
+A release carries what the provisioning stack needs. The stack's design is out of scope. These are the touchpoints.
 
 | Layer | Provisioning approach | The release carries |
 |---|---|---|
 | Network | Zero-touch provisioning, PnP or bootstrap. See [12 network automation](12-network-automation.md). | Images, templates, Ansible |
 | ESXi | PXE and a scripted install (kickstart) | ESXi images and bundles, kickstart templates |
 | OpenShift | Agent-based installer, disconnected, pointing at the local registry | Release images, the installer, `ImageDigestMirrorSet` and image policy files |
-| RHEL | Satellite provisioning with PXE and kickstart, or an existing PXE service | Content view versions, kickstart templates |
+| RHEL | PXE and kickstart, from an existing PXE service | Pinned RPM trees, kickstart templates |
 | Windows | WDS or PXE with an unattended install and DISM-serviced images. MDT is retired. | Serviced images, updates, unattend templates |
 
 ## What the lab built

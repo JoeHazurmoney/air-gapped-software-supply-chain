@@ -1,14 +1,14 @@
 # Lab hosts
 
-This page lists each lab host with its zone, address, services, ports and production stand-in. Use it to find where a service runs, or to read a job log that names a host.
+Each lab host with its zone, address, services, ports and production stand-in. Use it to find where a service runs, or to read a job log that names a host.
 
-The whole lab runs on one Windows PC under [Hyper-V](glossary.md#hyper-v). The PC has a private switch called `bootc-lab`. Every host has an address on it in the range 10.77.0.x. The lab also has a [stand-in](glossary.md#stand-in) for each production part. See [Lab versus production](../03-as-built/11-lab-vs-production.md) for the full list.
+The whole lab runs on one Windows PC under [Hyper-V](glossary.md#hyper-v). The PC has a private switch called `bootc-lab`. Every host has an address on it in 10.77.0.x. The lab also has a [stand-in](glossary.md#stand-in) for each production part. See [Lab versus production](../03-as-built/11-lab-vs-production.md) for the full list.
 
 ## Hosts by zone
 
 A zone is a group of hosts with one trust level. The switch is flat, so each host runs its own [firewalld](glossary.md#firewalld) to enforce the zones. The rules are on the [firewall policy](firewall-policy.md) page.
 
-Target A hosts have no uplink and no default route. Thick arrows show where the transfer media, the disk `m2`, can move. It is attached to one host at a time, so nothing crosses the switch.
+Target A hosts have no uplink and no default route. Thick arrows show where the transfer media, the disk `m2`, can move. It attaches to one host at a time, so nothing crosses the switch.
 
 ```mermaid
 flowchart TB
@@ -80,7 +80,7 @@ Nexus itself publishes no host port. Caddy reaches it by name. The lab CA signs 
 
 ## Finding the provisioning VM's uplink address
 
-The provisioning VM has two network cards. The lab address 10.77.0.10 is fixed. The uplink address comes from DHCP on the Default Switch, so it changes. Do not copy an address from a note.
+The provisioning VM has two network cards. The lab address 10.77.0.10 is fixed. The uplink address comes from DHCP on the Default Switch, so it changes. Do not copy it from a note.
 
 The function `Get-PxeUplinkIp` in `lab/hyperv/LabCommon.ps1` finds it. `Start-Lab.ps1` prints the address when the lab starts. The runbook [Find the provisioning VM and run Ansible](../04-runbooks/find-the-provisioning-vm-and-run-ansible.md) uses it.
 

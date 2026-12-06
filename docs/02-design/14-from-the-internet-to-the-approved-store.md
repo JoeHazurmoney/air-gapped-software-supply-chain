@@ -1,14 +1,16 @@
 # 14. From the internet to the approved store
 
-This page does two jobs. It records why content crosses in one [drop](../06-reference/glossary.md#drop) per kind. It also follows that content, step by step, from a vendor on the internet to the [approved store](../06-reference/glossary.md#approved-store).
+This page records why content crosses in one [drop](../06-reference/glossary.md#drop) per kind. It also follows that content, step by step, from a vendor on the internet to the [approved store](../06-reference/glossary.md#approved-store).
 
-It is for designers, reviewers and compliance readers. You do not need the other pages first. It follows [03 content pipelines](03-content-pipelines.md), which has the short version of the drop rule.
+It is for designers, reviewers and compliance readers, and needs no other page first. It follows [03 content pipelines](03-content-pipelines.md), which has the short version of the drop rule.
 
-Read [A drop's path through Nexus](../01-overview/05-a-drop-through-nexus.md) for a short tour of the Nexus repositories. Read this page for why drops are shaped as they are, and for the steps before Nexus.
+[A drop's path through Nexus](../01-overview/05-a-drop-through-nexus.md) is a short tour of the Nexus repositories. This page gives why drops are shaped as they are, and the steps before Nexus.
+
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** [OS-F1](../07-roadmap/02-phase-1-one-shot.md#os-f1-write-down-what-we-run) to [OS-F5](../07-roadmap/02-phase-1-one-shot.md#os-f5-approve-and-promote) build this path, in the order of its steps.
 
 ## What a drop is
 
-A drop is one folder of checked files, their records and a hash list. One acquire job makes it for one kind of content. The DMZ pushes it to the vetting enclave.
+A drop is one folder of checked files, their records and a hash list. One acquire job makes it for one kind of content, and the DMZ pushes it to the vetting enclave.
 
 ```text
 drop-20261124-57-rpm/
@@ -18,7 +20,7 @@ drop-20261124-57-rpm/
   SHA256SUMS                the closed list of every file, uploaded last
 ```
 
-`SHA256SUMS` does two jobs. It [seals](../06-reference/glossary.md#seal) the drop, because the intake ignores a drop until the file is there. It is also the closed list. A file it does not name rejects the drop.
+`SHA256SUMS` does two jobs. It [seals](../06-reference/glossary.md#seal) the drop, because the intake ignores a drop until the file is there. It is also the closed list: a file it does not name rejects the drop.
 
 There are six kinds of content. They are images (`oci`), RPMs (`rpm`), raw files (`raw`), scanner feeds (`feed`), OpenShift content (`ocp`) and the DMZ catalog (`catalog`).
 
@@ -26,7 +28,7 @@ There are six kinds of content. They are images (`oci`), RPMs (`rpm`), raw files
 
 ### The first rule
 
-At first, a run made one drop. Every acquire job uploaded its part. A seal job then ran, but only if every acquire job had passed. It joined the part lists and uploaded `SHA256SUMS` last.
+At first, a run made one drop. Every acquire job uploaded its part. A seal job then ran, only if every acquire job had passed, joined the part lists and uploaded `SHA256SUMS` last.
 
 ```mermaid
 flowchart LR
@@ -46,15 +48,15 @@ flowchart LR
 
 *The first shape. One failed job means no seal, so no content crosses that run.*
 
-The rule was an operating choice. It was never a security control. It said that a drop holds everything the catalog asked for on that run.
+The rule was an operating choice, never a security control. It said that a drop holds everything the catalog asked for on that run.
 
 ### What went wrong
 
-The rule worked while three small jobs always passed together. Then the OpenShift job joined. It depends on things the others do not. These are Red Hat's registry, a Red Hat credential that can be revoked, and the oc-mirror tool.
+The rule worked while three small jobs always passed together. Then the OpenShift job joined. It depends on things the others do not: Red Hat's registry, a revocable Red Hat credential and the oc-mirror tool.
 
-Under the first rule, any of these failures meant no drop at all that run. That held back RPM patches, images and files that had nothing to do with OpenShift.
+Under the first rule, any of these failures meant no drop that run. That held back RPM patches, images and files unrelated to OpenShift.
 
-The real risk was the scanner feeds. An unrelated vendor outage would hold back the malware signatures and vulnerability databases that vetting relies on. Nothing would be lost, only delayed. But a delay in the feeds delays all vetting.
+The real risk was the scanner feeds. An unrelated vendor outage would hold back the malware signatures and vulnerability databases that vetting relies on. Nothing would be lost, but a delay in the feeds delays all vetting.
 
 ### Two rules, and only one is about security
 
@@ -67,7 +69,7 @@ There are two all-or-nothing rules. They protect different things, and they can 
 | Protects | That a drop holds everything asked for | That nothing tampered with, partial or swapped is loaded |
 | Is it security? | No | Yes |
 
-The integrity rule stays as it is. Vetting finds content only through a drop's index. A half-loaded drop could pass for a whole one. The completeness rule was the one to decide on.
+The integrity rule stays. Vetting finds content only through a drop's index, so a half-loaded drop could pass for a whole one. The completeness rule was the one to decide on.
 
 ### The options
 
@@ -78,9 +80,9 @@ The integrity rule stays as it is. Vetting finds content only through a drop's i
 | C. One drop per kind | Each acquire job seals its own drop. | Chosen. |
 | D. A core drop, plus one for OpenShift | The core kinds keep the first rule. OpenShift crosses alone. | Rejected. It is option C for one kind, with more special cases to explain. |
 
-Joe chose option C on 2026-11-24. His reasons were two. The costs listed for C are differences, not drawbacks. And he prefers the asynchronous way, where each kind is acquired, sealed and dropped on its own.
+Joe chose option C on 2026-11-24 for two reasons. The costs listed for C are differences, not drawbacks. And he prefers the asynchronous way, where each kind is acquired, sealed and dropped on its own.
 
-Two choices followed the same day. Scanner feeds became a kind of their own, so a bad raw file cannot hold them back. The DMZ catalog also crosses as its own drop. That makes six kinds.
+Two choices followed the same day. Scanner feeds became a kind of their own, so a bad raw file cannot hold them back. The DMZ catalog also crosses as its own drop, making six kinds.
 
 ### The chosen shape
 
@@ -104,14 +106,14 @@ flowchart LR
 
 *The chosen shape. A failed kind loses only its own drop. The other kinds cross on the same run.*
 
-Each job seals its own drop. A pin counts as sent only when its own drop is sealed. A failed kind marks nothing, so the next good run sends every pin not yet sent.
+Each job seals its own drop. A pin counts as sent only when that drop is sealed. A failed kind marks nothing, so the next good run sends every pin not yet sent.
 
 This happened in the lab. On 2026-11-28 the `ocp` job failed on a dropped read from Red Hat's download network. The catalog drop of the same pipeline still crossed and loaded. The `ocp` pin went again in the next run.
 
 ### What it costs
 
 - **More drops.** A run makes up to six drops, so the ledger holds several records for one run.
-- **Split arrivals.** One catalog change that touches two kinds may arrive in two drops, maybe on different runs. The design makes this safe. Vetting judges each item on its own. The bundle builder resolves by hash, never by drop. If a needed kind has not crossed, the build fails and names the missing product. That is a signal, not a fault.
+- **Split arrivals.** One catalog change that touches two kinds may arrive in two drops, maybe on different runs. This is safe: vetting judges each item on its own, and the bundle builder resolves by hash, never by drop. If a needed kind has not crossed, the build fails and names the missing product. That is a signal, not a fault.
 - **A size budget per drop.** The 25 GiB budget applies to each drop, not each run. The catalog drop skips it.
 - **One change at the intake.** The intake job's drop-name pattern had to accept a kind suffix. Without it, these drops would be treated as strays.
 - **Duplicate OpenShift bytes.** An OpenShift archive changes its bytes on every run. Quarantine cannot share it between drops, so a resend adds its full size again.
@@ -120,7 +122,7 @@ This happened in the lab. On 2026-11-28 the `ocp` job failed on a dropped read f
 
 ## The whole path
 
-The picture shows the path for all six kinds. Solid arrows move content. Dotted arrows carry records and decisions. The numbers match the walk-through below.
+The picture shows all six kinds. Solid arrows move content, and dotted arrows carry records and decisions. The numbers match the walk-through below.
 
 ```mermaid
 flowchart LR
@@ -180,76 +182,76 @@ flowchart LR
   PROM -->|"9. approved items only"| AP
 ```
 
-Content moves in four hops. It goes from the vendor to the DMZ. Then it crosses to quarantine, reaches a decision, and lands in the approved store. Each hop has a different owner and a different set of checks. No hop trusts the one before it.
+Content moves in four hops: vendor to DMZ, then across to quarantine, to a decision, and into the approved store. Each hop has a different owner and different checks. No hop trusts the one before it.
 
 > **Not yet proven.** The design puts an egress proxy with a per-vendor domain allowlist in the DMZ. The lab has no such proxy. Its acquire host can reach more than the catalog's sources. Production would limit it to the vendor sources.
 
 ## The walk-through
 
-Each step says what moves, what checks it, what record is written and where, and what happens on failure. The lab's names are in brackets.
+Each step says what moves, what checks it, what record is written and where, and what happens on failure.
 
 ### 1. The catalog says what to fetch
 
 - **What moves.** Nothing yet. People write a [catalog](../06-reference/glossary.md#catalog) entry for each product. Each entry is an exact [pin](../06-reference/glossary.md#pin), such as a version or a digest, plus the vendor's check.
-- **What checks it.** A second person reviews the merge request. Validators reject a floating source. The merge needs a passing pipeline. A merge to the catalog's `main` starts an acquire run. A nightly run is the safety net.
+- **What checks it.** A second person reviews the merge request, validators reject a floating source, and the merge needs a passing pipeline. A merge to the catalog's `main` starts an acquire run, and a nightly run is the safety net.
 - **The record.** The merge request and its history, in the DMZ GitLab.
 - **On failure.** A bad entry cannot merge, so it never reaches an acquire job.
 
 ### 2. Each acquire job fetches one kind from its source
 
-- **What moves.** Each of the six jobs fetches its own kind from the source its pin names. A job first reads the sent ledger and skips pins already sent. A kind with nothing new sends no drop. Feeds have no pin, so they are never skipped.
-- **The route.** In the design, the fetch goes through the DMZ's egress proxy. The proxy allows only listed vendor domains. See the note under the picture.
-- **What checks it.** The job checks the vendor's own proof before it keeps a file. That is a signature, a key fingerprint, a digest or a published hash. Each job runs in a fresh container. The [DMZ](../06-reference/glossary.md#dmz) holds no signing keys.
-- **The record.** One acquisition record per file or image. It holds the source, digest, check method and result. Image and RPM drops also carry the vendor evidence the job checked.
-- **On failure.** A failed check stops that file. Its kind's drop is never sealed. The ledger does not mark the pin as sent, so the next run tries again. The other kinds are not affected.
+- **What moves.** Each of the six jobs fetches its own kind from the source its pin names. It first reads the sent ledger and skips pins already sent. A kind with nothing new sends no drop. Feeds have no pin, so they are never skipped.
+- **The route.** In the design, the fetch goes through the DMZ's egress proxy, which allows only listed vendor domains. See the note under the picture.
+- **What checks it.** The job checks the vendor's own proof, a signature, key fingerprint, digest or published hash, before it keeps a file. Each job runs in a fresh container. The [DMZ](../06-reference/glossary.md#dmz) holds no signing keys.
+- **The record.** One acquisition record per file or image holds the source, digest, check method and result. Image and RPM drops also carry the vendor evidence the job checked.
+- **On failure.** A failed check stops that file, and its kind's drop is never sealed. The ledger does not mark the pin as sent, so the next run tries again. The other kinds are not affected.
 
 ### 3. The job checks, packs and seals its own drop
 
-- **What moves.** The checked files, their records and evidence are packed into one drop for the kind. The job uploads the files and then uploads `SHA256SUMS` last.
+- **What moves.** The job packs the checked files, records and evidence into one drop for the kind, uploads the files, then uploads `SHA256SUMS` last.
 - **What checks it.** The job checks the 25 GiB size budget first. It seals only when Nexus's stored hashes match the list. A retry of an upload gets a refusal, so a sealed drop cannot gain files.
-- **The record.** `SHA256SUMS` in the drop. After the seal, the job writes a file to the sent ledger. That is the `sent` branch of the DMZ's `acquire` project, one file per sealed drop.
-- **On failure.** Over the budget, or a failed kind, means no seal. Parts that did upload sit unsealed and are deleted after 24 hours. If the ledger write fails, the next run sends those pins again. That is a duplicate, never a loss.
+- **The record.** `SHA256SUMS` in the drop. After the seal, the job writes a file to the sent ledger, the `sent` branch of the DMZ's `acquire` project, one file per sealed drop.
+- **On failure.** Over the budget, or a failed kind, means no seal. Parts that did upload sit unsealed and are deleted after 24 hours. If the ledger write fails, the next run sends those pins again, a duplicate and never a loss.
 
 ### 4. The drop crosses the one-way, write-only intake
 
-- **What moves.** The sealed drop moves from the acquire host to the intake. This is [crossing 1](../06-reference/glossary.md#crossing). The DMZ opens the connection, and nothing flows back.
-- **What checks it.** The firewall allows one flow. A gateway in front of Nexus passes only an upload to one path with the right login. The DMZ account can add files. It cannot read, list, change or delete.
-- **The record.** The gateway's access log. Every minute, a logger turns it into one summary per drop. It holds the sender's address and the uploads accepted and refused.
+- **What moves.** The sealed drop moves from the acquire host to the intake, which is [crossing 1](../06-reference/glossary.md#crossing). The DMZ opens the connection, and nothing flows back.
+- **What checks it.** The firewall allows one flow. A gateway in front of Nexus passes only an upload to one path with the right login. The DMZ account can add files but cannot read, list, change or delete.
+- **The record.** The gateway's access log. Every minute, a logger turns it into one summary per drop, holding the sender's address and the uploads accepted and refused.
 - **On failure.** The gateway refuses anything else before Nexus sees it. A second upload of a path is refused. A drop without `SHA256SUMS` is ignored until it expires.
 
 ### 5. The hourly intake job checks the whole drop
 
-- **What moves.** The intake job runs inside the enclave, once an hour. It takes each sealed drop and either loads all of it into [quarantine](../06-reference/glossary.md#quarantine) or rejects all of it.
-- **What checks it.** The job checks every hash against `SHA256SUMS`. It looks for extra, missing and late files. It checks that the records cover the content one to one. It checks that every upload came from the acquire host, using the gateway's log. It never takes this from the drop.
-- **The record.** One record per drop in the drops [ledger](../06-reference/glossary.md#ledger), a branch in the enclave's GitLab. It is written first. Then the intake copy is deleted. A loaded drop also gets an index file in quarantine, written last.
+- **What moves.** The intake job runs inside the enclave once an hour. It takes each sealed drop and loads all of it into [quarantine](../06-reference/glossary.md#quarantine) or rejects all of it.
+- **What checks it.** The job checks every hash against `SHA256SUMS`, looks for extra, missing and late files, and checks that the records cover the content one to one. It also checks that every upload came from the acquire host, using the gateway's log and never the drop.
+- **The record.** One record per drop in the drops [ledger](../06-reference/glossary.md#ledger), a branch in the enclave's GitLab, written first. Then the intake copy is deleted. A loaded drop also gets an index file in quarantine, written last.
 - **On failure.** A failed check rejects the whole drop with every reason recorded. Its bytes stay for 7 days so a person can look. A fault, such as a network error, is not a verdict. The job fails, writes no record and tries again next hour.
 
 ### 6. The catalog drop is imported by merge request
 
 - **What moves.** Of the six kinds, only the catalog drop takes this route. The enclave keeps its own reviewed copy of the catalog. The DMZ copy travels in as one git bundle with full history.
-- **What checks it.** A job turns the newest loaded catalog drop into a merge request. It runs the enclave's own reviewed tools, never the DMZ's. The new commit must descend from the last one imported. A person reads the diff and merges. The job's token cannot merge.
+- **What checks it.** A job turns the newest loaded catalog drop into a merge request, running the enclave's own reviewed tools, never the DMZ's. The new commit must descend from the last one imported. A person reads the diff and merges, and the job's token cannot merge.
 - **The record.** An import record on the drops branch, and the merge request itself.
 - **On failure.** A refused import exits with a warning. The DMZ must then send the catalog again. Vetting does not vet a catalog drop, because the merge request is its review.
 
 ### 7. Vetting reads quarantine and writes verdicts to git
 
-- **What moves.** No content moves. Vetting only reads quarantine. It judges each item on its own, inside the enclave, against the reviewed catalog. The DMZ's records say where to look. They are never the proof.
-- **What checks it.** Each kind gets the check that suits it. The table below lists them. Every item is also scanned for malware with a database that came through the chain. Images and RPMs get a software list and a vulnerability scan. Each item is matched to the catalog by its own bytes.
+- **What moves.** No content moves. Vetting only reads quarantine and judges each item on its own, inside the enclave, against the reviewed catalog. The DMZ's records say where to look and are never the proof.
+- **What checks it.** Each kind gets the check that suits it, listed in the table below. Every item is also scanned for malware with a database that came through the chain. Images and RPMs get a software list and a vulnerability scan. Each item is matched to the catalog by its own bytes.
 - **The record.** A verdict file per drop and a record per file, on the `vetting` branch in git. Each item is `passed`, `rejected` or `not-checkable`. The bulky reports are kept as job artifacts.
-- **On failure.** A `rejected` item stays in quarantine, and the rest of the drop is judged on its own. An item the catalog does not name is rejected. A `not-checkable` item is never treated as a pass. A fault writes nothing, and the next run tries again.
-- **When it runs.** Vetting runs hourly, 30 minutes after the intake job. It also starts when the enclave's catalog changes. A drop waits, for at most 7 days, while a catalog import is in review.
+- **On failure.** A `rejected` item stays in quarantine for a review window, and the rest of the drop is judged on its own. An item the catalog does not name is rejected. A `not-checkable` item is never treated as a pass. A fault writes nothing, and the next run tries again.
+- **When it runs.** Vetting runs hourly, 30 minutes after the intake job, and also when the enclave's catalog changes. A drop waits, for at most 7 days, while a catalog import is in review.
 
 ### 8. A decision is made, by rule or by a person
 
 - **What moves.** Nothing moves. Each item gets a decision from written rules: `auto`, `approval` or `blocked`.
-- **What checks it.** A rejected item is `blocked`. An item with a fixable High or Critical finding, a secret, a failed scan or a missing check needs a person. So does every OpenShift archive. The rest are `auto`. Findings inform the rule. They never change a verdict.
+- **What checks it.** A rejected item is `blocked`. An item with a fixable High or Critical finding, a secret, a failed scan or a missing check needs a person, as does every OpenShift archive. The rest are `auto`. Findings inform the rule and never change a verdict.
 - **The record.** The decision, with every reason, in the item's record. An approved item's record also names the person who clicked. An `auto` item's record names the policy.
-- **On failure.** A blocked or refused item stays in quarantine. An approval nobody clicks never expires, and it moves nothing.
+- **On failure.** A rejected, blocked or refused item stays in quarantine for a review window, 30 days by default. The promotion job then deletes it and records the removal. An approval nobody clicks never expires, and it moves nothing.
 
 ### 9. Promotion copies to the approved store
 
-- **What moves.** A separate job copies each approved item out of quarantine. It runs under its own identity. Vetting has no right to write to the approved store.
-- **What checks it.** The job re-checks the bytes against the record's hash. It copies, reads the copy back and compares. The approved repositories are [write-once](../06-reference/glossary.md#write-once), so a hash, once approved, always names the same bytes.
+- **What moves.** A separate job, under its own identity, copies each approved item out of quarantine. Vetting has no right to write to the approved store.
+- **What checks it.** The job re-checks the bytes against the record's hash, copies, reads the copy back and compares. The approved repositories are [write-once](../06-reference/glossary.md#write-once), so a hash, once approved, always names the same bytes.
 - **The record.** The item's record, with an `approval` block, stored beside the file. One entry per hash goes in an index in git. The quarantine copy is deleted last.
 - **On failure.** A crash before the last step leaves the item in both places, never in neither. The next run finishes the job. Same bytes already approved is not a fault. Different bytes at an approved path stop the run.
 
@@ -274,7 +276,6 @@ An OpenShift pass is weaker than an image pass. The catalog pins only the index,
 - **The seal proves arrival, not origin.** It shows a drop arrived as the DMZ sealed it. It cannot show that the vendor made the content. That is why step 7 exists.
 - **Two checks, two owners.** The intake asks "did it arrive whole?" Vetting asks "is it good?" A fault in one does not block the other.
 - **Bytes and decisions live apart.** Nexus holds the bytes. Git holds the verdicts and the approvals. A fooled scanner can write a bad report. It still cannot put a file in the approved store.
-- **Late arrivals are expected.** Each kind moves on its own, so a bundle may wait for a kind that has not yet crossed. The failure names the product. It is not treated as a fault.
 
 ## What the lab built
 

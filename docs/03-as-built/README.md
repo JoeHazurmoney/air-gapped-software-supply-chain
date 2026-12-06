@@ -1,10 +1,10 @@
 # As built: what the lab proved
 
-This section records what the home lab built and proved, stage by stage. It is for engineers who will review the design or rebuild it. Each page names its code paths and the checks that prove each claim.
+This section records what the home lab built and proved, stage by stage. It is for engineers who review the design or rebuild it. Each page names its code paths and the checks that prove each claim.
 
 ## How it relates to the design
 
-[The design](../02-design/README.md) says what the system should do in production. These pages say what the lab does today. The two differ on purpose. The lab is smaller, and it builds the design in phases.
+[The design](../02-design/README.md) says what the system should do in production. These pages say what the lab does today. The two differ on purpose, because the lab is smaller and builds the design in phases.
 
 Where they disagree, the as-built page tells you what runs. Each design page ends with a note that links back here.
 
@@ -27,11 +27,11 @@ The lab's Phase 1 is done. Joe declared Gate 1 on 2026-12-04, as page [09](09-pi
 
 The numbering has a gap on purpose. Page 10 moved to [01-overview/03-small-wins.md](../01-overview/03-small-wins.md), and page 12 moved to [the history folder](../superpowers/history/phase-1-pages/).
 
-Every stage page has the same seven sections. They run from what it's for to where the code is. The owner's steps for each job are in [the runbooks](../04-runbooks/README.md).
+Every stage page has the same seven sections, from what it's for to where the code is. The owner's steps for each job are in [the runbooks](../04-runbooks/README.md).
 
 ## The whole path in short
 
-A file starts at a vendor and crosses two boundaries before a target can use it. A later gate never trusts an earlier one. The full story is in [the overview](../01-overview/README.md).
+A file starts at a vendor and crosses two boundaries before a target can use it. A later gate never trusts an earlier one. [The overview](../01-overview/README.md) tells the full story.
 
 1. **The [DMZ](../06-reference/glossary.md#dmz)** fetches the file and checks the vendor's evidence (page [02](02-dmz-acquire.md)).
 2. **Crossing 1** pushes the sealed [drop](../06-reference/glossary.md#drop) one way into a write-only intake. The enclave checks the seal, and the drop loads whole or not at all (page [03](03-crossing-1-and-intake.md)).

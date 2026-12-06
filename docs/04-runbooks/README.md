@@ -2,13 +2,13 @@
 
 A runbook is a page of steps for one job. Pick the job you need and follow its page. Every runbook says at the top whether it is lab only or carries to production.
 
-Each runbook has the same shape. It says when to use it and what to do before you start. Then come the steps, a check that it worked, and what to do if something goes wrong.
+Each runbook has the same shape. It gives when to use it, what to do first, the steps, a check, and recovery.
 
 ## How to read the scope
 
 - **Lab only.** The job exists because of how the lab is built. A production site would do something else.
 - **Mostly lab.** Part of the job carries over, and the page says which part.
-- **Carries to production.** The job is the same in production. The steps still use the lab's hosts and addresses, because that is what was proven. Each such page has an "In the lab" line that says so. Hosts and addresses are listed in [lab hosts](../06-reference/lab-hosts.md).
+- **Carries to production.** The job is the same in production. The steps still use the lab's hosts and addresses, because that is what was proven. Each such page has an "In the lab" line that says so. Hosts and addresses are in [lab hosts](../06-reference/lab-hosts.md).
 
 A step the lab never ran sits in a block that starts "Not yet proven". No step is invented.
 
@@ -63,4 +63,4 @@ A step the lab never ran sits in a block that starts "Not yet proven". No step i
 
 ## Look up a code
 
-A code is a short name, such as `OCP_BUSY`, that a tool prints when it stops. The [codes page](../06-reference/codes.md) says what each code means and what to do. Use it with any runbook above.
+A code is a short name, such as `OCP_BUSY`, that a tool prints when it stops. The [codes page](../06-reference/codes.md) says what each means and what to do. Use it with any runbook.

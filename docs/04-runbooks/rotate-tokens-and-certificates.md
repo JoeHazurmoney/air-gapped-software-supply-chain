@@ -1,10 +1,10 @@
 # Rotate tokens and certificates
 
-This runbook is for the lab admin. It lists every token, password and certificate the lab uses, and says where each one lives and when it ends. It then gives the rotation steps the lab has run. Where the lab has never run a step, the page says so.
+This runbook is for the lab admin. It lists every token, password and certificate the lab uses, where each lives and when it ends. It then gives the rotation steps the lab has run. Where the lab never ran a step, the page says so.
 
 **Scope:** Carries to production. Any site with bots, shared passwords and TLS certificates must replace them before they end or leak.
 
-**In the lab:** The tokens are [GitLab](../06-reference/glossary.md#gitlab) tokens on dmz-git01 (10.77.0.121) and vet-git01 (10.77.0.130). The intake password is on vet-store01. Every secret file sits on the PXE VM, in the lab secrets folder. A lab CA signs the certificates, and it stands in for a customer's PKI. See [lab hosts](../06-reference/lab-hosts.md).
+**In the lab:** The tokens are [GitLab](../06-reference/glossary.md#gitlab) tokens on dmz-git01 (10.77.0.121) and vet-git01 (10.77.0.130). The intake password is on vet-store01. Every secret file sits on the PXE VM, in the lab secrets folder. A lab CA signs the certificates and stands in for a customer's PKI. See [lab hosts](../06-reference/lab-hosts.md).
 
 ## When to use it
 
@@ -18,15 +18,15 @@ Use it in one of these cases:
 
 ## Before you start
 
-- Run every command in this page from the repo root on the PXE VM, in a fresh lab copy. The commands use `lab/run-tools.sh`, which runs [Ansible](../06-reference/glossary.md#ansible) in a tools container.
-- Never add `-vvv` to these playbooks. At that level Ansible prints the GitLab API token in each request's headers. The wider fix is issue [#62](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/62), in [PR #70](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/70). It is still open.
-- Keep out of the [quiet windows](../06-reference/glossary.md#quiet-window). A rotation changes the lab. See [plan work around the quiet windows](plan-work-around-the-quiet-windows.md).
-- Back up the secrets folder first, or at least know when it was last backed up. See [back up the lab secrets](back-up-the-lab-secrets.md). A rotation writes a new file there.
-- Never paste a token or password into a ticket, a chat or a log. The sources show names and file paths only, and so does this page.
+- Run every command here from the repo root on the PXE VM, in a fresh lab copy. They use `lab/run-tools.sh`, which runs [Ansible](../06-reference/glossary.md#ansible) in a tools container.
+- Never add `-vvv` to these playbooks, because Ansible then prints the GitLab API token in each request's headers. The wider fix is issue [#62](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/62), in [PR #70](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/70). It is still open.
+- Keep out of the [quiet windows](../06-reference/glossary.md#quiet-window), because a rotation changes the lab. See [plan work around the quiet windows](plan-work-around-the-quiet-windows.md).
+- Back up the secrets folder first, or at least know when it was last backed up, because a rotation writes a new file there. See [back up the lab secrets](back-up-the-lab-secrets.md).
+- Never paste a token or password into a ticket, a chat or a log. This page shows names and file paths only.
 
 ## What the lab has
 
-The lab secrets folder is `/bootc/lab/.lab-secrets` inside the tools container. The lab README writes it as `~/bootc/lab/.lab-secrets` under the lab admin's home. dmz-git01's files start with `dmz-git01-`. vet-git01's own GitLab files have no prefix. Its bot files take the host name instead, such as `vet-git01-bundles-bot-token`.
+The lab secrets folder is `/bootc/lab/.lab-secrets` inside the tools container. The lab README writes it as `~/bootc/lab/.lab-secrets` under the lab admin's home. dmz-git01's files start with `dmz-git01-`. vet-git01's own GitLab files have no prefix, but its bot files take the host name, such as `vet-git01-bundles-bot-token`.
 
 ```mermaid
 flowchart LR
@@ -49,7 +49,7 @@ flowchart LR
 
 ### Tokens
 
-Dates come from the GitLab snapshot of 2026-12-04, in `snapshots/2026-12-04/gitlab/`. That snapshot lists each token's name, role and end date, and never its value. A token made after that day is not in it.
+Dates come from the GitLab snapshot of 2026-12-04, in `snapshots/2026-12-04/gitlab/`. It lists each token's name, role and end date, never its value. A token made after that day is not in it.
 
 | Token | What it is for | Where it lives | Ends | What breaks when it ends |
 |---|---|---|---|---|
@@ -66,7 +66,7 @@ Dates come from the GitLab snapshot of 2026-12-04, in `snapshots/2026-12-04/gitl
 | `release-bot` on `release` | The full build pushes its record to `builds` | `vet-git01-release-bot-token` file; `RELEASE_BOT_TOKEN` variable | 2027-11-28 | A build cannot record itself. |
 | `media-bot` on `release` | The media write pushes its record to `transfers` | `vet-git01-release-media-bot-token` file; `MEDIA_BOT_TOKEN` at scope `media/*` | 2027-11-29 | The media write cannot record. |
 
-All the project tokens above, and `manifest-bot`'s, are made for 364 days. GitLab's own maximum is the reason, per the playbook comments. Each is made again only when GitLab refuses the stored one.
+All the project tokens above, and `manifest-bot`'s, last 364 days, because of GitLab's own maximum (per the playbook comments). Each is made again only when GitLab refuses the stored one.
 
 Short-lived test tokens are left out. The checks playbooks make `gitlab-checks` and `promotion-checks` for 2 days. The snapshot lists `t9-play` as revoked, with an end date of 2026-11-30.
 
@@ -107,13 +107,13 @@ Copies of the lab CA also sit on hosts that must trust it. Replacing the CA mean
 - `certs/lab-ca.crt` in each runner's config.
 - The `INTAKE_CA` and `LAB_CA` variables.
 
-The 2-day back-date is on purpose. Hyper-V guest clocks can lag. An install on acquire01 once failed because a new certificate was not yet valid on its clock.
+The 2-day back-date is on purpose, because Hyper-V guest clocks can lag. An install on acquire01 once failed because a new certificate was not yet valid on its clock.
 
 ## Step 1: find what ends soon
 
 The 2026-12-04 snapshot holds the end dates in the table above. The earliest live end is the `ansible` token on vet-git01, on 2027-11-21.
 
-Put a reminder in your calendar a month before the first one. Then add a reminder for each token you make from now on.
+Put a reminder in your calendar a month before the first one. Add one for each token you make later.
 
 > **Not yet proven.** No source records a command that lists every token's end date in one place. The snapshot playbook does record them, because it reads `expires_at` for each token. It is a heavy read-only run, about 17 MB, so it is a poor reminder tool. The GitLab pages for project and group tokens should show the dates too. The sources do not show anyone using them for that. Also, nothing in the lab warns before an end date. The Renovate guide says so in plain words.
 
@@ -132,7 +132,7 @@ What it does, in order:
 3. It writes a new hash for `caddy-intake` and restarts that container.
 4. It updates `INTAKE_TOKEN` on dmz-git01's `supply-chain/acquire` project.
 
-Run it outside the intake window, :17 to :30 UTC, and outside the nightly one. Without the flag, a second run changes nothing.
+Run it outside the intake window, :17 to :30 UTC, and the nightly one. Without the flag, a second run changes nothing.
 
 ```mermaid
 sequenceDiagram
@@ -148,7 +148,7 @@ sequenceDiagram
 
 ## Step 3: make a bot token again
 
-Use this when a bot token has ended, or GitLab refuses it. The playbook asks GitLab whether the stored token works. If GitLab says no, it revokes the old tokens of that name and makes a new one. It then stores the new token in its file. Renovate's playbook also updates the variable.
+Use this when a bot token has ended or GitLab refuses it. The playbook asks GitLab whether the stored token works. If not, it revokes the old tokens of that name, makes a new one and stores it in its file. Renovate's playbook also updates the variable.
 
 For Renovate's token, run the playbook from the repo root. The lab ran this form to make the token.
 
@@ -178,7 +178,7 @@ Each other bot has its own playbook. It makes the token the same way, as part of
 
 ## Step 4: certificates
 
-Nothing runs on a timer. A certificate is renewed only when someone runs the playbook that made it. The playbooks check the end date on each run, and issue a new certificate within 30 days of it.
+Nothing runs on a timer. A certificate is renewed only when someone runs the playbook that made it. Each run checks the end date and issues a new certificate within 30 days of it.
 
 > **Not yet proven.** The lab certificates are valid for 825 days. No renewal has ever run. The code reads the current certificate. If it is not valid for 30 more days, the code signs a new one. It then restarts the service that uses it through a handler. The steps would be to run `gitlab.yml --limit <host>` for a GitLab, and `nexus.yml` for a Nexus. Nobody has run them near an end date, so the order and the restarts are untested. Replacing the lab CA itself is also unproven. Its lifetime is set in the bootc-airgap roles, outside this repo. Every copy listed in "Certificates" would need replacing, and so would every server certificate.
 
@@ -198,13 +198,13 @@ Nothing runs on a timer. A certificate is renewed only when someone runs the pla
 
 For the intake password:
 
-- Run `lab/run-tools.sh ansible-playbook lab/playbooks/intake_reach_checks.yml`. It reads the four variables back, never printing the token. It then uploads a 1 KB file to the intake from a job container, and expects 201. Keep it out of the quiet windows, because it writes.
+- Run `lab/run-tools.sh ansible-playbook lab/playbooks/intake_reach_checks.yml`. It reads the four variables back, never printing the token. It then uploads a 1 KB file to the intake from a job container and expects 201. Keep it out of the quiet windows, because it writes.
 - The old password should get 401 at the gateway, and the new one should work. The lab proved this by hand, not in a playbook.
 
 For a bot token:
 
 - Run the matching checks playbook. For catalog-import-bot it is `catalog_import_checks.yml`. Its first check prints the token's role, scopes and end date.
-- Open the job that uses the token, on a protected branch, and run it. It should sign in.
+- Run the job that uses the token, on a protected branch. It should sign in.
 
 For a certificate: the service should answer over HTTPS with a certificate that chains to the lab CA. `gitlab_checks.yml` and `nexus_checks.yml` check this for GitLab and Nexus.
 
@@ -212,9 +212,9 @@ For a certificate: the service should answer over HTTPS with a certificate that 
 
 - **A job stops signing in after a rotation.** The new token may not have reached the variable. Run the owning playbook again. A second run changes nothing when all is well.
 - **The playbook says the token is not a Developer.** Run it with the rotate flag. See the Not yet proven block in step 3.
-- **A playbook fails and prints only "censored".** The tasks hide errors on purpose, so that no token shows. Read GitLab's own log on the host.
+- **A playbook fails and prints only "censored".** The tasks hide errors on purpose, so no token shows. Read GitLab's own log on the host.
 - **The intake gateway returns 401 for the DMZ's jobs.** The variable and the Nexus password differ. Rotate again with step 2. It writes the file first, then updates both sides.
 - **You think a token has leaked.** Rotate it at once, then read the project's job logs for the old value. The lab filters traces now, after one job trace showed a short piece of an expired job token.
 - **You lose the secrets folder.** The files cannot be rebuilt from this page. See [back up the lab secrets](back-up-the-lab-secrets.md).
 
-Vendor signing keys are a different job. A vendor can rotate its key, and the acquire job then fails on the signature. That is covered in the catalog change guide (`catalog/CHANGING.md`).
+Vendor signing keys are a different job. When a vendor rotates its key, the acquire job fails on the signature. The catalog change guide (`catalog/CHANGING.md`) covers that.

@@ -1,6 +1,6 @@
 # Rebuild the supply-chain lab
 
-This is the start page. It is for an engineer who wants to build the lab from a bare Windows PC. Read this page first. Then follow the twelve stage pages in order.
+This start page is for an engineer who wants to build the lab from a bare Windows PC. Read it first. Then follow the twelve stage pages in order.
 
 ## What this guide is
 
@@ -8,7 +8,7 @@ The build steps live in [lab/README.md](../../lab/README.md). This guide puts th
 
 Each stage page covers a block of those steps. It says where each step runs, why it is there, and what the README leaves unsaid. It also lists what you should see and the traps other builders could hit.
 
-The guide never copies the README's commands, because two copies would drift apart. Each step is a link to its heading, so the README stays the one place to fix.
+The guide never copies the README's commands, because two copies would drift apart. Each step links to its heading, so the README stays the one place to fix.
 
 ## What you need
 
@@ -16,7 +16,7 @@ The guide never copies the README's commands, because two copies would drift apa
 
 - A Windows 11 Pro PC with Hyper-V, and an account in the Hyper-V Administrators group.
 - 34 GiB of RAM for the eight VMs at run size, plus room for Windows itself. This is measured: Hyper-V gave the eight VMs exactly 34 GiB on 2026-12-04, and none use dynamic memory.
-- Disk for the virtual disks and the 64 GB transfer media. Their top sizes add up to 1,084 GiB, about 1.1 TB. That counts the 64 GiB media, which is a virtual disk of its own on tgta-import01. Without the media it is 1,020 GiB. On 2026-12-04 the eleven disk files, media included, held about 366 GiB, or 358 GiB without it. The biggest were vet-store01 at about 106 GiB and the PXE VM at 84 GiB. Next were vet-git01 at 59 GiB and tgta-import01 at 56 GiB, or 49 GiB without the media. They grow with every drop.
+- Disk for the virtual disks and the 64 GB transfer media. Their top sizes add up to 1,084 GiB, about 1.1 TB. That counts the 64 GiB media, a virtual disk of its own on tgta-import01. Without it the total is 1,020 GiB. On 2026-12-04 the eleven disk files, media included, held about 366 GiB, or 358 GiB without it. The biggest were vet-store01 at about 106 GiB and the PXE VM at 84 GiB. Next were vet-git01 at 59 GiB and tgta-import01 at 56 GiB, or 49 GiB without the media. They grow with every drop.
 - Git Bash, Windows PowerShell 5.1 and Python.
 - Internet access for the DMZ host and the PXE VM.
 - This repo and `architecture-bootc-airgap`, cloned side by side under `C:\Users\<user>\...`. The lab scripts reach the second one by `../`.
@@ -26,7 +26,7 @@ The guide never copies the README's commands, because two copies would drift apa
 
 ## The order
 
-The stages follow the order of `lab/README.md`. The diagram groups them by zone, and the arrows show the build order.
+The stages follow the order of `lab/README.md`. The diagram groups them by zone, and arrows show the build order.
 
 ```mermaid
 flowchart LR
@@ -76,7 +76,7 @@ Two stages touch two zones. Stage 6 starts its first drop from the DMZ acquire h
 
 ## How long
 
-The times in the table add up to about 11 to 12 hours. That leaves out stage 12. Its capture adds about 15 minutes, its GitLab snapshot under 30 minutes, and the optional proof up to 4 hours. Stage 6 is about 4 to 5 hours. That is a few hours of first drop checks plus 90 minutes to 2 hours of intake checks. Stage 9 is about 6 hours. The other stages add about 1 hour. Many stages have no time, or only part of one, so the real total is longer.
+The times in the table add up to about 11 to 12 hours, without stage 12. Its capture adds about 15 minutes, its GitLab snapshot under 30 minutes, and the optional proof up to 4 hours. Stage 6 is about 4 to 5 hours. That is a few hours of first drop checks plus 90 minutes to 2 hours of intake checks. Stage 9 is about 6 hours. The other stages add about 1 hour. Many stages have no time, or only part of one, so the real total is longer.
 
 Plan for days, not hours. Three things stretch the build:
 
@@ -86,7 +86,7 @@ Plan for days, not hours. Three things stretch the build:
 
 ## How to check your build
 
-Stage 12 shows how to capture your build and diff it. The table lists what to compare at each stage.
+Stage 12 shows how to capture and diff your build. The table lists what to compare at each stage.
 
 | Component | Snapshot path | How to compare |
 |---|---|---|
@@ -110,5 +110,5 @@ This lab runs on one PC. A real site differs in many ways. [Page 11](../03-as-bu
 
 ## How this guide is checked
 
-[check_guide.py](check_guide.py) checks the pages for broken links and anchors and for step coverage. It also finds files named in code that do not exist, and it checks the writing rules.
+[check_guide.py](check_guide.py) checks the pages for broken links and anchors and for step coverage. It also finds files named in code that do not exist, and checks the writing rules.
 A cold read, kept in the proof folder, records what a first-time reader found unclear and what was fixed.

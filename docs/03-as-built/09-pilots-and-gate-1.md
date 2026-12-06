@@ -6,13 +6,13 @@ P1-F8-S5 is not a pilot. It adds the OpenShift content. `ocp-load` serves a bund
 
 P1-F8-S4 is the Gate 1 walk. It traces one installed file, and one booted image, back to the vendor, one link at a time. It is built and ran live on 2026-11-30. See [The Gate 1 walk (P1-F8-S4)](#the-gate-1-walk-p1-f8-s4).
 
-Status: built and proven live on 2026-11-30. The patch is proven on bundle `target-a-2026.11-3`, and the runner install on bundle `target-a-2026.11-4`. The image pull and the refusal are proven live on bundle `target-a-2026.11-3` (2026-11-30). The proofs are in the section [Proofs: the container pilot (P1-F8-S2)](#proofs-the-container-pilot-p1-f8-s2). The bootc switch, upgrade and rollback are proven live on bundle `target-a-2026.11-4` (2026-11-30). The proofs are in the section [Proofs: the bootc upgrade (P1-F8-S3)](#proofs-the-bootc-upgrade-p1-f8-s3). The OpenShift load is proven live on bundle `target-a-2026.11-4` (2026-11-30). Four images are served from target A's registry, and every one answers by digest with no login. See [Proofs: OpenShift content (P1-F8-S5)](#proofs-openshift-content-p1-f8-s5). The S4 walk passed 16 of 16 links live on 2026-11-30, on an unsigned chain. The section [Proofs: the Gate 1 walk (P1-F8-S4)](#proofs-the-gate-1-walk-p1-f8-s4) shows it. Joe declared Gate 1 on 2026-12-04, as [Gate 1 declared](#gate-1-declared-2026-12-04) records.
+Status: built and proven live on 2026-11-30. The patch is proven on bundle `target-a-2026.11-3`, and the runner install on bundle `target-a-2026.11-4`. The image pull and the refusal are proven on bundle `target-a-2026.11-3`, in [Proofs: the container pilot (P1-F8-S2)](#proofs-the-container-pilot-p1-f8-s2). The bootc switch, upgrade and rollback are proven on bundle `target-a-2026.11-4`, in [Proofs: the bootc upgrade (P1-F8-S3)](#proofs-the-bootc-upgrade-p1-f8-s3). The OpenShift load is proven on bundle `target-a-2026.11-4`. Four images are served from target A's registry, and every one answers by digest with no login. See [Proofs: OpenShift content (P1-F8-S5)](#proofs-openshift-content-p1-f8-s5). The S4 walk passed 16 of 16 links on an unsigned chain, as [Proofs: the Gate 1 walk (P1-F8-S4)](#proofs-the-gate-1-walk-p1-f8-s4) shows. Joe declared Gate 1 on 2026-12-04, as [Gate 1 declared](#gate-1-declared-2026-12-04) records.
 
 ## What it's for
 
-A host in target A must keep its vendor-supported patch path. The owner runs `dnf`, as always. Only how the packages arrive changes. They come from the bundle, through the chain, and not from the internet.
+A host in target A must keep its vendor-supported patch path. The owner runs `dnf`, as always. Only how the packages arrive changes. They come from the bundle, through the chain, not the internet.
 
-This is also the first time a target installs content from the chain. So it is where a missing dependency would show up. Missing dependencies in an air-gapped target have cost the owner real time in production. So the story proves closure with a real install, not a report.
+This is also the first time a target installs content from the chain. A missing dependency would show up here. Missing dependencies in an air-gapped target have cost the owner real time in production. So the story proves closure with a real install, not a report.
 
 Three things must not happen, even if dnf works:
 - **A key trusted only because the store served it.** Every key must match the catalog's pinned fingerprint first.
@@ -51,17 +51,17 @@ flowchart LR
 
 *Every arrow is built and proven. The last box is the runner install. Bundle -3 lacked `tar`, so it waited for bundle -4, and it ran on 2026-11-30.*
 
-**Two playbooks, run from the PXE VM.** `pilot_dnf.yml` sets the host up. `pilot_dnf_checks.yml` only reads. Both act on the group `package_mode`, so they never touch the bootc pilot. They share one task file that reads the newest imported bundle and the repo list.
+**Two playbooks, run from the PXE VM.** `pilot_dnf.yml` sets the host up, and `pilot_dnf_checks.yml` only reads. Both act on the group `package_mode`, so they never touch the bootc pilot. They share one task file that reads the newest imported bundle and the repo list.
 
 **The repo list comes from the manifest.** The helper `pilot_repos.py` reads target A's manifest and the catalog. It keeps the RPM entries, which are `almalinux-10-baseos`, `almalinux-10-appstream`, `epel-10` and `gitlab-runner-rpm`. A new RPM entry gets a repo with no code change. An entry with no pinned fingerprint is refused.
 
-**One repo file.** Each repo gets a section in `/etc/yum.repos.d/target-a.repo`. The base URL is the store's stable alias, `repos/current/`. So a new import needs no repo change. Each section has `gpgcheck=1`, `sslverify=1` and `skip_if_unavailable=0`. The last one makes a missing repo a failure, because a silent skip would hide a broken import.
+**One repo file.** Each repo gets a section in `/etc/yum.repos.d/target-a.repo`. The base URL is the store's stable alias, `repos/current/`, so a new import needs no repo change. Each section has `gpgcheck=1`, `sslverify=1` and `skip_if_unavailable=0`. The last one makes a missing repo a failure, because a silent skip would hide a broken import.
 
 **`repo_gpgcheck` is 0.** The bundle rebuilds each repo's metadata, so the vendor's signature on it no longer applies. The vendor signs each package, and dnf checks every package against the key.
 
-**The keys, checked first.** The play runs in two loops. Loop 1 fetches each key from the bundle's `raw/gpg-keys/` in the store and reads it with `gpg`. The control node then compares its fingerprint to the catalog's pin. Loop 2 runs only if all four passed. It keeps each key file and imports it with `rpm --import`, then writes the repo file. A mismatch fails the play before anything is written.
+**The keys, checked first.** The play runs in two loops. Loop 1 fetches each key from the bundle's `raw/gpg-keys/` in the store and reads it with `gpg`. The control node then compares its fingerprint to the catalog's pin. Loop 2 runs only if all four passed. It keeps each key file, imports it with `rpm --import` and writes the repo file. A mismatch fails the play before anything is written.
 
-**The lab CA.** The CA certificate goes in the system trust store first, because the keys come over HTTPS. The rebuild of the trust store is a task, not a handler, so it runs before the fetch.
+**The lab CA.** The CA certificate goes in the system trust store first, because the keys come over HTTPS. Its rebuild is a task, not a handler, so it runs before the fetch.
 
 **The checks.** Each tag runs at its step of the proof.
 
@@ -77,7 +77,7 @@ The owner's two commands are in [the runbook](../04-runbooks/patch-a-dnf-host.md
 
 ## Key decisions
 
-- **The vendor repo files are disabled, not deleted.** `almalinux-release` marks them `%config(noreplace)`. A deleted file comes back, enabled, on the next update. A file that was edited is kept. So the files stay with `enabled=0`. The pilot was built that way (P1-F0-S3), and `pilot_dnf.yml` does not set it. The `repos` check fails if any repo other than the four `target-a-*` ones is enabled. Run it after each patch, because a package update could bring a vendor file back. On 2026-11-30 the live run did that check before the patch. It did the check again after the patch and the runner install (13:58 and 13:59:47 UTC, changed=0).
+- **The vendor repo files are disabled, not deleted.** `almalinux-release` marks them `%config(noreplace)`. A deleted file comes back, enabled, on the next update, but an edited file is kept. So the files stay with `enabled=0`. The pilot was built that way (P1-F0-S3), and `pilot_dnf.yml` does not set it. The `repos` check fails if any repo other than the four `target-a-*` ones is enabled. Run it after each patch, because an update could bring a vendor file back. On 2026-11-30 the live run did that check before the patch. It ran again after the patch and the runner install (13:58 and 13:59:47 UTC, changed=0).
 - **Keys are checked against the catalog, not against the store.** The store serving a key proves nothing about it. The catalog's pin is the reviewed reference. The keys still travel in the bundle, so they pass through the chain like the packages.
 - **No local key fallback.** The design allowed AlmaLinux's own key on the host as a fallback. It can never run. The import refuses any repo that has no key in its bundle, so every key comes from the bundle.
 - **The pin check runs on the control node.** It is the same code the unit tests cover. The host only fetches and reads the key.
@@ -85,7 +85,7 @@ The owner's two commands are in [the runbook](../04-runbooks/patch-a-dnf-host.md
 - **The advisory pair lives in group vars.** The catalog marks the old build only in a comment, so the checks can't read it there. A unit test ties the pair to the catalog entry, so the two can't drift.
 - **`rpm -K` runs on a fresh `dnf download`.** dnf deletes its package files after an install. The check downloads the three new builds, checks them, and removes them.
 - **The runner's service is stopped after the install.** Nothing will register it, and a runner with no GitLab only logs errors. The RPM install is the closure proof.
-- **The store's allow list was fixed narrowly.** Caddy on tgta-import01 had an allow list from before tgta-pilot01 joined `target_a`, so the pilot got 403. The inventory was right and the host was stale. The fix applied one task from `nexus.yml`, the Caddyfile task and its restart handler, ad hoc. The whole play was not run. `nexus.yml --check` stops in `tasks/lab_tls_cert.yml`, because check mode skips the CSR command. A full run could also restart Nexus on unrelated drift. The cost is that other drift on tgta-import01 stays unseen until the whole play runs. The template diff showed only the new address on ports 443 and 5000, and the alias file kept its inode.
+- **The store's allow list was fixed narrowly.** Caddy on tgta-import01 had an allow list from before tgta-pilot01 joined `target_a`, so the pilot got 403. The inventory was right and the host was stale. The fix applied one task from `nexus.yml` ad hoc: the Caddyfile task and its restart handler. The whole play was not run. `nexus.yml --check` stops in `tasks/lab_tls_cert.yml`, because check mode skips the CSR command. A full run could also restart Nexus on unrelated drift. The cost is that other drift on tgta-import01 stays unseen until the whole play runs. The template diff showed only the new address on ports 443 and 5000, and the alias file kept its inode.
 - **Modules are recorded, not proven.** EL10 ships no module streams, so there is nothing to list. See the limits.
 
 Specs: [the dnf pilot](../superpowers/specs/2026-11-27-p1-f8-s1-dnf-pilot-design.md). The plan lists where the build differs from the spec.
@@ -106,7 +106,7 @@ Proven means a check or a command ran on the lab and was recorded, on the date s
 | The patch installs (2026-11-30) | `dnf -y upgrade --advisory ALSA-2026:100744`, then `--tags after` | Three packages moved from `1.26.3-16.el10_3.1.alma.3` to `1.26.3-16.el10_3.3.alma.1`, from `target-a-almalinux-10-appstream`. No key prompt came, because the keys were already in. `after` passed with ok=12, and `rpm -K` said digests and signatures OK for all three. |
 | Errata survive the trip (2026-11-30) | The two rows above | The advisory came from the bundle's own `updateinfo`, and the upgrade by advisory worked. |
 
-The captures are text, because nothing new shows in a browser. They are in the vault's screenshots notes for P1-F8-S1. The patch took 2 seconds on the pilot and downloaded about 706 KB.
+The captures are text, because nothing new shows in a browser. They are in the vault's screenshots notes for P1-F8-S1. The patch took 2 seconds and downloaded about 706 KB.
 
 ### Proofs: the container pilot (P1-F8-S2)
 
@@ -122,7 +122,7 @@ The work is on issue [#174](https://github.com/JoeHazurmoney/architecture-softwa
 | After the guard fix, the refusal holds (2026-11-30, 13:25 UTC) | The same playbook at `edb596e`: the helper now checks catalog ids and store names, and the refused name is `busybox` | All 22 tasks passed, with none failed. The pull of `10.77.0.140:5000/busybox:latest` failed with "manifest unknown". The helper first confirmed no catalog and no store name in `resolved.yaml` is `busybox`. |
 | The pilot is left clean (2026-11-30) | Podman's image list, before and after | It was empty both times. |
 
-The refusal row records a run that used the name `busybox` with a `library/` prefix. The registry names repos by catalog id, and an id has no slash, so that name could never exist there. After the run, the guard was changed to check catalog ids. The refused name is now `busybox`. The live check was then run again with `busybox`, and the row after it records that run.
+The refusal row records a run that used the name `busybox` with a `library/` prefix. The registry names repos by catalog id, and an id has no slash, so that name could never exist there. The guard was then changed to check catalog ids, and the refused name became `busybox`. The live check ran again, and the row after it records that run.
 
 The captures are text, in the vault's screenshots notes for P1-F8-S2: the first run and the second run.
 
@@ -163,13 +163,13 @@ The work is on issue [#175](https://github.com/JoeHazurmoney/architecture-softwa
 - **The firewall.** `sc-enclave-nft.service` is still active on the vendor image. `/sbin/nft` is there, and the table `inet sc_enclave` loads, because the unit file lives in `/etc`. Only firewalld is gone, so the zone rules do nothing. The pilot's enclave rules are not gone.
 - **skopeo** is in the vendor image, at `/bin/skopeo`.
 - **The real status JSON matches the test fixtures.** Its one extra field is `status.readOnly`. No fixture changed.
-- **The second upgrade pulled nothing.** After the rollback, the newer image still sat in the rollback slot. `bootc upgrade` then logged only "Staging image for deployment", and it staged the right digest. The play's pull-control step expects a pull, so it failed as the plan foresaw. The run used `-e bootc_pilot_pull_control=false`. The play now reads the rollback slot and skips that control when the newer image already sits there. It prints why. This skip was added after the live run. Unit tests prove it, and it has not run live yet.
+- **The second upgrade pulled nothing.** After the rollback, the newer image still sat in the rollback slot. `bootc upgrade` then logged only "Staging image for deployment", and it staged the right digest. The play's pull-control step expects a pull, so it failed as the plan foresaw. The run used `-e bootc_pilot_pull_control=false`. The play now reads the rollback slot, skips that control when the newer image already sits there, and prints why. This was added after the live run. Unit tests prove it, and it has not run live yet.
 
 The captures are text, in the vault's screenshots notes for P1-F8-S3.
 
 ### Proofs: OpenShift content (P1-F8-S5)
 
-These ran on bundle `target-a-2026.11-4` on 2026-11-30, as part of issue [#176](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/176). Times are UTC. The bundle was imported at 13:44 UTC the same day.
+These ran on bundle `target-a-2026.11-4` on 2026-11-30, as part of issue [#176](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/176). Times are UTC. The bundle was imported at 13:44 the same day.
 
 | Claim | Proof | What it asserts |
 |---|---|---|
@@ -193,7 +193,7 @@ The captures are text, because nothing new shows in a browser. They are in the v
 
 ## The runner install
 
-**Status: built and proven on bundle `target-a-2026.11-4` (2026-11-30).** The install of `gitlab-runner-19.6.1-1` needs `tar`. Bundle `target-a-2026.11-3` has none. The bundle's metadata shows the runner lists `tar` as a requirement. No repo in that bundle holds a `tar` package. So the install waited for a new bundle.
+**Status: built and proven on bundle `target-a-2026.11-4` (2026-11-30).** The install of `gitlab-runner-19.6.1-1` needs `tar`, and bundle `target-a-2026.11-3` has none. Its metadata lists `tar` as a requirement of the runner, but no repo in that bundle holds a `tar` package. So the install waited for a new bundle.
 
 Catalog change [#111](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/111) adds `tar` and `oniguruma` (which `jq` needs). It merged on 2026-11-30 as PR #172. After vetting and promotion, bundle -4 carried both.
 
@@ -211,13 +211,13 @@ All times are UTC, on 2026-11-30.
 
 The capture is `screenshots/P1-F8-S1/04-runner-install-bundle-4.txt` in the vault.
 
-**What this teaches.** The closure checks upstream solve against the bootc images. Those images ship `tar`. So "closure passed" said nothing about a package-mode host. The import of bundle -3 passed closure, yet the runner could not have installed on the pilot. Only the pilot's own install proves closure for a package host. A lasting fix is a package-host baseline in the closure check. It is not in this story.
+**What this teaches.** The closure checks upstream solve against the bootc images, which ship `tar`. So "closure passed" said nothing about a package-mode host. The import of bundle -3 passed closure, yet the runner could not have installed on the pilot. Only the pilot's own install proves closure for a package host. A lasting fix, a package-host baseline in the closure check, is not in this story.
 
 ## The container pilot (P1-F8-S2)
 
 The second pilot is tgta-pilot02, an image-mode (bootc) host. A service owner there pulls an approved image by its digest from target A's registry and runs it. An image the bundle does not carry must be refused.
 
-**Why pilot02.** Podman and skopeo ship in the bootc image. Both the lab image and the vendor image carry them. The host trusts the lab CA on the lab image because the image holds it. On the vendor image, S3's prep step and `post` step add the CA (see the next section). Adding podman to tgta-pilot01 would pull a large set of packages into target A's dnf subset, for no gain. The story is about using containers, not installing podman.
+**Why pilot02.** Podman and skopeo ship in both the lab image and the vendor image. The host trusts the lab CA on the lab image because the image holds it. On the vendor image, S3's prep step and `post` step add the CA (see the next section). Adding podman to tgta-pilot01 would pull many packages into target A's dnf subset, for no gain. The story is about using containers, not installing podman.
 
 ```mermaid
 flowchart LR
@@ -244,9 +244,9 @@ flowchart LR
 
 **One playbook, run from the PXE VM.** `pilot_podman_checks.yml` acts on the new group `podman_pilots`, which holds tgta-pilot02. A later image-mode pilot needs only a line in that group. The play is read-only on the store. On the pilot it writes only podman's image store, and it removes what it pulled, even after a failed check.
 
-**The bundle says which image.** The play does not hold a digest. It finds the newest imported bundle and fetches that bundle's `resolved.yaml` from the store. The fetch runs on the pilot. So it also proves the pilot trusts the store's certificate and can read without a login. The helper `pilot_images.py` reads the file. `image-ref` gives the ref and digest of the catalog's one image on `linux/amd64`. It fails if the catalog is missing or if there are two images on that platform. It also fails if the digest is not `sha256:` plus 64 hex characters.
+**The bundle says which image.** The play holds no digest. It finds the newest imported bundle and fetches that bundle's `resolved.yaml` from the store. The fetch runs on the pilot. So it also proves the pilot trusts the store's certificate and can read without a login. The helper `pilot_images.py` reads the file. `image-ref` gives the ref and digest of the catalog's one image on `linux/amd64`. It fails if the catalog is missing or two images share that platform. It fails if the digest is not `sha256:` plus 64 hex characters.
 
-**The newest-bundle task is shared.** S1's play used to hold the steps that read the import state. They moved to `lab/playbooks/tasks/pilot_bundle.yml`. S1's tasks import it, so S1 behaves as before, and both pilots agree on which bundle is newest.
+**The newest-bundle task is shared.** S1's play used to hold the steps that read the import state. They moved to `lab/playbooks/tasks/pilot_bundle.yml`. S1's tasks import it, so S1 behaves as before and both pilots agree on which bundle is newest.
 
 **The checks.**
 
@@ -320,7 +320,7 @@ flowchart LR
 | What | Where | Why |
 |---|---|---|
 | Registry CA for bootc, podman and skopeo | `/etc/containers/certs.d/10.77.0.140:5000/ca.crt` | These tools read it here, so they don't depend on the system bundle. |
-| CA for curl and Ansible | `/etc/pki/ca-trust/source/anchors/lab-ca.crt` | The `post` step runs `update-ca-trust` after the first vendor boot. The play does not rely on a boot-time rebuild of the trust, so `post` runs `update-ca-trust` itself. |
+| CA for curl and Ansible | `/etc/pki/ca-trust/source/anchors/lab-ca.crt` | The play does not rely on a boot-time rebuild of the trust. So the `post` step runs `update-ca-trust` after the first vendor boot. |
 | sshd hardening | `/etc/ssh/sshd_config.d/41-pilot-local.conf` | A new name counts as a local addition, so the merge keeps it. Password login stays off. |
 | Time source | `/etc/chrony.conf` | The vendor's pool is not reachable from the enclave. The file points at the lab's time source. |
 | No surprise reboots | The update timer, masked in `/etc/systemd/system` | The vendor timer is enabled. A mask in `/etc` wins over it. The pilot must never upgrade and reboot on its own. |
@@ -376,7 +376,7 @@ Every status tag reads `bootc status --format=json`, never the text form, which 
 - **The pilot is exempt from the zone firewall.** The owner's 2026-11-27 exemption stands, and `enclave_firewall_exempt: true` is in the pilot's host vars. firewalld is gone on the vendor image, so the zone rules do nothing. nftables is there, and `sc-enclave-nft.service` is still active with the `inet sc_enclave` table loaded. Only the `switch` step may lose the firewall, and it says so. The `upgrade` step fails when the staged image lacks `/usr/sbin/nft` and the running host has nftables. It also fails when a host with both firewalld and nftables loses any firewall file. Every firewall check reads the host and types no answer.
 - **The staged files are read from the commit.** The staged deployment's folder may not exist before the reboot, because ostree finishes the checkout at shutdown. The checks use `ostree ls` on the staged commit for python3, sudo and sshd.
 - **The no-pull proof can't pass while proving nothing.** The step records the time with `date +%s` and reads the journal with `--since @<epoch>`. It checks the journal is persistent. Both journal reads add `-t bootc`, because Ansible logs each command line, pattern included, so an unscoped read matched itself. The pull pattern is `Pulling new image|layers needed|Successfully imported image`. With `-t bootc`, two of those lines match.
-- **An upgrade to an image bootc already holds pulls nothing.** The positive control for the pattern would fail in that case. The play now skips the control when the newer digest sits in the rollback slot, and prints why. The live second upgrade ran with the control switched off by hand. The skip itself is proven by tests only and has not run live.
+- **An upgrade to an image bootc already holds pulls nothing.** The positive control for the pattern would then fail. The play now skips it when the newer digest sits in the rollback slot, and prints why. The live second upgrade ran with the control switched off by hand. The skip is proven by tests only and has not run live.
 - **The update timer stays masked.** An unplanned upgrade and reboot of a pilot would break later proofs. The runbook says how an owner opts in.
 - **The 10.4 note.** The catalog id holds the minor release, so 10.4 will be a new repository with its own `:stable`. Each host then needs one `bootc switch` per minor release. That is a stated choice, and a reasonable control point.
 - **`host_checks.yml` expects the new image on this host.** Only tgta-pilot02 sets `host_expected_image`, to the store's `:stable`. No other host's check changed. Run `isolated.yml --limit tgta-pilot02` only after the retarget.
@@ -387,7 +387,7 @@ Every status tag reads `bootc status --format=json`, never the text form, which 
 
 **Status: built and proven live on bundle `target-a-2026.11-4` (2026-11-30).** `ocp-load` runs oc-mirror in disk-to-mirror mode on tgta-import01, with no route out. It loads the bundle's OpenShift archive into target A's registry. It then checks the cluster files and every image, and it publishes the files. The operator's steps are in [the runbook](../04-runbooks/load-openshift-content.md). The design is in [the story's spec](../superpowers/specs/2026-11-30-p1-f8-s5-openshift-serve-design.md).
 
-A cluster can't use a plain image list. It needs the operator catalog, the bundle and its related images. It also needs settings that send its pulls to the local registry. Disk-to-mirror makes all of that from the archive.
+A cluster can't use a plain image list. It needs the operator catalog, the bundle, its related images and settings that send its pulls to the local registry. Disk-to-mirror makes all of that from the archive.
 
 ```mermaid
 flowchart TB
@@ -471,7 +471,7 @@ flowchart TB
 
 **Status: built and ran live on 2026-11-30.** The walk follows one file that tgta-pilot01 installed, and one image that tgta-pilot02 booted, back to the vendor. It has 16 links. Each link compares a hash, a digest or a commit with the next link's value. A name match never counts.
 
-**Every `PASS` is a hash match on an unsigned chain.** It shows that records agree. It doesn't show who wrote them. Signing is Phase 2. The walk does not declare Gate 1 passed. A person does that, and Joe declared it on 2026-12-04 (see [Gate 1 declared](#gate-1-declared-2026-12-04)).
+**Every `PASS` is a hash match on an unsigned chain.** It shows that records agree, not who wrote them. Signing is Phase 2. The walk does not declare Gate 1 passed. A person does, and Joe declared it on 2026-12-04 (see [Gate 1 declared](#gate-1-declared-2026-12-04)).
 
 | Link | What it checks | Where it reads |
 |---|---|---|
@@ -558,12 +558,12 @@ Two things carry into Phase 2. One is F1-S8's AC8, a live proof against a real u
 - **The closure check still solves against bootc images.** A package-host baseline is the lasting fix.
 - **No cluster applies the files (S5).** The lab has no OpenShift cluster, so nothing applies the IDMS or the CatalogSource. The files are checked as text and as pulls. A CRC or SNO cluster is a stretch item.
 - **Signatures are not checked on target A (S5).** The `.sig` tags are in the registry, but nothing reads them. Image signing is Phase 2.
-- **The next import repeats the AC8 proof (S5).** The rollback test's snapshots read the `ocp/` repositories without error. Bundle -4 was imported before the first load, so only the next bundle's import tests it for real.
+- **The next import repeats the AC8 proof (S5).** Bundle -4 was imported before the first load, so only the next bundle's import tests the `ocp/` snapshots for real.
 - **The rollback test can hit an index race (S5).** One live run reported `ROLLBACK_INCOMPLETE` while the store was unchanged. It was on main already, and it is issue [#180](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/180).
 - **The operator's command was not run as typed (S5).** The live run used `systemd-run --unit=... --collect`, because Ansible has no terminal. The runbook shows `--wait --pty`.
 - **One catalog, and no `current` alias (S5).** The code fixes the catalog at `ocp-operators`. The newest bundle with a `load-record.json` is the current one.
 - **The Caddyfile fix was narrow.** Other drift on tgta-import01 stays unseen until the whole `nexus.yml` runs. As of 2026-11-30, a dry run of it can't finish, because of `tasks/lab_tls_cert.yml`.
-- **The walk is unsigned (S4).** Every `PASS` is a hash match, and it shows that records agree. It doesn't show who wrote them. Signing is Phase 2.
+- **The walk is unsigned (S4).** Every `PASS` is a hash match. It shows that records agree, not who wrote them. Signing is Phase 2.
 - **L3 and B3 are matched by time (S4).** No hash proves which bundle served an install. The runbook says so at each link.
 - **The walk needs vetting access (S4).** L5, L7 and L8 read the vetting hosts, and so do B5, B7 and B8. A reader inside target A can't do them in production.
 - **One file per run (S4).** `trace_file` names one file on tgta-pilot01. A pass shows the chain is intact. It is not a safety rating, so the vetting record still holds the findings.

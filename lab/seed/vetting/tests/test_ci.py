@@ -87,7 +87,8 @@ class CiTests(unittest.TestCase):
     def test_stages_and_variables(self):
         self.assertEqual(CI["stages"], ["test", "vet", "promote", "follow-up"])
         self.assertEqual(CI["variables"], {"VET_DRY_RUN": "false", "VET_AGAIN": "", "VET_FROM": "",
-                                        "VET_CATALOG_WAIT_HOURS": "168", "VET_MEM_WAIT_S": "600"})
+                                        "VET_CATALOG_WAIT_HOURS": "168", "VET_MEM_WAIT_S": "600",
+                                        "PROMOTE_REJECTED_DAYS": "30"})
         self.assertEqual(CI["vet-drops"]["timeout"], "3h")
 
 
@@ -101,7 +102,7 @@ def jobs():
 # The modules that write to the approved store, or build what it needs. The vetting job must not
 # be able to reach them, even through another module (P.14: vetting cannot promote).
 WRITERS = {"approved", "image_move", "promote", "promote_move", "promote_services", "promo_git",
-           "promo_index", "followup", "ocp_promote"}
+           "promo_index", "followup", "ocp_promote", "purge"}
 
 
 def imported_names(path):
@@ -197,6 +198,12 @@ class PromoteStageTests(unittest.TestCase):
         self.assertEqual(job["artifacts"]["reports"], {"dotenv": "promote.env"})
         # the vet job's SBOMs and scans are big, and this job has no use for them
         self.assertEqual(job["dependencies"], [])
+
+    def test_the_purge_window_is_a_plain_variable_with_a_default(self):
+        # P1-F5-S3 (#239). A plain variable, so a person can lower it for one run. The job reads the same name.
+        self.assertEqual(CI["variables"]["PROMOTE_REJECTED_DAYS"], "30")
+        with open(os.path.join(os.path.dirname(HERE), "bin", "purge.py"), encoding="utf-8") as f:
+            self.assertIn("PROMOTE_REJECTED_DAYS", f.read())
 
     def test_promote_jobs_timeout_2h(self):
         # C13. An OpenShift set moves in the approve job, and a set can take over an hour. A job

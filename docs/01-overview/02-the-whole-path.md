@@ -1,8 +1,8 @@
 # The whole path
 
-This page tells the story of one file, from a vendor on the internet to a patched host. It is for anyone who needs the full picture before reading a stage page. Each stage below links to what the lab built, what the design says and how to run it.
+This page tells the story of one file, from a vendor on the internet to a patched host. It gives the full picture before the stage pages. Each stage links to what the lab built, what the design says and how to run it.
 
-The design brings third-party software into isolated systems through one controlled path. Software comes in from the internet once, and it is vetted once. Each isolated target then receives only the software it runs. Every delivered file can be traced back to a reviewed, version-controlled baseline.
+The design brings third-party software into isolated systems through one controlled path. Software comes in from the internet once and is vetted once. Each isolated target then receives only the software it runs. Every delivered file traces back to a reviewed, version-controlled baseline.
 
 ## The path in one picture
 
@@ -28,7 +28,7 @@ flowchart LR
 
 *Every box is built in the lab, and the lab has one target, target A. Signing is not built. It is Phase 2.*
 
-A file starts at a vendor and crosses two boundaries before a target can use it. The [DMZ](../06-reference/glossary.md#dmz) faces the internet and holds no signing keys. The vetting [enclave](../06-reference/glossary.md#enclave) has no route to the internet. Each target is isolated too.
+A file crosses two boundaries before a target can use it. The [DMZ](../06-reference/glossary.md#dmz) faces the internet and holds no signing keys. The vetting [enclave](../06-reference/glossary.md#enclave) has no route to the internet. Each target is isolated too.
 
 ## The stages, one at a time
 
@@ -44,7 +44,7 @@ A file starts at a vendor and crosses two boundaries before a target can use it.
 | Import at the target | The import station checks the bundle and loads the target's store, all or nothing. | [06 Target A's local store](../03-as-built/06-target-a-store.md) | [06 Transfer and import](../02-design/06-transfer-and-import.md) | [Import a bundle at a target](../04-runbooks/import-a-bundle-at-a-target.md) |
 | Hosts pull | Hosts patch with `dnf` or `bootc`, and pull images by digest. They read only from the target's store. | [09 Pilots and Gate 1](../03-as-built/09-pilots-and-gate-1.md) | [06 Transfer and import](../02-design/06-transfer-and-import.md) | [Patch a dnf host](../04-runbooks/patch-a-dnf-host.md) |
 
-The lab under every stage is [05 The lab and its operation](../03-as-built/05-lab-and-operations.md). To follow one release through all of them, read [Follow one release end to end](../04-runbooks/follow-one-release-end-to-end.md).
+The lab under every stage is [05 The lab and its operation](../03-as-built/05-lab-and-operations.md). To follow one release through all stages, read [Follow one release end to end](../04-runbooks/follow-one-release-end-to-end.md).
 
 ## What the whole will provide
 
@@ -79,14 +79,14 @@ flowchart LR
 ```
 
 1. **The DMZ** checks the vendor's evidence before anything leaves. A failure stops the file there.
-2. **The intake** checks the DMZ's seal. It proves the drop arrived exactly as the DMZ sealed it. A failure rejects the whole drop.
+2. **The intake** checks the DMZ's seal, which proves the drop arrived exactly as sealed. A failure rejects the whole drop.
 3. **Vetting** checks each file again, inside the enclave, against the reviewed catalog. A failure rejects that one file.
-4. **Promotion** takes only files that vetting passed. Where policy asks, a person approves first. The job reads each copy back and checks its hash.
-5. **The bundle build** takes only what is in the approved store, and only what the merged lock names. It checks each hash again, and checks closure against the target's bootc baseline. For a package-mode host, only that host's own install proves closure ([page 09](../03-as-built/09-pilots-and-gate-1.md)).
+4. **Promotion** takes only files that vetting passed, after a person approves where policy asks. The job reads each copy back and checks its hash.
+5. **The bundle build** takes only what is in the approved store and the merged lock names. It checks each hash again, and checks closure against the target's bootc baseline. For a package-mode host, only that host's own install proves closure ([page 09](../03-as-built/09-pilots-and-gate-1.md)).
 
-The reference for every check is a [pin](../06-reference/glossary.md#pin) in the reviewed [catalog](../06-reference/glossary.md#catalog), set by a person. The DMZ's own records are never the reference. They say where to look, and they never prove that a file is good.
+The reference for every check is a [pin](../06-reference/glossary.md#pin) in the reviewed [catalog](../06-reference/glossary.md#catalog), set by a person. The DMZ's own records are never the reference. They say where to look, and never prove that a file is good.
 
-The seal has a limit. It proves a drop arrived as the DMZ sealed it. It can't prove the vendor made the content, because a compromised DMZ could seal anything. That is why gate 3 exists.
+The seal has a limit. It proves a drop arrived as sealed. It can't prove the vendor made the content, because a compromised DMZ could seal anything. That is why gate 3 exists.
 
 Gate 3 gives each file one [verdict](../06-reference/glossary.md#verdict).
 
@@ -100,7 +100,7 @@ A file can be properly signed and still not be one the team asked for. So vettin
 
 ## The risks this removes
 
-Pulling software by hand carries risks. These are a few examples of what could go wrong.
+Pulling software by hand carries risks. Here are a few examples.
 
 - A manual pull could miss a package, a version or a dependency.
 - Malicious content could come in by accident, or be slipped in on purpose.
@@ -109,7 +109,7 @@ Pulling software by hand carries risks. These are a few examples of what could g
 
 The design answers in two ways. Pulls are standard and automatic, driven by a reviewed catalog, so nobody picks versions by hand. And every file is checked before it is trusted.
 
-Each stage removes a different risk. The table says how, and the page holds the proof.
+The table says how each stage removes a risk, and the linked page holds the proof.
 
 | Stage | Risk it removes | How | Proven by |
 |---|---|---|---|
@@ -136,13 +136,13 @@ Five checks are built into this path:
 
 ## Trust boundaries
 
-- **The DMZ** has internet access. It holds no signing keys and no system manifests. It can add bytes to one folder in the intake, and it can't read, list or delete there.
+- **The DMZ** has internet access but holds no signing keys and no system manifests. It can add bytes to one folder in the intake, and can't read, list or delete there.
 - **The DMZ can't reach the rest of Nexus.** `caddy-nexus` refuses DMZ addresses, and Nexus publishes no port.
 - **The vetting enclave** has no route to the internet. The one exception is vet-store01's telemetry proxy to two Sonatype hosts ([page 03](../03-as-built/03-crossing-1-and-intake.md)). In the lab, each host's firewall refuses the DMZ except the two named flows ([page 05](../03-as-built/05-lab-and-operations.md)).
-- **The DMZ's records point, they don't prove.** The re-check treats them as hints for where to look. It calls only enclave hosts ([page 04](../03-as-built/04-vetting-recheck.md)).
+- **The DMZ's records point, they don't prove.** The re-check treats them as hints for where to look, and calls only enclave hosts ([page 04](../03-as-built/04-vetting-recheck.md)).
 - **Target A** has no route to the internet, apart from its Nexus telemetry to the same two Sonatype hosts. Its store accepts writes only from the `import` account, and only target A's hosts and the PXE VM can reach it ([page 06](../03-as-built/06-target-a-store.md)).
 - **Keys and secrets** are not in this repo. Each GitLab has its own secrets, so a stolen DMZ secret can't open the enclave's GitLab.
-- **The firewall rules between the zones were proven live on 2026-11-28.** Two named flows are allowed, and the rest are refused and logged. The PXE VM and the registry's push login are a named way around it, tracked in [#109](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/109).
+- **The firewall rules between the zones were proven live on 2026-11-28.** Two named flows are allowed. The rest are refused and logged. The PXE VM and the registry's push login are a named way around it, tracked in [#109](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/109).
 
 ## Where to go next
 

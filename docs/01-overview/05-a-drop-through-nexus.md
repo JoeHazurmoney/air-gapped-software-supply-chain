@@ -1,6 +1,6 @@
 # A drop's path through Nexus
 
-This page shows where one [drop](../06-reference/glossary.md#drop) sits at each step, and what moves it. It is for anyone who finds the path from intake to quarantine to approved hard to follow. The detail lives on three as-built pages, and this page links to each.
+This page shows where one [drop](../06-reference/glossary.md#drop) sits at each step, and what moves it. It is for anyone who finds the path from intake to quarantine to approved hard to follow. The detail lives on three as-built pages, linked below.
 
 The short version: Nexus holds the bytes, and git holds the decisions. Only one step moves content from [quarantine](../06-reference/glossary.md#quarantine) to the [approved store](../06-reference/glossary.md#approved-store), and that step is promotion.
 
@@ -51,9 +51,9 @@ The rows come from two as-built pages. [Page 03](../03-as-built/03-crossing-1-an
 
 Vetting reads quarantine and changes nothing in Nexus. It writes its verdict, its per-file records, the reviewer page and each image's `secrets.json` to the `vetting` branch in git. The full SBOMs and scans go to job artifacts.
 
-That split is on purpose. A scanner can be fooled, and then it can write a bad report. It still can't put a file into approved, because it has no right to write there.
+That split is on purpose. A scanner can be fooled and write a bad report. It still can't put a file into approved, because it has no right to write there.
 
-Promotion is the only step that moves content to approved. It runs as its own job, under its own account, and it acts on the decision vetting wrote. The steps for one item are:
+Promotion is the only step that moves content to approved. It runs as its own job, under its own account, and acts on the decision vetting wrote. The steps for one item are:
 
 1. Read the record and check the bytes against its hash.
 2. Copy the file to `approved-raw` at the same path, or the image to `approved-docker`. An RPM also brings its vendor key to `approved-raw` at `sha256/<key hex>/gpg-key.asc`, so a bundle never reads quarantine.
@@ -66,8 +66,6 @@ A crash before the last step leaves the item in both places, never in neither. T
 
 ## What happens to each outcome
 
-The right column says where the bytes end up.
-
 | Outcome | What it means | Where the bytes are |
 |---|---|---|
 | Rejected at intake | A check on the whole drop failed. | They stay in `intake-raw` for 7 days, so someone can look. |
@@ -77,14 +75,18 @@ The right column says where the bytes end up.
 | `KEEP` | Another drop that isn't vetted yet needs the same file. | The quarantine copy stays. That drop's own promotion deletes it later. |
 | `WAITING` | The item needs a person to approve it. | Still in quarantine. |
 | `REFUSED` | An approver refused it. | Still in quarantine, with a refusal entry in the index. |
+| Rejected or blocked in vetting | A check failed, or the policy blocks the item. | Still in quarantine. The record says why. |
+| `PURGED` | A rejected, blocked or refused item is older than the review window. | Deleted from quarantine. A removal record in the index names the hash. |
 
-The intake stores a file once per hash. That is why `KEEP` exists. Two drops can list one file, and the first to promote must not delete the other's copy.
+The intake stores a file once per hash, which is why `KEEP` exists. Two drops can list one file, and the first to promote must not delete the other's copy.
 
-In the lab, a rejected drop is deleted after 7 days. A production system should keep it longer, under the incident process ([page 03](../03-as-built/03-crossing-1-and-intake.md)).
+The review window for `PURGED` is 30 days by default. It keeps quarantine from growing with no limit.
+
+In the lab, a drop rejected at intake is deleted after 7 days. Its ledger record stays. The 7 days is a setting, so production can choose a longer window ([page 03](../03-as-built/03-crossing-1-and-intake.md)).
 
 ## Two special cases
 
-**OpenShift sets move whole.** OpenShift content crosses as archive files that a target can't use as files. The approve job runs a mirror step on the whole vetted set and pushes the images into `approved-docker`. It never moves one archive at a time, because half a set is useless to a target. It writes the set's files to `approved-raw` only after every image digest checks out. Every OpenShift archive needs a person's approval, so there is no automatic path ([page 07](../03-as-built/07-promote.md)).
+**OpenShift sets move whole.** OpenShift content crosses as archive files that a target can't use as files. The approve job runs a mirror step on the whole vetted set and pushes the images into `approved-docker`. It never moves one archive alone, because half a set is useless to a target. It writes the set's files to `approved-raw` only after every image digest checks out. Every OpenShift archive needs a person's approval, so there is no automatic path ([page 07](../03-as-built/07-promote.md)).
 
 **A deleted image may linger.** Deleting a quarantine image leaves its layers on disk. A Nexus cleanup task, "Docker - Delete unused manifests and images", runs at 02:25 UTC and frees them. Until then, the registry can still serve the deleted digest. The job notes this on the `PROMOTED` line. It is not a fault.
 

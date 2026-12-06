@@ -2,16 +2,16 @@
 
 ## What this stage builds
 
-This stage puts a firewall on every supply-chain host. Then it sends one real catalog change through every piece built so far. The change goes from a merge in the DMZ to a verified drop inside.
+This stage puts a firewall on every supply-chain host. Then it sends one real catalog change through every piece built so far. It goes from a merge in the DMZ to a verified drop inside.
 
 - **Hosts and services:** the DMZ, vetting and target A hosts, each with its own firewalld zones. The run also uses the DMZ GitLab, the acquire runner, the intake and Nexus.
 - **Wins served:** [win 3, Send it through one door](../01-overview/03-small-wins.md#win-3-send-it-through-one-door). The door is only safe once a firewall leaves one flow between the zones. The run also shows [win 2, Fetch it automatically](../01-overview/03-small-wins.md#win-2-fetch-it-automatically) joined to win 3.
-- **Time:** the firewall play is not measured as a whole. The [step 21](../../lab/README.md#21-one-run-from-a-catalog-change-to-a-verified-drop-p1-f2-s7-vm) README line says a whole run takes about 6 hours. One measured run had phases and checks that added up to about 53 minutes, with the heavy checks off. Plan for the longer figure.
+- **Time:** the firewall play is not measured as a whole. The [step 21](../../lab/README.md#21-one-run-from-a-catalog-change-to-a-verified-drop-p1-f2-s7-vm) README line says a whole run takes about 6 hours. One measured run added up to about 53 minutes, with the heavy checks off. Plan for the longer figure.
 
 ## Before you start
 
 - **The stage before:** [stage 8](08-target-a-and-media.md). All eight hosts must exist and answer, and the checks from stages 5 to 8 must pass.
-- **Shells:** the firewall play and the end-to-end run go from the PXE VM, in `~/supply-chain`, through `lab/run-tools.sh`. The change recipe in item 2 starts in Git Bash on Windows. You copy the lab again before the run.
+- **Shells:** the firewall play and the end-to-end run go from the PXE VM, in `~/supply-chain`, through `lab/run-tools.sh`. The change recipe in item 2 starts in Git Bash on Windows. Copy the lab again before the run.
 - **Nothing else running:** the firewall play restarts network zones one host at a time. The end-to-end run wants a quiet lab for its whole length.
 - **A real catalog change:** the end-to-end run needs one change that is ready to merge. The lab has no built-in sample change or no-change mode. Item 2 gives a recipe. The README's example moves the OpenShift operators pin.
 
@@ -25,11 +25,11 @@ This stage puts a firewall on every supply-chain host. Then it sends one real ca
    - **Two named flows stay open:** acquire01 to vet-store01 on port 8443, and acquire01 to dmz-git01 on port 443. Everything else between zones is refused.
    - **The exempt host:** tgta-pilot02 is marked exempt in its host variables. The vendor image it moves to later has no firewalld. The play names it and skips it.
 2. [Step 21](../../lab/README.md#21-one-run-from-a-catalog-change-to-a-verified-drop-p1-f2-s7-vm) takes the change end to end. It runs on the PXE VM.
-   - **Why:** each earlier stage was proven alone. This run proves that the pieces join up, and that the join still holds behind the new firewall.
-   - **Make the change on Windows first.** Edit the files in the repo, then copy the lab again with the copy command in [step 2](../../lab/README.md#2-copy-this-repos-lab-to-the-vm-git-bash-on-windows). The copy must match the DMZ `main` except for your change files. The preflight fails on any other difference.
-   - **A recipe for the change.** Use the OpenShift operators pin, as the README does. Follow the [ocp section of the changing guide](../../catalog/CHANGING.md#ocp). Do not follow section A, which is written for the gitlab-runner bump. Do the five parts below on your own checkout, and stop before the run. The run acquires, opens the DMZ merge request and carries it across for you.
+   - **Why:** each earlier stage was proven alone. This run proves that the pieces join up, even behind the new firewall.
+   - **Make the change on Windows first.** Edit the files in the repo, then copy the lab again with the command in [step 2](../../lab/README.md#2-copy-this-repos-lab-to-the-vm-git-bash-on-windows). The copy must match the DMZ `main` except for your change files. The preflight fails on any other difference.
+   - **A recipe for the change.** Use the OpenShift operators pin, as the README does. Follow the [ocp section of the changing guide](../../catalog/CHANGING.md#ocp). Do not follow section A, which is written for the gitlab-runner bump. Do the five parts below on your own checkout, and stop before the run. The run acquires, opens the DMZ merge request and carries it across.
      - Setup: run the [helper block](../../catalog/CHANGING.md#before-you-start-once-per-session) once in Git Bash. It defines `pxe`, `LS` and `ACQ`.
-     - Part 1 (ocp item 1): look up the digest of the index tag the entry uses now. The new value changes over time, so this guide cannot print it. The command is in the code block below. It needs the Red Hat auth file from stage 7, and the `acquire-tools` image on the PXE VM. If that image is missing, `catalog/sizing/run.sh` builds it. The command is from the changing guide and was not run on a fresh build.
+     - Part 1 (ocp item 1): look up the digest of the index tag the entry uses now. The new value changes over time, so this guide cannot print it. The command is in the code block below. It needs the Red Hat auth file from stage 7 and the `acquire-tools` image on the PXE VM. If that image is missing, `catalog/sizing/run.sh` builds it. The command is from the changing guide and was not run on a fresh build.
      - Part 2 (ocp item 2): put the new digest in by hand in three places. Nothing writes it for you.
        - `source.operators.catalog` in `catalog/entries/ocp-operators.yaml`. Keep the form `repo:tag@sha256:...`.
        - The `ocp-operators` entry in `catalog/sizing/candidates.yaml`, in the same form. The measure reads the digest from this file.
@@ -39,9 +39,9 @@ This stage puts a firewall on every supply-chain host. Then it sends one real ca
      - Part 4 (ocp item 4): check that each package's channel and version still exist in the new index. Compare the new image list in `measured.json` with the old one. Look for a missing operator or bundle image.
      - Part 5 (the changing guide's check part): run the three checks and make sure they pass.
    - **List every file you edited under `catalog/`** in `e2e_change_files`, as the code block below does. A listed file that is the same as DMZ `main` fails the preflight. An edited catalog file that is not listed fails it too. List `catalog/SIZING.md` only if `git diff` shows a change in it.
-   - **No change to hand?** There is no flag to skip the change. A reader who changes nothing has nothing to merge, so the run cannot start.
-   - **Write the vars file in the lab copy:** it holds the change files and a title. It lives beside `lab/` on the PXE VM, outside the folders that a new copy replaces. The lab copy there has no git, so nothing tracks the file.
-   - **Run the preflight first.** It reads only, and it takes about a minute. It also fails when a merge request is open in the DMZ catalog. It fails as well when a `dmz/` import MR is open in the vetting catalog. It fails too when the clock is in the quiet hours.
+   - **No change to hand?** There is no flag to skip the change. With nothing to merge, the run cannot start.
+   - **Write the vars file in the lab copy:** it holds the change files and a title. It lives beside `lab/` on the PXE VM, outside the folders that a new copy replaces. The lab copy has no git, so nothing tracks the file.
+   - **Run the preflight first.** It reads only, and it takes about a minute. It fails when a merge request is open in the DMZ catalog. It fails when a `dmz/` import MR is open in the vetting catalog. It fails when the clock is in the quiet hours.
    - **Then run it for real** in the background, with a log. Start between 02:35 and 17:00 UTC, and stay out of :17 to :30 and :47 to :58.
    - **Leave the import MR alone until you have read it.** The run stops with that MR open on purpose. A person merges it, and that merge starts vetting.
 
@@ -73,9 +73,9 @@ nohup lab/run-tools.sh ansible-playbook lab/playbooks/e2e_acquire.yml -e @/work/
 
 ## Compare with the lab as built
 
-Compare the firewall and the end-to-end run with the lab as built. Capture your build first (see [how to capture and diff your build](12-record-and-compare.md#steps)). Run this compare only after stage 11, when the whole lab exists. A capture needs tgta-import01, which stage 8 builds, so an earlier capture fails ([#211](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/211) covers capturing a partly built lab). Expected: only the lines in the [expected differences](12-record-and-compare.md#expected-differences).
+Capture your build first (see [how to capture and diff your build](12-record-and-compare.md#steps)). Run this compare only after stage 11, when the whole lab exists. A capture needs tgta-import01, which stage 8 builds, so an earlier capture fails ([#211](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/211) covers capturing a partly built lab). Expected: only the lines in the [expected differences](12-record-and-compare.md#expected-differences).
 
-**Running the checks.** Run each check on the PXE VM, from the lab copy in `~/supply-chain`. Use the command from the proof file's first lines. `enclave_checks.yml` touches vet-git01 and vet-store01. So keep it out of the quiet windows: :17 to :30, :47 to :58 and 01:40 to 02:35 UTC. [`run_proof.py`](../../lab/tools/as_built/README.md#3-proof-pxe-vm) waits for them by itself.
+**Running the checks.** Run each check on the PXE VM, from the lab copy in `~/supply-chain`. Use the command from the proof file's first lines. `enclave_checks.yml` touches vet-git01 and vet-store01. Keep it out of the quiet windows: :17 to :30, :47 to :58 and 01:40 to 02:35 UTC. [`run_proof.py`](../../lab/tools/as_built/README.md#3-proof-pxe-vm) waits for them by itself.
 
 - **The zones.** Each host folder in `snapshots/2026-12-04/lab/hosts/` holds `files/etc/firewalld/zones/` and `policies/`. Compare each of yours with it by host. Use `diff -r`. The seven lab hosts have `sc-lab`, `sc-peers` and `sc-containers` zones, and they should match. The PXE VM has only `zones/internal.xml` and no `policies/`.
 - **The rule table.** Each of the seven lab hosts has an `nft-sc_enclave.txt`, for example `snapshots/2026-12-04/lab/hosts/vet-git01/nft-sc_enclave.txt`. It lists the rules that hold the enclaves apart. Yours should match. The PXE VM's file says only `absent`, because it has no such table.

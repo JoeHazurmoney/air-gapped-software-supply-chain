@@ -22,9 +22,7 @@ The reviewer's steps are in the runbook [Work Renovate merge requests](../04-run
 
 ## What "Renovate can't read the approved store" means
 
-An early note said this badly. Here is what it means.
-
-Renovate works in two steps. A "manager" reads a file and pulls out a name and a version. A "datasource" reads one kind of store, such as a registry's tag list or an RPM repo's `repomd.xml`. Renovate sorts the versions it gets back. If one is newer, it opens a merge request that changes the version string.
+An early note said this badly. Renovate works in two steps. A "manager" reads a file and pulls out a name and a version. A "datasource" reads one kind of store, such as a registry's tag list or an RPM repo's `repomd.xml`. Renovate sorts the versions it gets back. If one is newer, it opens a merge request that changes the version string.
 
 So Renovate can only propose what a datasource lists, in a form it can sort. The approved store has no such form. Take GitLab Runner 19.7.0 after it passes vetting and a person approves it:
 
@@ -33,7 +31,7 @@ So Renovate can only propose what a datasource lists, in a form it can sort. The
 - **The fact that it is approved** is a JSON file in the `promotions` repository. Renovate has no reader for that.
 - **The catalog entry it belongs to** is the `catalog_match` field of the vetting record in the `bundles` repository.
 
-The bot joins the last two to answer "what is approved for `gitlab-runner-rpm`?". The script `approved_index.py` does that join in 334 lines. So "can't read" means that no built-in datasource understands our layout. It does not mean Renovate is blocked. A small step could write a list that Renovate can read.
+The bot joins the last two to answer "what is approved for `gitlab-runner-rpm`?". The script `approved_index.py` does that join in 334 lines. So "can't read" means no built-in datasource understands our layout. It does not mean Renovate is blocked. A small step could write a list that Renovate can read.
 
 ```mermaid
 flowchart LR
@@ -47,7 +45,7 @@ flowchart LR
   BOT --> MR
 ```
 
-That list is an "approved versions" file for each catalog entry. Renovate's custom datasource feature can read it over HTTP. Anything in the list is already vetted and approved. So Renovate never needs to know when vetting finishes. The diagram shows the idea. It was the heart of options A and B, and it was not built.
+That list is an "approved versions" file for each catalog entry. Renovate's custom datasource feature can read it over HTTP. Anything in the list is already vetted and approved, so Renovate never needs to know when vetting finishes. The diagram shows the idea. It was the heart of options A and B, and was not built.
 
 ## Three harder gaps
 
@@ -123,11 +121,11 @@ flowchart LR
 
 *A thick border means a person takes that step. Those boxes also say who acts. Every other box runs by itself. The dashed box is planned, not built. The 14-day wait is a rule the reviewer checks by hand today. No version change has yet gone through the whole chain, including the manifest bot ([#151](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/151)).*
 
-Renovate sits in the DMZ because its trouble is there. The hand bump took ten steps. Renovate needs the internet, and only acquire01 has an uplink. The finishing job measures the release, so the merge request arrives close to done. The bot sits in the vetting enclave because only it reads what is approved. It also writes the lock, with every hash. It is plain Python, so the enclave runs little. Neither tool merges. A person decides at each gate.
+Renovate sits in the DMZ because its trouble is there: the hand bump took ten steps. Renovate needs the internet, and only acquire01 has an uplink. The finishing job measures the release, so the merge request arrives close to done. The bot sits in the vetting enclave because only it reads what is approved. It also writes the lock, with every hash. It is plain Python, so the enclave runs little. Neither tool merges. A person decides at each gate.
 
 ## What Renovate finds, by kind of content
 
-The study checked the catalog on 2026-12-04. The common step after a bump is a post-upgrade task. It reruns the re-resolve, the closure check and the sizing, and it recomputes hashes. Without it, a merge request opens half done and a person finishes it.
+The study checked the catalog on 2026-12-04. The common step after a bump is a post-upgrade task. It reruns the re-resolve, the closure check and the sizing, and recomputes hashes. Without it, a merge request opens half done and a person finishes it.
 
 | Kind of content | Renovate finds the update? | What still needs a step |
 |---|---|---|
@@ -149,7 +147,7 @@ The study listed four unknowns to check before the design:
 - How it behaves offline on the vetting side (option A only).
 - Whether GitLab's RPM repository serves `repomd.xml` where Renovate expects it.
 
-The study does not record the answers. The design's coverage table and [`catalog/RENOVATE.md`](../../catalog/RENOVATE.md) are the places to look.
+The study does not record the answers. Look in the design's coverage table and [`catalog/RENOVATE.md`](../../catalog/RENOVATE.md).
 
 The full study, with all four diagrams, is [Renovate vs manifest bot trade study](<../superpowers/plan/Renovate vs manifest bot trade study.md>).
 

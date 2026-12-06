@@ -1,26 +1,26 @@
 # Starting from zero: eight small wins
 
-This page is for a team that has nothing built yet. It shows the design as eight small wins. Each win is useful on its own, and each one builds on the one before.
+This page is for a team that has nothing built yet. It shows the design as eight small wins. Each is useful on its own, and each builds on the one before.
 
-The design is large, and it can look too big to start. It isn't. The proof of concept in this repository already did each of these eight steps in a home lab. So you start with working code and docs.
+The design is large and can look too big to start. It isn't. The proof of concept in this repository already did each of these eight steps in a home lab. So you start with working code and docs.
 
 ## Why start small
 
 A design this size is easy to admire and hard to begin. If the first slice has to deliver everything, nothing gets started.
 
-A small first slice works better. It shows a real benefit within days. That gets work going, and the early benefit builds momentum for the next step.
+A small first slice works better. It shows a real benefit within days, and that builds momentum for the next step.
 
-The eight wins below follow the order of the whole path, from the source list to a patched host. A team need not build them in this order. Each win leaves the team in a better place than before, even if the work stops there.
+The eight wins follow the order of the whole path, from the source list to a patched host. A team need not build them in this order. Each win leaves the team better off, even if the work stops there.
 
 ## Today's process, and what could go wrong
 
-Many teams pull software by hand. A person downloads an item, checks it as well as they can, and carries it across. That works while the list is short. Here is what could go wrong as it grows.
+Many teams pull software by hand. A person downloads an item, checks it as well as they can, and carries it across. That works while the list is short. As it grows, this could go wrong.
 
-- **Problem A: something is missed.** A person pulls software by hand. An item, a version or a dependency could be missed or forgotten. A missing dependency might only show up on the far side, when a target can't install what it needs.
+- **Problem A: something is missed.** An item, a version or a dependency could be forgotten. A missing dependency might only show up on the far side, when a target can't install what it needs.
 - **Problem B: something bad comes in.** Malicious content could come in by accident. Someone could also slip it in on purpose, because a manual pull might never compare what arrives with what was approved.
 - **Problem C: the check is thin.** If the only vetting is an antivirus scan, it would catch little of problems A and B. A scan can't tell that a wanted file is missing, and it might not spot a file that was swapped.
 
-The eight wins remove these one by one. The [risks this removes](02-the-whole-path.md#the-risks-this-removes) section of the overview has more on the checks behind them.
+The eight wins remove these one by one. The [risks this removes](02-the-whole-path.md#the-risks-this-removes) section of the overview covers the checks behind them.
 
 ## The eight wins
 
@@ -73,7 +73,7 @@ Feature P1-F1, Control plane. This is the MVP.
 
 Feature P1-F2, DMZ acquire.
 
-- **What it delivers.** A pipeline fetches every pin in the list. It checks each file against the vendor's signature or digest before keeping it, and it writes a record.
+- **What it delivers.** A pipeline fetches every pin in the list. It checks each file against the vendor's signature or digest before keeping it, and writes a record.
 - **Fixes.** Problem A, because nobody downloads by hand or forgets an item. It also fixes problem B when the bad content comes in by accident, such as a wrong or swapped file.
 - **Needs first.** Win 1, and a DMZ host with internet access and a runner.
 - **Leaves for later.** The transfer is still by hand, and nothing is checked again inside.
@@ -83,7 +83,7 @@ Feature P1-F2, DMZ acquire.
 
 Feature P1-F3, Crossing 1 and quarantine. P1-F0 folds in here, because the intake and the firewall flow need the lab's enclaves.
 
-- **What it delivers.** Content enters the inside only as a whole, sealed drop. The DMZ can add bytes to one folder, through a write-only intake. It can't read, list or delete there.
+- **What it delivers.** Content enters the inside only as a whole, sealed drop. The DMZ can add bytes to one folder, through a write-only intake, and can't read, list or delete there.
 - **Fixes.** Problem B when someone slips something in on purpose. A half-sent or changed drop is rejected whole.
 - **Needs first.** Win 2, a store with a write-only intake, and one firewall flow between the zones.
 - **Leaves for later.** Content sits in quarantine, and nobody has judged it yet.
@@ -94,7 +94,7 @@ Feature P1-F3, Crossing 1 and quarantine. P1-F0 folds in here, because the intak
 Feature P1-F4, Vet.
 
 - **What it delivers.** Each file is judged again, inside the [enclave](../06-reference/glossary.md#enclave), against the reviewed [catalog](../06-reference/glossary.md#catalog). The job checks signatures and scans for malware, vulnerabilities and secrets. It trusts nothing the DMZ says.
-- **Fixes.** Problem C, because antivirus alone is no longer the only vetting. It also helps with problem B, since a compromised DMZ can't vouch for bad content.
+- **Fixes.** Problem C, because antivirus is no longer the only vetting. It also helps with problem B, since a compromised DMZ can't vouch for bad content.
 - **Needs first.** Win 3, and scanner images and databases that came through the chain.
 - **Leaves for later.** There is no approval step yet, and nothing reaches a target.
 - **See it working.** The job is in `lab/seed/vetting/`. The scanner image is in `lab/images/vet-tools/`. The check is `lab/playbooks/vetting_checks.yml`. The full story is page [04, Vetting re-check](../03-as-built/04-vetting-recheck.md).
@@ -141,7 +141,7 @@ Feature P1-F8, Pilots patched.
 
 ## The MVP: win 1
 
-Start with win 1. It needs the least, because it needs only a git server with review and CI. It also pays off at once, since every later check uses its pins as the reference.
+Start with win 1. It needs the least, only a git server with review and CI. It also pays off at once, since every later check uses its pins as the reference.
 
 That is the main reason it comes first. A check can only say a file is wrong if something says what is right. The DMZ's own records can't be that, because the design never trusts the DMZ. The reviewed list can.
 
@@ -152,11 +152,11 @@ Win 1 is done when two things hold:
 - Entries merge only through review.
 - The validators fail a floating source and a missing dependency.
 
-Wins 1 and 2 together end forgotten downloads. The list says what to fetch, and a pipeline fetches it and checks it. That is already a big step up from pulling by hand, and the team can stop there for a while.
+Wins 1 and 2 together end forgotten downloads. The list says what to fetch, and a pipeline fetches and checks it. That is a big step up from pulling by hand, and the team can stop there for a while.
 
 ## After the eight wins
 
-Phase 1 ends with the eight wins and Gate 1. The design has two more phases, and each one is useful on its own.
+Phase 1 ends with the eight wins and Gate 1. The design has two more phases, each useful on its own.
 
 - **Phase 2, Trust.** Signing keys held in a hardware module, and imports that fail closed. See [phases and gates](../07-roadmap/01-phases-and-gates.md#the-three-phases) and the stories in [phases 2 and 3](../07-roadmap/03-phase-2-and-3.md).
 - **Phase 3, Automate.** Automated policy gates and change-only bundles. See [phases 2 and 3](../07-roadmap/03-phase-2-and-3.md) and the [architecture](../02-design/02-architecture.md).

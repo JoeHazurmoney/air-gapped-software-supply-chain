@@ -429,6 +429,18 @@ The `follow-up` job does not wait for the child. The two manual jobs are `allow_
 
 An item that is not promoted stays in quarantine. Nothing is deleted from quarantine until the approved copy is read back and checked, its record is stored and its index entry is pushed.
 
+### The purge
+
+The `auto` run ends with a purge. A rejected or blocked item, or one an approver refused, would otherwise stay in quarantine for good. One rejected OpenShift archive is about 5 GB. The purge deletes a quarantine copy when all of this holds:
+- Every record of those bytes, in every drop, is dead. It is rejected, or its decision is `blocked` or missing, or a refusal covers it. A record that could still promote, or that waits for a person, keeps the copy.
+- The newest of those decisions is older than `PROMOTE_REJECTED_DAYS`. A rejected or blocked record is dated by `vetted_at`, a refused one by its refusal's `refused_at`. A time that is missing or bad never counts as old.
+- No drop that is loaded but not vetted lists the copy. This is the same `KEEP` check that promotion makes.
+- The bytes have no approved index entry. Promotion owns that case.
+
+The job pushes a removal record to the promotions project, at `removed/sha256/<xx>/<hash>.json`, and then deletes the copy. A failed push leaves the bytes. If a run dies between the push and the delete, the next run finds the record, deletes the copy and writes nothing new. The record names the window the run used, the newest decision's time, every record of the hash and the pipeline.
+
+The purge is not a promotion. It adds nothing to `promote.env`, so it never starts the manifests trigger. It deletes bytes only: the records, refusals, issues and each drop's own `index.json` and `evidence/` stay. To vet a purged drop again, have the DMZ send it again, because `VET_AGAIN` can't read a file that is gone.
+
 ### The approver's three steps
 
 An item needs approval when its decision is `approval`. Items the scans could not fully check always do, such as an RPM's repodata and the `grype-db` feed.
@@ -462,6 +474,7 @@ An OpenShift set moves only when an approver clicks `approve-promotion` (P1-F5-S
 | Variable | What it is |
 |---|---|
 | `PROMOTION_SKIP` | Optional. Item ids (12 hex digits) that the job leaves alone, separated by spaces. |
+| `PROMOTE_REJECTED_DAYS` | Default `30`. A whole number of days, `0` to `3650`. How long a copy stays after its newest decision (see "The purge"). Only `promote-auto` reads it. Anything else is `BAD_CONFIG`, and the job stops before it clones or moves anything. |
 | `VET_DRY_RUN` | The same variable as for vetting. `true` makes `promote-auto` print `PLAN` lines and write nothing. It does not reach the child's approve and refuse jobs, so they still move items. |
 
 The promotion secrets (`PROMOTION_USER`, `PROMOTION_PASSWORD`, `PROMOTIONS_TOKEN`) and the addresses (`PROMOTIONS_URL`, `NEXUS_DOCKER_APPROVED`) are project variables with the scope `promote/*`. A playbook sets them. They are not in `.gitlab-ci.yml`, and you should not edit them in the UI.
@@ -473,7 +486,9 @@ The approver list is not a variable. It is `promotion.json` in the repository. C
 Each line is `CODE <12 hex digits> <detail>`.
 
 - `PROMOTED`, `ALREADY_APPROVED` and `KEEP` are normal. `KEEP` says a quarantine copy stays because another drop that is not vetted yet lists the same file.
-- `WAITING`, `STALE`, `REFUSED` and `PLAN` exit 0.
+- `WAITING`, `STALE`, `REFUSED`, `PLAN` and `PURGED` exit 0.
+- `PURGED <hex12> <kind> removed from quarantine after <n> days (<why>)` is the purge at work. `<why>` is `rejected`, `blocked` or `refused`. The removal record is pushed and the copy is deleted.
+- `PLAN <hex12> would remove <kind> <product> after <n> days (<why>)` is the same step in a dry run. Nothing is written or deleted. A copy that another drop still lists prints `KEEP` instead.
 - An OpenShift set also logs `MATCH`, `EXEMPT`, `MATCHED` and `ORPHAN`, all exit 0. Its faults print the job code, and the detail starts with the set code. `SET_INCOMPLETE` and `ISC_MISMATCH` print as `NOT_PROMOTABLE`. `VERSION_MISMATCH` and `MIRROR_FAILED` print as `FAULT`. `DIGEST_MISSING` prints as `READBACK_MISMATCH`. `HASH_MISMATCH` and `RECORD_INVALID` print as themselves.
 - `RECORD_INVALID`, `HASH_MISMATCH`, `READBACK_MISMATCH`, `NOT_PROMOTABLE` and `FAULT` stop one item. `NOT_PROMOTABLE` also covers a stored approved record with other content or another decision than the new record. The rest go on, and the job exits 1. Nothing is deleted for that item, and the next run tries it again.
 - `APPROVED_DIFFERS`, `NOT_AN_APPROVER`, `APPROVER_MISMATCH` and `BAD_CONFIG` stop the whole run, and the job exits 1.

@@ -28,13 +28,13 @@ flowchart TB
 
 Use it when the media with a sealed bundle has arrived at the target. The bundle comes from the [previous runbook](build-a-bundle-and-write-it-to-media.md). One trip carries one bundle.
 
-After a good import, pilot hosts read the new content from the store. They pull it. Nothing is pushed to them.
+After a good import, pilot hosts pull the new content from the store. Nothing is pushed to them.
 
 ## Before you start
 
 - You need `sudo` on tgta-import01.
 - The store must be up. Nexus and `caddy-nexus` must run on tgta-import01. If they do not, the import is refused with `STORE_DOWN`.
-- The media must be on the station. In the lab, [step 6 of the previous runbook](build-a-bundle-and-write-it-to-media.md#step-6-send-the-media) moves it there. The station sees the disk, with the label `SC-M2`, and does not mount it. The import mounts it read-only, by label.
+- The media must be on the station. In the lab, [step 6 of the previous runbook](build-a-bundle-and-write-it-to-media.md#step-6-send-the-media) moves it there. The station sees the disk, with the label `SC-M2`, but does not mount it. The import mounts it read-only, by label.
 - Only one import can run at a time. A second one stops with `another import is running`.
 - The media must hold one bundle folder and no `.partial` folder. Check that the custody log is intact. From the Windows host, run `Move-TransferMedia.ps1 -Media m2 -Verify` with the same `-PxeLabDir` as before. It should say "Custody log OK".
 - Check the free space. The store's blob store needs the bundle plus 10%. The scratch folder needs room for the largest image archive plus 10%.
@@ -45,9 +45,9 @@ After a good import, pilot hosts read the new content from the store. They pull 
 
 ## What the import goes through
 
-An import moves through the states below. Each box is one state. Each arrow is what sends the import to the next one. Every state ends in one of five ways: refused, already imported, imported, failed, or stopped before it began.
+An import moves through the states below. Each box is one state, and each arrow sends the import to the next one. Every state ends in one of five ways: refused, already imported, imported, failed, or stopped before it began.
 
-The picture comes from the code, and it shows what each failure leaves behind. The wrapper is the Bash script that mounts the media and starts the containers. After the import container ends, the wrapper restarts caddy and checks the alias. That is the `AliasCheck` state.
+The picture comes from the code and shows what each failure leaves behind. The wrapper is the Bash script that mounts the media and starts the containers. After the import container ends, it restarts caddy and checks the alias, the `AliasCheck` state.
 
 ```mermaid
 stateDiagram-v2
@@ -112,13 +112,13 @@ To keep a dropped session from killing the run, use the form the README advises.
 ssh -t tgta-import01 sudo systemd-run --wait --pty /var/usrlocal/sbin/import-bundle
 ```
 
-The lab's live run used the plain command above. The `systemd-run` form is the README's advice and was not run as typed.
+The lab's live run used the plain command above.
 
 > **Not yet proven.** The README gives the `systemd-run` command and says to use `ssh -t`. It does not show the two joined as above, and no lab run used it.
 
-The command goes through the states in [the picture above](#what-the-import-goes-through). Verify checks every file against `BUNDLE-MANIFEST` and writes nothing. Load writes a journal, then uploads each file and image. Closure proves that every package installs from the bundle alone, against each boot image in the bundle. Commit moves the tags, writes the alias and the marker. Then the wrapper restarts caddy and checks the alias.
+The command goes through the states in [the picture above](#what-the-import-goes-through). Verify checks every file against `BUNDLE-MANIFEST` and writes nothing. Closure proves that every package installs from the bundle alone, against each boot image in the bundle. Then the wrapper restarts caddy and checks the alias.
 
-In the lab, a 7.6 GB bundle took about 11 minutes. Verify took 13 seconds. Load took 10 minutes 26 seconds. Closure took 18 seconds. Commit took 11 seconds.
+In the lab, a 7.6 GB bundle took about 11 minutes. Verify took 13 seconds, load 10 minutes 26 seconds, closure 18 seconds and commit 11 seconds.
 
 ## Step 2: read the result
 
@@ -187,7 +187,7 @@ The wrapper prints a few messages that carry no code.
 
 ### Why `NOT_CLOSED` happens
 
-The code means the closure check failed. The run then rolled back. There are two causes. The message ends with dnf's own text, which names the missing capability.
+The code means the closure check failed and the run rolled back. There are two causes. The message ends with dnf's own text, which names the missing capability.
 
 - **The bundle is wrong.** A package in the bundle cannot install from the bundle alone. The fix is on the vetting side. The lab's first live run failed this way, because its test bundle had no bootc baseline.
 - **The station is the limit.** A bootc layer packed with zstd gives `NOT_CLOSED` here, though the build passed. The closure container has no `zstd` program, and the release build does. Also, the closure container has a 700 MiB memory cap. Its live peak was 734,003,200 bytes, and a larger bundle might be killed and fail the same way. Neither station case has been seen live.
