@@ -4,9 +4,9 @@
 
 **In the lab:** The DMZ GitLab is dmz-git01, and the project is `supply-chain/acquire`. The runner is on acquire01, and the drops go to vet-store01. See [lab hosts](../06-reference/lab-hosts.md).
 
-This runbook is for an operator at stage 2, the [DMZ](../06-reference/glossary.md#dmz) acquire step. The DMZ is the zone with internet access. In it, a pipeline fetches software from the vendors and checks the vendor's own proof. It then sends each kind of content as a [drop](../06-reference/glossary.md#drop), which is one sealed folder of checked files. You start a run when you need one, and you check that it did its job.
+This runbook is for an operator at stage 2, the [DMZ](../06-reference/glossary.md#dmz) acquire step. The DMZ is the zone with internet access. In it, a pipeline fetches software from the vendors and checks the vendor's own proof. It sends each kind of content as a [drop](../06-reference/glossary.md#drop), one sealed folder of checked files. You start a run when you need one and check that it did its job.
 
-Most days you do nothing here. The nightly run and the catalog merges start it for you. Use this page to start a run yourself. Use it too when a run did not do what you expected. The design is on [page 02](../03-as-built/02-dmz-acquire.md).
+Most days you do nothing here, because the nightly run and the catalog merges start it. Use this page to start a run yourself, or when a run did not do what you expected. The design is on [page 02](../03-as-built/02-dmz-acquire.md).
 
 ```mermaid
 flowchart LR
@@ -24,16 +24,16 @@ flowchart LR
 
 ## When to use it
 
-Use it in four cases.
+Use it when:
 
-- You want a run now, and you do not want to wait for 02:00. An example is a catalog change that must cross today.
-- You want to send an entry again. The vetting side rejected its drop, or it was lost.
+- You want a run now, not at 02:00. An example is a catalog change that must cross today.
+- You want to send an entry again, because the vetting side rejected its drop or it was lost.
 - You are checking that the nightly run, or one a catalog merge started, did its job.
 - A run failed, and you need to know what to do.
 
 ## Before you start
 
-**What the pipeline does.** It runs on acquire01, the one DMZ host with internet. Each job runs in a fresh container, so nothing carries over from one job to the next. Two checks come first: `fresh-container` and `unit-tests`. Then six jobs run, one for each kind of content.
+**What the pipeline does.** It runs on acquire01, the one DMZ host with internet. Each job runs in a fresh container, so nothing carries over between jobs. Two checks come first: `fresh-container` and `unit-tests`. Then six jobs run, one for each kind of content.
 
 | Job | What it fetches |
 |---|---|
@@ -44,11 +44,11 @@ Use it in four cases.
 | `acquire-ocp` | OpenShift content, with oc-mirror |
 | `acquire-catalog` | The DMZ catalog itself, as a git bundle |
 
-**What starts a run.** Three things do. The schedule `acquire (nightly)` starts one at 02:00 UTC with no variables. A merge to the DMZ catalog's `main` starts one, through the catalog's `trigger-acquire` job. And you can start one by hand. Each run only takes the protected `main` of `acquire`.
+**What starts a run.** The schedule `acquire (nightly)` starts one at 02:00 UTC with no variables. A merge to the DMZ catalog's `main` starts one, through the catalog's `trigger-acquire` job. You can also start one by hand. Each run only takes the protected `main` of `acquire`.
 
-**Change-only.** A run sends only what the ledger says is new, plus the feeds. The ledger is the `sent` branch of `acquire`. It holds one file per sealed drop, `sent/<drop>.json`, and each file lists the pins that drop sent. A job skips a pin that is listed, and it writes its own file after it seals. So a run on an unchanged catalog sends little. A job with nothing new prints `NOTHING NEW <kind>` and passes.
+**Change-only.** A run sends only what the ledger says is new, plus the feeds. The ledger is the `sent` branch of `acquire`. It holds one file per sealed drop, `sent/<drop>.json`, listing the pins that drop sent. A job skips a listed pin and writes its own file after it seals. So a run on an unchanged catalog sends little. A job with nothing new prints `NOTHING NEW <kind>` and passes.
 
-**What feeds the run.** A change to the catalog is what gives a run something to fetch.
+**What feeds the run.** A change to the catalog gives a run something to fetch.
 
 - A vendor ships a new release, and Renovate opens a merge request. See [Work Renovate's merge requests](work-renovate-merge-requests.md).
 - A person adds a product or moves one to a new version. See [Add a product to the catalog](add-a-product-to-the-catalog.md) and [Move a product to a new version](move-a-product-to-a-new-version.md).
@@ -61,13 +61,13 @@ The merge starts the run. [`catalog/CHANGING.md`](../../catalog/CHANGING.md) has
 - Maintainer or higher on `acquire`. A run acts as the person who starts it, and it must push to the protected `sent` branch. In the lab the account is `root`.
 - Room on the intake disk. Vet-store01's Nexus disk is 200 GB. A first run on an empty ledger sends about 7 GiB, plus about 4.9 GiB of OpenShift. Later runs send only what changed, plus the feeds.
 
-**The quiet windows.** A run uploads to vet-store01, and the [quiet windows](plan-work-around-the-quiet-windows.md) ban changes on the vetting hosts. So start a run by hand outside them. Three more rules from that page apply here.
+**The quiet windows.** A run uploads to vet-store01, and the [quiet windows](plan-work-around-the-quiet-windows.md) ban changes on the vetting hosts. So start a run by hand outside them. Three more rules apply.
 
-- The nightly run starts at 02:00, inside the nightly window. That is by design. Don't start your own run, or any acquire check run, across 02:00.
+- The nightly run starts at 02:00, inside the nightly window, by design. Don't start your own run, or any acquire check run, across 02:00.
 - A catalog merge starts a run. Don't let one overlap an intake check.
 - Reading is always fine. Looking at a pipeline or a ledger file in a window changes nothing.
 
-If your run lands beside another run, the two don't clash. Each kind has its own queue, so two runs of one kind can't overlap. A pin counts as sent only when its drop is sealed, so it can't be sent twice.
+Two runs side by side don't clash. Each kind has its own queue, so two runs of one kind can't overlap. A pin counts as sent only when its drop is sealed, so it can't be sent twice.
 
 ## Step 1: start a run by hand
 
@@ -87,7 +87,7 @@ If your run lands beside another run, the two don't clash. Each kind has its own
 | `DROP_PUSH` | `false` reads no ledger and acquires and checks everything. It uploads, seals and records nothing. |
 | `DROP_BUDGET_GIB` | Can only lower the 25 GiB budget for a drop. A higher value is ignored. |
 
-**What `RESEND` is for.** The DMZ counts a pin as sent once its drop is sealed. If the vetting side rejects or loses the drop, nothing tells the DMZ. So a plain re-run skips the pin. `RESEND` is how you send it again. For a rejected drop, see [Review an import and handle a reject](review-an-import-and-handle-a-reject.md), which names the entries to resend. After the enclave refuses a catalog import, the way back is `RESEND=dmz-catalog`.
+**What `RESEND` is for.** The DMZ counts a pin as sent once its drop is sealed. If the vetting side rejects or loses the drop, nothing tells the DMZ, so a plain re-run skips the pin. `RESEND` sends it again. For a rejected drop, see [Review an import and handle a reject](review-an-import-and-handle-a-reject.md), which names the entries to resend. After the enclave refuses a catalog import, the way back is `RESEND=dmz-catalog`.
 
 **Take care with `DROP_PUSH=false`.** It downloads everything the catalog lists, with no skipping. The lab's check playbooks use it. Don't use it as a quick test. The lab's own check runs of this kind sent about 12 GiB.
 
@@ -112,18 +112,18 @@ A failed kind does not stop the others. If `acquire-ocp` fails, the other five c
 
 ## Check it worked
 
-Check four things, from the top down.
+Check four things.
 
 1. **The pipeline.** Every job is green, or you know why one is red. `fresh-container` and `unit-tests` passed.
-2. **The ledger.** In `supply-chain/acquire`, switch to the `sent` branch. Open the `sent` folder. Each sealed drop has a file, `sent/<drop>.json`, which lists its pins. The drops of your run must each have one. A resend says `"resend": true`.
+2. **The ledger.** In `supply-chain/acquire`, switch to the `sent` branch and open the `sent` folder. Each sealed drop has a file, `sent/<drop>.json`, which lists its pins. Each drop of your run must have one. A resend says `"resend": true`.
 3. **The drops.** The sealed drops are the ones the intake picks up next. The intake job runs hourly, at minute 17, and its pipelines appear at about :23. Wait for that, then follow [Review an import and handle a reject](review-an-import-and-handle-a-reject.md). Each drop's record must say `loaded`. A catalog drop also opens an import merge request in the enclave.
-4. **The records.** A job keeps `pins-<kind>.json` and `part-<kind>.json` as artifacts for 60 days. The acquisition records are kept as CI artifacts for 60 days too. Read them if you must show what was checked.
+4. **The records.** A job keeps `pins-<kind>.json` and `part-<kind>.json`, and the acquisition records, as CI artifacts for 60 days. Read them if you must show what was checked.
 
 For one real release, with every stage in order, see [Follow one release end to end](follow-one-release-end-to-end.md).
 
 ## If something goes wrong
 
-A failure prints `ERROR <CODE> <text>`. The [codes page](../06-reference/codes.md#acquire) says what each code means. Do not loosen a pin to make a failure go away. A pin that no longer matches the vendor needs a reviewed catalog change.
+A failure prints `ERROR <CODE> <text>`. The [codes page](../06-reference/codes.md#acquire) explains each code. Do not loosen a pin to make a failure go away. A pin that no longer matches the vendor needs a reviewed catalog change.
 
 **A job failed with a signature, key or digest code.** The codes are `SIGNATURE_INVALID`, `KEY_FINGERPRINT_MISMATCH`, `DIGEST_MISMATCH`, `CHECKSUMS_MISMATCH` and the like. Treat it as a possible bad source. Check the pin in the catalog entry, then compare it with the vendor. If the vendor changed, fix the pin by a reviewed merge request. Nothing was sent for that kind.
 
@@ -149,12 +149,12 @@ A failure prints `ERROR <CODE> <text>`. The [codes page](../06-reference/codes.m
 
 **A catalog merge started no run.** The catalog's `trigger-acquire` job may show `downstream_pipeline_creation_failed`. That happened on 2026-11-24, when a catalog change was merged 13 seconds before the acquire change it depends on. Acquire's `main` still had the old rules, so no run was made and nothing was downloaded. Once acquire's `main` is right, retry the catalog's `trigger-acquire` job, or use Run pipeline on `main`. Next time, merge the acquire change first.
 
-**A run is failing on the rights.** A run that a catalog merge started acts as the person who merged. Below Maintainer on `acquire`, it fails or can't record what it sent. Ask for Maintainer, or start the run as a Maintainer.
+**A run is failing on the rights.** A run that a catalog merge started acts as the person who merged. Below Maintainer on `acquire`, it fails or can't record what it sent. Ask for Maintainer, or start the run as one.
 
-**`fresh-container` failed.** This job fails if a marker from an earlier job is still there. It means a job left something behind, and the next jobs must not run on it. Stop, and tell the lab admin.
+**`fresh-container` failed.** This job fails if a marker from an earlier job is still there. A job left something behind, and the next jobs must not run on it. Stop, and tell the lab admin.
 
 > **Not yet proven.** The lab's checks prove that two runs use different containers. No page shows `fresh-container` failing on a real run, or the steps to fix it. So the step above is only a safe stop.
 
 **A drop was rejected at the intake.** That is a verdict, not a fault in the DMZ. Follow [Review an import and handle a reject](review-an-import-and-handle-a-reject.md). A repeat of the same reject points at a cause in the DMZ, so stop and ask.
 
-**You are not sure what to do.** Don't retry in a loop. Note the pipeline number, the job name and the `ERROR` line. Send them to the lab admin. A run you stopped never harms the next one, because nothing is recorded as sent unless its drop is sealed.
+**You are not sure what to do.** Don't retry in a loop. Send the lab admin the pipeline number, the job name and the `ERROR` line. A run you stopped never harms the next one, because nothing is recorded as sent unless its drop is sealed.

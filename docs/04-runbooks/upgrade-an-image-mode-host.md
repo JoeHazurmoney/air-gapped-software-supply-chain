@@ -4,20 +4,18 @@
 
 **In the lab:** The steps use the lab's host tgta-pilot02, the registry `10.77.0.140:5000` and the image `almalinux-bootc-10.3`. See [lab hosts](../06-reference/lab-hosts.md).
 
-This runbook is for the owner of an image-mode (bootc) host in target A. You upgrade the whole operating system image with `bootc upgrade`. The new image comes from target A's own registry, not the internet.
-
-In the lab, the host is tgta-pilot02. The registry is `10.77.0.140:5000`, and the image is `almalinux-bootc-10.3`. The design is on [page 09](../03-as-built/09-pilots-and-gate-1.md).
+This runbook is for the owner of an image-mode (bootc) host in target A. You upgrade the whole operating system image with `bootc upgrade`. The new image comes from target A's own registry, not the internet. The design is on [page 09](../03-as-built/09-pilots-and-gate-1.md).
 
 ## When to use it
 
-Use it when a new bundle has been imported, and it carries a newer build of your host's image. The import moves the registry's `:stable` tag to the newest build. Your host follows that tag. So `bootc upgrade` finds the new build on its own.
+Use it when a new bundle has been imported and carries a newer build of your host's image. The import moves the registry's `:stable` tag to the newest build. Your host follows that tag, so `bootc upgrade` finds the new build on its own.
 
-An image-mode host has no `dnf upgrade`. The whole image changes at once, and the old image stays on disk. That makes a rollback quick, and it needs no new crossing.
+An image-mode host has no `dnf upgrade`. The whole image changes at once, and the old image stays on disk. A rollback is quick and needs no new crossing.
 
 ## Before you start
 
 - A bundle must already be imported on tgta-import01. The import station does that (page [06](../03-as-built/06-target-a-store.md)). Wait until `import-bundle` reports `imported`, because the tags move during an import.
-- An admin must have set the host up. That is `pilot_bootc.yml`, run from the PXE VM. It follows `:stable` in target A's registry, and it writes the host's own settings (see "What the host keeps in its own `/etc`"). You don't do that part.
+- An admin must have set the host up with `pilot_bootc.yml`, run from the PXE VM. It follows `:stable` in target A's registry and writes the host's own settings (see "What the host keeps in its own `/etc`"). You don't do that part.
 - Check that the host follows the right tag. Run `sudo bootc status`. The booted image should be `10.77.0.140:5000/almalinux-bootc-10.3:stable`, with a digest and a version. If it names a digest after an `@`, the host is not following the tag. Tell the admin.
 - The upgrade ends in a reboot. Pick a time when the host can be down for a minute or two.
 - Know how to reach the host's console. It is your way back if the new image does not boot. See "If something goes wrong".
@@ -31,7 +29,7 @@ sudo bootc upgrade --check
 
 This asks the registry whether the tag points at something new. It changes nothing.
 
-**What it prints.** If there is an update, it prints `Update available for: docker://10.77.0.140:5000/almalinux-bootc-10.3:stable`. Next come a `Version:` line and a `Digest:` line. In the lab the newer build was version `10.3.20261121.0`, with a digest that starts `sha256:1dcb742a`.
+**What it prints.** If there is an update, it prints `Update available for: docker://10.77.0.140:5000/almalinux-bootc-10.3:stable`, then a `Version:` line and a `Digest:` line. In the lab the newer build was version `10.3.20261121.0`, with a digest that starts `sha256:1dcb742a`.
 
 **Check it.** The digest should match the one in the bundle's `resolved.yaml`. [The container runbook](pull-an-approved-image.md) shows how to read that file. If there is no `Update available for:` line, you are on the newest build. Not tried in the lab.
 
@@ -81,9 +79,7 @@ Do not stop at a rollback. Tell the admin what failed, so the cause is fixed bef
 
 ## If something goes wrong
 
-The worst case is a host that does not come back.
-
-SSH may not return if the new image fails to boot. Use the host's console. In the lab that is the Hyper-V console.
+The worst case is a host that does not come back. SSH may not return if the new image fails to boot. Use the host's console, which in the lab is the Hyper-V console.
 
 1. Restart the host, and open the boot menu (GRUB) on the console. It lists both images.
 2. Pick the older entry. It needs no network.
@@ -94,11 +90,11 @@ This path was designed and not exercised in the lab.
 
 There is no automatic rollback on the vendor image. The lab's own health check lived in the lab's image, and the vendor image does not have it. A failed boot needs a person at the console.
 
-The last resort is a reinstall by PXE. The admin does that from the PXE VM. It returns the host to the lab's `bootc/server` image, so the admin must then run `pilot_bootc.yml` again.
+The last resort is a reinstall by PXE, done by the admin from the PXE VM. It returns the host to the lab's `bootc/server` image, so the admin must then run `pilot_bootc.yml` again.
 
 ## What the host keeps in its own `/etc`
 
-A host that changes image lineage must keep two things in its own `/etc`. One is its trust anchor, which is the CA for the registry. The other is its update policy.
+A host that changes image lineage must keep two things in its own `/etc`. They are its trust anchor, the CA for the registry, and its update policy.
 
 **Why.** bootc merges `/etc` when the image changes. A file you added or changed is kept. A file the old image shipped, and you never touched, takes the new image's copy or vanishes. The vendor image has no lab CA, no lab sshd hardening and no lab time source. And its update timer is on. Without your own files, the next `bootc upgrade` would fail with an unknown-authority error. The host could also upgrade and reboot on its own.
 
@@ -124,7 +120,7 @@ Each file above must be in the list. A file that is missing there would be lost 
 
 ## Opt in to unattended upgrades
 
-The lab pilot never upgrades by itself. The admin masked the vendor's update timer, so an upgrade and reboot can't come at a bad moment. It stays masked during the proof, and after it.
+The lab pilot never upgrades by itself. The admin masked the vendor's update timer, so an upgrade and reboot can't come at a bad moment. It stays masked during the proof and after it.
 
 To opt in, on your own host:
 
@@ -133,7 +129,7 @@ sudo systemctl unmask bootc-fetch-apply-updates.timer
 sudo systemctl enable --now bootc-fetch-apply-updates.timer
 ```
 
-The timer should then fetch and apply updates, and it should reboot the host when it applies one. It should follow only the tag your host tracks, so it should read from target A's registry. Not tried in the lab.
+The timer should then fetch and apply updates, and reboot the host when it applies one. It should follow only the tag your host tracks, so it should read from target A's registry. Not tried in the lab.
 
 Before you turn it on:
 - Decide when the host may reboot, and who sees a failed boot.
@@ -146,7 +142,7 @@ To turn it off, run `sudo systemctl disable --now bootc-fetch-apply-updates.time
 
 The catalog's image name holds the minor release. Today it is `almalinux-bootc-10.3`. When AlmaLinux 10.4 arrives, it is a new repository in the registry, with its own `:stable`. Your host still follows the 10.3 tag.
 
-So a move to 10.4 needs one `bootc switch`. The admin runs it, with a prep check first. This is on purpose. It gives each host a control point at each minor release. Updates inside 10.3 need no switch.
+So a move to 10.4 needs one `bootc switch`, which the admin runs after a prep check. This is on purpose: it gives each host a control point at each minor release. Updates inside 10.3 need no switch.
 
 ## What not to do
 
@@ -156,7 +152,7 @@ So a move to 10.4 needs one `bootc switch`. The admin runs it, with a prep check
 
 ## After the upgrade
 
-The admin can run the read-only checks from the PXE VM. They read `bootc status` and compare it with the bundle and the registry's tags.
+The admin can run read-only checks from the PXE VM. They read `bootc status` and compare it with the bundle and the registry's tags.
 
 ```bash
 lab/run-tools.sh ansible-playbook lab/playbooks/pilot_bootc_checks.yml --limit tgta-pilot02 --tags prep,vendor,upgraded

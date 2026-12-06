@@ -1,8 +1,8 @@
 # Glossary: acronyms, tools and project terms
 
-This page explains the short forms, tools and special words used across the set. It is for teammates who know the basics but are new to some of these tools. Other pages link here the first time they use a term.
+Short forms, tools and special words used across the set. It is for teammates who know the basics but are new to some of these tools. Other pages link here the first time they use a term.
 
-The page has three parts. [Acronyms](#acronyms) is a table. [Tools](#tools) says what each tool is, what it does in general, and what it does in this project. [Project terms](#project-terms) covers words this project uses in its own way.
+[Acronyms](#acronyms) is a table. [Tools](#tools) says what each tool is, what it does in general, and what it does in this project. [Project terms](#project-terms) covers words this project uses in its own way.
 
 A tool marked "design only" is named in the design but not built in the lab. "Planned" means a later phase is meant to add it.
 
@@ -141,7 +141,7 @@ Common short forms such as URL, API, HTTP, SSH, TLS, DNS, JSON and YAML are not 
 
 ## Tools
 
-Each entry says what the tool is, what it does in general, and what it does in this project. Host names are the lab's.
+Host names are the lab's.
 
 ### Ansible
 
@@ -161,9 +161,9 @@ Each entry says what the tool is, what it does in general, and what it does in t
 
 ### bootc
 
-**What it is.** A tool that runs an operating system as a container image. This is called image mode.
+**What it is.** A tool that runs an operating system as a container image, called image mode.
 
-**In general.** A host boots a whole OS image. It upgrades by switching to a new image, and `bootc rollback` returns to the old one.
+**In general.** A host boots a whole OS image and upgrades by switching to a new one. `bootc rollback` returns to the old one.
 
 **Here.** Every lab host except tgta-pilot01 installs `bootc/server:stable` from the PXE VM's registry. The pilot tgta-pilot02 moves to the vendor AlmaLinux bootc image in target A's registry. It follows `:stable`, upgrades with `bootc upgrade` and rolls back with `bootc rollback`.
 
@@ -213,7 +213,7 @@ Each entry says what the tool is, what it does in general, and what it does in t
 
 **In general.** It groups rules into zones and applies them with nftables.
 
-**Here.** The lab uses one flat private switch. So firewalld on each host accepts its own zone and the management address. It refuses the other zones, except two named flows from acquire01. This was proven live on 2026-11-28.
+**Here.** The lab uses one flat private switch, so firewalld on each host accepts its own zone and the management address. It refuses the other zones, except two named flows from acquire01. This was proven live on 2026-11-28.
 
 ### GitHub
 
@@ -221,7 +221,7 @@ Each entry says what the tool is, what it does in general, and what it does in t
 
 **In general.** Teams use it to store code, review changes and run automatic checks.
 
-**Here.** The project's repository is on GitHub, and its CI runs the catalog checks on every change. The free plan can't protect `main` on a private repo. So "CI passes first" is a convention for the DMZ catalog.
+**Here.** The project's repository is on GitHub, and its CI runs the catalog checks on every change. The free plan can't protect `main` on a private repo. "CI passes first" is a convention for the DMZ catalog.
 
 ### GitLab
 
@@ -373,7 +373,7 @@ Each entry says what the tool is, what it does in general, and what it does in t
 
 **In general.** It opens a merge request for each new version of a dependency.
 
-**Here.** Renovate runs on the DMZ side only, on acquire01's runner. Each day at 15:00 UTC it looks for newer releases of 13 products. It opens a merge request on the DMZ catalog. It edits one file, `catalog/sizing/candidates.yaml`, and never merges. A person merges. The written rule is to wait until a release is 14 days old, unless it is a security fix.
+**Here.** Renovate runs on the DMZ side only, on acquire01's runner. Each day at 15:00 UTC it looks for newer releases of 13 products. It opens a merge request on the DMZ catalog, edits one file, `catalog/sizing/candidates.yaml`, and never merges. A person merges. The written rule is to wait until a release is 14 days old, unless it is a security fix.
 
 ### RHEL
 
@@ -529,7 +529,7 @@ Each entry says what the tool is, what it does in general, and what it does in t
 
 ## Project terms
 
-These words have a special meaning here. Many were coined while building the lab.
+These words have a special meaning here, and many were coined while building the lab.
 
 ### Approved store
 
@@ -657,11 +657,24 @@ The place a drop waits after loading and before vetting. On vet-store01 it is th
 
 ### Quiet window
 
-A time of day when nobody should change the lab. They are in UTC. They ban changes, merges, installs, plays and check runs, not reads. People keep them, and the system enforces only the bundle build's start rule. Phase 2 work (issue 158) replaces them with enforced controls.
+A time of day when nobody should change the lab. They are in UTC. They ban changes, merges, installs, plays and check runs, not reads. People keep them, and the system enforces only the bundle build's start rule. Phase 2 work (issue 158) replaces them with enforced controls. The one-shot backlog builds that in Phase 1 (OS-F5-S9).
 
 ### Record
 
 A small file that says what was checked and what was found. A drop carries a record for each file it holds. The vetting job writes a record for each file it judges, and the [ledger](#ledger) holds one for each drop. A record is evidence for a person. It is never the reference for a check.
+
+### Roles
+
+The one-shot backlog's [role list](../07-roadmap/02-phase-1-one-shot.md#roles) is the source for role names. Older text used other names for four of them.
+
+| Role | Older names |
+|---|---|
+| Approver | Security approver |
+| Security officer | Security owner. Also "approving authority", where it meant who grants a scan exception. |
+| Catalog owner | Supply chain owner |
+| Target owner | System owner |
+
+Configuration management writes transfer media for official builds. A target owner writes it for development and incremental test builds.
 
 ### Seal
 

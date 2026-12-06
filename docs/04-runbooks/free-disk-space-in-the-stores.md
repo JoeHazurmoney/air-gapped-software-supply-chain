@@ -8,16 +8,16 @@ This runbook is for the lab admin. It says how to see where the lab's disk space
 
 ## When to use it
 
-Use it when a job stops with `NO_SPACE`, or when a check says free space is low. Also use it before a large run, such as the first full drop or a bundle build. Look at the disks once a week while the lab is busy.
+Use it when a job stops with `NO_SPACE` or when a check says free space is low. Also use it before a large run, such as the first full drop or a bundle build. Look at the disks once a week while the lab is busy.
 
-Most space comes back by itself, on a night schedule. So the first job is to find out whether you only need to wait.
+Most space comes back by itself, on a night schedule, so first find out whether you only need to wait.
 
 ## Before you start
 
 - The nightly [quiet window](../06-reference/glossary.md#quiet-window) is 01:40 to 02:35 UTC. It covers the Nexus cleanup at 02:25 and the compaction at 02:30. Do not change the lab then. See [plan work around the quiet windows](plan-work-around-the-quiet-windows.md).
 - The hourly windows, :17 to :30 and :47 to :58, also ban changes. Reads are fine at any minute.
 - A delete is a decision. Get the owner's yes before you remove a bundle, a folder or a Nexus component. The lab has done every manual delete this way.
-- Know what a delete costs. A sealed bundle was the only copy of a release's media content until it was written out and recorded. See "Prune old bundles".
+- A sealed bundle was the only copy of a release's media content until it was written out and recorded. See "Prune old bundles".
 
 ## Where the space goes
 
@@ -52,13 +52,13 @@ Some jobs also check free space on their own. The vetting stager keeps 5 GiB fre
 | Acquire records and ledger files | 60 days | `pins-<kind>.json`, `part-<kind>.json` and the records are CI artifacts. |
 | GitLab backup tars | 7 days | `gitlab-backup` prunes them. The secrets copies beside them are not pruned. |
 
-Two more 14-day figures look like retention, but they are not disk rules. A scanner database older than 14 days sends every analysed item to approval. And the vetting issue bot looks back 14 days for rejected items.
+Two more 14-day figures look like retention, but they are not disk rules. A scanner database older than 14 days sends every analysed item to approval. The vetting issue bot also looks back 14 days for rejected items.
 
 In production, these times would follow the customer's audit period. Rejected drops would go to evidence storage. The lab's numbers are fixed.
 
 ### How Nexus gives space back
 
-Deleting a file in Nexus does not free the disk at once. Space comes back through a chain of tasks. The cleanup and compaction steps were measured in the lab. The Docker garbage-collection step was designed but not measured.
+Deleting a file in Nexus does not free the disk at once. Space comes back through a chain of tasks. The lab measured cleanup and compaction. The Docker garbage-collection step was designed but not measured.
 
 ```mermaid
 flowchart LR
@@ -111,7 +111,7 @@ Three things do not clear themselves. Nothing prunes the bundle staging folder. 
 
 ### Prune old bundles
 
-A bundle is about 7.6 GB. Each one stays in `/var/lib/sc-bundles`. Prune a bundle only after its record shows under `transfers/<bundle>/` on the `release` project. Do not prune one before that.
+A bundle is about 7.6 GB and stays in `/var/lib/sc-bundles`. Prune a bundle only after its record shows under `transfers/<bundle>/` on the `release` project, never before.
 
 The build never deletes a bundle, so the folder fills up until a person clears it. The release project's README gives this command, to run on vet-git01:
 
@@ -133,7 +133,7 @@ A retry after a part-pushed OpenShift set goes to `ocp/<set12>-r<n>`. The old fo
 
 - Run the Step 1 commands again, the day after. Compare free space with your notes and the 141 GB baseline.
 - In Nexus, the tasks "Compact blob store default" and, on vet-store01, "Docker GC quarantine-docker" should show a recent successful run.
-- Run `lab/run-tools.sh ansible-playbook lab/playbooks/lab_health.yml` on the PXE VM. It checks the seven hosts, and it passed for all of them on the proof days. It does not measure disk space, so it is a health check and not a space check.
+- Run `lab/run-tools.sh ansible-playbook lab/playbooks/lab_health.yml` on the PXE VM. It checks the seven hosts, and it passed for all of them on the proof days. It does not measure disk space, so it is a health check, not a space check.
 
 ## If something goes wrong
 

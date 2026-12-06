@@ -6,7 +6,7 @@
 
 This runbook is for a service owner on a host in target A that runs containers with podman. You pull an image by its digest from target A's own registry. The registry holds only images that came through the chain.
 
-In the lab, the host is tgta-pilot02, the registry is `10.77.0.140:5000`, and the image is `gitlab-runner-image`. The design is on [page 09](../03-as-built/09-pilots-and-gate-1.md).
+The design is on [page 09](../03-as-built/09-pilots-and-gate-1.md).
 
 ## When to use it
 
@@ -29,11 +29,11 @@ The bundle's `resolved.yaml` says which image is approved. The import station pu
 curl -fsS https://10.77.0.140/repository/raw-hosted/bundles/target-a-2026.11-3/resolved.yaml
 ```
 
-Use the name of the newest bundle that was imported. The store admin gives it to you. The `import-bundle` command prints it when it reports `imported`. You can't read it yourself, because the import state is root-only on tgta-import01. Find the entry whose `catalog` is the image you want. Its `images` list gives the `ref` and the `digest`.
+Use the name of the newest imported bundle. The store admin gives it to you, and `import-bundle` prints it when it reports `imported`. You can't read it yourself, because the import state is root-only on tgta-import01. Find the entry whose `catalog` is the image you want. Its `images` list gives the `ref` and the `digest`.
 
 **What it prints.** In bundle `target-a-2026.11-3` (2026-11-30), for `gitlab-runner-image` on `linux/amd64`, the `ref` is `v19.6.1`. The `digest` starts `sha256:939239e4`. A digest is `sha256:` plus 64 characters.
 
-Copy the digest from this file. Don't take it from a tag, a chat message or an old note. A tag can move. The digest in the bundle can't, because it is the one that was vetted.
+Copy the digest from this file, not from a tag, a chat message or an old note. A tag can move. The bundle's digest can't, because it is the one that was vetted.
 
 ## Step 2: pull by digest
 
@@ -89,7 +89,7 @@ Stop. Do not fix it on the host.
 - Don't add a second registry to podman's config.
 - Don't copy it in by hand with `skopeo copy`.
 
-The fix is in the catalog. A reviewer adds the image, it is vetted, and a new bundle carries it. Then it is imported. The same path every other file takes.
+The fix is in the catalog. A reviewer adds the image. It is vetted, a new bundle carries it, and it is imported. Every other file takes this path.
 
 If the error is about a certificate or a refused connection, that is a different problem. The registry or the host's trust is wrong. Tell the admin.
 

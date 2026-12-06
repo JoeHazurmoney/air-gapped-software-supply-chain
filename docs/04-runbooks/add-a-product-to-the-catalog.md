@@ -1,6 +1,6 @@
 # Add a product to the catalog
 
-This runbook is for a catalog reviewer. It shows the path for a product that the [catalog](../06-reference/glossary.md#catalog) does not carry yet, and the decisions you make. The commands are in [`catalog/ADDING.md`](../../catalog/ADDING.md). This page does not copy them.
+This runbook is for a catalog reviewer. It shows the path for a product the [catalog](../06-reference/glossary.md#catalog) does not carry yet, and the decisions you make. The commands are in [`catalog/ADDING.md`](../../catalog/ADDING.md), not copied here.
 
 **Scope:** Carries to production
 
@@ -19,7 +19,7 @@ flowchart LR
 
 ## When to use it
 
-Use it when a system needs a product with no entry in `catalog/entries/`. For a new version of a product you have, use [Move a product to a new version](move-a-product-to-a-new-version.md).
+Use it when a system needs a product with no entry in `catalog/entries/`. For a new version of a product you carry, use [Move a product to a new version](move-a-product-to-a-new-version.md).
 
 ## Before you start
 
@@ -28,7 +28,7 @@ Use it when a system needs a product with no entry in `catalog/entries/`. For a 
 
 ## 1. Decide it belongs
 
-Write five short answers for the MR.
+Answer five questions in the MR.
 
 - **Need:** which system uses it?
 - **Licence:** an SPDX expression.
@@ -44,7 +44,7 @@ Copy the closest entry of the same kind. For a raw file, `catalog/tools/pin_raw.
 
 ## 3. Review the import MR
 
-A job opens an MR in the enclave's catalog. Check that your entry is in the diff, and its `url` and hash are right. If none appears, see [Review an import and handle a reject](review-an-import-and-handle-a-reject.md).
+A job opens an MR in the enclave's catalog. Check that your entry is in the diff with the right `url` and hash. If none appears, see [Review an import and handle a reject](review-an-import-and-handle-a-reject.md).
 
 ## 4. Read the verdict
 

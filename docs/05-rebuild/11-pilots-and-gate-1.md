@@ -24,7 +24,7 @@ This stage shows that the chain works for real hosts. A package host patches wit
     grep -c "^id: ocp-operators" catalog/entries/ocp-operators.yaml                # 1
     ```
 
-  - **Check what your bundle holds.** The catalog only says what a bundle could carry. The bundle is built from a lock, so read the lock on `manifests` `main` in the vetting GitLab, in `lockfiles/target-a.resolved.yaml`. You can also read the resolved list inside the newest imported bundle. Look for those same names there. No one-line check against a live bundle has been tried for this guide.
+  - **Check what your bundle holds.** The catalog only says what a bundle could carry. The bundle is built from a lock, so read the lock on `manifests` `main` in the vetting GitLab, in `lockfiles/target-a.resolved.yaml`. You can also read the resolved list inside the newest imported bundle. Look for those same names. No one-line check against a live bundle has been tried for this guide.
 - **Shells:** every play runs on the PXE VM, in a fresh lab copy, through `lab/run-tools.sh`. Two commands run on tgta-import01 and the pilots, through Ansible or `ssh`.
 - **The console:** before the bootc upgrade, check that the Hyper-V console login works for `labadmin` on tgta-pilot02. The console is the way back if the vendor image does not boot.
 - **Nothing importing:** don't start a play here while `import-bundle` or `ocp-load` runs. The tags move during an import.
@@ -57,7 +57,7 @@ This stage shows that the chain works for real hosts. A package host patches wit
 5. [Step 29](../../lab/README.md#29-the-gate-1-walk-p1-f8-s4-vm) follows one installed file and one booted image back to the vendor. It runs on the PXE VM.
    - **Why:** this is the traceability proof. It shows each link from the host to the vendor's key, in 16 links.
    - **Pass `trace_file`.** It is an absolute path on tgta-pilot01, such as the nginx binary. The walk only reads. Run the other two commands too, for the RPM-only walk and the negative case.
-   - **The by-hand version** is in the [Gate 1 runbook](../04-runbooks/gate-1-trace.md). It lets an auditor walk the same chain without the playbook.
+   - **The by-hand version** in the [Gate 1 runbook](../04-runbooks/gate-1-trace.md) lets an auditor walk the same chain without the playbook.
 
 ## What you should see
 
@@ -69,11 +69,11 @@ This stage shows that the chain works for real hosts. A package host patches wit
 
 ## Compare with the lab as built
 
-Compare the pilots with the lab as built. Capture your build first (see [how to capture and diff your build](12-record-and-compare.md#steps)). Run this compare only after stage 11, when the whole lab exists. A capture needs tgta-import01, which stage 8 builds, so an earlier capture fails ([#211](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/211) covers capturing a partly built lab). Expected: only the lines in the [expected differences](12-record-and-compare.md#expected-differences).
+Capture your build first (see [how to capture and diff your build](12-record-and-compare.md#steps)). Run this compare only after stage 11, when the whole lab exists. A capture needs tgta-import01, which stage 8 builds, so an earlier capture fails ([#211](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/211) covers capturing a partly built lab). Expected: only the lines in the [expected differences](12-record-and-compare.md#expected-differences).
 
 **Running the checks.** Run each check on the PXE VM, from the lab copy in `~/supply-chain`. Use the command from the proof file's first lines. They read target A, so avoid 01:40 to 02:35 UTC and any running import on tgta-import01. The vet quiet windows do not apply. `pilot_podman_checks.yml` writes a test image into target A's store and removes it again. [`run_proof.py`](../../lab/tools/as_built/README.md#3-proof-pxe-vm) waits for all of this by itself.
 
-- **The package pilot.** `snapshots/2026-12-04/lab/proof/12-pilot_dnf.txt` is the output of `pilot_dnf_checks.yml`. Its first lines name the command that was run. Run the same one, then compare the recap: it should say `failed=0` for every host. `snapshots/2026-12-04/lab/versions/rpm-tgta-pilot01.txt` is its package list. Compare it with yours, using `diff`. The pilot patched `nginx`, so its version may differ.
+- **The package pilot.** `snapshots/2026-12-04/lab/proof/12-pilot_dnf.txt` is the output of `pilot_dnf_checks.yml`. Its first lines name the command that was run. Run the same one, then compare the recap: it should say `failed=0` for every host. `snapshots/2026-12-04/lab/versions/rpm-tgta-pilot01.txt` is its package list. Compare it with yours using `diff`. The pilot patched `nginx`, so its version may differ.
 - **The image pilot.** `snapshots/2026-12-04/lab/proof/13-pilot_bootc.txt` is the output of `pilot_bootc_checks.yml`. The `tgta-pilot02` line in `snapshots/2026-12-04/lab/versions/compare.txt` should say `CURRENT`.
 - **The OpenShift load.** `snapshots/2026-12-04/lab/proof/14-ocp_load.txt` and `snapshots/2026-12-04/lab/proof/15-ocp_load_pilot.txt` are the output of `ocp_load_checks.yml`, run for the load and for the pilot's read. Compare the recap and its `failed=0`.
 - **The container pilot.** `snapshots/2026-12-04/lab/proof/19-pilot_podman.txt` is the output of `pilot_podman_checks.yml`.

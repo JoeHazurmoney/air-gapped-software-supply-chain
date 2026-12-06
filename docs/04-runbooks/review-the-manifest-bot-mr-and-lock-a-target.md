@@ -4,7 +4,7 @@
 
 **In the lab:** The steps use the lab's GitLab on vet-git01, the projects `supply-chain/manifests` and `supply-chain/release`, and the target `target-a`. A lab Maintainer stands in for the target's owner, because GitLab Community Edition has no required approvers. See [lab hosts](../06-reference/lab-hosts.md).
 
-This runbook is for a release reviewer, who is usually the target's owner. The [manifest bot](../06-reference/glossary.md#manifest-bot) reads what is approved and proposes a [lock](../06-reference/glossary.md#lock) for each target. The lock is the exact list of content the target gets. You read the bot's merge request and decide. Merging it locks the target. Nothing changes on `manifests` until you merge.
+This runbook is for a release reviewer, who is usually the target's owner. The [manifest bot](../06-reference/glossary.md#manifest-bot) reads what is approved and proposes a [lock](../06-reference/glossary.md#lock) for each target. The lock is the exact list of content the target gets. You read the bot's merge request and decide. Nothing changes on `manifests` until you merge, and merging locks the target.
 
 The design is on [page 01](../03-as-built/01-control-plane.md) and in the [release project's README](../../lab/seed/release/README.md).
 
@@ -25,16 +25,16 @@ flowchart TD
 
 ## When to use it
 
-Use it when the bot has opened a merge request on `supply-chain/manifests`. The branch is named `manifest-bot/<target>`. The bot opens one when a target's lock should change. A run that finds nothing to change pushes nothing.
+Use it when the bot has opened a merge request on `supply-chain/manifests`, on branch `manifest-bot/<target>`. The bot opens one when a target's lock should change. A run that finds nothing to change pushes nothing.
 
-Three things start the bot. They are a promotion, the daily schedule at 06:10 UTC, and a person who clicks Run pipeline on `release`.
+Three things start the bot: a promotion, the daily 06:10 UTC schedule, and a click on Run pipeline on `release`.
 
 ## Before you start
 
-- A promotion has run. The [approve and promote runbook](approve-and-promote-content.md) ends where this one starts. You need the content you want in the lock to be approved.
+- A promotion has run. The [approve and promote runbook](approve-and-promote-content.md) ends where this one starts. The content you want in the lock must be approved.
 - You are the target's owner, or someone the owner asked. In the lab, `main` on `manifests` is protected and only Maintainers merge. That stands in for required approvers, which need a licensed GitLab.
 - To use the `relock` button you need the Developer role on `supply-chain/release`.
-- Know that the bot is a proposal. The bot's token cannot merge. A push to `manifests` `main` with it was refused in the lab.
+- The bot only proposes. Its token cannot merge, and a push to `manifests` `main` with it was refused in the lab.
 
 ## Step 1: open the merge request and read what it holds
 
@@ -50,7 +50,7 @@ A **held** entry means a channel has a unit that is not approved yet. The lock k
 
 Read every changed line in the lock and the manifest. Then check that `.gitlab-ci.yml` is not in the diff.
 
-This check matters. The merge request's pipeline reads its CI file from the branch. Anyone who can push a `manifest-bot/*` branch can edit it and turn `check-lock` green. A green check stops honest mistakes. It does not stop a hostile push. You are the real guard.
+This matters because the merge request's pipeline reads its CI file from the branch. Anyone who can push a `manifest-bot/*` branch can edit it and turn `check-lock` green. A green check stops honest mistakes, not a hostile push. You are the real guard.
 
 ## Step 3: check the pipeline
 
@@ -74,7 +74,7 @@ Only pins are kept. An edit to `description`, `owner` or a comment on the branch
 
 A channel entry's first lock needs every unit of that entry approved. Half a channel can break dependency closure. In the lab, `gitlab-runner-rpm` needs `openssh-clients`, so a base lock without it would not install.
 
-With one unit still waiting, the target fails with `NO_APPROVED_CONTENT` and gets no merge request. Other entries still resolve. You have three ways out, and the choice is yours.
+With one unit still waiting, the target fails with `NO_APPROVED_CONTENT` and gets no merge request. Other entries still resolve. You choose one of three ways out.
 
 1. Have an approver approve the waiting items. This is the fastest. It accepts the risk on record, for example a CVE that has a fix.
 2. Move the catalog to fixed builds. That is a DMZ catalog merge request, then vetting and promotion. The bot locks on its next trigger. This is a catalog step, not a `manifests` step.
@@ -94,7 +94,7 @@ Merge the request. The lab's first lock was MR !15, merged at 21:04 UTC on 2026-
 - The pipeline on `manifests` `main` passes `check-lock`. Until a target's first lock merges, `main` fails with `NO_LOCK` for that target. That is expected. A merge request may still merge, because in merge-request mode a missing lock passes when `main` has none either.
 - Note the merge commit. In the lab, the first one was `03f1adec860a`.
 
-The `manifests` pipeline on `main` now carries a manual job for each target, such as `build-bundle:target-a`. The next runbook starts there. [Build a bundle and write it to media](build-a-bundle-and-write-it-to-media.md) needs a merged lock. It also needs a person with the Maintainer role on `release`.
+The `manifests` pipeline on `main` now carries a manual job for each target, such as `build-bundle:target-a`. The next runbook starts there. [Build a bundle and write it to media](build-a-bundle-and-write-it-to-media.md) needs a merged lock. It also needs a Maintainer on `release`.
 
 ## If something goes wrong
 

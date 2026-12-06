@@ -4,13 +4,13 @@
 
 **In the lab:** The commands use the lab's hosts, tgta-pilot01, tgta-pilot02, tgta-import01, vet-git01 and vet-store01. See [lab hosts](../06-reference/lab-hosts.md) for what each one does.
 
-This runbook is for an auditor or an operator. It lets you follow one installed file, and one booted image, back to the vendor. You check each link yourself, so you don't need the playbook.
+This runbook is for an auditor or an operator. It lets you follow one installed file, and one booted image, back to the vendor. You check each link yourself, without the playbook.
 
-The playbook `lab/playbooks/gate1_trace.yml` makes the same checks and prints one `PASS` or `FAIL` line per link. This page is the by-hand version. The design is on [page 09](../03-as-built/09-pilots-and-gate-1.md).
+The playbook `lab/playbooks/gate1_trace.yml` makes the same checks and prints one `PASS` or `FAIL` line per link. The design is on [page 09](../03-as-built/09-pilots-and-gate-1.md).
 
 ## When to use it
 
-Walk the chain when you must show, by hand, where one installed file or one booted image came from. Do it after a pilot installs or boots something from a bundle. Use the playbook instead when you only need the `PASS` or `FAIL` lines.
+Walk the chain to show, by hand, where one installed file or booted image came from. Do it after a pilot installs or boots something from a bundle. Use the playbook instead when you only need the `PASS` or `FAIL` lines.
 
 ## What a link is
 
@@ -19,9 +19,9 @@ A link compares a hash, a digest or a commit with the next link's value. A name 
 - **L1 to L8** follow one RPM file on tgta-pilot01, the dnf pilot. They end at the vendor's GPG key. In the lab, the file is `/usr/sbin/nginx`.
 - **B1 to B8** follow the image tgta-pilot02, the bootc pilot, booted. They end at the vendor's cosign key.
 
-You only read. You write nothing into any store, repo or host. The one exception is a temp folder on a pilot, which you remove.
+You only read, and write nothing into any store, repo or host. The one exception is a temp folder on a pilot, which you remove.
 
-**Two hashes share one field name.** The field `manifest_sha256` holds two different hashes. This page never uses the bare name. It says which hash it means.
+**Two hashes share one field name.** The field `manifest_sha256` holds two different hashes. This page never uses the bare name and always says which hash it means.
 
 | Name | What it hashes | Where the records call it `manifest_sha256` |
 |---|---|---|
@@ -85,7 +85,7 @@ sudo journalctl -t sc-import -o cat --no-pager | grep '"result": "imported"' \
 
 Each import prints five lines: `bundle`, `manifest_sha256`, `alias_changed`, `started` and `finished`. Here `manifest_sha256` is the bundle_manifest_sha256. Keep the list. In the lab today it holds `target-a-2026.11-3`, imported 06:02:33 to 06:13:41 UTC, and `target-a-2026.11-4`, finished 13:44:01 UTC.
 
-**If a link fails.** Stop there. The walk doesn't fix anything. Each section says which story owns the record that failed. Report it to that story.
+**If a link fails.** Stop there, because the walk fixes nothing. Each section names the story that owns the failed record. Report it to that story.
 
 ## L1 Host: one package owns the file
 
@@ -119,7 +119,7 @@ In the lab today the owner was `nginx-core`, not `nginx`. The file's sha256 bega
 
 ## L2 Store: a downloaded copy is the installed package
 
-Run these on tgta-pilot01, in the same shell as L1, so `$TRACE` is still set. You find the file in the target store, and you check it is the same package. The file name is only a way to look it up. The digests decide.
+Run these on tgta-pilot01, in the same shell as L1, so `$TRACE` is still set. You find the file in the target store and check it is the same package. The file name only looks it up. The digests decide.
 
 For each bundle in your imported list, ask for the file's entry. A file name carries no epoch. Set `RPM=<name>-<version>-<release>.<arch>.rpm`.
 
@@ -246,7 +246,7 @@ In the lab today C began `237a40e1`. It is the merge of an unrelated MR (!17), s
 
 ## L5 Manifests: the merge requests that put F in
 
-Run these on the workstation. You find the first commit whose lock held F, and the first whose `target-a.yaml` listed the product. You check that each came into `main` by a merged MR.
+Run these on the workstation. Find the first commit whose lock held F, and the first whose `target-a.yaml` listed the product. Check that each came into `main` by a merged MR.
 
 **Never use the MR of C.** C is the bundle's `lock_commit`, and it can be a merge of an unrelated MR. The API can't search by content. So you list C's history, read the lock at each commit, and take the first commit that holds F.
 
@@ -324,7 +324,7 @@ jq -r '.analysis.gated[] | "\(.severity) \(.fix) \(.id) \(.package) \(.version)"
 
 **Keep.** The record's `record_path`, `drop`, `catalog_commit` and `subject.drop_path`.
 
-**Read the findings with care.** The record can list Critical and High findings and still be approved. Here is what the fields say.
+**Read the findings with care.** The record can list Critical and High findings and still be approved.
 
 - **`analysis.gated`** lists the findings that the policy looks at. The counts come from it, by severity and `fix`. In the lab today: 5 `CRITICAL` fixed, 12 `HIGH` fixed and 2 `HIGH` not-fixed.
 - **`fix: fixed`** means the scanner says a fixed version exists, and the bundle carries it. The package version on each line is the one in the bundle.
@@ -437,7 +437,7 @@ The second hash is a note only. It says whether the tag still points at D. A tag
 
 ## B3 Import: the first bundle to load D
 
-This link is matched by time, as L3 is. D is the same in every bundle that carries the image, so no hash picks one bundle.
+This link is matched by time, as L3 is. D is the same in every bundle that carries the image, so no hash picks one.
 
 **The rule.** BI is the first imported bundle whose runs log shows the image D loaded into the repo. The log must also show the tag moved to it. First means the earliest `finished` time in your list. Only bundles with result `imported` count. Failed runs may also name D.
 
@@ -589,7 +589,7 @@ In the lab today the key hash began `e9a7a126`.
 
 ## Check it worked
 
-The walk worked when all 16 links pass their Compare steps. That means L1 to L8 reach the vendor's GPG key, and B1 to B8 reach the vendor's cosign key. Write down what each **Keep** step told you to keep.
+The walk worked when all 16 links pass their Compare steps. That means L1 to L8 reach the vendor's GPG key, and B1 to B8 reach the vendor's cosign key. Write down what each **Keep** step lists.
 
 ## If something goes wrong
 

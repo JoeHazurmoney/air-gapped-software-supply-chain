@@ -1,6 +1,6 @@
 # Risks and open questions
 
-This page lists what is still unproven or unfinished. It is for anyone who must decide what to trust, or what to build next. It draws on three sources. They are the first design's risk list, the as-built pages' "Limits and open items" sections, and the phased plan. Risks that the build closed are listed once, below, and then left out.
+This page lists what is still unproven or unfinished. It is for anyone deciding what to trust or build next. It draws on the first design's risk list, the as-built pages' "Limits and open items" sections, and the phased plan. Risks that the build closed are listed once, below, and then left out.
 
 Each open item names the phase that is meant to close it. "Phase 2" means the signing and fail-closed work on [page 03](03-phase-2-and-3.md). "Production" means a decision that only a real deployment can make. "Lab only" means a stand-in that the lab needs and production would replace.
 
@@ -25,11 +25,11 @@ These risks and questions from the first design no longer need tracking.
 
 - **oc-mirror from the approved registry.** Settled by P1-F6-S4. A spike ran it with the approved registry as the only source, and the fallback was not built. P1-F8-S5 then loaded the archive into target A's registry with no internet.
 - **RHEL errata as static repos.** `dnf updateinfo` works from the raw repository (P1-F8-S1). Module streams are a separate item below.
-- **The hub and Satellite questions (first design Q1 to Q4, and R8).** Closed. The design vets once, and it uses no Satellite (plan decision P.15).
+- **The hub and Satellite questions (first design Q1 to Q4, and R8).** Closed. The design vets once and uses no Satellite (plan decision P.15).
 - **First-load size (R7).** Measured in Phase 1. See [lab versus production](../03-as-built/11-lab-vs-production.md).
 - **Scanner database staleness (R13).** Now recorded. Each vetting page shows the database's feed drop, build date and age.
 - **Cold start after a power loss.** P1-F0-S6 found that the lab's DHCP started before its network interface existed. It now waits for the interface. A full shutdown and start-up kept all data and passed every check.
-- **Incomplete drops piling up on the intake.** The intake job removes an unsealed drop 24 hours after its newest file, and records it first (P1-F3-S2).
+- **Incomplete drops piling up on the intake.** The intake job records an unsealed drop, then removes it 24 hours after its newest file (P1-F3-S2).
 - **Nexus telemetry in the lab.** Issue [#33](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/33) settled it. The lab lets Nexus's telemetry out to Sonatype, and nothing else. The production terms stay open, below.
 - **Re-scanning in the target.** Vetting once replaced the target re-scan and second approval.
 
@@ -115,17 +115,17 @@ These are known gaps in Phase 1. Phase 2 closes most of them.
 
 ## Open questions
 
-These are questions that no source answers yet.
+No source answers these yet.
 
 1. **oc-mirror for OpenShift 5.x.** OpenShift 5.0.1 came out as stable on 2026-11-04. Its client directory had no oc-mirror tarball, only `openshift-client-*`. The lab stays on 4.22. It is on the plan as a Phase 2 question under P2-F7.
-2. **Time sync for the production installer.** The plan lists it as a Phase 2 question under P2-F6, with no detail. The sources do say how the lab's pilots keep time. A prep play points chrony at the lab's time source, because the vendor's pool is not reachable from the enclave. A production installer needs its own answer.
-3. **Sonatype's written word on air-gapped Nexus Pro.** Nexus 3.97.0 and later send daily telemetry, and the instance goes read-only after a grace period without it. The lab sends only that. Production Pro relies on Sonatype's air-gapped terms, and the written confirmation is pending. Joe is asking, together with the P2-F0-S2 questions.
+2. **Time sync for the production installer.** The plan lists it as a Phase 2 question under P2-F6, with no detail. The sources do say how the lab's pilots keep time: a prep play points chrony at the lab's time source, because the vendor's pool is not reachable from the enclave. A production installer needs its own answer.
+3. **Sonatype's written word on air-gapped Nexus Pro.** Nexus 3.97.0 and later send daily telemetry, and the instance goes read-only after a grace period without it. The lab sends only that. Production Pro relies on Sonatype's air-gapped terms, and the written confirmation is pending. Joe is asking, with the P2-F0-S2 questions.
 4. **Where Nexus proxy repositories fit.** Some targets need language packages with deep dependency trees. P2-F0-S1 asks which uses a proxy serves. It also asks whether the chain's rules still hold.
 5. **What Sonatype Firewall and Lifecycle would replace.** P2-F0-S2 asks whether we rebuilt something we could buy, or whether these tools add depth. Firewall's formats beyond Maven, npm, PyPI and NuGet are unconfirmed.
 
 ## Risks from the first design that the lab never tested
 
-The first design was written for a customer environment. The proof of concept ran in a home lab, so it could not test these risks. They stay open for any production team. The first design's [risk list](../superpowers/history/first-design/14-risks-and-open-questions.md) has the full wording.
+The first design was written for a customer environment. The proof of concept ran in a home lab and could not test these risks. They stay open for any production team. The first design's [risk list](../superpowers/history/first-design/14-risks-and-open-questions.md) has the full wording.
 
 | Risk | Why it still matters |
 |---|---|

@@ -1,8 +1,8 @@
 # Where the code is
 
-This page is a map of the repository. It is for a newcomer. It shows which folder holds what, where the tests live, and how to run the checkers.
+A map of the repository for a newcomer. It shows which folder holds what, where the tests live and how to run the checkers.
 
-Most of the work is in two folders. `lab/` holds the code that builds and runs the proof of concept. `catalog/` holds the software catalog and its checkers. The `docs/` folder holds this documentation set.
+Most of the work is in two folders. `lab/` holds the code that builds and runs the proof of concept. `catalog/` holds the software catalog and its checkers. `docs/` holds this documentation set.
 
 ```mermaid
 flowchart TB
@@ -85,11 +85,11 @@ flowchart TB
 | `sizing/` | The measured size of every candidate. |
 | `tools/` | `validate_catalog.py`, `validate_manifest.py`, `check_closure.py`, `finish_bump.py` and `pin_raw.py`, with their tests in `tools/tests`. |
 
-The catalog folder has four guides. [Adding a product](../../catalog/ADDING.md) is one. [Changing the catalog](../../catalog/CHANGING.md) covers a new version. [What Renovate can find](../../catalog/RENOVATE.md) is the third. [Content sizing](../../catalog/SIZING.md) holds the sizes.
+The catalog folder has four guides. [Adding a product](../../catalog/ADDING.md) is one. [Changing the catalog](../../catalog/CHANGING.md) covers a new version. [What Renovate can find](../../catalog/RENOVATE.md) and [Content sizing](../../catalog/SIZING.md), which holds the sizes, are the others.
 
 ## Where the tests and checkers live
 
-The seed projects `dmz-acquire`, `intake`, `release` and `vetting` each have a `tests/` folder next to `bin/`. The `catalog`, `dmz-catalog`, `dmz-renovate` and `manifests` seeds have none. The pilot scripts `lab/tools/pilot-closure.sh` and `lab/tools/pilot-install-repo.sh` are shell helpers for the pilots. The tests use the Python standard library. They run with `python3 -m unittest discover -s tests`. The unit tests run in the job image on the provisioning VM. That image has the libraries the tests need.
+The seed projects `dmz-acquire`, `intake`, `release` and `vetting` each have a `tests/` folder next to `bin/`. The `catalog`, `dmz-catalog`, `dmz-renovate` and `manifests` seeds have none. The pilot scripts `lab/tools/pilot-closure.sh` and `lab/tools/pilot-install-repo.sh` are shell helpers for the pilots. The tests use the Python standard library and run with `python3 -m unittest discover -s tests`. The unit tests run in the job image on the provisioning VM, which has the libraries they need.
 
 | What | Where it lives | How it runs |
 |---|---|---|
@@ -107,4 +107,4 @@ The firewall test `lab/tests/test_enclaves.py` also checks the table on the [fir
 
 ## Other files at the root
 
-`README.md` is the project's front page. The `.pptx`, `.docx` and backlog files are the project's earlier documents. They are earlier documents and are not part of the code.
+`README.md` is the project's front page. The `.pptx`, `.docx` and backlog files are earlier documents, not part of the code.

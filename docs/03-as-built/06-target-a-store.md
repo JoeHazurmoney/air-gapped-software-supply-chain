@@ -1,16 +1,16 @@
 # 06. Target A's local store
 
-This page covers P1-F7-S1, the Nexus store on tgta-import01, and P1-F7-S2, the import station that loads it. The store is the first thing built inside a target. The import station is built, unit-tested and proven live: a real bundle was imported on 2026-11-30. One pilot, tgta-pilot01, now patches from the store (P1-F8-S1, page [09](09-pilots-and-gate-1.md)).
+P1-F7-S1, the Nexus store on tgta-import01, and P1-F7-S2, the import station that loads it. The store is the first thing built inside a target. The import station is built, unit-tested and proven live: a real bundle was imported on 2026-11-30. One pilot, tgta-pilot01, now patches from the store (P1-F8-S1, page [09](09-pilots-and-gate-1.md)).
 
 ## What it's for
 
-Pilots in target A must patch from inside their own enclave. They can't pull from the lab or the internet. So target A needs its own store of vetted content.
+Pilots in target A must patch from inside their own enclave, and can't pull from the lab or the internet. So target A needs its own store of vetted content.
 
-The risk is a second way in. If anyone inside target A could upload to that store, they could skip the chain. A file nobody vetted could then reach a pilot.
+The risk is a second way in. If anyone inside target A could upload to the store, they could skip the chain. A file nobody vetted could reach a pilot.
 
-So the store has one writer, the `import` account. The import station uses it, and nothing else can add, edit or delete. Pilots only read. The store is also closed to every host outside target A, except the PXE VM that manages it.
+So the store has one writer, the `import` account, which the import station uses. Nothing else can add, edit or delete, and pilots only read. The store is also closed to every host outside target A, except the PXE VM that manages it.
 
-The store starts empty. The import station (P1-F7-S2) loads it from a bundle, and it is the only thing that does. Pointing the pilots at it is P1-F8. The first is done: tgta-pilot01, a package-mode host, reads it through the alias ([09](09-pilots-and-gate-1.md)).
+The store starts empty. Only the import station (P1-F7-S2) loads it, from a bundle. Pointing the pilots at it is P1-F8. The first is done: tgta-pilot01, a package-mode host, reads it through the alias ([09](09-pilots-and-gate-1.md)).
 
 ## How it works
 
@@ -46,7 +46,7 @@ flowchart LR
 
 *Solid arrows are the paths that work. Dotted arrows are refused (403) or are the lab's one exception (telemetry). The import station and the `alias.caddy` content are P1-F7-S2, described below.*
 
-**Two services.** Nexus CE 3.98.3 and Caddy run as digest-pinned Quadlet services on tgta-import01. They are the same images vet-store01 uses. Nexus publishes no host port. Only caddy-nexus faces the network, on 443 and 5000.
+**Two services.** Nexus CE 3.98.3 and Caddy run as digest-pinned Quadlet services on tgta-import01. They are the same images vet-store01 uses. Nexus publishes no host port, and only caddy-nexus faces the network, on 443 and 5000.
 
 **One playbook for two stores.** `nexus.yml` used to run only on vet-store01. It now runs on a parent group, `nexus_hosts`, which holds `nexus_servers` (vet-store01) and a new `target_stores` (tgta-import01). Shared settings sit in `lab/inventory/group_vars/nexus_hosts.yml`. Two switches cover the differences:
 - `nexus_intake_gateway` turns the DMZ's upload gateway on. It is true for vet-store01 and false on target A, which has no DMZ.
@@ -59,15 +59,15 @@ flowchart LR
 | `docker-hosted` | docker, Caddy port 5000 | `ALLOW`, strict | A tag such as `stable` must move to the newest bundle's digest. |
 | `raw-hosted` | raw | `ALLOW_ONCE`, not strict | Bundle paths are unique, so a file is never replaced. A repo tree mixes `.rpm`, `.xml.gz` and `.zst` files, so content-type checks are off. |
 
-There is no yum repository, on purpose. Nexus would rebuild the yum metadata, and the vendor's errata and the bundle's hashes would be lost. Static RPM trees go in `raw-hosted` instead.
+There is no yum repository, on purpose. Nexus would rebuild the yum metadata and lose the vendor's errata and the bundle's hashes. Static RPM trees go in `raw-hosted` instead.
 
 **Two roles.** `tgt-import` has add, edit, read, browse and delete on both repositories. Only the `import` account has it. Delete is there so the import can undo a load that failed partway. `tgt-read` has read and browse. The anonymous user has only that role, and Nexus also needs its `DockerToken` realm for an anonymous image pull.
 
-**The source filter.** Caddy gets an allow list, `nexus_allowed_sources`. It holds the PXE VM and every host in the `target_a` group. Any other client gets 403 on 443 and 5000. A host that joins `target_a` is covered with no change. It was the only guard when this page's checks passed live. The zone firewall (P1-F0-S4) now sits in front of it. tgta-import01 accepts only target A and management on 443 and 5000. So a vetting host gets no answer at all. That is written and tested offline, and its live run is still to come.
+**The source filter.** Caddy gets an allow list, `nexus_allowed_sources`. It holds the PXE VM and every host in the `target_a` group. Any other client gets 403 on 443 and 5000. A host that joins `target_a` is covered with no change. It was the only guard when this page's checks passed live. The zone firewall (P1-F0-S4) now sits in front of it. tgta-import01 accepts only target A and management on 443 and 5000, so a vetting host gets no answer at all. That is written and tested offline, and its live run is still to come.
 
-**The stable alias.** Pilots will read `/repos/current/<repo>/`, a Caddy rewrite to the newest bundle's tree. Nexus raw has no symlinks, and a copy would double the disk. P1-F7-S1 shipped an empty `/etc/caddy-nexus/alias.caddy`, imported by the Caddyfile. The import (P1-F7-S2) writes it after each good import, in place, with one `uri replace` per repo. It keeps the old text as `alias.caddy.prev` in `/var/lib/sc-import`.
+**The stable alias.** Pilots will read `/repos/current/<repo>/`, a Caddy rewrite to the newest bundle's tree. Nexus raw has no symlinks, and a copy would double the disk. P1-F7-S1 shipped an empty `/etc/caddy-nexus/alias.caddy`, imported by the Caddyfile. After each good import, the import (P1-F7-S2) rewrites it in place with one `uri replace` per repo. It keeps the old text as `alias.caddy.prev` in `/var/lib/sc-import`.
 
-**The import station.** `import-bundle` runs on tgta-import01 and loads one sealed bundle from the transfer media. It is all or nothing, so a bad transfer changes nothing. The code is in `lab/import-station/`, and its README lists every result code. This section says what the code does. The command is at `/var/usrlocal/sbin/import-bundle`, and operators run it by that full path. The bootc image's `/usr` is read-only, and sudo's `secure_path` leaves out other folders. It ran live on 2026-11-30.
+**The import station.** `import-bundle` runs on tgta-import01 and loads one sealed bundle from the transfer media. It is all or nothing, so a bad transfer changes nothing. The code is in `lab/import-station/`, and its README lists every result code. The command is at `/var/usrlocal/sbin/import-bundle`, and operators run it by that full path. The bootc image's `/usr` is read-only, and sudo's `secure_path` leaves out other folders. It ran live on 2026-11-30.
 
 ```mermaid
 flowchart TB
@@ -98,7 +98,7 @@ flowchart TB
 
 The states of one import, with what each failure leaves behind, are in the [import runbook's state diagram](../04-runbooks/import-a-bundle-at-a-target.md#what-the-import-goes-through).
 
-- **Verify writes nothing.** It finds the one bundle, reads `BUNDLE-MANIFEST`, walks the tree for extra files, links and pipes, then runs `sha256sum`. It checks the manifests, the images, the name and the room in the store. A failure ends the run with a code, and the store is untouched.
+- **Verify writes nothing.** It finds the one bundle, reads `BUNDLE-MANIFEST`, walks the tree for extra files, links and pipes, then runs `sha256sum`. It checks the manifests, the images, the name and the room in the store. A failure ends the run with a code and leaves the store untouched.
 - **Load is tracked.** Each write goes in a journal before it is made. Raw files go to `raw-hosted`, each hashed as it streams. Images go to a staging tag with `skopeo copy --preserve-digests`. The code then reads every hash back from Nexus.
 - **Closure is a gate.** The wrapper runs a plain AlmaLinux 10.3 container that asks dnf to resolve every package in the bundle's repos. It reads them from Nexus, with GPG on and the bundle's own key. The solve uses each bootc image in the bundle as its baseline, as the release build does. The script unpacks the image's rpm database and points dnf at it with `--installroot` and `--releasever`. A missing dependency is `NOT_CLOSED`, the problem names the image, and the load is rolled back. This proves dependencies and serving. The metadata is read, not signature-checked, and package signatures are checked at install on the pilot.
 - **Commit moves what pilots see.** Each image gets its tag, and each catalog's highest version gets `:stable`. Then the alias is written. The wrapper restarts caddy and fetches each repo's `repomd.xml` through the alias.
@@ -107,35 +107,35 @@ The states of one import, with what each failure leaves behind, are in the [impo
 
 **Passwords and keys.** Each store has its own admin password and secrets key, with a `tgta-` prefix on target A. A leak from one store doesn't open the other. All three files, with the `import` password, sit in the lab secrets dir on the PXE VM.
 
-**Telemetry.** Nexus CE goes read-only after 30 days without a telemetry upload. Target A's Nexus uses the same Squid proxy as vet-store01 (#33). The switch is `target_store_telemetry`. It follows the lab-wide `lab_telemetry_proxy`, so the one back-out covers both stores.
+**Telemetry.** Nexus CE goes read-only after 30 days without a telemetry upload. Target A's Nexus uses the same Squid proxy as vet-store01 (#33). The switch, `target_store_telemetry`, follows the lab-wide `lab_telemetry_proxy`, so the one back-out covers both stores.
 
 **Memory.** Nexus runs with a 2 GB heap and 1 GB of direct memory, as on vet-store01. With Nexus idle, tgta-import01 has about 2,262 MB available of 4,654 MB. Before Nexus it had 4,207 MB.
 
 ## Key decisions
 
-- **A parent group, not a new member of `nexus_servers`.** Other plays and the proxy's client list treat that group as vet-store01. A parent group leaves them alone.
+- **A parent group, not a new member of `nexus_servers`.** Other plays and the proxy's client list treat that group as vet-store01, and a parent group leaves them alone.
 - **vet-store01 must not change.** The shared-variable split is proven against it first. Section "What was proven" says how.
 - **Anonymous read, limited to one role.** Nothing in the store is secret inside target A. A password on every pilot is one more thing to rotate. The store has only two repositories, so a global anonymous read can't leak another one.
-- **Telemetry through the lab proxy.** The alternative was a read-only store after 30 days, or a lighter store with no Nexus. Joe chose the proxy, the same home-lab exception as vet-store01.
+- **Telemetry through the lab proxy.** The alternatives were a read-only store after 30 days, or a lighter store with no Nexus. Joe chose the proxy, the same home-lab exception as vet-store01.
 - **`docker-hosted` allows redeploy, `raw-hosted` does not.** Tags must move. Files must not.
 - **`delete` for the import role.** The import must undo a partial load to keep its all-or-nothing rule.
 - **A new checks playbook.** `nexus_checks.yml` is about the intake and is 824 lines. A branch for target A would make both harder to read.
 - **Test content is deleted.** The write test uses a throwaway path and image, and a test user. The checks remove all three, and then ask the registry to prove the image is gone.
 - **Target A's telemetry follows both switches.** Setting only `target_store_telemetry` to false takes target A off the proxy and leaves vet-store01 on it. Setting the lab-wide switch to false takes both off.
 - **The probes that read state run in check mode too.** Two read-only commands (the firewall state and the image list) are marked `check_mode: false`. Skipped, they left a variable undefined and the firewall task failed on hosts with no firewalld.
-- **A check run can't create the secrets key.** The key variable used a password lookup, which makes the file even in check mode. In check mode it now reads the file or gives a placeholder.
-- **The import is a host script plus two containers.** bootc hosts can't add Python packages, and project code runs in a pinned container. So the wrapper is Bash, and it parses no JSON.
+- **A check run can't create the secrets key.** The key variable used a password lookup, which makes the file even in check mode. Now, in check mode, it reads the file or gives a placeholder.
+- **The import is a host script plus two containers.** bootc hosts can't add Python packages, and project code runs in a pinned container. So the wrapper is Bash and parses no JSON.
 - **Verify before any write.** The cheapest way to leave the store unchanged is never to start. Verify walks the tree before it hashes, so a pipe can't hang the hash check.
 - **Closure runs on the bundle's own paths, before the alias moves.** Pilots can't see a bundle that isn't proven. Reading through Nexus also proves the store serves what it holds.
 - **The closure container is the plain base, but its own packages don't count.** A package only the tools image has could hide a dependency that a bare target lacks. The code is mounted from the tools image, read-only. The baseline for the solve is each bootc image in the bundle, because the bootc pilot is built from it. tgta-pilot01 is a package-mode host, and the solve does not use it as a baseline. So only its own install proves closure for a package host (page [09](09-pilots-and-gate-1.md)). The first live import failed on `jq`, which needs `oniguruma`. Only the bootc image ships it, and the plain base's own database lacks it. The fix reads the images with copies of the release build's readers, `layers.py` and `oci.py`. A test fails if a copy drifts.
-- **Two containers share two folders.** The import container binds the CA and scratch folders with `:Z`. The closure container uses the shared label (`:ro,z` and `:z`). This is because a second private label would lock the first container out. The cost is that those two folders carry the shared label.
+- **Two containers share two folders.** The import container binds the CA and scratch folders with `:Z`. The closure container uses the shared label (`:ro,z` and `:z`). A second private label would lock the first container out. The cost is that those two folders carry the shared label.
 - **A duplicate `(catalog, ref)` is refused.** Two platforms would land on one tag. Phase 1 builds `linux/amd64` only. More platforms are issue [#164](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/164).
 - **A failed alias check restores only the alias.** The wrapper's `COMMIT_FAILED` leaves the tags, raw files and `imported` marker, so a hand clean-up comes before a re-import. A full rollback is issue [#163](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/163).
 - **Specs:** [the target store](../superpowers/specs/2026-11-27-p1-f7-s1-target-store-design.md) and [its plan](../superpowers/plans/2026-11-27-p1-f7-s1-target-store.md). For the import: [the import station](../superpowers/specs/2026-11-27-p1-f7-s2-import-station-design.md).
 
 ## What was proven
 
-Built means merged to `main`. Proven means a check passed on the lab and was recorded, on the date shown. This work is on issue [#107](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/107).
+Built means merged to `main`. Proven means a check passed on the lab and was recorded, on the date shown. The work is on issue [#107](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/107).
 
 | Claim | Proof | What it asserts |
 |---|---|---|
@@ -150,9 +150,9 @@ Built means merged to `main`. Proven means a check passed on the lab and was rec
 
 The whole checks playbook passed 40 of 40, and it deletes its test content. The first run after the first deploy failed two checks. They were the `import` push of `smoke/hello` and the anonymous inspect that depends on it. It did not recur in three more runs, and nothing was changed to fix it. The cause is unknown. A cold Nexus on its first docker use is the likely one.
 
-The unit tests are not part of P1-F7-S1. It is Ansible and Nexus settings only, and the checks playbook is its test.
+P1-F7-S1 has no unit tests. It is Ansible and Nexus settings only, and the checks playbook is its test.
 
-**The import station (P1-F7-S2): proven live.** The unit tests run in containers on the PXE VM, against a fake store. The live run on tgta-import01 (issue [#159](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/159)) is below. It passed on its second run, at commit `a3ace3d`. The first run failed, and the note after the table says why. Five paths did not run live, because the store was empty before run 2.
+**The import station (P1-F7-S2): proven live.** The unit tests run in containers on the PXE VM, against a fake store. The live run on tgta-import01 (issue [#159](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/159)) passed on its second run, at commit `a3ace3d`. The first run failed, and the note after the table says why. Five paths did not run live, because the store was empty before run 2.
 
 | Claim | Proof | What it asserts |
 |---|---|---|
@@ -167,7 +167,7 @@ The unit tests are not part of P1-F7-S1. It is Ansible and Nexus settings only, 
 
 **Found live: the first import failed on a missing dependency.** The run ended with `NOT_CLOSED`. The closure check solved against the plain AlmaLinux container's rpm database. That database lacks `oniguruma`, so `jq` could not resolve, and dnf said nothing provides `libonig.so.5()(64bit)`. The release build solves against each bootc image's database, which has it. The bootc pilot is built from that image. The fix made the target do the same (Ruling F7S2-closure-baseline). The first run also showed that a rollback works on the real bundle. Afterwards `raw-hosted` and `docker-hosted` listed empty, the inode was unchanged and the journal showed 0 AVC denials.
 
-The unit tests could only fake the Nexus search, the digest read and the skopeo copies. They also faked caddy's `uri replace`, `sslcacert` and the shared `:z` labels. The real import ran through most of them. The store was empty before run 2, so five paths did not run live. They are listed in the limits below, and issue [#163](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/163) tracks them.
+The unit tests could only fake the Nexus search, the digest read and the skopeo copies. They also faked caddy's `uri replace`, `sslcacert` and the shared `:z` labels. The real import ran through most of them. Five paths did not run live, because the store was empty before run 2. The limits below list them, and issue [#163](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/163) tracks them.
 
 ## Lab versus production
 
@@ -206,7 +206,7 @@ The unit tests could only fake the Nexus search, the digest read and the skopeo 
 - **The first-run flake is unexplained.** See above.
 - **The alias file needs care.** It is a single-file bind mount, read-only, with an SELinux label. Anything that replaces the file by rename leaves caddy-nexus looking at the old one. So the import rewrites it in place, runs `restorecon`, and restarts caddy-nexus. The live run checks the file by inode, because the label changes on a restart.
 - **Import clients must use the address, not loopback.** The certificate is for `10.77.0.140`, and the allow list names that address, not `127.0.0.1`. A request from loopback gets 403.
-- **tgta-pilot01 is still not in `target_store_checks.yml`.** Its reads are proven by the pilot's own checks on page [09](09-pilots-and-gate-1.md). The allow list covers every host in `target_a`, so the inventory was right. But the Caddyfile deployed on tgta-import01 predated the pilot, and the pilot got 403. P1-F8-S1 re-deployed the allow list by hand, and the pilot then got 200. The change applied only the "caddy-nexus Caddyfile" task and its restart handler from `nexus.yml`. The whole play was not re-run. This is because `nexus.yml --check` stops in `tasks/lab_tls_cert.yml`, and a full run could restart Nexus on other drift. The template diff showed only the new address on 443 and 5000, and the alias file kept its inode.
+- **tgta-pilot01 is still not in `target_store_checks.yml`.** Its reads are proven by the pilot's own checks on page [09](09-pilots-and-gate-1.md). The allow list covers every host in `target_a`, so the inventory was right. But the Caddyfile deployed on tgta-import01 predated the pilot, and the pilot got 403. P1-F8-S1 re-deployed the allow list by hand, and the pilot then got 200. The change applied only the "caddy-nexus Caddyfile" task and its restart handler from `nexus.yml`. The whole play was not re-run. `nexus.yml --check` stops in `tasks/lab_tls_cert.yml`, and a full run could restart Nexus on other drift. The template diff showed only the new address on 443 and 5000, and the alias file kept its inode.
 
 ## Where the code is
 

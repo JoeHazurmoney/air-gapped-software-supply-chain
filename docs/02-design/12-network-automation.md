@@ -2,11 +2,13 @@
 
 This page is adjacent scope. It sketches how a program could manage network devices from the same release model. It is for teams that must provision and configure switches, routers and firewalls without hands-on steps. The lab builds none of it.
 
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** No story builds this page.
+
 ## Where ISE fits
 
 Cisco ISE is not a provisioning tool. It is network access control (802.1X, posture and guest access) and device administration sign-in (TACACS+). It is useful as the sign-in service for network devices once they are up. It does not push images or configs.
 
-What a team usually wants is different. Device configs live in GitLab, and a device is provisioned and configured by itself. That is network config-as-code plus zero-touch provisioning.
+A team usually wants something else: device configs in GitLab, and a device that provisions and configures itself. That is network config-as-code plus zero-touch provisioning.
 
 ## The pattern
 
@@ -55,7 +57,7 @@ The vetted device images reach the approved store by the same path as other raw 
 
 ## Checks around the pattern
 
-- **Batfish** analyses generated configs offline before they deploy. It checks reachability, ACL behavior and routing. It catches mistakes before a device sees them, and its report is good change-control evidence.
+- **Batfish** analyses generated configs offline before they deploy. It checks reachability, ACL behavior and routing, catches mistakes before a device sees them, and its report is good change-control evidence.
 - **Drift detection** uses Ansible check mode to show a diff on a schedule. Oxidized is an alternative for config backups and diffs.
 - **Bare-metal rebuild.** A rebuilt environment's network comes up from ZTP and Ansible. It needs only the release bundle and the high-side inventory.
 
@@ -73,8 +75,8 @@ The vetted device images reach the approved store by the same path as other raw 
 
 **Built.** None of it. The lab has one flat switch and host firewalls, and no step automates network devices. See [firewall policy](../06-reference/firewall-policy.md).
 
-**Changed while building.** Nothing. The page was always adjacent scope, and the platform table in the later design has no row for network gear.
+**Changed while building.** Nothing. The page was always adjacent scope, and the later design's platform table has no row for network gear.
 
 **Planned for Phase 2 or 3.** None. No phase names it.
 
-**Not planned.** All of it. A program that needs it can start from the pattern above. Vetted device images would reach it by the same path as other raw files. See [lab versus production](../03-as-built/11-lab-vs-production.md).
+**Not planned.** All of it. A program that needs it can start from the pattern above. See [lab versus production](../03-as-built/11-lab-vs-production.md).

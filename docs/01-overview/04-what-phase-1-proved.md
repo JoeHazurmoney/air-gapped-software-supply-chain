@@ -1,10 +1,10 @@
 # What Phase 1 proved
 
-This page says what Gate 1 showed and what it did not. It is for anyone who must decide how far to trust the proof of concept. Joe declared Gate 1 on 2026-12-04, and Phase 1 is done.
+This page says what Gate 1 showed and did not show. It is for anyone deciding how far to trust the proof of concept. Joe declared Gate 1 on 2026-12-04, and Phase 1 is done.
 
 ## What Gate 1 asked for
 
-Gate 1 is the test at the end of Phase 1. A pilot must patch from a bundle that came through the whole chain. The plan asks for two kinds of pilot. One is a package-mode host that uses `dnf`. The other is an image-mode host that uses `bootc`. The test was a walk that follows one installed file and one booted image back to the vendor. See [phases and gates](../07-roadmap/01-phases-and-gates.md).
+Gate 1 is the test at the end of Phase 1. A pilot must patch from a bundle that came through the whole chain. The plan asks for two pilots: a package-mode host that uses `dnf` and an image-mode host that uses `bootc`. The test was a walk that follows one installed file and one booted image back to the vendor. See [phases and gates](../07-roadmap/01-phases-and-gates.md).
 
 ## What was proven
 
@@ -31,11 +31,11 @@ flowchart LR
 
 ## What it did not prove
 
-These limits are as real as the wins. Each one is also in the [risk list](../07-roadmap/04-risks-and-open-questions.md).
+These limits are as real as the wins. Each is also in the [risk list](../07-roadmap/04-risks-and-open-questions.md).
 
 ### Trust and evidence
 
-- **The chain is unsigned.** Every `PASS` is a hash match. It shows that records agree. It doesn't show who wrote them. Signing is Phase 2.
+- **The chain is unsigned.** Every `PASS` is a hash match. It shows that records agree, not who wrote them. Signing is Phase 2.
 - **The custody log is chained, not signed.** It finds a change in the middle, but whoever can write the file could rewrite it all ([page 11](../03-as-built/11-lab-vs-production.md)).
 - **Images are not signed.** The bundle carries no image signatures. Vetting checked the digest, and the pull proves it. No host checks an image signature.
 - **Two links are matched by time.** L3 and B3 pick the bundle by the install time, because no hash can prove which bundle served an install.
@@ -49,8 +49,8 @@ These limits are as real as the wins. Each one is also in the [risk list](../07-
 
 ### What was not tried
 
-- **Modules are untested.** The lab has no RHEL 8 or 9 host, and EL10 has no module data. So errata survive, but module streams are unproven.
-- **The pilots are small.** There is one package-mode host and one image-mode host. A second host of each kind has not been tried.
+- **Modules are untested.** The lab has no RHEL 8 or 9 host, and EL10 has no module data. So errata survive, but module streams are unproven. The lab has no room for such a host. The [design](../02-design/03-content-pipelines.md#module-data-for-rhel-8-and-9) says how production does it in Phase 1.
+- **The pilots are small.** There is one host of each kind. A second of each has not been tried.
 - **GitLab EE 19.6.2 was not installed on a pilot.** Joe chose not to. The pilots only checked the downloaded RPM and the image digest.
 - **No cluster applies the OpenShift files.** The lab has no cluster. The files are checked as text and as pulls.
 - **Unattended upgrades are unproven.** The update timer is masked, and a pull by tag still works ([page 09](../03-as-built/09-pilots-and-gate-1.md)).
@@ -68,7 +68,7 @@ These limits are as real as the wins. Each one is also in the [risk list](../07-
 
 Two items cross the gate. One is the live proof for F1-S8's AC8, a real upstream release ([#151](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/151)). The other is the issues labelled `phase-2`.
 
-Two things must happen before Phase 2 starts. The public copy of the repository needs a scrub ([#217](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/217)). The two P2-F0 research spikes must run first.
+Two things must happen before Phase 2 starts. The public copy of the repository needs a scrub ([#217](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/217)), and the three P2-F0 research spikes must run.
 
 Phase 2 adds the two signing keys, signed records and an import that fails closed. Its gate test is that an unsigned, altered, wrongly signed or replayed bundle is refused. [Phases 2 and 3](../07-roadmap/03-phase-2-and-3.md) lists the stories.
 

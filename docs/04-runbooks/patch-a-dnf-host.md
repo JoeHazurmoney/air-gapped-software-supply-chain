@@ -6,11 +6,11 @@
 
 This runbook is for the owner of a plain AlmaLinux or RHEL host in target A. You patch it with `dnf`, as you always have. The packages come from target A's own store, not the internet.
 
-In the lab, the host is tgta-pilot01 and the advisory is `ALSA-2026:100744`. It replaces three nginx packages. The design is on [page 09](../03-as-built/09-pilots-and-gate-1.md).
+In the lab, the advisory replaces three nginx packages. The design is on [page 09](../03-as-built/09-pilots-and-gate-1.md).
 
 ## When to use it
 
-Use it when a patch notice names an advisory for your package-mode host. Use it also when you need a package that a bundle carries. The host patches itself from target A's store.
+Use it when a patch notice names an advisory for your package-mode host. Use it too for a package that a bundle carries.
 
 ## Before you start
 
@@ -26,7 +26,7 @@ If `dnf repolist` shows any repo that is not named `target-a-...`, stop. Tell th
 sudo dnf upgrade --advisory ALSA-2026:100744
 ```
 
-Use the advisory ID that the patch notice gives you. This installs only the packages that the advisory names.
+Use the advisory ID from the patch notice. It installs only the packages the advisory names.
 
 **What it prints.** A line `Upgrading:` with the three packages, nginx, nginx-core and nginx-filesystem. Each shows `from target-a-almalinux-10-appstream`. Then a `Transaction Summary` of `Upgrade 3 Packages`, and `Complete!`. In the lab it was about 706 KB and took 2 seconds.
 
@@ -71,7 +71,7 @@ If dnf can't find a package, stop. Do not fix it on the host.
 - Don't enable a vendor repo, and don't add another repo.
 - Don't download an RPM from anywhere and install it by hand.
 
-A missing package means the bundle is incomplete for this host. The fix is in the catalog. A reviewer adds the package, it is vetted, and a new bundle carries it. Then it is imported. The same path every other package takes.
+A missing package means the bundle is incomplete for this host. The fix is in the catalog. A reviewer adds the package. It is vetted, a new bundle carries it, and it is imported. Every other package takes this path.
 
 Send the admin these three things:
 - the exact command you ran;

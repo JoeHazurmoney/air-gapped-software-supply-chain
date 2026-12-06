@@ -1,12 +1,12 @@
 # 05. The lab and its operation
 
-This page covers the lab itself: eight VMs on one Windows PC and how they are built. It also covers how the lab powers down and comes back, and how secrets are kept.
+The lab: eight VMs on one Windows PC and how they are built. Then power-down, restart and secrets.
 
 ## What it's for
 
-A lab built by hand and never written down carries risks. Nobody could rebuild a host the same way twice. A host meant to be cut off could keep a route to the internet without anyone noticing. A power cycle could lose data or leave services half started.
+A lab built by hand and never written down carries risks. No host could be rebuilt the same way twice. A host meant to be cut off could keep a route to the internet unnoticed. A power cycle could lose data or leave services half started.
 
-This page removes those risks for the proof of concept. Every host comes from code. A check proves the isolated hosts have no direct route to the internet. One script stops the lab safely, one starts it, and one health check says whether it came back. The stage pages say what each stage does. This page says what they run on.
+For the proof of concept, every host comes from code. A check proves the isolated hosts have no direct route to the internet. One script stops the lab safely, one starts it, and one health check says whether it came back. The stage pages say what each stage does. This page says what they run on.
 
 ## How it works
 
@@ -44,9 +44,9 @@ flowchart TB
   class TI,TP1,TP target
 ```
 
-The green boxes are target A: two hosts from P1-F0-S2, and tgta-pilot01 from P1-F0-S3, built and checked live on 2026-11-27. They have no arrow to the internet. Firewalld on each host refuses every enclave but its own (see Limits). The thick arrows are not network traffic. They show where the transfer media, the disk `m2`, can move (P1-F0-S5). It is attached to one VM at a time, so nothing crosses the switch. The design for target A's content is in [the story's design](../superpowers/specs/2026-11-26-p1-f0-s2-target-a-hosts-design.md).
+The green boxes are target A: two hosts from P1-F0-S2, and tgta-pilot01 from P1-F0-S3, built and checked live on 2026-11-27. They have no arrow to the internet. Firewalld on each host refuses every enclave but its own (see Limits). The thick arrows are not network traffic. They show where the transfer media, the disk `m2`, can move (P1-F0-S5). It is attached to one VM at a time, so nothing crosses the switch. Target A's design is in [the story's design](../superpowers/specs/2026-11-26-p1-f0-s2-target-a-hosts-design.md).
 
-The summary `lab_health.yml` printed on the healthy lab with target A built, recorded for P1-F0-S2 on 2026-11-26:
+The summary `lab_health.yml` printed on the healthy lab with target A built (P1-F0-S2, 2026-11-26):
 
 ```text
 HOST           STATE     PROBLEMS
@@ -59,7 +59,7 @@ tgta-pilot02   ok        -
 No host FAILED
 ```
 
-**The hosts.** Sizes come from the host table in `lab/README.md`. The inventory is `lab/inventory/hosts.yml`. There are eight VMs: the PXE VM and seven hosts. `lab_health.yml` checks the seven hosts and leaves out the PXE VM.
+**The hosts.** Sizes come from the host table in `lab/README.md`. The inventory is `lab/inventory/hosts.yml`. There are eight VMs: the PXE VM and seven hosts. `lab_health.yml` checks the seven and leaves out the PXE VM.
 
 | Host | Role | RAM | Disks | Internet path |
 |---|---|---|---|---|
@@ -72,31 +72,31 @@ No host FAILED
 | tgta-pilot01 | Target A package-mode pilot: a plain AlmaLinux 10.3 install, not a bootc image. It was patched with dnf from a bundle, and the runner installed from one (P1-F8-S1, 2026-11-30). Built 2026-11-27. | 2 GB (4 GB to install) | 40 GB | None |
 | tgta-pilot02 | Target A bootc pilot. It will upgrade from target A's registry (P1-F8) | 2 GB (4 GB to install) | 40 GB | None |
 
-**How a host is built.** The lab has one private switch, `bootc-lab`. The PXE VM serves DHCP, a registry and Kickstart files. `New-SupplyChainVm.ps1` creates a blank Hyper-V VM from a per-host preset. The VM PXE-boots and installs the `bootc/server:stable` image from the lab registry, with no keyboard input. The bootc-airgap project supplies the PXE role. This repo pins it by commit in `lab/fetch-roles.sh`.
+**How a host is built.** The lab has one private switch, `bootc-lab`. The PXE VM serves DHCP, a registry and Kickstart files. `New-SupplyChainVm.ps1` creates a blank Hyper-V VM from a per-host preset. The VM PXE-boots and installs the `bootc/server:stable` image from the lab registry, with no keyboard input. The bootc-airgap project supplies the PXE role, which this repo pins by commit in `lab/fetch-roles.sh`.
 
-**How a host is configured.** Ansible runs from the PXE VM through `lab/run-tools.sh`. Two inventories are layered. The bootc-airgap one comes first, then this repo's, and the later one wins. This repo owns the PXE host list.
+**How a host is configured.** Ansible runs from the PXE VM through `lab/run-tools.sh`. Two inventories are layered: bootc-airgap's first, then this repo's, and the later one wins. This repo owns the PXE host list.
 
-**Isolation.** An isolated host gets no uplink NIC at all. The PXE DHCP gives no router and no DNS. `lab/playbooks/isolated.yml` checks, from the PXE VM, that each isolated host has one NIC and no default route. It also checks that `quay.io` and `1.1.1.1:443` are unreachable. The second probe proves there is no route, not only no DNS. This covers the hosts in the `isolated` group. These are the vetting hosts, dmz-git01 and target A (tgta-import01, tgta-pilot01 and tgta-pilot02, range 10.77.0.140 to .149). acquire01 is not in that group, because it has an uplink. The one exception is vet-store01's telemetry proxy ([03](03-crossing-1-and-intake.md)).
+**Isolation.** An isolated host gets no uplink NIC at all. The PXE DHCP gives no router and no DNS. `lab/playbooks/isolated.yml` checks, from the PXE VM, that each isolated host has one NIC and no default route. It also checks that `quay.io` and `1.1.1.1:443` are unreachable. The second probe proves there is no route, not only no DNS. The `isolated` group holds the vetting hosts, dmz-git01 and target A (tgta-import01, tgta-pilot01 and tgta-pilot02, range 10.77.0.140 to .149). acquire01 is not in it, because it has an uplink. The one exception is vet-store01's telemetry proxy ([03](03-crossing-1-and-intake.md)).
 
-**Host mode.** `lab_host_mode` is `image` for every host, and `package` for the `package_mode` group, which holds tgta-pilot01. Image hosts get the bootc and rootless podman checks. A package host gets eight other checks instead, in `lab/playbooks/tasks/package_host_checks.yml`. It did not boot an image. It is AlmaLinux 10.3, and `rpm` works. Dnf lists no enabled repo, and the vendor repo files are kept but off. Nginx is at the three old builds, and the dnf cache timer is off. Gnupg2 and firewalld are there. `lab_health.yml` skips the bootc reads for it. The pilot installs by Kickstart from a fixed repo on the PXE VM. The command `lab/tools/pilot-install-repo.sh remove` deletes that repo once the host is up. That repo is a path around the chain, so it exists only for the install.
+**Host mode.** `lab_host_mode` is `image` for every host, and `package` for the `package_mode` group, which holds tgta-pilot01. Image hosts get the bootc and rootless podman checks. A package host gets eight other checks instead, in `lab/playbooks/tasks/package_host_checks.yml`. It did not boot an image. It is AlmaLinux 10.3, and `rpm` works. Dnf lists no enabled repo, and the vendor repo files are kept but off. Nginx is at the three old builds, and the dnf cache timer is off. Gnupg2 and firewalld are there. `lab_health.yml` skips the bootc reads for it. The pilot installs by Kickstart from a fixed repo on the PXE VM. The command `lab/tools/pilot-install-repo.sh remove` deletes that repo once the host is up. The repo is a path around the chain, so it exists only for the install.
 
 **Power.** Two PowerShell scripts run on Windows, because Ansible can't drive Hyper-V.
 - **`Stop-Lab.ps1`** refuses if a CI job is running on either GitLab. It shuts the VMs down gracefully, target A first and the PXE VM last, and never saves state.
 - **`Start-Lab.ps1`** starts the PXE VM first and waits for it. It starts the other seven one at a time, with target A last. It refuses a Saved or Paused VM, then runs `lab/playbooks/lab_health.yml` on the PXE VM.
-- **`lab_health.yml`** is read-only. It checks, per host, that it answers and that its clock is within 30 seconds of the PXE VM's. It also checks that services and runners are up. A host applying a bootc update shows `updating`, not `FAILED`.
+- **`lab_health.yml`** is read-only. Per host, it checks that the host answers and its clock is within 30 seconds of the PXE VM's. It also checks that services and runners are up. A host applying a bootc update shows `updating`, not `FAILED`.
 
-**Transfer media (crossing 2).** The media is one dynamic 64 GB VHDX, `m2`, in `%USERPROFILE%\HyperV\supply-chain\media\`. It holds XFS with the label `SC-M2`. At SCSI controller 0, location 2, it is attached to one VM at a time. `Move-TransferMedia.ps1` is the only tool that moves it, and `TransferMedia.ps1` holds its rules.
-- **Allowed moves.** Vetting to target A needs no `-Wipe`. Target A back to vetting needs `-Wipe`, which deletes the VHDX and makes a new empty one. The first creation, in vetting, needs `-Wipe` too. Every other move is refused, with the allowed ones named in the message.
+**Transfer media (crossing 2).** The media is one dynamic 64 GB VHDX, `m2`, in `%USERPROFILE%\HyperV\supply-chain\media\`. It holds XFS with the label `SC-M2`. At SCSI controller 0, location 2, it is attached to one VM at a time. Only `Move-TransferMedia.ps1` moves it, and `TransferMedia.ps1` holds its rules.
+- **Allowed moves.** Vetting to target A needs no `-Wipe`. Target A back to vetting needs `-Wipe`, which deletes the VHDX and makes a new empty one. The first creation, in vetting, needs `-Wipe` too. Every other move is refused, and the message names the allowed ones.
 - **Order of a move.** The script checks every VM first. It confirms the media is on exactly one VM and the destination's slot 2 is free. It runs the guest step `release` on the source, and only then detaches the disk. It attaches the disk, writes the custody line, runs `arrive` on the destination, and on a wipe runs `format`. It refuses a source VM that is not Running or Off.
 - **Guest steps.** They are `lab/playbooks/transfer_media_guest.yml`, run through the PXE VM's Ansible, never by SSH from Windows. Each ends with a `MEDIA_RESULT` line that the script reads. `release` refuses on a `.partial` folder or more than one bundle, hashes `BUNDLE-MANIFEST`, and unmounts the disk. Users see the mount at `/media/transfer`, with `nodev,nosuid,noexec`. It is read-write on vet-git01 and read-only on tgta-import01. The unit is `run-media-transfer.mount`, named for the real path `/run/media/transfer`, because `/media` is a link to `run/media`.
 - **Custody log.** `custody.jsonl`, beside the VHDX, has one JSON line per move. Each line names the bundle by the SHA-256 of its manifest, and holds the SHA-256 of the line before it. `Move-TransferMedia.ps1 -Verify` walks the chain. A failed move writes no line. It adds a line to `custody-errors.log` and says where the media is now. If `arrive` or `format` fails after the attach, the line stays, because the media has moved.
 - **Operator steps** are in section 18 of `lab/README.md`: create, deliver, return, `-Status`, `-Verify` and `-WhatIf`.
 
-**Secrets.** No secret is in this repo. Passwords and tokens are made on first use in a directory on the PXE VM (`lab_secrets_dir` in `lab/inventory/group_vars/all.yml`). The directory is `/bootc/lab/.lab-secrets` in the tools container, as `all.yml` sets it. The README writes it as `~/bootc/lab/.lab-secrets` under the lab admin's home. It belongs to the bootc-airgap checkout there, not to this repo. The repo records no owner or mode for it, so who can read those files isn't recorded in the repo. Each GitLab has its own set of files. dmz-git01's names start with `dmz-git01-` (`gitlab_secret_prefix`). vet-git01's prefix is empty, because it predates the prefix.
+**Secrets.** No secret is in this repo. Passwords and tokens are made on first use in a directory on the PXE VM (`lab_secrets_dir` in `lab/inventory/group_vars/all.yml`). The directory is `/bootc/lab/.lab-secrets` in the tools container, as `all.yml` sets it. The README writes it as `~/bootc/lab/.lab-secrets` under the lab admin's home. It belongs to the bootc-airgap checkout there, not to this repo. The repo records no owner or mode for it, so it doesn't record who can read those files. Each GitLab has its own files. dmz-git01's names start with `dmz-git01-` (`gitlab_secret_prefix`). vet-git01's prefix is empty, because it predates the prefix.
 
 ## Quiet windows
 
-The lab has times when nobody should change anything. They are in UTC. They repeat every day, and the table lists them.
+The lab has times, in UTC, when nobody should change anything. They repeat every day.
 
 | Window (UTC) | What runs | Rule | Lab only? |
 |---|---|---|---|
@@ -105,47 +105,47 @@ The lab has times when nobody should change anything. They are in UTC. They repe
 | 01:40 to 02:35, every night | The nightly jobs and Nexus upkeep | The same. | No. Production needs a real guard too. |
 | :00 to :14, every hour | Nothing fixed | The only time a bundle build may start. Not 01:10 to 01:14, and not 02:00 to 02:14. | Partly. The real need is below. |
 
-**Why they exist.** The lab's hosts are small. vet-git01 has 7 GB of memory, and GitLab shares it with the jobs. A hand-run proof or a play at the wrong minute can starve a job. A bundle build also needs about 1.5 GiB for itself ([08](08-bundle-build.md)). So the lab keeps its changes out of the minutes when jobs run.
+**Why they exist.** The lab's hosts are small. vet-git01 has 7 GB of memory, and GitLab shares it with the jobs. A hand-run proof or a play at the wrong minute can starve a job. A bundle build also needs about 1.5 GiB ([08](08-bundle-build.md)). So the lab keeps its changes out of the minutes when jobs run.
 
 The vetting window (:47 to :58) and the intake window (:17 to :30) are mostly there because of the lab. The vetting window protects the small, shared memory on vet-git01. The intake window keeps a hand-run proof's evidence from mixing with intake's own writes. A larger host and automated proofs would not need them. The bundle build's start rule is partly the same. Its real need is to not run beside a job that changes the same thing.
 
-**Two numbers for the night.** The nightly quiet window runs from 01:40 to 02:35. It is for people, and it covers the Nexus cleanup at 02:25 and the compaction at 02:30. The build's code refuses a start from 01:40 to 02:20, and for 30 minutes before that. That is the code's start rule. The two never clash, because the build may start only from :00 to :14. So no start is allowed from 02:15 to 02:59 anyway.
+**Two numbers for the night.** The nightly quiet window, 01:40 to 02:35, is for people. It covers the Nexus cleanup at 02:25 and the compaction at 02:30. The build's code refuses a start from 01:40 to 02:20, and for 30 minutes before that. The two never clash, because the build may start only from :00 to :14. So no start is allowed from 02:15 to 02:59 anyway.
 
-**Who enforces them.** People and docs do, and the system does not. The bundle build checks its own start time. Nothing else does. The media write is also a rule for people, and its job checks no window. See [Busy windows for the media write](08-bundle-build.md#busy-windows-for-the-media-write).
+**Who enforces them.** People and docs do, not the system. Only the bundle build checks its own start time. The media write is also a rule for people, and its job checks no window. See [Busy windows for the media write](08-bundle-build.md#busy-windows-for-the-media-write).
 
-**What they ban.** Changes, merges, installs, plays and check runs. They do not ban read-only calls. A call that only reads is fine at any minute. A read that triggers work is not read-only.
+**What they ban.** Changes, merges, installs, plays and check runs. A call that only reads is fine at any minute. A read that triggers work is not read-only.
 
-**It is not only a lab issue.** The nightly window protects the store from two jobs that change it at once. Two jobs that change the same store need a real guard, such as a lock the system holds. A written rule is not one. Production needs that guard too.
+**It is not only a lab issue.** The nightly window protects the store from two jobs that change it at once. That needs a real guard, such as a lock the system holds. A written rule is not one. Production needs that guard too.
 
 Issue [#158](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/158) is the Phase 2 work to replace these windows with enforced controls.
 
 ## Key decisions
 
-- **bootc images, PXE, and Ansible from one VM.** Hosts then change by image, not by `dnf` on the host. A rebuild is a re-install, not a repair. The PXE VM is one place to run everything from.
+- **bootc images, PXE, and Ansible from one VM.** Hosts then change by image, not by `dnf` on the host. A rebuild is a re-install, not a repair, and the PXE VM is one place to run everything from.
 - **Isolation comes from having no uplink.** A NIC left disconnected could be plugged in by mistake. No NIC means nothing to plug in. The firewall between zones is a separate layer. This check proves the uplink is absent and passes without it.
 - **The check probes a public IP, not only a name.** A name lookup fails with no DNS, so it would pass even if a route existed.
 - **The data disk is apart from the OS.** Day-1 formats it only if it is empty and the exact expected size. It never reformats a disk that already has a filesystem. The installer picks its disk by SCSI slot too ([#91](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/91)). Every Kickstart names slot 0, so a reinstall leaves the data disk on slot 1 alone.
-- **The data disk is named by its SCSI slot, not by `/dev/sdb`.** The kernel's `sdX` names can swap between boots. After tgta-import01's first reboot the 100 GB data disk was `sda`, and the check stopped before it touched any disk. The inventory now gives each data disk as `/dev/disk/by-path/acpi-MSFT1000:00-scsi-0:0:0:1`. That is the slot where `New-SupplyChainVm.ps1` attaches it. The play `isolated.yml` resolves it each run.
-- **PowerShell controls the VMs. Ansible checks the hosts.** Ansible can't drive Hyper-V. Checking from PowerShell would copy the inventory and the credentials into a second place.
+- **The data disk is named by its SCSI slot, not by `/dev/sdb`.** The kernel's `sdX` names can swap between boots. After tgta-import01's first reboot the 100 GB data disk was `sda`, and the check stopped before it touched any disk. The inventory now gives each data disk as `/dev/disk/by-path/acpi-MSFT1000:00-scsi-0:0:0:1`, the slot where `New-SupplyChainVm.ps1` attaches it. The play `isolated.yml` resolves it each run.
+- **PowerShell controls the VMs. Ansible checks the hosts.** Ansible can't drive Hyper-V, and checking from PowerShell would copy the inventory and the credentials into a second place.
 - **The PXE VM goes down last and comes up first.** Every lab host takes its address by DHCP from it. Target A starts last and stops first, because nothing depends on it.
 - **A small VM installs with more memory than it runs with.** A network install needs about 3 GB. So each new VM is created with the larger of 4 GB and its run size. `-ApplyRunMemory` then drops tgta-pilot02 to 2 GB.
 - **Start-Lab checks and does not heal.** A self-healing script would hide a fault like a stopped `dnsmasq`.
 - **VM start is `Nothing` and stop is `ShutDown`.** Both scripts re-apply this each run. The lab never starts itself, so a Windows restart can't bring VMs up in the wrong order.
 - **Secrets are generated per GitLab and per account.** A stolen DMZ secret can't open the enclave's GitLab. Each Nexus account has its own role and password file, listed in `lab/inventory/group_vars/nexus_servers.yml`.
 - **At `main`, secrets reach jobs by runner and variable rules.** The acquire runner is locked and takes protected refs only. CI variables that hold secrets are protected and masked. Each has an environment scope, so only the jobs that need it get it. The checks in `lab/playbooks/acquire_runner_checks.yml` fail if any rule is broken.
-- **The media moves as a disk, and returns only as a new one.** A copy over the network would need a path between zones. A disk can only be in one place. The way back deletes the VHDX, so no byte from target A reaches vetting.
+- **The media moves as a disk, and returns only as a new one.** A copy over the network would need a path between zones, but a disk can only be in one place. The way back deletes the VHDX, so no byte from target A reaches vetting.
 - **The guest lets go of the disk before Hyper-V does.** A hot-remove of a mounted XFS can hang the guest. So `release` checks and unmounts first, and the script detaches only after `release` says ok.
 - **One script owns the rules.** `Test-TransferMove` is the only place that says which moves are allowed. The playbook's format step refuses anything but the slot-2 disk of the expected size on the writer host.
-- **A wipe is proven by the new filesystem, not by the file's dates.** NTFS gave the recreated VHDX its old creation time. That is because a file recreated within 15 seconds of a delete gets it back. The write time and the filesystem UUID were new, and the guest listing showed the old bundle gone. So the check is the UUID and the listing.
-- **The custody log is chained, not signed.** It finds a changed line in the middle. It can't find a change to the last line, because nothing after it holds that line's hash. Whoever can write the file can rewrite the whole chain. The lab accepts that.
+- **A wipe is proven by the new filesystem, not by the file's dates.** NTFS gave the recreated VHDX its old creation time. A file recreated within 15 seconds of a delete gets it back. The write time and the filesystem UUID were new, and the guest listing showed the old bundle gone. So the check is the UUID and the listing.
+- **The custody log is chained, not signed.** It finds a changed line in the middle. It can't find a change to the last line, because nothing after it holds that line's hash. Whoever can write the file can rewrite the whole chain, and the lab accepts that.
 - **The guest steps print their result as one JSON line.** The script sets `ANSIBLE_CALLBACK_RESULT_FORMAT=json`, because the default format folds long lines and the line couldn't be read back.
 - **The reasons and options are in the stories' design notes:** [the power design](../superpowers/specs/2026-11-22-p1-f0-s6-lab-power-design.md), [the transfer media design](../superpowers/specs/2026-11-27-p1-f0-s5-transfer-media-design.md).
 
 ## Snapshots of the lab as built
 
-A snapshot is a readable copy of the lab on one day. The GitLab part is in `snapshots/2026-12-04/gitlab/` (PC-F1-S1, [#186](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/186)). It holds both GitLabs and all 9 projects. Each project has its default branch as plain files and a git bundle with every branch and tag. It also has the settings, and the newest merged merge requests, pipelines and job logs. The rest of the lab is in `snapshots/2026-12-04/lab/` (PC-F1-S2, [#187](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/187)). It holds config files from all eight lab hosts and the setup of both Nexus stores. It also holds the versions, measured facts, and Hyper-V's view of each VM. It also holds the output of a proof run.
+A snapshot is a readable copy of the lab on one day. The GitLab part is in `snapshots/2026-12-04/gitlab/` (PC-F1-S1, [#186](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/186)). It holds both GitLabs and all 9 projects. Each project has its default branch as plain files and a git bundle with every branch and tag. It also has the settings, and the newest merged merge requests, pipelines and job logs. The rest of the lab is in `snapshots/2026-12-04/lab/` (PC-F1-S2, [#187](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/187)). It holds config files from all eight lab hosts and the setup of both Nexus stores. It also holds the versions, measured facts, Hyper-V's view of each VM, and a proof run's output.
 
-**Why it only reads.** The playbook sends `GET` requests and runs `git clone`. It never starts a pipeline and changes nothing on either GitLab. Only 01:40 to 02:35 UTC is blocked. Start at :00 or :31 so no commit lands mid-run. Reads in the hourly windows are fine.
+**Why it only reads.** The playbook sends `GET` requests and runs `git clone`. It starts no pipeline and changes nothing on either GitLab. Only 01:40 to 02:35 UTC is blocked. Start at :00 or :31 so no commit lands mid-run. Reads in the hourly windows are fine.
 
 **Four layers keep secrets out.**
 1. Answers that can carry a value stay in memory with `no_log`. They never reach a file in the snapshot or the work folder.
@@ -155,11 +155,11 @@ A snapshot is a readable copy of the lab on one day. The GitLab part is in `snap
 
 **Run it again.** On the PXE VM, from a fresh lab copy (README step 2), run `lab/run-tools.sh ansible-playbook lab/playbooks/gitlab_snapshot.yml`. Then scan the folder it names, read the people list, and copy the files into the repo by hand. [README step 30](../../lab/README.md) has the commands.
 
-**What the people list is for.** Git history holds names and email addresses. The play prints each one. An address not on the approved list does not fail the play, but its last message says to ask first. The person running it stops there and asks the owner before copying anything. The run on 2026-12-04 listed the 14 approved entries and no others.
+**What the people list is for.** Git history holds names and email addresses, and the play prints each one. An address not on the approved list does not fail the play, but its last message says to ask first. The person running it stops there and asks the owner before copying anything. The run on 2026-12-04 listed the 14 approved entries and no others.
 
-**The lab part: what it records.** The play `lab/playbooks/as_built.yml` reads each host and writes one `INDEX.tsv` per host. Each line names a file looked for, what happened to it, and how many values were redacted. A deny list and a redactor keep keys, tokens and passwords out. Tests list every module the play may use. So a later edit that adds a write is caught before a live run.
+**The lab part: what it records.** The play `lab/playbooks/as_built.yml` reads each host and writes one `INDEX.tsv` per host. Each line names a file looked for, what happened to it, and how many values were redacted. A deny list and a redactor keep keys, tokens and passwords out. Tests list each module the play may use. So an edit that adds a write is caught before a live run.
 
-**The lab part: the proof run.** `lab/tools/as_built/run_proof.py` runs 20 safe checks and writes `proof/SUMMARY.md`. They are the lab's own check playbooks. The 4 steps that write test data also clean it up. Each step waits for the quiet windows by itself.
+**The lab part: the proof run.** `lab/tools/as_built/run_proof.py` runs 20 safe checks, the lab's own check playbooks, and writes `proof/SUMMARY.md`. The 4 steps that write test data also clean it up. Each step waits for the quiet windows by itself.
 
 **What the run on 2026-12-04 found.**
 - Capture A ran at 04:17 UTC and capture B at 05:01. The proof passed 20 of 20 steps in about 40 minutes. It waited out the :17 and :47 quiet windows.
@@ -168,13 +168,13 @@ A snapshot is a readable copy of the lab on one day. The GitLab part is in `snap
 - Three folders were not there, and `INDEX.tsv` says `missing`: `/etc/firewalld/policies` on bootc-lab-pxe, and `/etc/containers/systemd` on tgta-pilot01 and tgta-pilot02.
 - The `lab_health` check on Nexus's request limit ([#188](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/188)) can fail. It did not that day, and steps 1 and 20 passed.
 - tgta-pilot01 has no runner, so its runner config is 98 bytes with no token. A check built for a runner config flagged it. A second check, which looks for any token that is not redacted, found none.
-- The first live run showed a bug in the play's last summary. It said "none" for the files that were not saved, though three were missing. The cause was `fileglob`, which can't match a folder in the middle of a path. A `find` task now lists the `INDEX.tsv` files, and a test guards it.
+- The first live run showed a bug in the play's last summary. It said "none" for the files not saved, though three were missing. The cause was `fileglob`, which can't match a folder in the middle of a path. A `find` task now lists the `INDEX.tsv` files, and a test guards it.
 
 **Run it again.** On the PXE VM, from a fresh lab copy (README step 2), run `lab/run-tools.sh ansible-playbook lab/playbooks/as_built.yml`. [Step 31 in the lab README](../../lab/README.md) has the full commands, and `lab/tools/as_built/README.md` says how to compare two captures.
 
 ## What was proven
 
-Proven means a check ran on the lab and the result was recorded. For the rows below, the record is the body of the cited pull request.
+Proven means a check ran on the lab and the result was recorded in the cited pull request.
 
 | Claim | Proof | What it asserts | PR |
 |---|---|---|---|
@@ -206,10 +206,10 @@ Proven means a check ran on the lab and the result was recorded. For the rows be
 
 The transfer media proof ran on 2026-11-28 from 00:01 to 00:16 UTC, with real VMs. The host setup, `transfer_media_hosts.yml`, changed things on its first run and reported `changed=0` on the second. The Pester suite had 153 tests passing, and the Python lab tests had 30 passing and 1 skipped. The bundle was a stand-in, `target-a-test-1`, with two small files and a manifest. The real bundle went through in P1-F6-S3 ([08](08-bundle-build.md)).
 
-The live run corrected three things in the earlier text, and the design note says so too. A wiped, formatted m2 is about 132 MB, not a few MB. That is because a fresh XFS on 64 GB writes that much metadata. `Get-VHD` reports 512-byte logical sectors, not the 4 KiB the design first said. The refusal for a half-written bundle said its advice twice. That last one is fixed in the script.
+The live run corrected three things in the earlier text, and the design note says so too. A wiped, formatted m2 is about 132 MB, not a few MB. A fresh XFS on 64 GB writes that much metadata. `Get-VHD` reports 512-byte logical sectors, not the 4 KiB the design first said. The refusal for a half-written bundle said its advice twice, which is fixed in the script.
 Target A's memory was measured on 2026-11-26. Windows had 18.4 GB free before the installs and 12.1 GB after both VMs were running. At rest, `free -m` showed 494 MB used of 4,654 MB on tgta-import01. It showed 392 MB used of 1,639 MB on tgta-pilot02, so the 2 GB run size is not tight. tgta-pilot02 installed at 4 GB, and `-ApplyRunMemory` then shut it down cleanly and restarted it at 2 GB.
 
-The scripts have Pester tests in `lab/hyperv/tests/`. All system calls are mocked. GitHub CI doesn't run them, because Pester runs only on Windows. `catalog.yml` runs the catalog, acquire and `lab/tests` unit tests. `superpowers.yml` (from #90) runs the unit tests for the script that copies designs and plans into the vault. PR #39 records 18, 23 and 21 passing. They are not live proof.
+The scripts have Pester tests in `lab/hyperv/tests/`, with all system calls mocked. GitHub CI doesn't run them, because Pester runs only on Windows. `catalog.yml` runs the catalog, acquire and `lab/tests` unit tests. `superpowers.yml` (from #90) runs the unit tests for the script that copies designs and plans into the vault. PR #39 records 18, 23 and 21 passing. They are not live proof.
 
 The cycle found two faults, both fixed in PR #39. `dnsmasq` stayed down after a cold boot of the PXE VM, because its interface didn't exist yet. A hidden byte-order mark broke a script sent over SSH.
 
@@ -224,7 +224,7 @@ The cycle found two faults, both fixed in PR #39. `dnsmasq` stayed down after a 
 | GitLab | Community Edition, 19.6.1. | A licensed edition with required approvers. |
 | Telemetry | The PXE VM runs a proxy that lets vet-store01 reach two Sonatype hosts. Any process on that host can use it. | Production relies on the vendor's air-gapped terms, which are not yet confirmed. |
 
-The versions are pinned in `lab/inventory/group_vars/all.yml`. The telemetry exception is explained in [03](03-crossing-1-and-intake.md).
+The versions are pinned in `lab/inventory/group_vars/all.yml`. [03](03-crossing-1-and-intake.md) explains the telemetry exception.
 
 ## Limits and open items
 
@@ -237,12 +237,12 @@ The versions are pinned in `lab/inventory/group_vars/all.yml`. The telemetry exc
 - **tgta-import01 is outside `nexus_servers` on purpose.** That group drives the telemetry proxy's client list, which is a path out. Its Nexus is in the `target_stores` group, and [page 06](06-target-a-store.md) says how its telemetry is switched.
 - **The transfer media is proven, with three gaps.** The restart check rebooted vet-git01 alone, because nobody approved a full lab stop and start. The bundle was a stand-in. The guest `format` refusals (the wrong disk, and a target host) are covered by unit tests only, not run live.
 - **A move that fails after the detach needs a hand.** If the attach fails, the media is on no VM, and the script refuses a repeat. A create that stops after the attach leaves a blank disk on vet-git01. `lab/README.md`, section 18, gives the Hyper-V command for each case.
-- **The pilot's install repo is a path around the chain.** tgta-pilot01 (P1-F0-S3) is built and proven. Its fixed install repo and Kickstart sit on the PXE VM from `build` until `pilot-install-repo.sh remove` runs. That is a path around the chain. The pilot has no repo of its own, so later packages must come through the chain.
+- **The pilot's install repo is a path around the chain.** tgta-pilot01 (P1-F0-S3) is built and proven. Its fixed install repo and Kickstart sit on the PXE VM from `build` until `pilot-install-repo.sh remove` runs. The pilot has no repo of its own, so later packages must come through the chain.
 - **The rest of Phase 1 fits by shrinking two VMs** (P1-F0-S7, [#77](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/77)). Under a full acquire run, acquire01 peaked at 0.8 GB used and the PXE VM at 1.5 GB. So acquire01 went from 4 to 2 GB, and the PXE VM from 8 to 4 GB. That frees about 6 GB for target A. Then vet-git01 grew from 6 to 7 GB so the malware scan can handle files near 2 GiB (P1-F4-S2, [#85](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/85)). That leaves about 5 GB. The intake and vetting peaks aren't measured yet; S9's BaseOS proof measures them.
 - **Scoped secrets for the DMZ jobs** are built and proven ([#50](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/50)). `RH_PULL_SECRET_B64` goes only to `acquire-ocp`, and `INTAKE_TOKEN` only to the five drop jobs. `unit-tests` and `fresh-container` get neither. [02](02-dmz-acquire.md) has the proof. To move an older deploy over, follow the order in `lab/README.md`, section 14.
 - **The admin-token rule for shared playbooks** is [#62](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/62), in [PR #70](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/70). Run the GitLab playbooks without `-vvv`, because Ansible prints the API token at that level.
 - **The seed update for stale merge requests** is [#49](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/49), in [PR #54](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/54).
-- **Lab copies can carry the wrong line endings.** A copy of `lab/` made from a Windows checkout can bring CRLF line endings into the seeds. It is tracked in [#72](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/72).
+- **Lab copies can carry the wrong line endings.** A copy of `lab/` from a Windows checkout can bring CRLF into the seeds. Tracked in [#72](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/72).
 - **Backups.** The GitLab backup copies `gitlab-secrets.json`, and Nexus's secrets key must be backed up with the lab secrets ([03](03-crossing-1-and-intake.md)). Without them, stored secrets can't be read.
 
 ## Where the code is

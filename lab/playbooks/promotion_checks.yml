@@ -35,6 +35,15 @@
 #               container of vet-tools on vet-git01, the image the job uses. It first shows that the
 #               approved registry answers from there, then tries registry.redhat.io and quay.io.
 #               "cannot reach" is the pass. Any HTTP answer from them is a fail. It reads only.
+#   purge       (P1-F5-S3, #239) rejected, blocked and refused items leave quarantine after the window.
+#               This one writes: it plays the vet-drops schedule twice with PROMOTE_REJECTED_DAYS set to
+#               `purge_days` (default 30), so the job deletes for real. Run it with
+#               `-e purge_dry_run=true` first: the job then prints PLAN lines and deletes nothing.
+#               - run 1: each PURGED line has a removal record in the promotions index, with this
+#                 window, and Nexus holds no file with that hash in quarantine-raw
+#               - each hash in `purge_keep` (rejected, but newer than the window) is still there
+#               - run 2: nothing is purged a second time
+#               The schedule goes back to what it was, with no variables, even on failure.
 # Not run here: GitLab CE has no protected environments, so the approver gate is the job's own
 # check against promotion.json, using the user that GitLab's job API names. promote.py's tests
 # cover it, and the live run shows NOT_AN_APPROVER with vet-maint.
@@ -42,6 +51,7 @@
 #   lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags setup
 #   lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags separation
 #   lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags ocp
+#   lab/run-tools.sh ansible-playbook lab/playbooks/promotion_checks.yml --tags purge -e purge_days=30 -e purge_dry_run=true
 - name: The promote stage meets P1-F5-S1's checks
   hosts: vet-git01
   connection: local          # everything is API calls, from the control node
@@ -701,3 +711,245 @@
           probe lines {{ __ocp_probe.stdout_lines | default([]) | to_json }}; container exit
           {{ __ocp_probe.rc | default('none') }} {{ __ocp_probe.stderr | default('') | truncate(300) }}
         success_msg: "the lab registry answers (HTTP {{ __seen['lab-approved'].http }}); {{ __verdict }}"
+
+# ======================================================================== purge (P1-F5-S3, #239)
+# The purge step is the last part of promote-auto. This play runs the real job, so it deletes
+# what the rule allows. It needs no test drop: the vetting checks leave rejected test files behind.
+- name: Rejected items leave quarantine after the window (P1-F5-S3)
+  hosts: vet-git01
+  connection: local
+  gather_facts: false
+  module_defaults:
+    ansible.builtin.uri:
+      ca_path: "{{ lab_secrets_dir }}/lab-ca.crt"
+      validate_certs: true
+      headers:
+        PRIVATE-TOKEN: "{{ gitlab_api_token }}"
+      body_format: json
+      timeout: 60
+  vars:
+    purge_days: 30
+    purge_dry_run: false
+    purge_keep: []          # sha256 hashes that must still be in quarantine-raw after the run
+    __store: "{{ hostvars['vet-store01'] }}"
+    __api: "{{ gitlab_external_url }}/api/v4"
+    __vetting_path: "{{ (gitlab_group ~ '/' ~ vetting_project) | replace('/', '%2F') }}"
+    __promotions_path: "{{ (gitlab_group ~ '/' ~ promotion_project) | replace('/', '%2F') }}"
+    __ansi_re: "\x1b[[][0-9;]*[A-Za-z]"
+    __stamp_re: "(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z [0-9a-f]{2}[OE][+]? ?"
+    __run_vars_purge: >-
+      {{ {'PROMOTE_REJECTED_DAYS': purge_days | string} | combine({'VET_DRY_RUN': 'true'} if purge_dry_run | bool else {}) }}
+    __nx: &pnx
+      url_username: admin
+      url_password: "{{ __store.nexus_admin_password }}"
+      force_basic_auth: true
+      headers: {}
+  tasks:
+    - name: Purge | The clock, the project and the schedule
+      tags: [purge]
+      block:
+        - name: Purge | The clock (UTC)
+          ansible.builtin.set_fact:
+            __hhmm: "{{ lookup('pipe', 'date -u +%H%M') }}"
+
+        # The run takes a few minutes, so it must start clear of the hourly jobs and the nightly work.
+        - name: Purge | Not in a quiet window
+          vars:
+            __min: "{{ __hhmm[2:] | int }}"
+          ansible.builtin.assert:
+            that:
+              - not (__hhmm | int >= 130 and __hhmm | int <= 235)
+              - not (__min | int >= 40 and __min | int <= 58)
+              - not (__min | int >= 10 and __min | int <= 30)
+            fail_msg: "it is {{ __hhmm }} UTC. Start at :00 to :09 or :31 to :39, and never from 01:30 to 02:35."
+            quiet: true
+
+        - name: Purge | The vetting project
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __vetting_path }}"
+          register: __project
+
+        - name: Purge | The schedules
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules?per_page=100"
+          register: __schedules
+
+        - name: Purge | Remember the vet-drops schedule and whether it was active
+          vars:
+            __want: "{{ __schedules.json | selectattr('description', 'equalto', 'vet-drops') | list }}"
+          ansible.builtin.set_fact:
+            __sch_count: "{{ __want | length }}"
+            __sch_id0: "{{ (__want | first).id if __want else '' }}"
+            __was_active: "{{ (__want | first).active if __want else false }}"
+            __sch_touched: false
+
+        - name: Purge | The schedule exists
+          ansible.builtin.assert:
+            that: __sch_count | int == 1
+            fail_msg: "expected one schedule 'vet-drops', found {{ __sch_count }} (run vetting_job.yml)"
+            quiet: true
+
+        - name: Purge | Vetting pipelines that are running, pending or created
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?status={{ item }}&per_page=20"
+          loop: [running, pending, created]
+          register: __busy
+
+        - name: Purge | None is
+          vars:
+            __ids: "{{ __busy.results | map(attribute='json') | flatten | map(attribute='id') | list }}"
+          ansible.builtin.assert:
+            that: __ids | length == 0
+            fail_msg: "vetting pipeline(s) {{ __ids }} are running, pending or created. Wait for them, then run this again."
+            quiet: true
+
+    - name: Purge | The runs
+      tags: [purge]
+      block:
+        - name: Purge | The schedule will be changed
+          ansible.builtin.set_fact:
+            __sch_touched: true
+
+        - name: Purge | Run 1 with a window of {{ purge_days }} days{{ ' (dry run)' if purge_dry_run | bool else '' }}
+          vars:
+            __run: "purge 1"
+            __run_vars: "{{ __run_vars_purge }}"
+            acquire_drop_check_schedule: {description: vet-drops, cron: "{{ vetting_schedule_cron }}", active: false}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Purge | What run 1 said
+          vars:
+            __lines: "{{ __log['promote-auto'] | default('') }}"
+          ansible.builtin.set_fact:
+            __p1: "{{ __pipe }}"
+            __p1_job: "{{ __job['promote-auto'] | default({}) }}"
+            __purged: "{{ __lines | regex_findall('(?m)^PURGED ([0-9a-f]{12}) (file|rpm|image|ocp-archive) removed from quarantine after ([0-9]+) days') }}"
+            __planned: "{{ __lines | regex_findall('(?m)^PLAN [0-9a-f]{12} would remove .*$') }}"
+            __kept: "{{ __lines | regex_findall('(?m)^KEEP [0-9a-f]{12} .*$') }}"
+            __faults: "{{ __lines | regex_findall('(?m)^(?:FAULT|BAD_CONFIG|RUN_FAULT) .*$') }}"
+            __purge_lines: "{{ __lines | regex_findall('(?m)^(?:PURGED|PLAN [0-9a-f]{12} would remove|KEEP) .*$') }}"
+
+        # Proves: the job ran the purge step with this window and met no fault.
+        - name: Purge | promote-auto succeeded with no fault, and every purged item was older than the window
+          ansible.builtin.assert:
+            that:
+              - __p1_job.status | default('') == 'success'
+              - __faults | length == 0
+              - __purged | map(attribute=2) | map('int') | select('lt', purge_days | int) | list | length == 0
+              - (purge_dry_run | bool) or (__planned | length == 0)
+              - not (purge_dry_run | bool) or (__purged | length == 0)
+            fail_msg: "pipeline {{ __p1.id }}, promote-auto {{ __p1_job.status | default('missing') }}: {{ (__faults + __purge_lines) | to_json }}"
+            success_msg: "pipeline {{ __p1.id }}: {{ __purged | length }} purged, {{ __planned | length }} planned, {{ __kept | length }} kept: {{ __purge_lines | to_json }}"
+
+        - name: Purge | The removal records in the promotions index
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __promotions_path }}/repository/tree?path=removed%2Fsha256%2F{{ item[0][:2] }}&per_page=100"
+            status_code: [200, 404]
+          loop: "{{ __purged }}"
+          register: __trees
+
+        - name: Purge | Each purged hash's record
+          vars:
+            __match: "{{ (item.json if item.status == 200 else []) | selectattr('name', 'match', '^' ~ item.item[0] ~ '[0-9a-f]{52}[.]json$') | list }}"
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __promotions_path }}/repository/files/{{ ((__match | first).path if __match else 'removed/none') | replace('/', '%2F') }}/raw?ref=main"
+            return_content: true
+            status_code: [200, 404]
+          loop: "{{ __trees.results }}"
+          register: __removals
+
+        # Proves: the record of a removal is in git before the bytes go, and it says which window was used.
+        - name: Purge | Each one names the hash, the kind and this window
+          vars:
+            __r: "{{ item.content | from_json if item.status == 200 else {} }}"
+          ansible.builtin.assert:
+            that:
+              - item.status == 200
+              - __r.sha256[:12] == item.item.item[0]
+              - __r.kind == item.item.item[1]
+              - __r.window_days | int == purge_days | int
+              - __r.records | length >= 1
+              - __r.pipeline.id | int == __p1.id | int or __r.removed_at is defined
+            fail_msg: "removal record of {{ item.item.item[0] }}: HTTP {{ item.status }} {{ item.content | default('') | truncate(600) }}"
+            success_msg: "{{ __r.sha256 | default('') }}: removed_at {{ __r.removed_at | default('') }}, window {{ __r.window_days | default('') }}, why {{ __r.records | default([]) | map(attribute='why') | unique | join(',') }}"
+          loop: "{{ __removals.results }}"
+          loop_control:
+            label: "{{ item.item.item[0] }}"
+
+        # Images are purged for each product, so another product may still hold the digest. Files are checked.
+        - name: Purge | Nexus holds no file with a purged hash in quarantine-raw
+          ansible.builtin.uri:
+            url: "{{ __store.nexus_api }}/search/assets?repository={{ promotion_quarantine_raw | default('quarantine-raw') }}&sha256={{ (item.content | from_json).sha256 }}"
+            <<: *pnx
+          loop: "{{ __removals.results | selectattr('status', 'equalto', 200) | list }}"
+          loop_control:
+            label: "{{ item.item.item[0] }}"
+          when: item.item.item[1] != 'image'
+          register: __gone
+          until: __gone.json['items'] | length == 0
+          retries: 6
+          delay: 10
+          no_log: true
+
+        # Proves: a rejected item inside the window stays.
+        - name: Purge | Each hash in purge_keep is still in quarantine-raw
+          ansible.builtin.uri:
+            url: "{{ __store.nexus_api }}/search/assets?repository={{ promotion_quarantine_raw | default('quarantine-raw') }}&sha256={{ item }}"
+            <<: *pnx
+          loop: "{{ purge_keep }}"
+          register: __still
+          failed_when: __still.json['items'] | default([]) | length == 0
+          no_log: true
+
+        - name: Purge | Run 2 with the same window
+          vars:
+            __run: "purge 2"
+            __run_vars: "{{ __run_vars_purge }}"
+            acquire_drop_check_schedule: {description: vet-drops, cron: "{{ vetting_schedule_cron }}", active: false}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+          when: not (purge_dry_run | bool)
+
+        # Proves: the step is safe to repeat. What is gone is not purged, or recorded, a second time.
+        - name: Purge | Run 2 purges nothing
+          vars:
+            __lines: "{{ __log['promote-auto'] | default('') }}"
+          ansible.builtin.assert:
+            that:
+              - __job['promote-auto'].status == 'success'
+              - (__lines | regex_findall('(?m)^PURGED ')) | length == 0
+            fail_msg: "pipeline {{ __pipe.id }}: {{ __lines | regex_findall('(?m)^(?:PURGED|FAULT) .*$') | to_json }}"
+            success_msg: "pipeline {{ __pipe.id }}: nothing purged a second time"
+          when: not (purge_dry_run | bool)
+      always:
+        - name: Purge | Restore the schedule's active flag
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+            method: PUT
+            body: "{{ {'active': __was_active | bool} }}"
+            status_code: [200]
+          when: __sch_touched | default(false) | bool
+          changed_when: __was_active | bool
+
+        - name: Purge | The schedule's variables now
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+          when: __sch_touched | default(false) | bool
+          register: __sch_end
+
+        - name: Purge | Clear the schedule's variables
+          no_log: true
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}/variables/{{ item.key }}"
+            method: DELETE
+            status_code: [200, 202, 204]
+          loop: "{{ (__sch_end.json | default({})).variables | default([]) }}"
+          loop_control:
+            label: "{{ item.key }}"
+          changed_when: true

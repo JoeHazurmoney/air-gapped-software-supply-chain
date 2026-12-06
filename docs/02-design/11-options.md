@@ -1,8 +1,10 @@
 # 11. Options: good, better, best
 
-This page lists the tool choices behind the design and which one the design recommends. It is for a team that must buy, build or swap a part. Each table ranks the options. **Good** works now with little spending. **Better** adds capability. **Best** is where a team can grow. The word **Recommended** marks the option the design recommends now. It is not always Better, because later decisions changed some of the first design's picks.
+This page lists the tool choices behind the design and which one the design recommends. It is for a team that must buy, build or swap a part. Each table ranks the options. **Good** works now with little spending. **Better** adds capability. **Best** is where a team can grow. **Recommended** marks the option the design recommends now. It is not always Better, because later decisions changed some of the first design's picks.
 
 The design does not need every tool below. Page [03](03-content-pipelines.md) says how each kind of content moves. This page says which product does each job.
+
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** Context. [OS-F2](../07-roadmap/02-phase-1-one-shot.md#os-f2-fetch-it-automatically) to [OS-F6](../07-roadmap/02-phase-1-one-shot.md#os-f6-pack-a-bundle-per-target) use these choices, but no story builds this page.
 
 ## The choices at a glance
 
@@ -50,7 +52,7 @@ flowchart LR
 | Best | [Satellite](../06-reference/glossary.md#satellite): connected on the low side, disconnected with Inter-Satellite Sync on the high side. The design does not use it. | Red Hat supports it for this job. Content view versions give dated baselines. It has errata, incremental export and import, and provisioning. | Subscription cost on the high side. A heavier footprint. |
 | Design's choice, **Recommended** | A pinned RPM tree kept as raw files, moved by the same acquire, vet and bundle path as other content | The vendor's errata survive. No extra tool to run. | A pinned subset can miss a dependency that a whole snapshot has. |
 
-Pulp is an open-source content platform. It is the content engine inside Satellite. Standalone, it manages RPM, container, Ansible, Python and file repositories with versioned snapshots. Pick it if you want Satellite's snapshot model without Satellite's cost, and you can support it.
+Pulp is an open-source content platform and the content engine inside Satellite. Standalone, it manages RPM, container, Ansible, Python and file repositories with versioned snapshots. Pick it if you want Satellite's snapshot model without Satellite's cost, and you can support it.
 
 The first design starred Satellite for a team that already owns it and needs bare-metal provisioning. A later decision (P.15 in the [phased plan](../superpowers/plan/phased-plan.md)) removed Satellite from the solution. It stays in the table only as a comparison.
 
@@ -64,7 +66,7 @@ The design uses none of these three. Nexus would rebuild the yum metadata and lo
 | Better | Two Nexus Pro instances, one for quarantine and one for trusted, in separate OpenShift namespaces. They have network policies and separate admin roles. Promotion uses `oras copy -r` or Nexus replication. | A clean blast-radius split with one boundary. |
 | Best | Better, plus separate infrastructure for the ingest and quarantine side, such as dedicated nodes or a cluster. | For when the ingest side should count as higher risk. |
 
-The first design starred Better. The design as it stands puts quarantine and approved on one Nexus per enclave, split by roles and repositories. That is the Good option. This set's reading of the design recommends it, and no decision is recorded. Page [05](05-approval-and-findings.md) says who may promote.
+The first design starred Better. Joe chose Good on 2026-12-06: one Nexus in the vetting enclave, split by roles and repositories. Each target has its own Nexus. Page [05](05-approval-and-findings.md) says who may promote.
 
 ## Nexus add-ons
 
@@ -101,7 +103,7 @@ The design asks for two or more engines at ingest. The lab runs one, [ClamAV](..
 | Best | DefectDojo Pro, or Anchore Enterprise as one platform for SBOMs, policy and vulnerabilities | Anchore is the commercial parent of Grype and Syft. It has an air-gapped feed service. It would replace parts of Dependency-Track, DefectDojo and the policy engine. Worth a demo. |
 | Design's choice, **Recommended** | A reviewer page and an issue for each finding, with the records in git | Needs no extra service. The vetting job writes both. | No dedupe across scanners. |
 
-The first design starred DefectDojo. The design as it stands uses the reviewer page instead. DefectDojo stays an option for a team that wants more.
+The first design starred DefectDojo. The lab uses the reviewer page and an issue per rejected item instead. The choice is open. A small trade study will compare the two (Joe, 2026-12-06).
 
 ## SBOM continuous monitoring
 

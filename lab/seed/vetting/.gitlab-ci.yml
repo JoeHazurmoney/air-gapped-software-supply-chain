@@ -44,12 +44,19 @@ stages: [test, vet, promote, follow-up]
 #   that has a product the catalog lacks, or one the import changes, is not vetted
 #   (the log shows WAIT). After this many hours since the drop was loaded, it is
 #   vetted anyway and the log shows WARN CATALOG_WAIT_OVER. The default is 168, a week.
+# PROMOTE_REJECTED_DAYS: digits, 0 to 3650. The promotion job deletes the quarantine copy of
+#   a rejected, blocked or refused item once every record of it is that old, counted from the
+#   newest decision. A reject can mean tampering, so a person needs time to look at the bytes.
+#   - 30 days covers a monthly review. Shorter, and a reject may go before anyone sees it.
+#   - Not longer: one rejected OpenShift archive is about 5 GB, and nothing else frees it.
+#   Quarantine is the only copy of these bytes, so a bad value is BAD_CONFIG and nothing moves.
 variables:
   VET_DRY_RUN: "false"
   VET_AGAIN: ""
   VET_FROM: ""
   VET_CATALOG_WAIT_HOURS: "168"
   VET_MEM_WAIT_S: "600"
+  PROMOTE_REJECTED_DAYS: "30"
 
 # The job's tests for merge requests, on the vet-git01 podman runner. The image is
 # a CI variable that is not protected, so merge request pipelines can use it.

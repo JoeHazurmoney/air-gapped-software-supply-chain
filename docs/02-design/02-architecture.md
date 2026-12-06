@@ -1,10 +1,12 @@
 # 02. Architecture
 
-This page shows the zones of the production design, what each one holds and why they are kept apart. It is for designers and reviewers who need to see where trust starts and ends. Page [03](03-content-pipelines.md) follows content through the zones. Page [04](04-vetting-and-evidence.md) covers the checks.
+The zones of the production design, what each holds and why they are kept apart. It is for designers and reviewers who need to see where trust starts and ends. Page [03](03-content-pipelines.md) follows content through the zones. Page [04](04-vetting-and-evidence.md) covers the checks.
+
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** [All eight features](../07-roadmap/02-phase-1-one-shot.md#2-the-eight-features-at-a-glance) build this page. The HSM and the signing steps wait for Phase 2.
 
 ## Names used in this set
 
-The first design named its zones Z1 to Z4 and H1 to H4. The later design replaced them. This set uses the later names.
+The first design named its zones Z1 to Z4 and H1 to H4. This set uses the later design's names.
 
 | This set | First design | What changed |
 |---|---|---|
@@ -15,11 +17,11 @@ The first design named its zones Z1 to Z4 and H1 to H4. The later design replace
 | **Target** | H4 Target environments | One per system. There is no hub. |
 | (none) | H1 Media receipt, H2 Hub quarantine, H3 Hub trusted | Dropped. The import station replaces them. |
 
-The first design also named two approvers, one for each side. The later design has one vetting enclave and one approval step. This set calls that person the approver.
+The first design named two approvers, one for each side. The later design has one vetting enclave and one approval step, and this set calls that person the approver.
 
 ## The whole design in one picture
 
-Three kinds of zone are joined by one-way crossings. The DMZ fetches. The vetting enclave decides and signs. Each target only verifies and serves.
+Three kinds of zone are joined by one-way crossings. The DMZ fetches, the vetting enclave decides and signs, and each target only verifies and serves.
 
 ```mermaid
 ---
@@ -57,7 +59,7 @@ flowchart TB
 
 There are two crossings.
 
-- **Into the vetting enclave:** a logically isolated network path through a firewall. The firewall lets the DMZ open one kind of connection only. It is a push into the quarantine intake.
+- **Into the vetting enclave:** a logically isolated network path through a firewall. The firewall lets the DMZ open one kind of connection only: a push into the quarantine intake.
 - **Into each target:** one-way media.
 
 ## The zones
@@ -81,7 +83,7 @@ The DMZ GitLab is as untrusted as the rest of the DMZ. Its catalog is only a req
 | **Approved store** | Holds approved content plus its evidence. It is the source for bundles. | Nexus approved repositories, with no overwrites. Dependency-Track. The integration lab, with reference builds. | Consumers read only. Promotion writes, after the gate. |
 | **Bundle builder and media write** | Builds one bundle per target from the approved store only, and writes it to media. | A build job, the HSM with the promotion and bundle keys, a media build station with no general use, and a media inventory log. | Configuration management only. |
 
-The vetting enclave also holds the second GitLab. It keeps the manifests, the lock files, the policy repository and the bundle records. See [the control plane](#the-control-plane-in-brief).
+The vetting enclave also holds the second GitLab, with the manifests, lock files, policy repository and bundle records. See [the control plane](#the-control-plane-in-brief).
 
 ### Target
 
@@ -91,11 +93,11 @@ The vetting enclave also holds the second GitLab. It keeps the manifests, the lo
 | Key parts | An import station. A local content store, which is a small Nexus Pro plus WSUS, fed only by the import station. The target's hosts and clusters. |
 | Who has access | Nothing inside the target writes to the store. Hosts read it. |
 
-Each target verifies the hashes and, from Phase 2, the signatures. It does not vet again. The import station fails closed. Page [06](06-transfer-and-import.md) has the detail.
+Each target verifies the hashes and, from Phase 2, the signatures. It does not vet again, and the import station fails closed. Page [06](06-transfer-and-import.md) has the detail.
 
 ## Why acquiring and vetting are separate zones
 
-One zone could fetch from the internet and also decide what is trusted. The two jobs have opposite needs. Acquiring must reach the internet, and the decision must not be reachable from it.
+One zone could fetch from the internet and also decide what is trusted. But the jobs have opposite needs. Acquiring must reach the internet, and the decision must not be reachable from it.
 
 **What the separation gains**
 
@@ -103,7 +105,7 @@ One zone could fetch from the internet and also decide what is trusted. The two 
 |---|---|
 | The internet-facing zone can never vouch for anything. | What makes a target trust a file is the promotion and bundle keys. They, the approved store and the decision to promote all sit where the internet cannot reach. A fully compromised DMZ can only add untrusted bytes to quarantine, where they are judged from scratch. If vetting and signing sat in the DMZ, one compromise would reach every target. |
 | Each system's intent stays off the exposed side. | The DMZ knows only the catalog, which is everything the program might use. The manifests and lock files say which system runs which version. They stay in the vetting enclave. For a sensitive system that inventory is a map of where to attack. |
-| Hostile content is analysed where it cannot call home. | Scanners, SBOM tools and unpackers parse untrusted bytes, and parsers have bugs. In the vetting enclave an exploited tool has no internet path. It has no command channel, no way to exfiltrate and no second-stage download. |
+| Hostile content is analysed where it cannot call home. | Scanners, SBOM tools and unpackers parse untrusted bytes, and parsers have bugs. In the vetting enclave an exploited tool has no internet path: no command channel, no way to exfiltrate and no second-stage download. |
 | Two independent checks. | Vendor signatures are checked in the DMZ and again in the vetting enclave. The hosts, zones and credentials differ. One compromise does not defeat both. |
 
 **What it costs, and how the design answers**
@@ -130,13 +132,13 @@ The firewall between the DMZ and the vetting enclave allows exactly one flow:
 - no other DMZ traffic reaches the vetting enclave;
 - the vetting enclave never opens a connection to the DMZ.
 
-The DMZ's intake account is **write-only**. It can add new files. It cannot read, list, overwrite or delete anything. Every intake connection is logged, and denied attempts raise an alert.
+The DMZ's intake account is **write-only**. It can add new files, but cannot read, list, overwrite or delete anything. Every intake connection is logged, and denied attempts raise an alert.
 
-The intake endpoint is one minimal service. It accepts bytes and stores them. It does not unpack, parse or verify anything, so as little code as possible is in the DMZ's reach. Where possible it runs on its own host, apart from the quarantine and approved stores.
+The intake endpoint is one minimal service. It accepts and stores bytes, and never unpacks, parses or verifies them. So little code is in the DMZ's reach. Where possible it runs on its own host, apart from the quarantine and approved stores.
 
-Suppose the intake is a repository in a manager such as Nexus. Then the DMZ reaches an **upload-only gateway** in front of it, never the manager.
+If the intake is a repository in a manager such as Nexus, the DMZ reaches an **upload-only gateway** in front. It never reaches the manager.
 
-- The gateway forwards only an upload (`PUT`) to the intake repository. It checks the DMZ's credential first. It refuses and logs everything else.
+- The gateway forwards only an upload (`PUT`) to the intake repository, after checking the DMZ's credential. It refuses and logs everything else.
 - The manager's own rules still apply behind it: add only, and no overwrites.
 - Why: a repository manager serves its whole UI and API on any port it listens on. Exposed directly, all that code is in the DMZ's reach, guarded only by permission checks. The gateway cuts the reach to one method on one path. The manager's rules are a second, independent layer. A mistake in either one alone does not open the crossing.
 
@@ -144,7 +146,7 @@ Checking and loading happen in a separate job that the DMZ cannot reach. Page [0
 
 ## The vetting enclave: parts and flow
 
-Content moves through the vetting enclave in five steps. A merged intake list starts it. The steps are intake, quarantine, vetting, promotion to the approved store and the bundle build. A person decides only where policy says so.
+A merged intake list starts five steps: intake, quarantine, vetting, promotion to the approved store and the bundle build. A person decides only where policy says so.
 
 ```mermaid
 flowchart TB
@@ -202,7 +204,9 @@ flowchart TB
   HSM --> MB
 ```
 
-The vetting enclave keeps quarantine and the approved store apart. The recommended separation is two Nexus Pro instances, one for quarantine and one for approved content. They use separate OpenShift namespaces with network policies, separate blob stores and separate admin roles. Promotion is a pipeline job whose credentials read quarantine and write approved. A single Nexus instance with repository-level access rules is the "good" option. Page [11](11-options.md) compares them.
+Quarantine and the approved store are kept apart. The vetting enclave has one Nexus Pro instance (Joe, 2026-12-06). Quarantine and approved use separate blob stores, repositories and roles. Promotion is a pipeline job whose credentials read quarantine and write approved. Each target has its own Nexus. Page [11](11-options.md) compares this with two instances.
+
+**One writer per store.** Every job that changes a store takes that store's lock first. That covers intake, promotion, the bundle build, the media write and the store's own upkeep. A second writer waits, or stops with a named error. A lock held by a dead job frees itself after a time limit, and the event is logged. So nobody keeps a timetable to protect a store. The lab has no such lock. People keep [quiet windows](../06-reference/glossary.md#quiet-window) instead ([#158](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/158)).
 
 ## One item, end to end
 
@@ -271,17 +275,17 @@ stateDiagram-v2
     Rejected --> [*]: record kept
 ```
 
-A rejected item never promotes. Its bytes are removed after a review window, and its record is kept for good. The lab keeps a rejected drop 7 days. In production, keep rejected drops longer under the incident process. Move them to evidence storage rather than deleting them. Page [09](09-monitoring.md) covers recall.
+A rejected item never promotes. Its record is kept for good. A drop rejected at intake keeps its bytes for a review window, and the job then deletes them. The window is a setting, 7 days in the lab. An item that vetting rejects or blocks also keeps its bytes for a review window. So does one an approver refuses. The promotion job then deletes the quarantine copy and records the removal. That window is a setting too, 30 days by default. Page [09](09-monitoring.md) covers recall.
 
 ## The control plane in brief
 
-Three kinds of record in GitLab decide what moves. Git holds the decisions and the exact hashes. Files never live in Git.
+Three kinds of record in GitLab decide what moves. Git holds the decisions and exact hashes, never files.
 
 1. **The catalog.** One entry for each product the program may use. Page [03](03-content-pipelines.md#the-catalog) lists its fields.
 2. **System manifests.** One per target system. A manifest lists which catalog entries the system runs. Each is either pinned to an exact version or follows a channel, which is a rule that yields new content over time.
-3. **Lock files.** Generated. When a bundle is built, each channel resolves to an exact list of files and hashes. That list is committed as the system's lock file and tagged with the bundle version.
+3. **Lock files.** Generated. A bot resolves each channel to an exact list of files and hashes. It proposes that list as the system's lock file, and a person merges it. A bundle is built from the merged lock only, and the lock is tagged with the bundle version.
 
-The manifest records what people decided. The lock file records exactly what that meant on a given day. "What changed for target A between December and January" becomes a Git diff of two lock files. Changes follow merge requests with required approvers. The supply chain owner approves catalog changes. The system owner approves manifest changes. The change board's approval is recorded on the merge request. Page [07](07-release-engineering.md) covers locks and baselines.
+The manifest records what people decided, and the lock file exactly what that meant on a given day. "What changed for target A between December and January" becomes a Git diff of two lock files. Changes follow merge requests with required approvers. The catalog owner approves catalog changes. The target owner approves manifest changes. The change board's approval is recorded on the merge request. Page [07](07-release-engineering.md) covers locks and baselines.
 
 ## Component inventory
 
@@ -308,18 +312,18 @@ The manifest records what people decided. The lock file records exactly what tha
 | Thales HSM | Holds the promotion key and the bundle key. Never exports them. | To buy | Phase 2. |
 | Renovate | Proposes catalog updates in the DMZ. It never merges. | Open source | A person reviews each merge request. |
 
-The first design also listed Satellite for RHEL repositories. The later design replaces it with `reposync` and static repositories, so a target's [dnf](../06-reference/glossary.md#dnf) hosts keep the vendor's errata. Page [03](03-content-pipelines.md#rhel-repositories) gives the reason. Satellite's PXE and kickstart role belongs to provisioning, which this design leaves out of scope.
+The first design listed Satellite for RHEL repositories. The later design replaces it with `reposync` and static repositories, so a target's [dnf](../06-reference/glossary.md#dnf) hosts keep the vendor's errata. Page [03](03-content-pipelines.md#rhel-repositories) gives the reason. Satellite's PXE and kickstart role belongs to provisioning, which this design leaves out of scope.
 
 ## What the lab built
 
-**Built.** The zones, in a smaller form. A DMZ fetches. The intake holds drops in quarantine. Vetting checks them. Promotion fills the approved store. The [lab and its operation](../03-as-built/05-lab-and-operations.md) shows the hosts. The firewall allows the single flow, as the [firewall policy](../06-reference/firewall-policy.md) lists.
+**Built.** The zones, in a smaller form. A DMZ fetches, the intake holds drops in quarantine, vetting checks them and promotion fills the approved store. The [lab and its operation](../03-as-built/05-lab-and-operations.md) shows the hosts. The firewall allows the single flow, as the [firewall policy](../06-reference/firewall-policy.md) lists.
 
 **Changed while building.**
 
 - The vetting enclave is two hosts. One runs GitLab, and one runs Nexus with its own data disk. The lab has no HSM, no DefectDojo, no Dependency-Track and no OPA. See [lab versus production](../03-as-built/11-lab-vs-production.md).
 - Firewalld on each host stands in for the firewall appliance, on one flat switch. A second table refuses published container ports.
 - The lab uses Nexus Community Edition 3.98.3 and GitLab Community Edition. Community Edition has no required approvers and no protected environments. "Only Maintainers merge" stands in, so the gate is weaker. See [promote](../03-as-built/07-promote.md).
-- Quarantine and the approved store are separate repositories in one Nexus instance, not two instances.
+- Quarantine and the approved store are separate repositories in one Nexus instance, as designed.
 - Lifecycle states live in each file's vetting record, as a decision and an approval block. They are not signed. See [vetting](../03-as-built/04-vetting-recheck.md).
 - The intake is Caddy in front of Nexus. The DMZ host reaches more than the catalog's sources, so the egress allowlist is not built. See [the DMZ](../03-as-built/02-dmz-acquire.md) and [crossing 1](../03-as-built/03-crossing-1-and-intake.md).
 - The control plane is built as designed, with CE stand-ins for approvers. A bot proposes each lock as a merge request. See [the control plane](../03-as-built/01-control-plane.md).

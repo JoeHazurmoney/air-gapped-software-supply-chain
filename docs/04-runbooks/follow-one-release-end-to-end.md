@@ -4,7 +4,7 @@
 
 **In the lab:** The walk uses the lab's hosts and the bundle `target-a-2026.12-1`. See [lab hosts](../06-reference/lab-hosts.md).
 
-This page is for anyone new who wants to see the whole path work once. It follows one real release, GitLab EE 19.6.2, from the vendor to target A. At each stage it says who or what acted and what they looked at. It also names the record they left and the runbook for that stage.
+This page is for anyone new who wants to see the whole path work once. It follows one real release, GitLab EE 19.6.2, from the vendor to target A. Each stage says who or what acted, what they looked at, the record they left, and its runbook.
 
 The release is a vendor update. The catalog held 19.6.1, and 19.6.2 came as two items: an RPM package and a container image. Every time below is UTC on 2026-12-04. The walk is also the deck's worked example, and the screenshots come from that day.
 
@@ -49,9 +49,9 @@ At every stage, a person or a written rule decides before anything moves on.
 
 ## When to use it
 
-Use it to learn the path before you work on any stage. It also helps when you explain the program to someone else. And it helps when a stage fails and you want to see what came before.
+Use it to learn the path before you work on any stage. It also helps you explain the program, or see what came before when a stage fails.
 
-This page does not replace the stage runbooks. It tells the story, and each stage links to the page that has the steps.
+This page does not replace the stage runbooks. It tells the story, and each stage links to its steps.
 
 ## Before you start
 
@@ -153,7 +153,7 @@ The by-hand lock is a gap. A supported owner path is issue [#223](https://github
 
 **What it left.** The bundle's own page lists the commits it was built from. The media write copied 293 files and 10.3 GB, and `sha256sum -c` passed on the media. A custody log records each move of the media.
 
-Two things went wrong, and they are worth knowing. The first media job, 1484, failed with `BAD_NAME` because `BUNDLE` was empty. Its retry, 1485, kept the empty variable. Playing job 1469 with `BUNDLE` set worked, at 16:31.
+Two things went wrong. The first media job, 1484, failed with `BAD_NAME` because `BUNDLE` was empty. Its retry, 1485, kept the empty variable. Playing job 1469 with `BUNDLE` set worked, at 16:31.
 
 ![The bundle page has a Built from table that lists the lock commit, the catalog commit and pipeline 1456](../presentation/img/s5-bundle-built-from-inset.png)
 

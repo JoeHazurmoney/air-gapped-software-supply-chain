@@ -1,6 +1,6 @@
 # Overview
 
-This section is the short version of the whole project. It is for anyone who is new and wants the problem, the path and the status before the detail. Read the first four pages in order. The fifth is a closer look at one part of the path.
+This section is the short version of the whole project. It gives anyone new the problem, the path and the status before the detail. Read the first four pages in order. The fifth looks closer at one part of the path.
 
 | Page | What it covers |
 |---|---|

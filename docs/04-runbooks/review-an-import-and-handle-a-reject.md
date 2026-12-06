@@ -1,8 +1,8 @@
 # Review an import and handle a reject
 
-This runbook is for an operator at the [intake](../06-reference/glossary.md#intake) step. Files cross into the enclave as [drops](../06-reference/glossary.md#drop). An hourly job checks each drop and writes a record. You read those records. You review the merge request (MR) that brings the catalog in. You also deal with a drop or an import that was refused.
+This runbook is for an operator at the [intake](../06-reference/glossary.md#intake) step. Files cross into the enclave as [drops](../06-reference/glossary.md#drop). An hourly job checks each drop and writes a record. You read those records and review the merge request (MR) that brings the catalog in. You also deal with a refused drop or import.
 
-Nothing here needs prior knowledge of the tools. Each step says what you are looking at before it says what to do.
+Nothing here needs prior knowledge of the tools. Each step says what you are looking at first.
 
 **Scope:** Carries to production
 
@@ -33,7 +33,7 @@ Use it in three cases.
 
 ## Before you start
 
-**What the records are.** The intake job runs every hour. It looks at each drop in the write-only intake store. A drop is a folder of files with a `SHA256SUMS` list that seals it. For each drop, the job writes one record to a ledger. The ledger is the `drops` branch of `supply-chain/bundles`. The record is a JSON file named `drops/<drop name>.json`.
+**What the records are.** The intake job runs every hour over each drop in the write-only intake store. A drop is a folder of files with a `SHA256SUMS` list that seals it. For each drop, the job writes one record to a ledger, the `drops` branch of `supply-chain/bundles`. The record is a JSON file named `drops/<drop name>.json`.
 
 **What the status means.** The first field to read is `status`.
 
@@ -42,9 +42,9 @@ Use it in three cases.
 - `expired-unsealed`: the drop never got its seal within 24 hours. A DMZ pipeline probably failed partway.
 - `stray`: something in the store was not a drop. It is recorded and removed.
 
-**A reject is not an error.** A failed check is a verdict, and it is written down. A real fault is different. A fault is a Nexus 5xx, a timeout or a failed git push. It turns the job red and writes no record, so the next hour's run tries again.
+**A reject is not an error.** A failed check is a verdict, and it is written down. A fault is different: a Nexus 5xx, a timeout or a failed git push. It turns the job red and writes no record, so the next hour's run tries again.
 
-**How long a reject stays.** A rejected drop's files stay in the store for 7 days, so a person can look at them. The record outlives the files.
+**How long a reject stays.** A rejected drop's files stay in the store for 7 days, so a person can look at them. The record outlives them.
 
 Also:
 
@@ -75,7 +75,7 @@ For a new product, also check the points in [Add a product to the catalog](add-a
 
 ## 3. Handle a rejected drop
 
-A reject means a file did not match its seal. Causes include a swapped transfer, tampering or a bug in the DMZ pipeline. Read the `reasons` list. Each reason has a code and a message. The codes you will meet most often:
+A reject means a file did not match its seal. Causes include a swapped transfer, tampering or a bug in the DMZ pipeline. Each entry in `reasons` has a code and a message. The codes you will meet most often:
 
 | Code | What it means |
 |---|---|
@@ -119,6 +119,6 @@ The other `REFUSED_` codes are on the codes page. A person decides why each refu
 ## If something goes wrong
 
 - **The job is red.** That is a fault, not a verdict. Read the `ERROR` line. It names `NEXUS`, `GITLAB`, `GIT` or `IO`. No record was written, so the next hour tries again.
-- **No record for a drop you sent.** Wait until about :25. Then check the DMZ acquire run. A drop with parts but no `SHA256SUMS` waits, and after 24 hours it is recorded as `expired-unsealed`. The fix is a new DMZ pipeline.
+- **No record for a drop you sent.** Wait until about :25, then check the DMZ acquire run. A drop with parts but no `SHA256SUMS` waits, and after 24 hours it is recorded as `expired-unsealed`. The fix is a new DMZ pipeline.
 - **A retried DMZ job fails.** Do not retry it. Start a new pipeline.
 - **The same reject comes back.** Stop and ask. A repeat points at a cause in the DMZ, not at chance.

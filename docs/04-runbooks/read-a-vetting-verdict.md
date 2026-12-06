@@ -1,6 +1,6 @@
 # Read a vetting verdict
 
-This runbook is for a reviewer of vetting results. Vetting re-checks every file that the [intake](../06-reference/glossary.md#intake) loaded into [quarantine](../06-reference/glossary.md#quarantine). It writes a [verdict](../06-reference/glossary.md#verdict) for each file. You read it, you learn what it means and you decide what to do next.
+This runbook is for a reviewer of vetting results. Vetting re-checks every file that the [intake](../06-reference/glossary.md#intake) loaded into [quarantine](../06-reference/glossary.md#quarantine). It writes a [verdict](../06-reference/glossary.md#verdict) for each file. You read it, learn what it means and decide what to do next.
 
 You do not need to know the tools. Each step says what you are looking at first.
 
@@ -26,7 +26,7 @@ Use it after an import merges and you want to know if a file passed. Use it when
 
 ## Before you start
 
-**What the job does.** Every hour, vetting picks each drop that is `loaded` and has no verdict yet. It checks every item against the reviewed catalog. A record from the DMZ only says where to look. It never says if a file is good. Vetting writes one file, `vetting/<drop>.json`. It cannot move or release anything. A verdict is advice for the promote step.
+**What the job does.** Every hour, vetting picks each drop that is `loaded` and has no verdict yet. It checks every item against the reviewed catalog. A record from the DMZ only says where to look, never if a file is good. Vetting writes one file, `vetting/<drop>.json`. It cannot move or release anything. A verdict is advice for the promote step.
 
 **The three verdicts.** Each item gets one.
 

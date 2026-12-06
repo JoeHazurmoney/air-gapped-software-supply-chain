@@ -1,6 +1,6 @@
 # Start up and shut down the lab
 
-This runbook is for the lab admin. It shows how to power the lab's [Hyper-V](../06-reference/glossary.md#hyper-v) VMs off and back on, in the right order, with two scripts. It also gives the by-hand fallback.
+This runbook is for the lab admin. It shows how to power the lab's [Hyper-V](../06-reference/glossary.md#hyper-v) VMs off and on in order with two scripts. It also gives the by-hand fallback.
 
 **Scope:** Lab only.
 
@@ -10,7 +10,7 @@ The job exists because the lab is eight VMs on one Windows PC. A production site
 
 Use it when you shut the PC down, reboot it, or need the lab off for a while. The VMs do not start on their own. After Windows starts they stay off until you run `Start-Lab.ps1`.
 
-Their automatic stop action is `ShutDown`. So shutting Windows down without the script still gives each VM a clean shutdown. Both scripts check these two settings on every run, and put them back if they changed.
+Their automatic stop action is `ShutDown`, so shutting Windows down without the script still shuts each VM down cleanly. Both scripts check these two settings on every run and put them back if they changed.
 
 ## The one rule
 
@@ -46,7 +46,7 @@ Stop-Lab runs the same list in reverse, from `tgta-pilot02` to `bootc-lab-pxe`.
 - Work on the Windows PC, in Windows PowerShell, from the repo root. The Hyper-V commands work without "Run as administrator" on this PC.
 - Keep [the `architecture-bootc-airgap` checkout](find-the-provisioning-vm-and-run-ansible.md#the-architecture-bootc-airgap-checkout) beside this repo. The scripts read the lab's SSH key from it.
 - Before a shutdown, check that no CI job is running on either GitLab. Stop-Lab checks too, and refuses if one runs.
-- The lab has quiet windows each day, when no changes or check runs should happen. See [plan work around the quiet windows](plan-work-around-the-quiet-windows.md).
+- The lab has daily quiet windows, when no changes or check runs should happen. See [plan work around the quiet windows](plan-work-around-the-quiet-windows.md).
 
 ## Shut down
 
@@ -56,10 +56,10 @@ powershell -ExecutionPolicy Bypass -File lab\hyperv\Stop-Lab.ps1
 
 Windows PowerShell scripts need `-ExecutionPolicy Bypass` on this PC.
 
-**What you see.** One line per VM, such as "stopping acquire01 (up to 300 s)...". Then a table. Each VM should show `shut down`, then `Off`. On 2026-11-23 it took 5 to 15 seconds per VM, measured on five VMs. Then shut Windows down as usual.
+**What you see.** One line per VM, such as "stopping acquire01 (up to 300 s)...", then a table. Each VM should show `shut down`, then `Off`. On 2026-11-23 it took 5 to 15 seconds per VM, measured on five VMs. Then shut Windows down as usual.
 
 - **It refuses** if a CI job is running on either GitLab, and it names the job. Wait for the job, or add `-Force`.
-- **If a VM does not stop in time,** the script stops there. It leaves that VM and the rest running, and says which one hung. Find out why before you add `-Force`, because `-Force` turns that VM off.
+- **If a VM does not stop in time,** the script stops there, leaves that VM and the rest running, and says which one hung. Find out why before you add `-Force`, because `-Force` turns that VM off.
 - **`-WhatIf`** shows the plan and changes nothing.
 
 ## Power on
@@ -74,7 +74,7 @@ powershell -ExecutionPolicy Bypass -File lab\hyperv\Start-Lab.ps1
 3. The health check, `lab_health.yml`. It prints `FAILED - RETRYING ... Sign-in page answers` for about 3 minutes while GitLab starts. That is normal. It ends with a table. Every host should be `ok`, with `No host FAILED`.
 4. The PXE VM's current address, with the SSH and browser-tunnel commands ready to paste.
 
-**The first time only,** record the PXE VM's SSH key under its name. Then a changed address no longer matters.
+**The first time only,** record the PXE VM's SSH key under its name, so a changed address no longer matters.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File lab\hyperv\Start-Lab.ps1 -RecordPxeHostKey
@@ -138,4 +138,4 @@ Both scripts also check each VM's two power settings. They put the start action 
 
 > **Not yet proven.** The fixes `sudo systemctl restart dnsmasq` and `Restart-VM` come from the lab's own notes as the usual fixes. The notes do not record a run of each one. `Start-Lab.ps1` itself prints the `Remove-VMSavedState` advice.
 
-If a script refuses and you do not know why, do not add `-Force` to get past it. Read the message, and fix the cause first.
+If a script refuses and you do not know why, do not add `-Force` to get past it. Read the message and fix the cause first.

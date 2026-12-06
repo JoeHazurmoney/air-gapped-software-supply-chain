@@ -17,8 +17,12 @@ fault, because the pipeline's follow-up job runs whatever happened. The child pi
 manifests trigger only for what was promoted, and approve buttons only for what waits. `promote.env` is left out when
 nothing was pushed, so no job is ever handed a commit that was not promoted.
 
+An `auto` run ends with the purge (P1-F5-S3, #239): it deletes a quarantine copy whose records are all dead (rejected,
+blocked or refused) for longer than PROMOTE_REJECTED_DAYS (default 30). The rule is in purge.py. The removal record
+is pushed to the index first, then the copy goes. A purge never counts as a promotion: it adds nothing to promote.env.
+
 Every line printed is `CODE <first 12 hex of the hash, or -> <detail>`, and the report keeps the same lines.
-  Outcomes: PROMOTED ALREADY_APPROVED KEEP WAITING STALE REFUSED PLAN
+  Outcomes: PROMOTED ALREADY_APPROVED KEEP WAITING STALE REFUSED PLAN PURGED
   OpenShift sets also log: MATCH (an image answers) EXEMPT (a manifest of the pinned catalog index) MATCHED (the summary)
   ORPHAN (a part-pushed folder left alone)
   Item faults (the item stops, the rest go on, exit 1): RECORD_INVALID HASH_MISMATCH READBACK_MISMATCH NOT_PROMOTABLE FAULT
@@ -45,6 +49,7 @@ import followup
 import promo_index
 import ocp_promote
 import promote_move as pm
+import purge
 import qrefs
 import records
 from gitrepo import GitError
@@ -247,6 +252,11 @@ def check_config(mode, env):
     for name in names:
         _need(env, name)
     run_block(env)
+    if mode == "auto":
+        try:
+            purge.window_days(env)
+        except ValueError as err:
+            raise ConfigError("BAD_CONFIG", str(err))
     return parse_skip(env) if mode != "auto" else set()
 
 
@@ -299,6 +309,7 @@ class Job:
         self.idx = None
         self.refused = []
         self.invalid = set()
+        self.invalid_hashes = set()  # hashes with a record that failed validation: the purge leaves them alone
         self._n = 0
 
     def say(self, code, hex12="-", detail=""):
@@ -369,11 +380,13 @@ class Job:
         found = sorted(p.relative_to(root).as_posix() for p in (root / "records" / "sha256").glob("*/*/*/*.json"))
         out = []
         self.invalid = set()
+        self.invalid_hashes = set()
         for rel in found:
             try:
                 rec = load_record(self.vet.workdir, rel, self.validate_record)
             except RecordBad as err:
                 self.invalid.add(self._invalid_key(root, rel))
+                self.invalid_hashes.add(rel.split("/")[3])
                 if not quiet:
                     self.say("RECORD_INVALID", rel.split("/")[3][:12], "%s: %s" % (rel, err))
                     self.faults += 1
@@ -425,9 +438,15 @@ class Job:
         except NexusError:
             return True
 
-    def refusal_of(self, record):
+    def refusal_entry(self, record):
+        """The refusal that covers this exact record, or None."""
         entry = self.idx.read_json(self._refusal_path(record))
-        return isinstance(entry, dict) and entry.get("record_sha256") == getattr(record, "file_sha256", None)
+        if isinstance(entry, dict) and entry.get("record_sha256") == getattr(record, "file_sha256", None):
+            return entry
+        return None
+
+    def refusal_of(self, record):
+        return self.refusal_entry(record) is not None
 
     @staticmethod
     def _refusal_path(record):
@@ -478,7 +497,8 @@ class Job:
         return sorted(out, key=lambda i: i["record_path"])
 
     def run_auto(self):
-        recs = self.hold_back(self.load_all())
+        loaded = self.load_all()
+        recs = self.hold_back(loaded)
         self.context()
         todo = select_auto(recs, self.idx, self.has_quarantine)
 
@@ -490,6 +510,8 @@ class Job:
                     self.move(r)
         self.guarded(work)
         self.guarded(lambda: self.list_waiting(recs))
+        # Last, and from every record that could be read: a record held back may still be a live one.
+        self.guarded(lambda: self.run_purge(loaded))
 
     def list_waiting(self, recs):
         waiting = self.waiting_items(recs)
@@ -497,6 +519,97 @@ class Job:
             self.say("WAITING", it["sha256"][:12], "%s %s needs a person (%s)" % (
                 it["kind"], it["product_id"] or "-", ",".join(x["code"] for x in it["reasons"]) or "no reason"))
         self.waiting = waiting
+
+    # ---- purge (P1-F5-S3)
+    def run_purge(self, recs):
+        """Delete the quarantine copies of items that were rejected, blocked or refused for longer than the window.
+
+        The rule is `purge.candidates`. A fault on one hash is logged and the next one goes on. A git fault or a
+        run fault stops the step: a removal record that is written but not pushed must never be read as pushed.
+        """
+        days = purge.window_days(self.env)
+        refusals = {}
+        for r in recs:
+            if purge.may_move(r):  # only a record that could move can be refused
+                entry = self.refusal_entry(r)
+                if entry is not None:
+                    refusals[purge.key(r)] = entry
+        usable = [r for r in recs if r["subject"]["sha256"] not in self.invalid_hashes]
+        now = self.services.now()
+        for cand in purge.candidates(usable, refusals, self.has_approved, now, days):
+            try:
+                self.purge_one(cand, now, days)
+            except ItemFault as err:
+                self.say(err.code, cand["sha256"][:12], err.detail)
+                self.faults += 1
+            except (NexusError, TooLarge, OSError, ValueError) as err:
+                self.say("FAULT", cand["sha256"][:12], "%s: %s" % (type(err).__name__, err))
+                self.faults += 1
+
+    def has_approved(self, hex64):
+        return self.idx.read_json(promo_index.entry_path(hex64)) is not None
+
+    @staticmethod
+    def purge_targets(cand):
+        """[(record, target)]: each quarantine copy the candidate's records point at, once each.
+
+        A file's copy is `sha256/<hash>/<file name>`, as `has_quarantine` finds it. An image's is
+        `<product id>@sha256:<hash>`. A record that gives no usable name or product id points at nothing
+        the job can find, so it adds no target.
+        """
+        out, seen = [], set()
+        for item in cand["items"]:
+            r = item["record"]
+            sub = r["subject"]
+            if sub["kind"] == "image":
+                pid = r.get("product_id")
+                target = "%s@sha256:%s" % (pid, sub["sha256"]) if isinstance(pid, str) and pm.PRODUCT_ID.fullmatch(pid) else None
+            else:
+                name = posixpath.basename(sub["drop_path"]) if isinstance(sub.get("drop_path"), str) else ""
+                target = "sha256/%s/%s" % (sub["sha256"], name) if name else None
+            if target is not None and target not in seen:
+                seen.add(target)
+                out.append((r, target))
+        return out
+
+    def copy_present(self, record, target):
+        """Is this quarantine copy there? A Nexus fault is not an answer, so it passes through."""
+        if record["subject"]["kind"] == "image":
+            prefix = "v2/%s/manifests/" % record["product_id"]
+            return any(a["path"].startswith(prefix) for a in self.writer.find_by_sha256(pm.QDOCKER, record["subject"]["sha256"]))
+        return self.writer.head(pm.QRAW, target)
+
+    def purge_one(self, cand, now, days):
+        hx = cand["sha256"]
+        h12 = hx[:12]
+        free = []
+        for r, target in self.purge_targets(cand):
+            if not self.copy_present(r, target):
+                continue
+            other = pm.needed_elsewhere(self.ctx, r, target)
+            if other is not None:
+                self.say("KEEP", h12, "needed by %s" % other)
+            else:
+                free.append((r, target))
+        if not free:
+            return
+        age = int((now - cand["newest"]).total_seconds() // 86400)
+        if self.dry:
+            self.say("PLAN", h12, "would remove %s %s after %d days (%s)" % (
+                cand["kind"], free[0][0].get("product_id") or "-", age, cand["why"]))
+            return
+        rel = promo_index.removal_path(hx)
+        have = self.idx.read_json(rel)
+        # A record of an older removal is out of date when the bytes came back and were turned down again.
+        if not isinstance(have, dict) or have.get("newest_decision_at") != purge.format_time(cand["newest"]):
+            self.idx.write_json(rel, purge.removal_entry(cand, now, days, self.run))
+            # Not added to ctx.commits: a purge is no promotion, so it must not start the manifests trigger.
+            self.idx.commit_push("purge %s %s (#239)" % (h12, cand["kind"]))
+        for r, target in free:
+            deleted, note = pm.delete_if_free(self.ctx, r, target)
+            if deleted:
+                self.say("PURGED", h12, "%s removed from quarantine after %d days (%s)%s" % (
+                    cand["kind"], age, cand["why"], "; " + note if note else ""))
 
     # ---- approve and refuse
     def read_waiting(self):

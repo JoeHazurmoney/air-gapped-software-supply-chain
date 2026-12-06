@@ -6,28 +6,28 @@
 
 This runbook is for the person who reviews the DMZ catalog. Renovate opens merge requests (MRs) there when a vendor ships a newer release. You read each one and decide.
 
-The design is in [`catalog/RENOVATE.md`](../../catalog/RENOVATE.md). That page says what Renovate can find, and every limit. This page says what to do, day to day.
+The design is in [`catalog/RENOVATE.md`](../../catalog/RENOVATE.md), which says what Renovate can find and every limit. This page says what to do, day to day.
 
-In the lab, the catalog is `supply-chain/catalog` on dmz-git01. Renovate's MRs carry the label `renovate` and come from `renovate-bot`.
+Renovate's MRs carry the label `renovate` and come from `renovate-bot`.
 
 To see where your merge fits, read [the whole flow as a diagram](../07-roadmap/05-renovate-trade-study.md#the-decided-shape).
 
 ## When to use it
 
-Use it each day Renovate has opened merge requests in the catalog. Use it too when an MR has waited, when a major release arrives, or when Renovate stops updating an MR.
+Use it each day Renovate has opened merge requests in the catalog. Use it too when an MR has waited, a major release arrives, or Renovate stops updating an MR.
 
 ## Before you start
 
-- You need access to the catalog on dmz-git01. Renovate's MRs carry the label `renovate`.
-- Know the rules in [`catalog/RENOVATE.md`](../../catalog/RENOVATE.md). It lists what Renovate can find and every limit.
+- You need access to the catalog on dmz-git01.
+- Know the rules in [`catalog/RENOVATE.md`](../../catalog/RENOVATE.md).
 - Keep out of the quiet window (01:40 to 02:35 UTC) if you run Renovate by hand.
 
 ## What to expect
 
 - **One MR per product.** The branch is `renovate/<entry id>`, such as `renovate/gitlab-ee-image`.
-- **A second MR for a major release.** If a new major version ships, such as GitLab 20.0, it gets its own MR on `renovate/major-<entry id>`. So you can take 19.6.3 now and leave 20.0 for later.
-- **The MR moves up by itself.** If a newer release ships while the MR waits, Renovate rebuilds the same branch with the newer version. You don't get a pile of MRs. The title and the table change to the new version.
-- **The finishing job runs after Renovate.** Each run it measures the release again and commits the size, digest and checksum. Then it comments with what you still do. The comment starts `FINISH done <entry id>`.
+- **A second MR for a major release.** If a new major version ships, such as GitLab 20.0, it gets its own MR on `renovate/major-<entry id>`, so you can take 19.6.3 now and leave 20.0 for later.
+- **The MR moves up by itself.** If a newer release ships while the MR waits, Renovate rebuilds the same branch with the newer version, so you don't get a pile of MRs. The title and the table change to the new version.
+- **The finishing job runs after Renovate.** Each run it measures the release again, commits the size, digest and checksum, and comments with what you still do. The comment starts `FINISH done <entry id>`.
 - **At most 5 Renovate MRs are open at once.** Major MRs count too. The rest wait for a later run.
 
 Renovate runs every day at 15:00 UTC.
@@ -43,11 +43,11 @@ Renovate runs every day at 15:00 UTC.
 
 ## An MR that has waited a while
 
-This is normal. Leave it open if the release is too new, or you aren't ready.
+This is normal. Leave it open if the release is too new or you aren't ready.
 
 - Each day a newer release ships, the same MR moves up to it. The finishing job measures it again in the same run.
 - The release date to check is the one for the version the MR names **now**. If the MR moved up yesterday, its 14 days start from that release.
-- If releases ship often, the MR may never name a version that is 14 days old. Then you have two choices. You can merge an older version by hand, through [`CHANGING.md`](../../catalog/CHANGING.md). Or you can wait for a quiet spell. Phase 2 story [#219](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/219) will make Renovate wait for you.
+- If releases ship often, the MR may never name a version that is 14 days old. Then you can merge an older version by hand, through [`CHANGING.md`](../../catalog/CHANGING.md), or wait for a quiet spell. Phase 2 story [#219](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/219) will make Renovate wait for you.
 
 ## A major release
 
@@ -64,11 +64,9 @@ If you merge the patch MR first, the major MR is rebuilt on top of it. That's ex
 
 ## Renovate stopped updating an MR
 
-A person's commit on a Renovate branch stops Renovate from touching it. It won't move the MR up to newer releases, and it won't fix conflicts.
+A person's commit on a Renovate branch stops Renovate from touching it. It won't move the MR up to newer releases or fix conflicts.
 
-**How to tell.** The MR sits behind `main`, or shows a conflict. A newer release has shipped, but the MR still names the old one. The commit list shows a commit from someone other than `renovate-bot` or `catalog-finisher`.
-
-The finishing job's commits don't count, because the config tells Renovate to ignore them (`gitIgnoredAuthors`).
+**How to tell.** The MR sits behind `main`, or shows a conflict. A newer release has shipped, but the MR still names the old one. The commit list shows a commit from someone other than `renovate-bot` or `catalog-finisher`. The finishing job's commits don't count, because the config tells Renovate to ignore them (`gitIgnoredAuthors`).
 
 **What to do.** Pick one:
 

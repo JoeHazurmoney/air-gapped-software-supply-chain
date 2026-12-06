@@ -1,12 +1,14 @@
 # 04. Vetting and evidence
 
-This page says what checks every item gets in the vetting enclave and what proof those checks leave behind. Reviewers and policy writers need it. It follows page [03](03-content-pipelines.md), which says how content arrives. Page [05](05-approval-and-findings.md) says what the policy does with the results.
+The checks every item gets in the vetting enclave, and the proof they leave behind. Reviewers and policy writers need it. It follows page [03](03-content-pipelines.md), which says how content arrives. Page [05](05-approval-and-findings.md) says what the policy does with the results.
 
-Vetting happens once, in the vetting enclave. Every target then gets the same, already-judged file.
+Vetting happens once. Every target then gets the same, already-judged file.
+
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** [OS-F4](../07-roadmap/02-phase-1-one-shot.md#os-f4-check-it-again-inside) builds this page. Signed attestations, Trivy vulnerability scans and licence checks wait for Phase 2.
 
 ## The ten stages
 
-Every item runs the same stages in the same order. A stage that does not apply to a kind of content records "not applicable, with the reason". The evidence then shows a decision and not a gap.
+Every item runs the same stages in the same order. A stage that does not apply to a kind of content records "not applicable, with the reason". The evidence then shows a decision, not a gap.
 
 ```mermaid
 flowchart LR
@@ -21,9 +23,9 @@ flowchart LR
     S9 --> S10["10 Promotion<br/>signed vetting attestation"]
 ```
 
-Stages 1 to 4 are **hard gates**. A failure stops the item. The approver cannot override it. Only a formal exception from the approving authority can. Stages 5 to 7 produce findings, and the policy judges them.
+Stages 1 to 4 are **hard gates**. A failure stops the item, and the approver cannot override it. Only a formal exception from the security officer can. Stages 5 to 7 produce findings, and the policy judges them.
 
-The vetting workers are disposable. They have no network and no route to the key hardware. They only produce results. Only the promotion job signs, and it signs after stage 9. Page [08](08-signing-and-keys.md) covers the keys.
+The vetting workers are disposable, with no network and no route to the key hardware. They only produce results. Only the promotion job signs, and it signs after stage 9. Page [08](08-signing-and-keys.md) covers the keys.
 
 ## Checks and tools
 
@@ -46,7 +48,7 @@ The vetting workers are disposable. They have no network and no route to the key
 
 ## Evidence types
 
-Each piece of evidence is bound to the file by its hash. The promotion job signs one vetting attestation per file. It holds the hash, the checks run, the results, the tool versions and the approver. The bundle key signs the bundle manifest. The first design signed each piece with a separate attest, approve or build key. The later design has two keys only. See page [08](08-signing-and-keys.md).
+Each piece of evidence is bound to the file by its hash. The promotion job signs one vetting attestation per file. It holds the hash, checks run, results, tool versions and approver. The bundle key signs the bundle manifest. The first design signed each piece with a separate attest, approve or build key. The later design has two keys. See page [08](08-signing-and-keys.md).
 
 | Evidence | Format | Where it is signed |
 |---|---|---|
@@ -65,18 +67,18 @@ Each piece of evidence is bound to the file by its hash. The promotion job signs
 | Build provenance for own builds | SLSA provenance v1 | Open question: the two-key model names no key for the build. See page [08](08-signing-and-keys.md). |
 | Reference build results: Tenable, SCC, OpenSCAP, Grype and Trivy on hosts | Native exports and a summary | Attached at the bundle level |
 
-The attestation format is an in-toto statement in a DSSE envelope, made with `cosign attest` or `cosign attest-blob`. Use standard predicate types where they exist: SLSA provenance, CycloneDX, SPDX, OpenVEX, and in-toto `vulns` and `test-result`. For everything else, use custom predicates under a namespace the program owns. Define the schemas in the policy repository.
+The attestation format is an in-toto statement in a DSSE envelope, made with `cosign attest` or `cosign attest-blob`. Use standard predicate types where they exist: SLSA provenance, CycloneDX, SPDX, OpenVEX, and in-toto `vulns` and `test-result`. Otherwise use custom predicates under a namespace the program owns, with schemas in the policy repository.
 
 ## OCI artifacts and ORAS
 
-This is the first design's way to attach evidence to files. It is a design option. The lab did not build it.
+This is the first design's way to attach evidence to files. It is a design option the lab did not build.
 
 ### What it is
 
 - An **OCI registry**, such as the docker repositories in Nexus, is a content-addressed store. Every item in it is named by the SHA-256 digest of its contents.
-- Registries now hold any file type. An "OCI artifact" is a small JSON manifest. It says "this is an artifact of type X, here are its files, here are some labels". The files are stored as blobs.
-- **OCI 1.1 referrers** let one artifact point at another as its subject. You can attach an SBOM, a scan report or a signature to an image, or to any other artifact, by its digest. You can then ask the registry "what is attached to digest X?". Nexus advertises referrers support.
-- [ORAS](../06-reference/glossary.md#oras) is a command line tool. It pushes, pulls, lists and copies OCI artifacts, with everything attached to them. cosign makes signatures and attestations, and stores them as referrers.
+- Registries now hold any file type. An "OCI artifact" is a small JSON manifest that says "this is an artifact of type X, here are its files, here are some labels". The files are stored as blobs.
+- **OCI 1.1 referrers** let one artifact point at another as its subject. You can attach an SBOM, a scan report or a signature to an image, or to any other artifact, by its digest, then ask the registry "what is attached to digest X?". Nexus advertises referrers support.
+- [ORAS](../06-reference/glossary.md#oras) is a command line tool that pushes, pulls, lists and copies OCI artifacts, with everything attached to them. cosign makes signatures and attestations, and stores them as referrers.
 
 ### Why it fits
 
@@ -84,7 +86,7 @@ This is the first design's way to attach evidence to files. It is a design optio
 2. **One copy command moves content and all its evidence.** `oras copy -r` copies an artifact and its whole referrer tree. The target can be another registry or an OCI layout on disk. An OCI layout is a plain folder, so it can go on removable media.
 3. **It works for every content type.** Wrap MSUs, firmware, ISOs and tarballs as OCI artifacts.
 
-The first design also let a second enclave add its own referrers to the same digest. The later design has no second round of vetting, so that use is gone.
+The first design let a second enclave add its own referrers to the same digest. The later design has no second round of vetting, so that use is gone.
 
 ### The three subject patterns
 
@@ -94,7 +96,7 @@ The first design also let a second enclave add its own referrers to the same dig
 | **Wrapped file** | MSU, CAB, ISO, firmware, VMware bundles, open-source tarballs, scanner databases | An OCI artifact with `artifactType: application/vnd.<program>.file.v1`. One layer is the file. Annotations hold the vendor, product, version, original file name and vendor hash. |
 | **Content-set descriptor** | Large sets that live in their native system, such as an oc-mirror archive | A small OCI artifact. Its content is the inventory: every file, package or image in the set, with its digest. Evidence attaches to the descriptor. The bulk data travels next to it in its native format. |
 
-The first design also listed a Satellite content view export under this pattern. The later design does not use Satellite.
+The first design listed a Satellite content view export under this pattern. The later design does not use Satellite.
 
 ### The evidence graph for one item
 
@@ -123,7 +125,7 @@ flowchart TB
     F1 & F2 -- "subject" --> SUBJ
 ```
 
-The target does not re-scan. It checks hashes, and from Phase 2 signatures, and it logs custody. Page [06](06-transfer-and-import.md) covers import.
+The target does not re-scan. It checks hashes, and from Phase 2 signatures, and logs custody. Page [06](06-transfer-and-import.md) covers import.
 
 ### Commands
 
@@ -158,26 +160,26 @@ oras copy -r nexus-a.vetting.example/files/cisco/cat9k-iosxe@sha256:ab12... \
 
 ### Spike items to check early
 
-- **cosign version against Nexus.** cosign 3.x defaults to the new bundle format, which requires the referrers API. Nexus advertises referrers support. Test it end to end before committing: sign, discover, copy, verify.
+- **cosign version against Nexus.** cosign 3.x defaults to the new bundle format, which requires the referrers API, and Nexus advertises referrers support. Test it end to end before committing: sign, discover, copy, verify.
 - **Nexus staging move and referrers.** Check that a staging move from quarantine to the approved store carries the referrers along. If not, promotion becomes `oras copy -r` from quarantine to the approved store. That still works and is arguably cleaner.
-- **Media file-type rules.** An OCI layout is a folder of hash-named files with no extensions. Check whether the media rules accept that. Otherwise use one `.tar` per bundle. See page [06](06-transfer-and-import.md).
+- **Media file-type rules.** An OCI layout is a folder of hash-named files with no extensions. Check whether the media rules accept that, or else use one `.tar` per bundle. See page [06](06-transfer-and-import.md).
 
 ## Bundle-level evidence
 
 Item evidence answers "is this file OK?". Approvers also need "is this bundle OK?". Each bundle gets:
 
-- **A bundle index.** It is an OCI artifact that lists every subject digest in the bundle. The bundle key signs it. It is the subject for bundle-level evidence.
+- **A bundle index.** An OCI artifact that lists every subject digest in the bundle. The bundle key signs it, and it is the subject for bundle-level evidence.
 - **Reference build results.** Tenable, SCC, OpenSCAP, and Grype and Trivy results from integration-lab hosts built from this content.
 - **A rehearsal result.** Pass or fail of the rebuild from the exact media image. See page [07](07-release-engineering.md).
 - **A policy rollup.** Counts by severity, everything flagged, and every risk acceptance with its expiry.
-- **A human-readable report.** It is HTML or PDF, made from the signed evidence. The approver reads it. Machines verify the signed JSON. Put the report's own hash in the bundle index, so the PDF is provably made from that evidence.
+- **A human-readable report.** HTML or PDF, made from the signed evidence, for the approver to read. Machines verify the signed JSON. Put the report's own hash in the bundle index, so the PDF is provably made from that evidence.
 
 ## Scanner configuration
 
-- **Two scanners, one truth.** Grype and Trivy sometimes disagree on matching or severity. Merge both by CVE and component. The policy uses the **higher** severity when they disagree.
-- **Severity source.** For RHEL and other distro packages, both tools use the distro's own rating. Red Hat's rating is often lower than NVD's. That is correct for RHEL packages. Record which source each finding used.
+- **Two scanners, one truth.** Grype and Trivy sometimes disagree on matching or severity. Merge both by CVE and component, and the policy uses the **higher** severity.
+- **Severity source.** For RHEL and other distro packages, both tools use the distro's own rating. Red Hat's rating is often lower than NVD's, which is correct for RHEL packages. Record which source each finding used.
 - **Red Hat VEX** is already inside the Trivy and Grype databases. Red Hat's "not affected" and "will not fix" statements cut noise with no separate download.
-- **Your own VEX.** Suppose the approver decides that a CVE does not apply, for example because the vulnerable function is not reachable. Record it as an OpenVEX `not_affected` statement with a reason. Both Grype and Trivy read OpenVEX. Suppressed findings still show as "suppressed by VEX". So the decision stays visible and carries into later scans.
+- **Your own VEX.** If the approver decides that a CVE does not apply, for example because the vulnerable function is not reachable, record it as an OpenVEX `not_affected` statement with a reason. Both Grype and Trivy read OpenVEX. Suppressed findings still show as "suppressed by VEX", so the decision stays visible and carries into later scans.
 
 ## What the lab built
 

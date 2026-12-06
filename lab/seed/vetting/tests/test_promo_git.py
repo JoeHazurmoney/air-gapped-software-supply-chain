@@ -68,12 +68,23 @@ class IndexBranchTests(unittest.TestCase):
         self.assertEqual(again.read_json(refusal), {"refused": True})
         self.assertEqual(again.head(), b.head())
 
-    def test_only_entry_and_refusal_paths_are_written_or_read(self):
+    def test_a_removal_record_round_trips_through_the_remote(self):
+        b = self.branch()
+        rel = promo_index.removal_path(HEX)
+        self.assertIsNone(b.read_json(rel))
+        b.write_json(rel, {"sha256": HEX, "removed": True})
+        b.commit_push("purge (#239)")
+        self.assertEqual(self.branch("again").read_json(rel), {"sha256": HEX, "removed": True})
+
+    def test_only_the_three_known_shapes_are_written_or_read(self):
         b = self.branch()
         for rel in ("README", "approved/sha256/ab/%s.txt" % HEX, "approved/sha256/cd/%s.json" % HEX,
                     "approved/sha256/ab/../../x.json", "refused/sha256/ab/%s/stray.json" % HEX,
                     "refused/sha256/ab/%s/../%s.%s.json" % (HEX, DROP, PH), "vetting/%s.json" % DROP,
-                    "approved/sha256/ab/%s.json\n" % HEX, None):
+                    "approved/sha256/ab/%s.json\n" % HEX, None,
+                    "removed/sha256/cd/%s.json" % HEX, "removed/sha256/ab/%s.txt" % HEX, "removed/sha256/ab/%s/x.json" % HEX,
+                    "removed/sha256/ab/../../x.json", "removed/ab/%s.json" % HEX, "removed/sha256/ab/%s.json\n" % HEX,
+                    "removed/sha256/ab/%s.json" % HEX.upper()):
             with self.assertRaises(ValueError, msg=repr(rel)):
                 b.write_json(rel, {})
             with self.assertRaises(ValueError, msg=repr(rel)):

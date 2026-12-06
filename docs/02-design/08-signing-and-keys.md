@@ -1,12 +1,14 @@
 # 08. Signing and keys
 
-This page says which keys the design uses, what each signature claims and who may use it. It also sets the path from today's hash lists to signed, hardware-backed keys. Read it if you design key custody, run key ceremonies or build the signing steps. It follows [06 transfer and import](06-transfer-and-import.md), which says how the target checks the signatures.
+This page says which keys the design uses, what each signature claims and who may use it. It also sets the path from today's hash lists to signed, hardware-backed keys. Read it if you design key custody, run key ceremonies or build signing steps. It follows [06 transfer and import](06-transfer-and-import.md), which says how the target checks signatures.
 
-**Most of this page is Phase 2 work that the lab has not built.** Today every record is plain JSON and every crossing carries a hash list. The lab proves that hashes match. It does not prove who wrote the files. See the end of this page for exactly what exists.
+**Most of this page is Phase 2 work that the lab has not built.** Today every record is plain JSON and every crossing carries a hash list. The lab proves that hashes match, not who wrote the files. The end of this page says what exists.
+
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** [OS-F2](../07-roadmap/02-phase-1-one-shot.md#os-f2-fetch-it-automatically), [OS-F3](../07-roadmap/02-phase-1-one-shot.md#os-f3-send-it-through-one-door), [OS-F4](../07-roadmap/02-phase-1-one-shot.md#os-f4-check-it-again-inside), [OS-F6](../07-roadmap/02-phase-1-one-shot.md#os-f6-pack-a-bundle-per-target) and [OS-F7](../07-roadmap/02-phase-1-one-shot.md#os-f7-import-and-serve) build the hash lists and vendor checks. Keys and signing wait for Phase 2.
 
 ## Why hash lists come first
 
-Phase 1 starts with hash lists, not signatures. That proves the pipeline and the bundle format first. Phase 2 then adds keys to a working system, not to a design.
+Phase 1 starts with hash lists, not signatures, to prove the pipeline and bundle format first. Phase 2 then adds keys to a working system, not to a design.
 
 ## The keys
 
@@ -20,7 +22,7 @@ The whole design rests on two keys that the program owns. Both live in a hardwar
 
 **Why two keys.** If the bundle builder is compromised, it still cannot mark a file as vetted. It can only package files that already carry the promotion signature. The import station checks both.
 
-**What the HSM protects.** It keeps a key from being copied. It does not keep a key from being used. So only two jobs may ask it to sign, and each signs only after its approval step.
+**What the HSM protects.** It keeps a key from being copied, not from being used. So only two jobs may ask it to sign, and each signs only after its approval step.
 
 - The promotion job signs after a person approves. See [05](05-approval-and-findings.md).
 - The bundle builder signs after the bundle is built and checked.
@@ -54,7 +56,7 @@ flowchart LR
 
 ### Keys that later features add
 
-The first design gave each role its own key on each side of the gap. The current design needs fewer, but the reason for separate keys still holds. A compromised pipeline key must not be able to forge an approval. Add a key only when a feature needs a new claim.
+The first design gave each role its own key on each side of the gap. The current design needs fewer. The reason for separate keys holds: a compromised pipeline key must not forge an approval. Add a key only when a feature needs a new claim.
 
 | Key | Needed when | Signs |
 |---|---|---|
@@ -84,13 +86,13 @@ Hosts in a target check one more thing at deploy time. OpenShift runs only image
 
 ## Trust anchors
 
-Each import station holds the two public keys. Configuration management installs them, after they first arrive on the separate channel that [06](06-transfer-and-import.md#trust-anchors-travel-on-their-own-channel) describes. This works without an enterprise PKI that is trusted across enclaves.
+Each import station holds the two public keys. Configuration management installs them after they arrive on the separate channel that [06](06-transfer-and-import.md#trust-anchors-travel-on-their-own-channel) describes. This works without an enterprise PKI trusted across enclaves.
 
 When such a PKI exists, reissue the keys as code-signing certificates under it. The checks do not change.
 
 ## Recall without revocation lists
 
-Distributing revocation lists across an air gap is unreliable. So each bundle carries a signed recall list. It names the hashes of files that were withdrawn, such as a patch a vendor pulled. The import station blocks or removes those files from the store. Signed recall lists are planned for Phase 3. See [09 monitoring](09-monitoring.md).
+Distributing revocation lists across an air gap is unreliable. So each bundle carries a signed recall list. It names the hashes of withdrawn files, such as a patch a vendor pulled. The import station blocks or removes those files from the store. Signed recall lists are planned for Phase 3. See [09 monitoring](09-monitoring.md).
 
 ## The path to hardware keys
 
@@ -117,7 +119,7 @@ flowchart LR
 
 ### An internal PKI
 
-The first design set out an internal PKI as a middle step. It is an option if the customer has no PKI to use.
+The first design set out an internal PKI as a middle step. It is an option if the customer has no PKI.
 
 - An offline root CA on a ceremony machine that is never networked.
 - One intermediate CA for each boundary.
@@ -138,14 +140,14 @@ These items are not planned. They are here so a later team knows the options.
 
 Use the suite the customer's rules require for signatures verified in the target. A common choice is ECDSA P-384 with SHA-384, or RSA at 3072 bits or more. Confirm the choice with the security manager (ISSM). The lab's hash lists use SHA-256.
 
-Vendor signatures are what they are. Red Hat signs with RSA-4096 GPG keys. Microsoft uses RSA chains. Other vendors use their own keys. You verify these. You do not choose them.
+Vendor signatures are what they are. Red Hat signs with RSA-4096 GPG keys, Microsoft uses RSA chains and other vendors use their own keys. You verify these. You do not choose them.
 
 ## Key ceremonies and records
 
 | Event | Record |
 |---|---|
 | Key generation | Who, when, where, algorithm, fingerprint and witnesses |
-| Trust anchor delivery | Separate-channel media serial, fingerprints, two-person check and signatures of both security approvers |
+| Trust anchor delivery | Separate-channel media serial, fingerprints, two-person check and signatures of both approvers |
 | Rotation | Old and new fingerprints, the overlap window, and when the old key leaves the trust stores |
 | Compromise | Remove the key from the trust stores. List everything it signed from the HSM audit log. Re-attest or recall. |
 
@@ -153,7 +155,7 @@ Default rotation: signing keys yearly. Intermediates follow the PKI policy.
 
 ## What the lab built
 
-The lab built the pins and the hash checks. It built no signing.
+The lab built the pins and the hash checks, and no signing.
 
 | Part | Status |
 |---|---|

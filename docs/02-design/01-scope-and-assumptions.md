@@ -1,8 +1,10 @@
 # 01. Scope and assumptions
 
-This page says what the production design is for, what it covers and what it assumes. Read it first if you design, review or fund a deployment. The pages after it build on the goals and principles here.
+Read this page first if you design, review or fund a deployment. It says what the production design is for, covers and assumes. Later pages build on its goals and principles.
 
 The design brings third-party software into isolated systems through one controlled path. Software comes in from the internet once and is [vetted](../06-reference/glossary.md#evidence) once. Each isolated [target](../06-reference/glossary.md#target) then receives only the software it runs. Every delivered file traces back to an approved, version-controlled baseline.
+
+**[Phase 1 backlog](../07-roadmap/02-phase-1-one-shot.md):** This page is context for [all eight features](../07-roadmap/02-phase-1-one-shot.md#2-the-eight-features-at-a-glance). [OS-F8](../07-roadmap/02-phase-1-one-shot.md#os-f8-patch-and-prove-it) builds principle 7.
 
 ## The gap it closes
 
@@ -37,7 +39,7 @@ flowchart LR
 
 The first design had two goals that the later design changed.
 
-- **Goal 7 was a second round of vetting.** The first design had the higher-sensitivity side re-verify, re-scan and approve a second time, with its own evidence. The later design vets once. The target checks hashes and, from Phase 2, signatures. See principle 2.
+- **Goal 7 was a second round of vetting.** The first design had the higher-sensitivity side re-verify, re-scan and approve again, with its own evidence. The later design vets once. The target checks hashes and, from Phase 2, signatures. See principle 2.
 - **Goal 8 was a quarterly release per baseline.** The later design builds one bundle per target whenever its lock file merges. Page [07](07-release-engineering.md) has the detail.
 
 ## What is in scope, and what is not
@@ -55,7 +57,7 @@ The first design had two goals that the later design changed.
 
 Internal builds join the same path later.
 
-**Carried from the first design.** Network gear (Cisco, Juniper and Palo Alto) comes from the first design. The later design and the lab did not cover it. Page [12](12-network-automation.md) holds that design. Page [03](03-content-pipelines.md#network-devices) keeps its content rules.
+**Carried from the first design.** Network gear (Cisco, Juniper and Palo Alto). The later design and the lab did not cover it. Page [12](12-network-automation.md) holds that design. Page [03](03-content-pipelines.md#network-devices) keeps its content rules.
 
 **Out of scope.**
 
@@ -66,7 +68,7 @@ Internal builds join the same path later.
 
 ## What the design assumes about the program
 
-These are the facts the first design took from the program. The later design keeps them, except where the status column says otherwise.
+The later design keeps the facts the first design took from the program, except where the status column says otherwise.
 
 | Item | Value | Status |
 |---|---|---|
@@ -80,10 +82,10 @@ These are the facts the first design took from the program. The later design kee
 | Preferred tools | Syft, Grype and Trivy. cdxgen where Syft does not fit. | Holds. |
 | Cadence | Monthly content transfers. Weekly transfers of scanner databases, antivirus signatures and Tenable plugins. An emergency path outside the cycle. | Changed. See the note below the table. |
 | Intake | Admins only, by GitLab merge request to a declarative list. | Holds. The list is the catalog. |
-| Retention | Artifacts for 1 year. Rejected artifacts are deleted and their scan record kept. | Holds, with one change. See page [02](02-architecture.md#artifact-lifecycle). |
+| Retention | Artifacts for 1 year. Rejected artifacts are deleted and their scan record kept. | Holds. Page [02](02-architecture.md#artifact-lifecycle) has the detail. |
 | Licensing | The program can buy what it needs. Stepping-stone approaches are welcome. | Holds. |
 
-On cadence: a drop crosses when something changes, and a bundle is built when a target's lock file merges. The weekly feed run and the monthly content transfer are already separate [drops](../06-reference/glossary.md#drop). There is no side door. An emergency fix for a critical CVE takes the same path, as a smaller and faster bundle.
+On cadence: a drop crosses when something changes, and a bundle is built when a target's lock file merges. The weekly feed run and the monthly content transfer are already separate [drops](../06-reference/glossary.md#drop). An emergency fix for a critical CVE takes the same path, as a smaller and faster bundle. There is no side door.
 
 ## Assumptions to confirm
 
@@ -114,7 +116,7 @@ The first six rows are the principles of the later design. The rest come from th
 | 4 | **One signed unit crosses each gap: the bundle.** | One signature check covers the whole transfer. A tampered, partial or swapped transfer fails closed. |
 | 5 | **Each target gets only what its manifest lists.** | The attack surface and the transfers are smaller, and the inventory matches reality. |
 | 6 | **The internet-facing edge is untrusted, and its workers are disposable.** The DMZ holds no signing keys. Its hosts are long-lived and image-managed. Each acquire job runs in a fresh container that is discarded afterwards. | The DMZ is the most exposed part. With no keys, a fresh container per job and a write-only path inward, compromising a run gains an attacker nothing lasting. |
-| 7 | **Targets consume natively.** Hosts patch with dnf, WSUS, their container registry and vLCM, as they do now. | There are no custom agents, and vendor-supported patch paths stay intact. The design changes how content arrives, not how hosts install it. |
+| 7 | **Targets consume natively.** Hosts patch with dnf, bootc, WSUS, their container registry and vLCM, as they do now. | There are no custom agents, and vendor-supported patch paths stay intact. The design changes how content arrives, not how hosts install it. |
 | 8 | **Everything as code.** Pipelines, policies, manifests and key references live in GitLab. | Runs are reproducible and reviewable. Audit evidence is the repository history, not a binder built after the fact. |
 | 9 | **Use the native tool for each content type, and keep one evidence model across all of them.** | Native tools keep vendor metadata such as errata and release signatures. One evidence model means one review habit. |
 | 10 | **Verify upstream first, then add your own.** Vendor signature, then vendor hash, then our scans, then our signature. | Each layer adds proof and none replaces another. |
@@ -123,11 +125,11 @@ The first six rows are the principles of the later design. The rest come from th
 | 13 | **The pipeline enforces and people decide.** People make the risk decisions. The pipeline makes sure no step was skipped. | Judgement stays human, and the checklist cannot be forgotten. |
 | 14 | **Use stepping stones.** Every component has a "start here" version that upgrades without a redesign, such as software keys to a hardware module, or open source to commercial. | A program can start small and still keep the end state. |
 
-The first design also had each boundary sign its own evidence with its own keys. That stopped one boundary from forging another's approval. The later design has one vetting boundary and two keys, one for promotion and one for the bundle. Principle 2 and page [08](08-signing-and-keys.md) cover it.
+The first design had each boundary sign its own evidence with its own keys, so none could forge another's approval. The later design has one vetting boundary and two keys, one for promotion and one for the bundle. Principle 2 and page [08](08-signing-and-keys.md) cover it.
 
 ## What the lab built
 
-The lab is a proof of concept on one Windows PC. It built the goals that matter most and a smaller setting.
+The lab is a proof of concept on one Windows PC. It built the goals that matter most, in a smaller setting.
 
 **Built.** Content comes in by one controlled path. Every item is vetted. Only approved content moves, one way, to a target. The [whole-path picture](../03-as-built/README.md#the-whole-path-in-short) shows it.
 

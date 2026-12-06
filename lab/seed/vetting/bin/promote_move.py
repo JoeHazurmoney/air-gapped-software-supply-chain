@@ -456,18 +456,33 @@ def _delete_image(ctx, pid, want):
     return None
 
 
-def delete_quarantine(ctx, record, target):
-    """Step 7. The ledger and the verdicts are read again here, so a drop loaded since the run began is seen."""
+def needed_elsewhere(ctx, record, target):
+    """The first unvetted drop that lists `target`, or None. The ledger and the verdicts are read again here,
+    so a drop loaded since the run began is seen."""
     ledger, verdicts = ctx.fresh()
-    other = qrefs.needed_by(target, record["drop"], ledger, verdicts, ctx.read_index)
+    return qrefs.needed_by(target, record["drop"], ledger, verdicts, ctx.read_index)
+
+
+def delete_if_free(ctx, record, target):
+    """Delete the quarantine copy unless an unvetted drop lists it (KEEP). Returns (deleted, note).
+
+    `note` is the registry note of `_delete_image`, else None. The purge step (S3) uses `deleted` to tell a
+    copy it removed from one it kept.
+    """
+    other = needed_elsewhere(ctx, record, target)
     if other is not None:
         ctx.say("KEEP", hex12(record), "needed by %s" % other)
-        return
+        return False, None
     want = record["subject"]["sha256"]
     if record["subject"]["kind"] == "image":
-        return _delete_image(ctx, record["product_id"], want)
+        return True, _delete_image(ctx, record["product_id"], want)
     delete_raw(ctx, target, want)
-    return None
+    return True, None
+
+
+def delete_quarantine(ctx, record, target):
+    """Step 7. Returns the registry note for an image, else None."""
+    return delete_if_free(ctx, record, target)[1]
 
 
 def _check_shape(record):

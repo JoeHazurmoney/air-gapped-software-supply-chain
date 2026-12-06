@@ -1,21 +1,21 @@
 # Snapshot the lab and restore from it
 
-This runbook is for the lab admin. It shows how to record the lab on one day. It also says what you can and cannot restore. The word "snapshot" here means a readable record. It does not mean a [Hyper-V](../06-reference/glossary.md#hyper-v) checkpoint.
+This runbook is for the lab admin. It shows how to record the lab on one day, and what you can and cannot restore. Here "snapshot" means a readable record, not a [Hyper-V](../06-reference/glossary.md#hyper-v) checkpoint.
 
 **Scope:** Lab only. The snapshot tools read this lab's eight VMs and two GitLabs. A production site would use its own records and backups.
 
 ## When to use it
 
 - At the end of a phase. New date folders come at the end of Phases 2 and 3, so you can compare the lab across phases.
-- Before a teardown, a rebuild or a risky change, when you want a record of what the lab held.
+- Before a teardown, a rebuild or a risky change, to record what the lab held.
 - Before you restore a GitLab. A backup is the way back, and a record is the way to compare.
 
-A snapshot is a copy to read. It is not a copy to restore from. Read "What a snapshot can and cannot do" before you rely on one.
+A snapshot is a copy to read, not to restore from. Read "What a snapshot can and cannot do" before you rely on one.
 
 ## Before you start
 
 - You need the lab running, a fresh lab copy on the PXE VM (README step 2), and the lab key for Windows. See [find the provisioning VM and run Ansible](find-the-provisioning-vm-and-run-ansible.md).
-- Run the GitLab snapshot first, then the as-built record. Never run the two at the same time. The proof in the second one makes pipelines and test data that the first would read as drift.
+- Run the GitLab snapshot first, then the as-built record. Never run the two together. The proof in the second makes pipelines and test data that the first would read as drift.
 - Do not start a pipeline while either one runs.
 - Check the quiet windows in [plan work around the quiet windows](plan-work-around-the-quiet-windows.md). Reads are allowed in the hourly windows. The 01:40 to 02:35 UTC night window is blocked.
 - Never put a secret in a snapshot. The secret scan must say `SCAN CLEAN` before anything reaches the repo.
@@ -32,7 +32,7 @@ flowchart LR
   S --> R[("snapshots/date/<br/>in the repo")]
 ```
 
-Each date has a folder, `snapshots/<date>/`. It has two parts:
+Each date has a folder, `snapshots/<date>/`, with two parts:
 
 | Part | Made by | Holds |
 |---|---|---|
@@ -53,7 +53,7 @@ The work folder is `.gitlab-snap/<stamp>`.
 
 - Only 01:40 to 02:35 UTC is blocked, and the first task stops there. Start at :00 or :31, so no commit lands mid-run.
 - Run it after that day's nightly job is done, so both runs of a pair share one UTC date.
-- The play prints every name and email address in the git history. Read the list before you copy anything. If you see an address you do not expect, stop and ask the owner.
+- The play prints every name and email address in the git history. Read the list before you copy anything. If an address surprises you, stop and ask the owner.
 - `snap_date` names the date folder. `snap_hosts` limits the run to one GitLab. `snap_keep_raw=true` keeps the raw answers for debugging.
 
 The lab ran it twice on 2026-12-04, at 03:31 and 04:00 UTC. Each run ended with `failed=0` and `CHECK OK: 763 files`. The files total about 17 MB.
@@ -89,7 +89,7 @@ A login without the key makes sshd block the PC for about 10 minutes. The full c
 
 ## Step 4: record the rest of the lab
 
-This is README step 31. Run it only after step 1 above has finished. The full commands are in `lab/tools/as_built/README.md`.
+This is README step 31. Run it only after step 1 above has finished. Full commands are in `lab/tools/as_built/README.md`.
 
 1. **Capture A.** Run `lab/run-tools.sh ansible-playbook lab/playbooks/as_built.yml` on the PXE VM. It refuses to start from 01:25 to 02:34 UTC. It checks that tgta-import01 is idle before and after it reads that host. Read `INDEX.tsv` and `versions/compare.txt`. Never fix a `DRIFT` by changing the lab.
 2. **Hyper-V.** On Windows, run `Export-LabAsBuilt.ps1` with `-OutFile <raw.json>`. Then run `as_built_norm.py hyperv <raw.json> --out-root <folder>`. Copy the result next to capture A.
@@ -104,7 +104,7 @@ The `lab_health` check can fail on one known item: vet-store01's Nexus H2 reques
 
 ## Restore a GitLab from its backup
 
-This is the one restore the lab has proven. It is not a snapshot. It is a backup that `gitlab_backup.yml` makes inside each GitLab host.
+This is the one restore the lab has proven. It is not a snapshot but a backup that `gitlab_backup.yml` makes inside each GitLab host.
 
 Make a backup:
 
@@ -129,7 +129,7 @@ The lab proved this restore on vet-git01 in PR #13 and on dmz-git01 in PR #22.
 
 ## What a snapshot can and cannot do
 
-A snapshot is a read-only record. It holds no secrets, because the scan blocks them. So it cannot rebuild a host or the lab. For the way to rebuild, see `docs/05-rebuild/`.
+A snapshot is a read-only record. It holds no secrets, because the scan blocks them, so it cannot rebuild a host or the lab. To rebuild, see `docs/05-rebuild/`.
 
 > **Not yet proven.** Restoring a whole VM, or the whole lab, from a snapshot is not proven. The record shows what the lab held, but it holds no secrets and no disk images. No lab run has tried a rebuild from it. The lab's rebuild guidance is in `docs/05-rebuild/`. A teardown deletes the PXE VM, which holds the secrets folder, the lab CA and the registry. Back up the secrets first. See [back up the lab secrets](back-up-the-lab-secrets.md).
 
@@ -140,7 +140,7 @@ A snapshot is a read-only record. It holds no secrets, because the scan blocks t
 ## Check it worked
 
 - For a record: `SCAN CLEAN`, `SHA256SUMS` passing, and an empty `diff -r` between two captures.
-- For a GitLab restore: `gitlab-rake gitlab:doctor:secrets` reports no errors. Then log in, and open a project that had CI variables. Run `lab/run-tools.sh ansible-playbook lab/playbooks/lab_health.yml` to check the lab.
+- For a GitLab restore: `gitlab-rake gitlab:doctor:secrets` reports no errors. Then log in and open a project that had CI variables. Run `lab/run-tools.sh ansible-playbook lab/playbooks/lab_health.yml` to check the lab.
 
 ## If something goes wrong
 

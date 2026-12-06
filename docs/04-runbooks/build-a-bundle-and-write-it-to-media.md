@@ -4,7 +4,7 @@
 
 **In the lab:** The steps use vet-git01, the `release` project, the target `target-a` and the transfer disk `m2`. The lab's media is a virtual disk (VHDX). A Windows script moves it between VMs. Production uses real removable media and a custody record. That part is not proven. See [lab hosts](../06-reference/lab-hosts.md).
 
-This runbook is for a release operator. You turn one merged [lock](../06-reference/glossary.md#lock) into a sealed [bundle](../06-reference/glossary.md#bundle) with a build job. Then you copy that bundle onto the [transfer media](../06-reference/glossary.md#transfer-media) and send the media across. The bundle is the only thing that crosses to a target.
+This runbook is for a release operator. You turn one merged [lock](../06-reference/glossary.md#lock) into a sealed [bundle](../06-reference/glossary.md#bundle) with a build job. Then you copy it onto the [transfer media](../06-reference/glossary.md#transfer-media) and send the media across. The bundle is the only thing that crosses to a target.
 
 The design is on [page 08](../03-as-built/08-bundle-build.md) and in the [release project's README](../../lab/seed/release/README.md).
 
@@ -25,7 +25,7 @@ flowchart LR
 
 ## When to use it
 
-Use it when a target's lock has merged and you want to send that content across. The lock is the one in the [previous runbook](review-the-manifest-bot-mr-and-lock-a-target.md). One bundle carries one trip. The build takes the lock as it is. It never picks content.
+Use it when a target's lock has merged and you want to send that content across. The lock comes from the [previous runbook](review-the-manifest-bot-mr-and-lock-a-target.md). One bundle carries one trip. The build takes the lock as it is and never picks content.
 
 ## Before you start
 
@@ -34,15 +34,15 @@ Use it when a target's lock has merged and you want to send that content across.
 - The sources do not say which role may play `write-media`. The job is manual and runs on the protected `main` branch. The record names who played it.
 - The build can start only from :00 to :14 past the hour (UTC). It cannot start from 01:10 to 01:14 or from 02:00 to 02:14. A run outside those minutes stops at once with `BUSY_WINDOW` and changes nothing. Unit tests cover this refusal. No live refusal was run.
 - The media job has no such check. Keeping it out of the lab's quiet windows is a rule for people. See [plan work around the quiet windows](plan-work-around-the-quiet-windows.md).
-- Know your disk. The folder `/var/lib/sc-bundles` on vet-git01 holds each bundle, about 7.6 GB for target A. Nothing prunes it.
-- To write, the media must be a drive that is empty. If `m2` holds anything, the lab's rule is to do the next steps only with the owner's say-so.
+- The folder `/var/lib/sc-bundles` on vet-git01 holds each bundle, about 7.6 GB for target A. Nothing prunes it.
+- To write, the media must be an empty drive. If `m2` holds anything, the lab's rule is to do the next steps only with the owner's say-so.
 
 ## Step 1: start the build
 
 1. Open the pipeline of the latest commit on `manifests` `main`.
 2. Click the manual job `build-bundle:target-a`. There is one such job for each target.
 
-It passes `BUNDLE_TARGET` and `LOCK_COMMIT` to the `release` project. The job runs on a locked runner, `vet-git01-bundle`. It checks the lock, fetches every file from the approved store by hash, builds the repositories, and proves two things. The first is that `dnf` can read each repository. The second is that every package installs from the bundle alone, against each boot image. A failed proof fails the build.
+It passes `BUNDLE_TARGET` and `LOCK_COMMIT` to the `release` project. The job runs on a locked runner, `vet-git01-bundle`. It checks the lock, fetches every file from the approved store by hash, builds the repositories, and proves two things. `dnf` can read each repository, and every package installs from the bundle alone, against each boot image. A failed proof fails the build.
 
 A manual job that already ran cannot be played again. To build again, start a new `manifests` `main` pipeline through the API, or merge a new lock.
 
@@ -59,7 +59,7 @@ A failed build leaves its `.partial` folder and pushes no record. The job never 
 
 ## Step 3: attach the media
 
-The write needs `m2` on vet-git01. Run this on the Windows host from the repo root. Check where the media is first:
+The write needs `m2` on vet-git01. On the Windows host, from the repo root, first check where the media is:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File lab\hyperv\Move-TransferMedia.ps1 -Media m2 -Status -PxeLabDir '~/<the lab copy>'
@@ -123,13 +123,13 @@ After the move, tgta-import01 sees the disk, with the label `SC-M2`, but does no
 - `-Verify` says "Custody log OK" with the new line, and the last line names `tgta-import01` as the destination.
 - The media holds `MEDIA-ID` and one folder, the bundle. It has no `.partial` folder.
 
-The next runbook starts here. [Import a bundle at a target](import-a-bundle-at-a-target.md) begins with the media on the import station.
+Next: [Import a bundle at a target](import-a-bundle-at-a-target.md) begins with the media on the import station.
 
 Only after the record exists may you prune the bundle from staging. Remove it on vet-git01 with `sudo rm -rf /var/lib/sc-bundles/<name>`. The README says to ask first in the lab for this prune. This step is by hand on purpose. A delete the pipeline did on its own could remove a bundle that was not yet copied.
 
 ## If something goes wrong
 
-The full list is on the [codes page](../06-reference/codes.md). These are the codes met most. The "Seen live" column comes from page 08. Only `BAD_NAME`, `NO_MEDIA` and `CLOSURE_FAILED` ran live. The advice for the others is not yet proven.
+These are the codes met most. The [codes page](../06-reference/codes.md) has the full list. The "Seen live" column comes from page 08. Only `BAD_NAME`, `NO_MEDIA` and `CLOSURE_FAILED` ran live. The advice for the others is not yet proven.
 
 | Code | Seen live | What it means | What to do |
 |---|---|---|---|
