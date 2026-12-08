@@ -84,6 +84,10 @@ flowchart LR
 
 **Change-only.** The `sent` branch of `acquire` holds one file per sealed drop, listing its pins. Each job skips those pins before downloading. It writes its file after the seal, with the job token, so no new secret is needed. `RESEND` sends chosen entries again. A catalog merge starts a run, with the nightly run as the safety net.
 
+**Extra digests (P2-F9-S1, [#251](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/251)).** The `raw` and `rpm` jobs can add a `digests` map to each record. It holds `sha384`, `sha512`, or both. SHA-256 stays required and unchanged. The map goes on raw files, RPM packages, repo metadata and key evidence. `oci`, `ocp` and `catalog` records never get one, because OCI digests stay SHA-256. One catalog file, `catalog/digests.yaml`, picks the algorithms. The jobs read it with `--digest-policy`. Each run logs `DIGESTS sha384`, or `DIGESTS none` when the file is missing or empty. Just before the schema check, the job hashes each file once with every chosen algorithm. It also re-checks the SHA-256. A file that changed after its check fails with `DIGEST_MISMATCH`.
+
+**The lab differs from the repo on this one setting, by design.** The repo's `digests.yaml` says `extra_digests: []`. The lab's DMZ catalog says `[sha384]`. It was set by DMZ catalog !54, and vet import !52 carried it inward. So the repo default stays off, and the lab proves the feature on.
+
 ## Key decisions
 
 - **The DMZ has its own GitLab.** A runner can't poll the enclave's GitLab. Secrets differ between the two, so a stolen DMZ secret can't open the enclave's.
@@ -119,6 +123,7 @@ Built means merged to `main`. Proven means a check passed on the lab and was rec
 | Secrets reach only their jobs | `lab/playbooks/acquire_runner_checks.yml`, with `-e scope_pipeline=<id>` | Each secret has one copy, with no `*` scope. The checks passed on pipeline 194. In the nightly pipeline 199 each job printed which secrets it held, never a value. `unit-tests` held neither. The four jobs `acquire-oci`, `-rpm`, `-raw` and `-feed` held `INTAKE_TOKEN` only. `acquire-ocp` held both. The Environments page shows five `drop/*` environments with no deployments. | [#83](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/83) |
 | An `ocp` record names its tar files | `lab/playbooks/acquire_ocp_checks.yml`, check 3 | The record lists its archive, and the sizes add up to the record's size. | [#68](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/68) |
 | One run joins every piece, from a catalog change to a verified drop (2026-11-28) | `lab/playbooks/e2e_acquire.yml`, run `20261128T123654Z` | DMZ MR !35 merged, and it started acquire pipeline 204. That pipeline sealed the catalog, feed and `ocp` drops (`drop-20261128-204-*`), and the intake loaded all three. `files/e2e_join.py` printed `JOIN OK`. Every catalog pin was in the ledger, each sent file had one record, and no record was stray. Each record carried the merge commit, the intake's sums matched, and the catalog drop had an import record. Nine of the eleven summary rows passed. The first try, MR !34 and pipeline 203, failed in `acquire-ocp` on a CDN read. So the second MR re-sent the pin. | [#123](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/123) |
+| Acquire adds SHA-384 to its records (P2-F9-S1, 2026-12-08) | Acquire pipeline 376 (schedule 3, played with `ACQUIRE_ONLY_RAW` and `ACQUIRE_ONLY_RPM`), jobs 1472 (`acquire-rpm`), 1473 (`acquire-raw`) and 1474 (`acquire-feed`) | Each log says `DIGESTS sha384`. The jobs sealed `drop-20261208-245-rpm`, `-raw` and `-feed`. The raw, RPM, metadata and key-evidence records carry `digests.sha384`. Each of the two jobs was limited to one entry that still matched upstream. | [#251](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/251) |
 
 The drop check compares `SHA256SUMS` with Nexus's own hashes, not a download. The intake's check is on page 03. The acquire unit tests run in GitHub CI and in the `unit-tests` job on the DMZ GitLab. They aren't live proof.
 
@@ -147,6 +152,9 @@ The drop check compares `SHA256SUMS` with Nexus's own hashes, not a download. Th
 - **The RPM ledger key can miss a re-signed build.** Re-signed bytes aren't resent unless `RESEND` names it.
 - **The intake's side of #51 isn't proven live.** The check ran with no upload, so no `ocp` drop crossed.
 - **Malware scanning and SBOMs are next.** Neither is built.
+- **Scheduled `acquire-raw` and `acquire-rpm` fail on upstream drift until [#256](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/256) is fixed.** On 2026-12-08 the snort3 community rules changed in place. EPEL also dropped `ncdu-1.22-1.el10_1`. The raw pin refused the new bytes, as designed. Both entries need a re-pin by a person. The #251 positive run limited each job to one entry that still matched.
+- **A new acquire unit test failed in the project checkout.** It used a repo-relative schema path that the acquire project does not have. Commit `4e98b87` fixed the test, and `run-tests.sh alone` now mounts each seed project by itself. This caught the gap before any real run.
+- **A catalog seed update can undo live catalog changes ([#255](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/255)).** It put the repo's stale GitLab EE 19.6.1 over the lab's 19.6.2. Page 08 has the detail.
 
 ## Where the code is
 

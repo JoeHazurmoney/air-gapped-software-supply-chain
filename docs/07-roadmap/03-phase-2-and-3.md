@@ -2,7 +2,7 @@
 
 This page lists the features and stories for the two phases still ahead. It is for planners and anyone asking what comes after Gate 1. It is short on purpose. The full acceptance criteria are in the plan files, linked in each section.
 
-Phase 2 (Trust) has features and some draft stories. Phase 3 (Automate) has features only. Its stories are written at Gate 2, using what Phase 2 teaches. Every story for these phases also carries two standing criteria. One is one to three screenshots of what the story built. The other is a copy of its design and plan under `docs/superpowers/plan/`.
+Phase 2 (Trust) has features and some draft stories. Phase 3 (Automate) has features only. Its stories are written at Gate 2, using what Phase 2 teaches. Phase 3 ends at Gate 3, which checks all of Phase 3 and requires SLSA Build L3. Gates 2 and 3 each start by rebuilding the lab from the docs. Every story for these phases also carries two standing criteria. One is one to three screenshots of what the story built. The other is a copy of its design and plan under `docs/superpowers/plan/`.
 
 ## How the work fits together
 
@@ -21,11 +21,13 @@ flowchart LR
     F5 -.-> F6
     F7["P2-F7<br/>All targets onboarded"]
     F1 -.-> F8["P2-F8<br/>SLSA Build L1 and L2"]
+    F9["P2-F9<br/>Ready for post-quantum<br/>signing (S1 built early)"] -.-> F5
   end
-  F6 -.-> G2{"<b>Gate 2</b><br/>only signed<br/>bundles import,<br/>SLSA Build L1 and L2"}
+  F6 -.-> G2{"<b>Gate 2</b><br/>only signed<br/>bundles import,<br/>ML-DSA-87 signature checked,<br/>SLSA Build L1 and L2,<br/>on a rebuilt lab"}
   F7 -.-> G2
   F8 -.-> G2
-  G2 --> P3["<b>Phase 3: Automate</b><br/>P3-F1 to P3-F8<br/>stories written at Gate 2"]
+  G2 --> P3["<b>Phase 3: Automate</b><br/>P3-F1 to P3-F9<br/>stories written at Gate 2"]
+  P3 --> G3{"<b>Gate 3</b><br/>all of Phase 3,<br/>SLSA Build L3,<br/>PQC-only drill,<br/>on a rebuilt lab"}
 ```
 
 ## Phase 2: Trust
@@ -42,15 +44,39 @@ The goal is to add the program's two keys to the working Phase 1 pipeline. The p
 | P2-F6 Import fails closed | The import checks both signatures, every hash and the bundle sequence. Import records go to a log collector, the stand-in for a SIEM. |
 | P2-F7 All targets onboarded | A second target with a different manifest gets only what it lists |
 | P2-F8 SLSA build levels | The bundle and the job images reach SLSA Build L1 and L2. Issues [#230](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/230) to [#236](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/236) hold the work. |
+| P2-F9 Ready for post-quantum signing | The chain can sign with ML-DSA-87 beside ECDSA P-384, and change algorithms by a setting. [Its section](#p2-f9-ready-for-post-quantum-signing) lists the stories. |
 
-**The Gate 2 test.** Four bundles are each refused, and the store is unchanged after each:
+**The Gate 2 test.** Five bundles are each refused, and the store is unchanged after each:
 
 - An unsigned bundle.
 - A bundle with one byte changed.
 - A bundle signed with the wrong key.
 - An old bundle replayed.
+- A bundle with no ML-DSA-87 signature, while the verify policy is "both".
+
+**Gate 2 also checks post-quantum signing.** Joe set this on 2026-12-07. The good bundle must carry a valid ML-DSA-87 signature beside its ECDSA one. [P2-F9](#p2-f9-ready-for-post-quantum-signing) holds the work.
 
 **Gate 2 also requires SLSA Build L1 and L2.** Joe set this on 2026-12-04. The bundle and each job image must ship provenance that the build platform signed. The import station must check the bundle's provenance offline. It refuses a bundle with no provenance, or one that names the wrong builder. The levels are explained on [the SLSA page](../02-design/13-slsa-build-levels.md).
+
+**Gate 2 runs on a rebuilt lab.** Joe set this on 2026-12-06. The whole lab is built again from the docs first. Then it retests everything from Phases 1 and 2, as [phases and gates](01-phases-and-gates.md#gates-2-and-3-start-with-a-full-rebuild) explains.
+
+### P2-F9 Ready for post-quantum signing
+
+Joe added this feature on 2026-12-07. The goal: the supply chain must never be the bottleneck when customers move to post-quantum cryptography. Signatures come first. The content is mostly public software, so a forged signature is the real risk, not someone reading it. [Page 15](../02-design/15-pqc-readiness-example.md) maps the posture against CNSA 2.0. The [crypto inventory](../06-reference/crypto-inventory.md) lists every algorithm in use today.
+
+| Story | When | What it does | State |
+|---|---|---|---|
+| P2-F9-S1 Algorithm-agile records | Built early, before Phase 2 | Records accept 64-hex OpenPGP v6 fingerprints. SHA-384 and SHA-512 sit beside SHA-256, and every check verifies every digest present. A setting turns on SHA-384 writers and a second bundle hash list. The probe found that our images verify Red Hat's v6 ML-DSA-87+Ed448 RPM signatures but can't print the key's fingerprint ([#254](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/254)). | Built, issue [#251](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/251) |
+| P2-F9-S2 Dual signatures | Phase 2, with P2-F1, P2-F5 and P2-F6 | Each signed record and bundle carries two independent signatures: ECDSA P-384 and ML-DSA-87. A verify policy setting says "either", "both" or "PQC only". The PQC public keys reach each target with the first trust-anchor delivery, before any bundle needs them. It is not a composite signature yet. | Planned |
+| P2-F9-S3 One signing wrapper | Phase 2 | All signing goes through one small wrapper, so an algorithm changes in one place. cosign's PQC support is partial. ML-DSA on `BUNDLE-MANIFEST` may call OpenSSL 3.5 directly. DSSE envelopes don't restrict the algorithm. | Planned |
+| P2-F9-S4 Readiness in the review view | Phase 3 | The review view and vetting records show how ready delivered content is for PQC. Examples: OpenSSL 3.5 or later is present, or an RPM carries a v6 signature. It adds a CycloneDX CBOM. | Planned |
+| P2-F9-S5 Dual-signed recalls and provenance | Phase 3 | Signed recall lists (P3-F4) and SLSA Build L3 provenance (P3-F9) carry both signatures. A drill switches the policy to "PQC only", and an import still works. | Planned |
+
+**Defaults.** The defaults meet CNSA 2.0. Signatures use ML-DSA-87, and our own hash lists use SHA-384. Where a team sets TLS, CNSA 2.0 asks for ML-KEM-1024. This repo does not plan that yet. Teams that follow NIST only may pick lower parameter sets. Vendor image digests stay SHA-256, with our stronger hash beside them.
+
+**TLS comes later.** It is lower priority, and it mostly comes free with new defaults. RHEL 10.1, OpenSSH 10 and Go 1.24 or later (for Caddy) already use a hybrid key exchange. That hybrid uses ML-KEM-768, so it does not meet CNSA 2.0. Two lab TLS keys are hard-coded as P-384. They become a setting later.
+
+**Old targets.** RHEL 8 targets may never check a PQC signature. The import station checks on their behalf, as it does today.
 
 ### Before Phase 2: three research spikes
 
@@ -60,7 +86,7 @@ Joe asked for two spikes on 2026-12-02, after a talk with a coworker. He ordered
 |---|---|---|
 | P2-F0-S1 | Which uses does a Nexus proxy repository serve, and where could one sit without breaking the chain's rules? Some target environments need language packages such as PyPI, npm, Maven and NuGet. Their dependency trees are deep. | To do. The issue opens when the spike starts |
 | P2-F0-S2 | What would Sonatype Firewall and Lifecycle replace in what we built, and what would they add? | To do. It waits for S1 and for Sonatype's answers |
-| P2-F0-S3 | How do keys, certificates and a trust chain work here? What stands in for an HSM in the lab, and how does that later become a certificate from an intermediate CA? | To do. It runs before P2-F1 |
+| P2-F0-S3 | How do keys, certificates and a trust chain work here? What stands in for an HSM in the lab, and how does that later become a certificate from an intermediate CA? It also answers the post-quantum questions below. | To do. It runs before P2-F1 |
 
 S2 has five open questions that Joe is putting to Sonatype:
 
@@ -71,6 +97,15 @@ S2 has five open questions that Joe is putting to Sonatype:
 - Pro or Pro+?
 
 The fourth is the open question left from #33. Only the fifth is a budget and sizing call for production.
+
+Joe added post-quantum questions to S3 on 2026-12-07:
+
+- Which algorithm does each key use, and what is its plan to move?
+- ML-DSA-87 or LMS? LMS is stateful, so it suits firmware only.
+- The production HSM must support ML-DSA, ideally FIPS-validated. Which ones do?
+- Does SoftHSM2 support PQC algorithms for the lab?
+- How long do the root and intermediate certificates live? No classical root may outlive about 2030, or a PQC root must stand beside it.
+- Can cosign and OpenSSL check an ML-DSA chain offline?
 
 ### Keys in the home lab
 
@@ -130,8 +165,84 @@ The goal is to take people out of the routine path and add the remaining guarant
 | P3-F6 Internal builds join | The program's own images enter the approved store with the same checks and signatures |
 | P3-F7 DMZ host hygiene | The long-lived acquire01 host stays known-good, with a scheduled `bootc upgrade`, a drift check and a tested one-command rebuild |
 | P3-F8 Intake path hardening | The one DMZ-to-vetting flow is watched and as narrow as it can be. This replaces the dropped "data diode" idea. |
+| P3-F9 SLSA Build L3 | Every artifact the program builds reaches SLSA Build L3, and each import station checks it. Gate 3 tests it with six attacks. |
 
-The aim is SLSA Build Level 3 by the end of Phase 3. Page [13 of the design](../02-design/13-slsa-build-levels.md) has the path and the gaps no story covers yet.
+Two stories from Phase 2's [P2-F9](#p2-f9-ready-for-post-quantum-signing) also land in Phase 3. S4 shows post-quantum readiness in the review view. S5 dual-signs recall lists and L3 provenance.
+
+### Gate 3
+
+Joe asked on 2026-12-06 for a gate that ends Phase 3. It proves all of Phase 3 works, and it requires SLSA Build L3. Gate 3 has three parts, run in this order:
+
+1. **A full rebuild.** The whole lab is built again from the docs. It then retests everything from Phases 1 and 2. [Phases and gates](01-phases-and-gates.md#gates-2-and-3-start-with-a-full-rebuild) explains this step.
+2. **The Phase 3 checks.** Each Phase 3 feature shows it works on the rebuilt lab.
+3. **The SLSA Build L3 test.** Six attacks on the build each fail.
+
+Don't confuse this with "gate 3" on [the whole path](../01-overview/02-the-whole-path.md#how-a-file-earns-trust). That one is the vetting check every file passes. Phase gates are always written with a capital G.
+
+#### The Phase 3 checks
+
+Phase 3's stories are written at Gate 2. Each story must feed one of these checks.
+
+| Feature | What Gate 3 checks on the rebuilt lab |
+|---|---|
+| The phase goal | One release goes from a catalog merge to a patched pilot. A person acts only where policy asks for a decision. |
+| P3-F1 Automated policy gates | Policy as code decides each vetting result. A planted item that breaks a rule, such as a banned licence, is blocked with no person involved. |
+| P3-F2 Change-only bundles | A monthly bundle holds only what changed since the target's last imported lockfile, and it imports cleanly. A first load still gets a full bundle. |
+| P3-F3 Three-way drift report | The report compares approved, delivered and installed for each host. It flags a difference planted on a pilot. |
+| P3-F4 Signed recall lists | A recall list in a bundle blocks a withdrawn file on the target. An unsigned or wrongly signed list is refused. |
+| P3-F5 Rollback and SBOM search | A target rolls back to its previous bundle with no new crossing. "Do we run X anywhere?" is answered from the SBOM index in minutes. |
+| P3-F6 Internal builds join | An internal image, such as `bootc/server`, goes through vetting, promotion and a bundle, like vendor content. |
+| P3-F7 DMZ host hygiene | acquire01 passes its drift check, and its one-command rebuild works. |
+| P3-F8 Intake path hardening | A denied DMZ connection raises an alert. The intake refuses a push that breaks its size or rate limit. |
+| P3-F9 SLSA Build L3 | The SLSA Build L3 test below. |
+| P2-F9-S4 and S5 Post-quantum readiness | The review view shows the PQC readiness of delivered content. A drill sets the verify policy to "PQC only", and an import still works. |
+
+#### The SLSA Build L3 test
+
+Gate 2 proves who built an artifact. This part proves that the build itself could not lie about it.
+
+**What it covers.** Every artifact the program builds:
+
+- Each bundle.
+- Each job image, such as `release-tools` and `import-tools`.
+- Each internal image from P3-F6, such as `bootc/server`.
+
+Vendor content is not a build here, so the gate does not rate it. Page [13](../02-design/13-slsa-build-levels.md#what-counts-as-a-build-here) explains why.
+
+**What must be true.** These are the SLSA 1.2 Build L3 requirements, as they apply here.
+
+| Requirement | What it means in this chain |
+|---|---|
+| Provenance is unforgeable | A provenance step outside the build code writes and signs the record. Build steps can't reach the signing key or the step's own login. The record lists every outside input by digest. |
+| Isolated | Each build starts in a fresh environment that is thrown away after. No read-write folder or cache is shared between builds. Build steps can't read platform secrets. |
+| Hosted | Every step runs in the vetting enclave's GitLab CI. No artifact is built by a person's play. |
+| Consumer check | Each import station lists the builders it trusts, and the highest level each may claim. A record from a builder trusted only to L2 fails an L3 check. |
+
+**The attacks.** Like Gate 2, the test tries each attack in the lab and expects it to fail. After each refused import, the target's store is unchanged.
+
+1. **A build asks for the key.** A build step calls the signing service. The service refuses and logs the request.
+2. **A build forges its record.** A build step writes its own provenance, or changes a field such as the lock commit. The import station refuses the bundle.
+3. **A build pulls a hidden input.** A build fetches a file the merged lock doesn't name. The build fails, or the provenance lists the file and the import station refuses the bundle.
+4. **One build tampers with another.** Two bundle builds run at once, and one tries to change the other's files or a shared cache. It can't. The second bundle's hashes match a clean rebuild.
+5. **A build leaves something behind.** A build writes a file into its workspace. The next build starts without it.
+6. **An L2 record claims L3.** A bundle with valid provenance from the Gate 2 builder goes to a target that expects L3. The import station refuses it.
+
+**The positive run.** One bundle, one job image and one internal image each ship L3 provenance and import cleanly. The Gate 1 walk then runs again and checks every signature.
+
+**What Gate 3 does not cover.** The SLSA Source Track stays out of scope.
+
+**The work the L3 test needs.** P3-F9 holds it. Two items are already open as Phase 2 issues, and Gate 3 now requires them.
+
+| Item | Source | Why Gate 3 needs it |
+|---|---|---|
+| Sign the bundle's provenance from a step outside the build code | [#234](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/234) | Unforgeable provenance |
+| A fresh, isolated runner for each bundle build | [#235](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/235) | Isolated |
+| A spike: can GitLab CE keep the key and the provenance step's login away from build steps? | New. Runs first | Page [13](../02-design/13-slsa-build-levels.md#the-air-gap-angle) says this is not checked. The answer may need a separate signing runner or a licensed edition. |
+| The same L3 setup for the job images and for P3-F6's internal images | New | [#233](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/233) takes the job images to L2 only |
+| Trusted builders with a top level each, installed on every import station | New | Consumer check |
+| A play that runs the six attacks and records each result | New | The gate's evidence, like `gate1_trace.yml` for Gate 1 |
+
+Page [13 of the design](../02-design/13-slsa-build-levels.md#gate-3-build-l3) maps each L3 requirement to an attack.
 
 ## Close-out after each phase
 

@@ -4,20 +4,45 @@ This page says where the work stands and what each gate proves, for anyone who n
 
 ## The three phases
 
-The design is built in three phases. Each phase works on its own, and a [gate](../06-reference/glossary.md#gate) proves it before the next one starts. The first design had six maturity levels. The build merged them into three [phases](../06-reference/glossary.md#phase) and two gates. Signed attestations and the hardware key module moved to Phase 2, and enforced policy to Phase 3.
+The design is built in three phases. Each phase works on its own, and a [gate](../06-reference/glossary.md#gate) proves it before the next one starts. The first design had six maturity levels. The build merged them into three [phases](../06-reference/glossary.md#phase) and two gates. Signed attestations and the hardware key module moved to Phase 2, and enforced policy to Phase 3. On 2026-12-06, Joe asked for a third gate to end Phase 3. Gate 3 checks all of Phase 3 and requires SLSA Build L3. Gates 2 and 3 each start with a [full rebuild](#gates-2-and-3-start-with-a-full-rebuild).
 
 ```mermaid
 flowchart LR
   P1["<b>Phase 1: Foundation</b><br/>catalog + manifests<br/>DMZ acquire, vendor sig checks<br/>vetting enclave + store<br/>hash list on every crossing<br/>one pilot target"] --> G1{"<b>Gate 1</b><br/>pilot patched<br/>from a bundle<br/>(dnf AND bootc)"}
-  G1 --> P2["<b>Phase 2: Trust</b><br/>HSM promotion + bundle keys<br/>SBOMs + vetting attestations<br/>import fails closed<br/>lockfile baselines<br/>all targets onboarded"] --> G2{"<b>Gate 2</b><br/>only signed<br/>bundles import,<br/>SLSA Build L1 and L2"}
-  G2 --> P3["<b>Phase 3: Automate</b><br/>policy gates, change-only bundles<br/>3-way drift, signed recall lists<br/>internal builds, intake hardening<br/>DMZ host hygiene"]
+  G1 --> P2["<b>Phase 2: Trust</b><br/>HSM promotion + bundle keys<br/>SBOMs + vetting attestations<br/>import fails closed<br/>lockfile baselines<br/>all targets onboarded<br/>ML-DSA-87 beside ECDSA"] --> G2{"<b>Gate 2</b><br/>only signed<br/>bundles import,<br/>ML-DSA-87 signature checked,<br/>SLSA Build L1 and L2,<br/>on a rebuilt lab"}
+  G2 --> P3["<b>Phase 3: Automate</b><br/>policy gates, change-only bundles<br/>3-way drift, signed recall lists<br/>internal builds, intake hardening<br/>DMZ host hygiene"] --> G3{"<b>Gate 3</b><br/>all of Phase 3,<br/>SLSA Build L3,<br/>PQC-only drill,<br/>on a rebuilt lab"}
 ```
 
 | Phase | What it adds | Gate test | Status |
 |---|---|---|---|
 | 1. Foundation | A working path from the vendor to one pilot target, with hashes checked at every crossing | A pilot is patched from a bundle, with both a dnf host and a bootc host | Done. Gate 1 declared 2026-12-04 |
-| 2. Trust | The program's two signing keys, signed records, and an import that fails closed | An unsigned, altered, wrongly signed or replayed bundle is refused, and the store is unchanged | Not started. Three research spikes come first |
-| 3. Automate | People leave the routine path, and the remaining guarantees are added | None in the plan. Its stories are written at Gate 2 | Not started |
+| 2. Trust | The program's two signing keys, signed records, and an import that fails closed | An unsigned, altered, wrongly signed or replayed bundle is refused, and the store is unchanged. A bundle needs a valid ML-DSA-87 signature. SLSA Build L1 and L2. All on a rebuilt lab | Not started. Three research spikes come first |
+| 3. Automate | People leave the routine path, and the remaining guarantees are added | Every Phase 3 feature works, and every build reaches SLSA Build L3. A "PQC only" drill still imports. All on a rebuilt lab. See [Gate 3](03-phase-2-and-3.md#gate-3) | Not started. Its stories are written at Gate 2 |
+
+## Gates 2 and 3 start with a full rebuild
+
+Joe set this on 2026-12-06. Gate 2 and Gate 3 each begin by building the whole lab again. The rebuilt lab then tests everything built up to that point. The gate passes only on the rebuilt lab.
+
+**Why.** The [rebuild guide](../05-rebuild/README.md) has had a careful read, but never a live run. A rebuild shows the docs are enough to build the system. It also finds any setting made by hand that no doc records. A missing step or dependency shows up here, not in production.
+
+**The steps.**
+
+1. **Refresh the record.** PC-F1-S1 to S3 run again, so the snapshot and the rebuild guide match the lab. The snapshot is also the record of the lab before the rebuild.
+2. **Rebuild from the docs.** Follow the rebuild guide on fresh VMs, from stage 1. Where a step fails, fix the guide and log the fix.
+3. **Run one real release end to end.** A vendor release goes from its catalog merge request to a patched pilot. PC-F1-S5, the GitLab EE 19.6.2 example, is the model.
+4. **Test everything so far.** Every unit test suite passes. Every earlier gate test passes again. Every feature built so far passes its acceptance check.
+5. **Run this gate's own test.**
+
+| Step | Gate 2 | Gate 3 |
+|---|---|---|
+| Rebuild from | The docs for Phases 1 and 2 | The docs for Phases 1 to 3 |
+| Earlier gate tests | The Gate 1 walk | The Gate 1 walk and the Gate 2 test |
+| Features checked | P1-F0 to P1-F8, P2-F1 to P2-F8, and P2-F9-S1 to S3 | Those, plus P3-F1 to P3-F9 and P2-F9-S4 and S5 |
+| The gate's own test | Five bad bundles are refused, one of them for a missing ML-DSA-87 signature. SLSA Build L1 and L2 ([page 03](03-phase-2-and-3.md#phase-2-trust)) | The Phase 3 checks, the "PQC only" drill and the SLSA Build L3 test ([page 03](03-phase-2-and-3.md#gate-3)) |
+
+Gate 1 had no rebuild. It was declared on the lab as it was built, step by step. The first live rebuild comes at Gate 2.
+
+The lab runs on one PC, so the rebuild replaces the running lab. Content comes back through the chain, from a fresh acquire.
 
 ## What each phase adds along the path
 

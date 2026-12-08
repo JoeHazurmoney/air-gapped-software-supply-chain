@@ -38,7 +38,7 @@ rpm:
   - id: gitlab-ee-rpm
     repos: [gitlab-ee]
     repo_urls: {gitlab-ee: "https://packages.gitlab.com/gitlab/gitlab-ee/el/10/x86_64/"}
-    packages: [gitlab-ee-19.6.1-ee.0.el10.x86_64]
+    packages: [gitlab-ee-19.6.2-ee.0.el10.x86_64]
   - id: gitlab-runner-rpm
     repos: [gitlab-runner]
     repo_urls: {gitlab-runner: "https://packages.gitlab.com/runner/gitlab-runner/el/10/x86_64/"}
@@ -59,7 +59,7 @@ rpm:
 oci:
   # Measured for linux/amd64 only; layers shared between images are counted once.
   - id: gitlab-ee-image
-    ref: docker.io/gitlab/gitlab-ee:19.6.1-ee.0
+    ref: docker.io/gitlab/gitlab-ee:19.6.2-ee.0
   - id: gitlab-runner-image
     ref: docker.io/gitlab/gitlab-runner:v19.6.1
   - id: almalinux-bootc-10.3

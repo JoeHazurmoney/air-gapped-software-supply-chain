@@ -1,6 +1,6 @@
 # 13. SLSA build levels
 
-This page explains the SLSA build levels, maps Phase 1 against them and sets out the path. Gate 2 requires Build L1 and L2, and Build L3 follows by the end of Phase 3. [SLSA](../06-reference/glossary.md#acronyms) stands for Supply-chain Levels for Software Artifacts.
+This page explains the SLSA build levels, maps Phase 1 against them and sets out the path. Gate 2 requires Build L1 and L2. Gate 3, at the end of Phase 3, requires Build L3. [SLSA](../06-reference/glossary.md#acronyms) stands for Supply-chain Levels for Software Artifacts.
 
 It is for security reviewers and for anyone who must say how far the build side can be trusted. It sits beside page [10](10-control-mapping-example.md), the example control mapping.
 
@@ -93,9 +93,9 @@ The status column uses three values. **Met** means the lab shows it. **Partly** 
 
 The bundle is close to L1, and the gap is small. Build L1 was not a Phase 1 goal. The record lacks a builder ID and a build type. The platform, not the job's own code, should write it. Page [03](03-content-pipelines.md#open-source-software-built-from-source) aimed at L2 first. The lab has not reached it.
 
-## The path: L1 and L2 at Gate 2, L3 by the end of Phase 3
+## The path: L1 and L2 at Gate 2, L3 at Gate 3
 
-Joe set two goals on 2026-12-04. Gate 2 requires Build L1 and Build L2 for the bundle and the job images. Build L3 is the goal by the end of Phase 3. The first table lists the planned work that moves a level. The second lists the gaps, now issues in Phase 2.
+Joe set two goals on 2026-12-04. Gate 2 requires Build L1 and Build L2 for the bundle and the job images. Build L3 is the goal by the end of Phase 3. On 2026-12-06, Joe asked for Gate 3 to test it. The first table lists the planned work that moves a level. The second lists the gaps, now issues in Phase 2. [Gate 3](#gate-3-build-l3) sets out the L3 test.
 
 ### Planned work that helps
 
@@ -108,22 +108,43 @@ Joe set two goals on 2026-12-04. Gate 2 requires Build L1 and Build L2 for the b
 | Phase 2 | Issues [#156](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/156) and [#158](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/158) | Controls the system enforces, in place of quiet windows. The one-shot backlog builds the store lock in Phase 1 (OS-F5-S9). | Helps L3 isolation |
 | Phase 2 | Issue [#165](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/165) | `import-bundle` is baked into the target image, not copied by hand. | Moves one job image onto a tracked path |
 | Phase 3 | P3-F6 Internal builds join | The program's own images build in the vetting enclave. They get the same checks and signatures. | The build platform for L3 |
+| Phase 3 | P3-F9 SLSA Build L3 | The L3 work for every build, and the Gate 3 test. See [Gate 3](#gate-3-build-l3). | L3 |
+| Phase 3 | P2-F9-S5 Dual-signed provenance | L3 provenance carries two signatures: ECDSA P-384 and ML-DSA-87. A "PQC only" drill must still import. See [page 15](15-pqc-readiness-example.md). | Keeps L3 valid as customers move to post-quantum signing |
 
 P2-F5 alone gives a signed file list, not SLSA provenance. If the bundle job itself asks the key to sign, its build steps can reach the key. That fits L2, not L3.
 
 ### Gap list: the Phase 2 issues
 
-Each gap is now a GitHub issue. Joe assigned all seven to Phase 2, under feature P2-F8 in the [Phase 2 plan](<../superpowers/plan/features/Phase 2 Trust.md>). Four are needed for Gate 2, and the other three start later work early.
+Each gap is now a GitHub issue. Joe assigned all seven to Phase 2, under feature P2-F8 in the [Phase 2 plan](<../superpowers/plan/features/Phase 2 Trust.md>). Four are needed for Gate 2, and the other three start later work early. Gate 3 requires two of those three, #234 and #235.
 
 | Issue | Work | Needed for Gate 2 | Why it is needed |
 |---|---|---|---|
 | [#230](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/230) | Write SLSA provenance for each bundle, with a builder ID, build type and every outside input | Yes, for L1 | Moves the bundle to L1. Today's record is close, but not in the format. |
 | [#231](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/231) | Decide which key signs build provenance, and sign it | Yes, for L2 | Page [04](04-vetting-and-evidence.md#evidence-types) leaves the key open. Page [08](08-signing-and-keys.md#keys-that-later-features-add) planned a build key for Phase 3. Gate 2 needs the choice sooner. |
-| [#234](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/234) | Sign the bundle's provenance from a step outside the build code | No. It is L3 work | L3 asks that build steps cannot reach the signing key or forge a field. |
-| [#235](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/235) | Give each bundle build a fresh, isolated runner with no shared read-write folder | No. It is L3 work | L3 asks that one build cannot change another. |
+| [#234](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/234) | Sign the bundle's provenance from a step outside the build code | No. Gate 3 needs it for L3 | L3 asks that build steps cannot reach the signing key or forge a field. |
+| [#235](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/235) | Give each bundle build a fresh, isolated runner with no shared read-write folder | No. Gate 3 needs it for L3 | L3 asks that one build cannot change another. |
 | [#233](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/233) | Build the job images in the enclave's GitLab CI, with signed provenance | Yes, for L1 and L2 | Moves the job images off a person-run play. L2 asks that every step runs on a build platform. |
 | [#232](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/232) | Check bundle provenance offline at the import station | Yes, the consumer check for L2 | The check names the expected builder, lock commit and target. Any unknown input fails. Extends P2-F6. |
 | [#236](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/236) | Check a vendor's SLSA provenance where the vendor publishes it | No | Uses the project's consumer role. |
+
+### Gate 3: Build L3
+
+Gate 3 ends Phase 3. It requires Build L3 for every artifact the program builds. That is each bundle, each job image and each internal image from P3-F6. The [roadmap](../07-roadmap/03-phase-2-and-3.md#the-slsa-build-l3-test) holds the full test and the work list. Gate 3 also checks the rest of Phase 3 on a rebuilt lab. This page covers only the L3 part.
+
+Each L3 requirement maps to at least one attack the test tries. Each attack must fail.
+
+| L3 requirement | What the lab must show | Gate 3 attack that proves it |
+|---|---|---|
+| Provenance is unforgeable: build steps can't reach the key | A provenance step outside the build code signs. The signing service accepts only that step. | 1. A build asks for the key |
+| Provenance is unforgeable: the platform makes or checks every field | The provenance step writes the record from what the platform knows. It ignores anything the build writes about itself. | 2. A build forges its record |
+| Provenance is unforgeable: all outside inputs are listed | The record lists every input by digest. Each must be in the merged lock. | 3. A build pulls a hidden input |
+| Isolated: one build can't change another | Each build runs on its own fresh runner. No read-write folder or cache is shared. | 4. One build tampers with another |
+| Isolated: a build can't leave a mark | The build environment is thrown away after each run. | 5. A build leaves something behind |
+| Consumer check: roots of trust name a top level | Each import station lists trusted builder IDs and the top level each may claim. | 6. An L2 record claims L3 |
+
+**The open question.** The design leans on the key module's own policy to keep the key from build steps. Whether GitLab Community Edition can also keep the provenance step's login from them is not checked. A spike runs first in P3-F9. If CE can't do it, the options are a separate signing runner or a licensed edition.
+
+**The air gap still holds.** The Gate 3 checks run offline at the import station, as the Gate 2 checks do. They need no public log and no time service.
 
 ### The air-gap angle
 
@@ -209,6 +230,6 @@ flowchart LR
 
 **Changed while building.** Page [03](03-content-pipelines.md#open-source-software-built-from-source) aimed at Build L2 first. The lab reached L0, with most of L1 in place. The job images build on the provisioning VM, not in CI.
 
-**Planned for Phase 2 or 3.** Keys in a hardware module, signed bundles and offline checks at import (Phase 2). Internal builds in the vetting enclave (Phase 3). The [roadmap](../07-roadmap/03-phase-2-and-3.md) has the features. The gap list above has the rest.
+**Planned for Phase 2 or 3.** Keys in a hardware module, signed bundles and offline checks at import (Phase 2). Internal builds in the vetting enclave, and Build L3 for every build, which Gate 3 tests (Phase 3). L3 provenance is dual-signed with ECDSA P-384 and ML-DSA-87 (P2-F9-S5, Phase 3). The [roadmap](../07-roadmap/03-phase-2-and-3.md) has the features. The gap list above has the rest.
 
 **Not planned.** A public signature log and a time service, since the air gap rules them out. The Source Track.

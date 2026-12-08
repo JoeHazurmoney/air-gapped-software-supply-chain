@@ -1,0 +1,3 @@
+# Extra digests that records carry beside the required SHA-256. Allowed: sha384, sha512.
+# Leave the list empty to turn the extras off.
+extra_digests: []

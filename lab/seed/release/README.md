@@ -97,6 +97,10 @@ Do this only after S3 has recorded that bundle: `transfers/<name>/` on the `tran
 (see "Writing a bundle to the media" below). In the lab, ask Joe first. This step is on
 purpose by hand: a delete the pipeline did on its own could remove a bundle that was not yet copied.
 
+### Extra digests (P2-F9-S1, #251)
+
+The build reads `digests.yaml` from its catalog clone. After it copies the vetting records, it checks each fetched file against the `subject.digests` in its record. A mismatch stops the build with `RECORD_MISMATCH`, and the message names `DIGEST_MISMATCH` or `DIGEST_UNSUPPORTED`. For each algorithm in the setting, `seal` writes `BUNDLE-MANIFEST.<alg>` first. It lists every file except the `BUNDLE-MANIFEST` files, in `<alg>sum` format. Then `seal` writes `BUNDLE-MANIFEST`, which lists the extra lists too, so the SHA-256 list still covers every byte and the bundle's identity stays the SHA-256 of `BUNDLE-MANIFEST`. `seal` runs `<alg>sum -c --strict --quiet` as well as `sha256sum -c`, and `write_media.py` checks the extra lists on the media. `digests.py` is a byte-for-byte copy of `catalog/tools/digests.py`.
+
 ## The OpenShift archive (P1-F6-S4, #155)
 
 For each `ocp` entry in the lock, the build runs `bin/ocp_archive.py`. It mirrors the entry again from

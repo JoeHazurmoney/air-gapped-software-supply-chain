@@ -6,7 +6,7 @@ It is for security reviewers and for anyone who must show that the design meets 
 
 This page is not an assessment. It says where the design provides a mechanism and what record it leaves, not that any system meets a control. A team must confirm each control against its own baseline for each system boundary.
 
-Page [13](13-slsa-build-levels.md) maps the build side to the SLSA build levels and shows which of these controls each level supports.
+Page [13](13-slsa-build-levels.md) maps the build side to the SLSA build levels and shows which of these controls each level supports. Page [15](15-pqc-readiness-example.md) maps the post-quantum posture against CNSA 2.0, in the same style.
 
 The control IDs and titles were checked on 2026-12-04 against NIST's machine-readable copy of the catalog, release 5.2.0.
 
@@ -105,7 +105,7 @@ The Status column has exactly one of four values. The status rests on the main m
 | **RA-5(2)** | Update Vulnerabilities to Be Scanned | Scanner databases arrive as feed drops. Each scan records the database build time, and a database over 14 days old sends items to a person. | Feed drop records, database versions in every scan | Evidence exists today |
 | **SA-10** | Developer Configuration Management | The program's own builds come from trusted source with signed tags. They join the same path in Phase 3. | Build provenance, signed tags | Phase 3 |
 | **SA-11** | Developer Testing and Evaluation | Own builds are scanned like any other content. Reference builds and a rebuild rehearsal are not built. | Scan results | Phase 3 |
-| **SC-12, SC-13** | Cryptographic Key Establishment and Management; Cryptographic Protection | Two keys in a hardware module that never lets them out. The key life cycle is two-person key generation and public keys as trust anchors. Account secrets are under IA-5. Page [08](08-signing-and-keys.md) sets the algorithms. | Key configuration. Key ceremony records in Phase 2. | Phase 2 |
+| **SC-12, SC-13** | Cryptographic Key Establishment and Management; Cryptographic Protection | Two keys in a hardware module that never lets them out. The key life cycle is two-person key generation and public keys as trust anchors. Account secrets are under IA-5. Page [08](08-signing-and-keys.md) sets the algorithms: ECDSA P-384 with ML-DSA-87 beside it, so the posture is ready for post-quantum cryptography. Page [15](15-pqc-readiness-example.md) has the detail, and the [crypto inventory](../06-reference/crypto-inventory.md) lists every algorithm in use. | Key configuration. Key ceremony records in Phase 2. The crypto inventory exists today. | Phase 2 |
 | **SC-28** | Protection of Information at Rest | Transfer media are FIPS 140 hardware-encrypted drives. The lab's disk is not encrypted, and no phase adds this. | Media inventory | Not planned |
 | **SI-2** | Flaw Remediation | Patches flow through the same path in small bundles, and findings carry fix times. A pilot patched by advisory from a bundle. Gap: no fix-time tracking is built. | The pilot patch run, the findings record | Evidence exists today |
 | **SI-3** | Malicious Code Protection | Vetting scans every file, package and image layer. The design wants two or more engines at ingest. The lab runs one, ClamAV. | Malware verdicts in vetting records | Evidence exists today |

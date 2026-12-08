@@ -248,7 +248,7 @@ def _packages_and_repodata(items, entry, out, pin, home, root, ctx, meta=None):
 
     def get(i):
         if i.path not in local_of:
-            local_of[i.path] = fetch(ctx, i.path, i.qpath, i.sha256)
+            local_of[i.path] = fetch(ctx, i.path, i.qpath, i.sha256, i.digests)
             fetched.append(local_of[i.path])
         return local_of[i.path]
 

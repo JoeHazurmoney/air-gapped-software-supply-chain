@@ -24,6 +24,12 @@ The steps, in order:
 10. The manifests, `BUNDLE-MANIFEST`, `sha256sum -c`, the rename, and the build record pushed to the
     `builds` branch with `RELEASE_BOT_TOKEN`.
 
+Extra digests (story P2-F9-S1). The catalog's `catalog/digests.yaml` names the extra algorithms (`sha384`,
+`sha512`). After the records are copied, each fetched file is checked against its record's `subject.digests`
+(`check_digests`). A file whose record has none is built as before. At the seal, each extra algorithm gets a
+`BUNDLE-MANIFEST.<alg>` list, written before `BUNDLE-MANIFEST` so the SHA-256 list covers it. Both are
+checked in the folder. With no extra algorithm, no list is written.
+
 Folder names use the lock entry's `catalog` id. Vendor metadata files are kept as `repos/<catalog>/vendor/<name>`,
 so every file the lock names is in the bundle. The `.tmp` folder is removed before `BUNDLE-MANIFEST` is written.
 
@@ -54,6 +60,7 @@ from datetime import datetime, timezone
 import approved_index
 import bundle_manifest
 import check_lock
+import digests
 import fetch
 import gitops
 import layers
@@ -231,6 +238,7 @@ class _Build:
         self.proofs = []
         self.ocp = {}
         self.tools = {}
+        self.extra = []       # the policy's extra digest algorithms
 
     # ---- Small helpers ----
 
@@ -292,6 +300,7 @@ class _Build:
             job_git.clone(self._repo_url(projects[key]), clones[key], branch)
         manifest_bytes, lock_bytes = self.read_lock(job_git, clones["manifests"])
         catalog = resolve.load_catalog(os.path.join(clones["catalog"], "catalog", "entries"))
+        self.extra = self.read_policy(clones["catalog"])
         lock = self.check_lock(job_git, clones, catalog, manifest_bytes, lock_bytes)
         self.disk_guard(lock)
         record_git = self.deps.git(env["RELEASE_BOT_TOKEN"], cfg["ca_file"], self.work, user=RECORD_USER)
@@ -303,6 +312,7 @@ class _Build:
             with self.store_errors():
                 self.fetch_all(lock, client, registry)
                 self.copy_records(lock, client, self.index)
+            self.check_digests()
             self.build_repos(lock)
             self.build_ocp(lock, catalog, client, registry)
             self.prove()
@@ -446,6 +456,34 @@ class _Build:
                 raise BuildError("RECORD_MISMATCH", "%s is not in the approved index, so its record cannot be checked" % sha)
             fetch.fetch_record(client, row, self._new_path("vetting/%s.json" % sha), item.record.get("sha256"))
 
+    def read_policy(self, catalog_clone):
+        """The extra digest algorithms from `catalog/digests.yaml`. A bad file is a failed build."""
+        try:
+            return digests.parse_policy(os.path.join(catalog_clone, "catalog", "digests.yaml"))
+        except digests.DigestError as err:
+            raise BuildError("RECORD_MISMATCH", "catalog/digests.yaml: %s: %s" % (err.code, err.detail))
+
+    def check_digests(self):
+        """Check each fetched file against the extra digests in its record. Names the file on a mismatch."""
+        seen = bare = 0
+        for out in self.files:
+            if not out.get("record") or out.get("store_name"):
+                continue  # no record, or an image: records carry extra digests for files only
+            seen += 1
+            with open(self._path(out["record"]), encoding="utf-8") as fh:
+                subject = json.load(fh).get("subject")
+            extra = subject.get("digests") if isinstance(subject, dict) else None
+            if not extra:
+                bare += 1
+                continue
+            try:
+                digests.check(self._path(out["bundle_path"]), out["sha256"], extra)
+            except digests.DigestError as err:
+                raise BuildError("RECORD_MISMATCH", "%s does not match its vetting record: %s"
+                                 % (out["bundle_path"], "%s: %s" % (err.code, err.detail)))
+        if self.extra:
+            self.say("INFO %d of %d fetched files have no extra digests in their vetting record" % (bare, seen))
+
     def build_repos(self, lock):
         for entry in lock["entries"]:
             if entry.get("ecosystem") != "rpm" or not entry.get("files"):
@@ -550,11 +588,19 @@ class _Build:
         _write(self._path("BUNDLE.md"), bundle_manifest.render_md(doc))
         _write(self._path("BUNDLE.html"), bundle_manifest.render_html(doc))
         shutil.rmtree(self.tmp)
+        for alg in sorted(self.extra):  # first: BUNDLE-MANIFEST lists these lists
+            bundle_manifest.write_sums(self.partial, alg)
         sums = bundle_manifest.write_sums(self.partial)
         done = self.run(["sha256sum", "-c", "--quiet", bundle_manifest.SUMS_NAME], cwd=self.partial,
                         capture_output=True, check=False)
         if done.returncode != 0:
             raise RuntimeError("sha256sum -c BUNDLE-MANIFEST failed in %s" % self.partial)
+        for alg in sorted(self.extra):
+            listing = bundle_manifest.sums_name(alg)
+            done = self.run([alg + "sum", "-c", "--strict", "--quiet", listing], cwd=self.partial,
+                            capture_output=True, check=False)
+            if done.returncode != 0:
+                raise RuntimeError("%ssum -c %s failed in %s" % (alg, listing, self.partial))
         self.sealed = {"bundle": name, "target": self.target, "state": "sealed",
                        "manifest_sha256": hashlib.sha256(sums.encode("utf-8")).hexdigest(),
                        "lock_commit": self.commit, "total_bytes": doc["totals"]["bytes"],

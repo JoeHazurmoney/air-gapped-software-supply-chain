@@ -9,3 +9,4 @@ These are lookup pages, not a read-through. Come here when you need a term, a co
 | [Lab hosts](lab-hosts.md) | Each lab host with its zone, address, services, ports and production stand-in. |
 | [Where the code is](where-the-code-is.md) | A map of the repository, and where the tests and checkers live. |
 | [DMZ-to-vetting firewall policy](firewall-policy.md) | The rule table between the DMZ and the vetting enclave, and why each rule exists. |
+| [Cryptography inventory](crypto-inventory.md) | Every place the chain uses cryptography: the file, the algorithm, and the post-quantum work it needs. |

@@ -8,13 +8,19 @@ What `verify` does, in order:
 1. Read `BUNDLE-MANIFEST` and check its paths (BAD_MANIFEST).
 2. Walk the tree: only listed regular files (EXTRA_FILE, NOT_A_FILE). This is before any hash is read,
    so a named pipe or a link can't stall or fool the hash check.
-3. `sha256sum --check --strict --quiet BUNDLE-MANIFEST` in the bundle folder (HASH_MISMATCH).
-4. Read `bundle-manifest.json` and `resolved.yaml`. Check the manifest rules (BAD_MANIFEST) and that
+3. Read any extra checksum lists, `BUNDLE-MANIFEST.sha384` and `.sha512` (BAD_MANIFEST). Each must be
+   named in `BUNDLE-MANIFEST`, have lines of `<lower hex of its length>  <path>`, and name the same paths
+   as `BUNDLE-MANIFEST` less the extra lists. Any other `BUNDLE-MANIFEST.*` file is refused. This is
+   still before any hash is read.
+4. `sha256sum --check --strict --quiet BUNDLE-MANIFEST` in the bundle folder (HASH_MISMATCH). Then
+   `sha384sum` or `sha512sum` runs the same check on each extra list (HASH_MISMATCH). `BUNDLE-MANIFEST`
+   names the extra lists, so a changed list fails the first check.
+5. Read `bundle-manifest.json` and `resolved.yaml`. Check the manifest rules (BAD_MANIFEST) and that
    every file `bundle-manifest.json` lists is in `BUNDLE-MANIFEST` with the same hash (LOCK_FILE_MISSING).
-5. Check the images: each lock row has an archive whose own digest matches (IMAGE_MISSING). Check the
+6. Check the images: each lock row has an archive whose own digest matches (IMAGE_MISSING). Check the
    tags and work out each catalog's `stable` tag.
-6. Check the name was not imported before (NAME_REUSED), or was imported with the same hash.
-7. Check the store answers and has room, and the scratch folder has room (STORE_DOWN, NO_SPACE).
+7. Check the name was not imported before (NAME_REUSED), or was imported with the same hash.
+8. Check the store answers and has room, and the scratch folder has room (STORE_DOWN, NO_SPACE).
 
 `load` then puts the bundle's files and images into the store, following the Plan and writing a journal
 first (LOAD_FAILED, READBACK_MISMATCH). `snapshot` records what the store holds, for the rollback check.
@@ -60,6 +66,11 @@ CLOSURE_POLL = 2.0
 NAME_RE = re.compile(r"target-a-[0-9]{4}\.[0-9]{2}-[0-9]+")
 SUMS_NAME = "BUNDLE-MANIFEST"
 SUMS_LINE = re.compile(r"([0-9a-f]{64})  (.+)", re.DOTALL)
+# The extra lists a bundle may carry beside BUNDLE-MANIFEST: suffix -> the tool that checks it. The hex
+# length of each digest is below. The station has no digests module, so these are written out here.
+EXTRA_SUMS = {"sha384": "sha384sum", "sha512": "sha512sum"}
+EXTRA_LINES = {"sha384": re.compile(r"([0-9a-f]{96})  (.+)", re.DOTALL),
+               "sha512": re.compile(r"([0-9a-f]{128})  (.+)", re.DOTALL)}
 CATALOG_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,127}")
 TAG_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 DIGEST_RE = re.compile(r"sha256:([0-9a-f]{64})")
@@ -234,12 +245,65 @@ def _walk_tree(bundle, sums):
     return size
 
 
-def _check_hashes(bundle, run):
+def _read_extra_lists(bundle, sums):
+    """Check every `BUNDLE-MANIFEST.*` file at the bundle root. Return `[(file name, tool)]`, sorted.
+
+    A suffix that is not in EXTRA_SUMS is BAD_MANIFEST. Each list must have lines of
+    `<lower hex of the right length>  <safe path>`, no repeat, and name exactly the paths of
+    `BUNDLE-MANIFEST` less the extra lists. It reads text only, so it runs before any hash check.
+    `_walk_tree` has run, so each list is a listed regular file; a list `BUNDLE-MANIFEST` does not name is
+    an EXTRA_FILE there, never seen here.
+    """
+    prefix = SUMS_NAME + "."
     try:
-        done = run(["sha256sum", "--check", "--strict", "--quiet", SUMS_NAME], cwd=bundle,
+        names = sorted(n for n in os.listdir(bundle) if n.startswith(prefix))
+    except OSError as err:
+        raise BundleError("NOT_A_FILE", "", type(err).__name__)
+    names = [n for n in names if os.path.isfile(os.path.join(bundle, n))]
+    for name in names:
+        if name[len(prefix):] not in EXTRA_SUMS:
+            raise BundleError("BAD_MANIFEST", name, "not a checksum list this station knows")
+    expect = {p for p in sums if "/" not in p and p.startswith(prefix)}
+    named = set(names)
+    if named != expect:  # not reached after _walk_tree; kept so the rule does not depend on it
+        raise BundleError("BAD_MANIFEST", sorted(named ^ expect)[0], "not in %s" % SUMS_NAME)
+    wanted = {p for p in sums if p not in expect}
+    found = []
+    for name in names:
+        alg = name[len(prefix):]
+        path = os.path.join(bundle, name)
+        try:
+            if os.path.getsize(path) > MAX_DOC_BYTES:
+                raise BundleError("BAD_MANIFEST", name, "too big")
+            with open(path, "rb") as fh:
+                text = fh.read().decode("utf-8")
+        except OSError:
+            raise BundleError("BAD_MANIFEST", name, "cannot be read")
+        except UnicodeDecodeError:
+            raise BundleError("BAD_MANIFEST", name, "not UTF-8")
+        listed = set()
+        for line in text.split("\n")[:-1] if text.endswith("\n") else text.split("\n"):
+            match = EXTRA_LINES[alg].fullmatch(line)
+            if not match:
+                raise BundleError("BAD_MANIFEST", line, "a line of %s is not '<%s>  <path>'" % (name, alg))
+            rel = _safe_path(match.group(2), "path in %s" % name)
+            if rel in listed:
+                raise BundleError("BAD_MANIFEST", rel, "listed twice in %s" % name)
+            listed.add(rel)
+        if listed != wanted:
+            diff = sorted(listed ^ wanted)[0]
+            raise BundleError("BAD_MANIFEST", diff, "%s does not name the same files as %s" % (name, SUMS_NAME))
+        found.append((name, EXTRA_SUMS[alg]))
+    return found
+
+
+def _check_list(bundle, run, tool, name):
+    """Run `<tool> --check --strict --quiet <name>` in the bundle folder. HASH_MISMATCH on any failure."""
+    try:
+        done = run([tool, "--check", "--strict", "--quiet", name], cwd=bundle,
                    capture_output=True, encoding="utf-8", errors="replace")
     except OSError as err:
-        raise BundleError("HASH_MISMATCH", SUMS_NAME, "sha256sum did not run (%s)" % type(err).__name__)
+        raise BundleError("HASH_MISMATCH", name, "%s did not run (%s)" % (tool, type(err).__name__))
     if done.returncode == 0:
         return
     first = ""
@@ -249,7 +313,14 @@ def _check_hashes(bundle, run):
             break
     if not first:
         first = ((done.stderr or "").splitlines() or [""])[0]
-    raise BundleError("HASH_MISMATCH", first, "sha256sum failed")
+    raise BundleError("HASH_MISMATCH", first, "%s failed" % tool)
+
+
+def _check_hashes(bundle, run, extra=()):
+    """The SHA-256 list first, then each extra list `[(name, tool)]`."""
+    _check_list(bundle, run, "sha256sum", SUMS_NAME)
+    for name, tool in extra:
+        _check_list(bundle, run, tool, name)
 
 
 def _load_doc(bundle, name, loader):
@@ -308,7 +379,8 @@ def verify(path, store, state_dir, scratch_dir, run=subprocess.run):
         raise BundleError("BAD_MANIFEST", name, "not a bundle folder name")
     sums, sums_raw = _read_sums(path)
     on_disk = _walk_tree(path, sums)
-    _check_hashes(path, run)
+    extra = _read_extra_lists(path, sums)
+    _check_hashes(path, run, extra)
     manifest_sha256 = hashlib.sha256(sums_raw).hexdigest()
 
     for needed in ("resolved.yaml", "bundle-manifest.json"):

@@ -267,6 +267,8 @@ flowchart LR
 
 **A fault is not a verdict.** A Nexus error, a full disk or a failed push writes nothing for that drop. The next run tries again.
 
+**Extra digests (P2-F9-S1, [#251](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/251)).** When a record's `drop_path` names the file, vetting reads its `digests` from the record. It checks them on every download, from quarantine or from `approved-raw`. A mismatch is `MAP_CHANGED`, as for SHA-256, and the log line names the algorithm. The vetting record copies the map to `subject.digests`. The vetting-record schema allows that optional field with the same rules. Vetting never reads `digests.yaml`. It checks what the record carries.
+
 ## Key decisions
 
 - **The catalog is the only reference.** A drop's records pick which entry applies, then the check binds the file to that entry. A mislabelled raw file fails its own pin and is `rejected`. A label can't buy a weaker check.
@@ -323,6 +325,7 @@ Built means merged to `main`. Proven means a check passed on the lab and was rec
 | A wrong hash is rejected, and the bytes stay | `vetting_checks.yml`, tag `negative` (pipeline 252) | A raw file whose bytes differ from the catalog's pin is `rejected HASH_MISMATCH`. The same bytes are still in quarantine afterwards. | [#64](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/64) |
 | A rerun adds nothing | `vetting_checks.yml`, tag `rerun` (pipeline 254) | A run with nothing new adds no commit to the `vetting` branch. | [#64](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/64) |
 | A dry run plans without writing | Pipeline 207, started with a temporary `VET_DRY_RUN=true` | Its last line was `SUMMARY dry run, 39 drops planned, 0 failed, nothing written` (PR #64, Evidence). | [#64](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/64) |
+| A record carries its digest into vetting (P2-F9-S1, 2026-12-08) | Vetting pipeline 1627, jobs 1815 (`vet-drops`) and 1816 (`promote-auto`) | It vetted `drop-20261208-245-raw` and `-rpm`, with 6 items passed and 0 rejected. The raw file's record has `subject.digests.sha384` equal to its acquisition record's value (`88e5c800…`). The RPM's record matched too. The vet catalog import (MR !52) started the pipeline. | [#251](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/251) |
 
 The `NO_EVIDENCE` result for images and RPMs is expected, not a failure. Those drops were made before drops carried vendor evidence.
 
@@ -635,6 +638,7 @@ Screenshots are in the vault's `screenshots/P1-F4-S7/`: a record's decision bloc
 - **Promotion is built** (P1-F5-S1, [07](07-promote.md)). It moves `auto` files out of quarantine, and `approval` files after a person approves. It never moves a `blocked` one.
 - **Keyless signatures can't be checked offline yet.** Many open-source projects sign keyless with Sigstore, as syft and grype do. Checking one needs a trust root and transparency-log data inside the enclave. Until then the job checks those projects by hash. Phase 2's trust work fits this.
 - **A pin's source is not recorded.** A suggestion, not yet adopted, is that the reviewer notes in the entry's `notes` where each pin came from. It is one line, and it makes the trust behind each hash visible.
+- **Older vetting records have no `subject.digests`.** They were made before the setting went on. Vetting checks only SHA-256 for them. A new vetting record, from a new drop, carries the digest.
 
 ## Where the code is
 

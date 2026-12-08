@@ -82,6 +82,33 @@ class AlterIsBundleRelativeTest(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(root, *value.split("/"))), value)
 
 
+class DigestsTagTest(unittest.TestCase):
+    """The `digests` check (P2-F9-S1 L8) must make a media whose only catch is the sha384 list."""
+
+    def digests_block(self):
+        found = [t for _, (t, _b) in all_tasks() if t.get("tags") == ["digests"]]
+        self.assertEqual(len(found), 1, "one task carries the digests tag")
+        return found[0]
+
+    def test_the_media_has_a_sha384_list_and_a_matching_sha256_list(self):
+        inc = self.digests_block()["block"][0]
+        self.assertEqual(inc["vars"]["__run_extra"], "sha384")
+        self.assertIs(inc["vars"]["__run_hide"], True)
+        self.assertEqual(inc["vars"]["__run_alter"], "raw/test-raw/x.txt")
+
+    def test_the_run_file_passes_extra_and_hides_the_change(self):
+        with open(os.path.join(PLAYBOOKS, "tasks", "import_station_run.yml"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("'--extra', __run_extra", text)
+        self.assertIn("__run_hide", text)
+        self.assertIn("m.sign(root)", text)
+
+    def test_the_tag_runs_the_check_alone_and_all_runs_it_too(self):
+        with open(CHECKS, encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("__do_digests: \"{{ __all_tags or 'digests' in ansible_run_tags }}\"", text)
+
+
 class NoBecomeForTheStoreTest(unittest.TestCase):
     """The tools container has no sudo, and a task that runs on localhost inherits the play's become."""
 

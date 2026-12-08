@@ -272,6 +272,62 @@ class RawTest(Base):
         self.assertEqual(os.listdir(self.work), [])
 
 
+class FetchDigestsTest(Base):
+    """checks.fetch also checks the extra digests of the item's record (P2-F9-S1 R7)."""
+    DATA = b"the syft archive"
+    D384 = hashlib.sha384(DATA).hexdigest()
+
+    def ctx(self, dm=None, nexus=None):
+        self.files = {"sha256/%s/x" % sha(self.DATA): self.DATA}
+        return checks.Ctx(nexus or FakeNexus(self.files), FakeTools(), None, self.work, dm)
+
+    def fetch(self, ctx, digests):
+        return checks.fetch(ctx, "p/s", "sha256/%s/x" % sha(self.DATA), sha(self.DATA), digests)
+
+    def test_right_sha384_passes(self):
+        self.assertTrue(os.path.exists(self.fetch(self.ctx(), {"sha384": self.D384})))
+
+    def test_no_digests_passes_as_before(self):
+        self.assertTrue(os.path.exists(self.fetch(self.ctx(), None)))
+
+    def test_wrong_sha384_is_map_changed_naming_it(self):
+        with self.assertRaises(dmap.MapError) as cm:
+            self.fetch(self.ctx(), {"sha384": "0" * 96})
+        self.assertEqual(cm.exception.code, "MAP_CHANGED")
+        self.assertIn("sha384", cm.exception.message)
+        self.assertEqual(os.listdir(self.work), [])
+
+    def test_bad_digest_maps_are_map_changed_and_leave_nothing(self):
+        for bad in ("abc", {"md5": "x"}, {}, ["sha384"], {"sha384": "short"}):
+            with self.subTest(bad=bad):
+                with self.assertRaises(dmap.MapError) as cm:
+                    self.fetch(self.ctx(), bad)
+                self.assertEqual(cm.exception.code, "MAP_CHANGED")
+                self.assertEqual(os.listdir(self.work), [])
+
+    def test_skipped_item_from_approved_raw_checks_the_extras_too(self):
+        class Both:
+            def __init__(self, data):
+                self.data = data
+
+            def download(self, repo, path, dest):
+                if repo == "quarantine-raw":
+                    raise checks.NexusError("gone", 404)
+                with open(dest, "wb") as f:
+                    f.write(self.data)
+
+        i = item("p/s", self.DATA, "syft")
+        i.skipped = True
+        dm = dmap.DropMap("d", {}, {}, {}, [i])
+        ctx = self.ctx(dm, Both(self.DATA))
+        self.assertTrue(os.path.exists(checks.fetch(ctx, i.path, i.qpath, i.sha256, {"sha384": self.D384})))
+        with self.assertRaises(dmap.MapError) as cm:
+            checks.fetch(ctx, i.path, i.qpath, i.sha256, {"sha384": "0" * 96})
+        self.assertEqual(cm.exception.code, "MAP_CHANGED")
+        self.assertIn("sha384", cm.exception.message)
+        self.assertEqual(os.listdir(self.work), [])
+
+
 class SupportingFileTest(Base):
     def supporting(self, path, product, kind):
         self.data = {path: b"sums"}

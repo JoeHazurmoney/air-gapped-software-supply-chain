@@ -52,6 +52,8 @@ target-a-2026.11-2/
 - **Hash.** Every file is identified by its SHA-256 hash. One check of `BUNDLE-MANIFEST` covers the whole folder.
 - **Root digest.** The SHA-256 of `BUNDLE-MANIFEST` is the bundle's single identity. It goes on the transfer request form and into the custody log, giving the target an independent check that needs no key.
 - **Signature.** In production the builder signs the manifest with the bundle key (Phase 2). See [08 signing and keys](08-signing-and-keys.md).
+- **Ready for post-quantum.** A setting in the catalog adds a second hash list, `BUNDLE-MANIFEST.sha384`, beside `BUNDLE-MANIFEST`. The import checks every list present. From Phase 2, the manifest carries two signatures: ECDSA P-384 and ML-DSA-87. A verify policy says which must pass. See [15 post-quantum readiness](15-pqc-readiness-example.md) and [08](08-signing-and-keys.md#algorithms).
+- **The extra list.** It lists every file except the `BUNDLE-MANIFEST` files. `BUNDLE-MANIFEST` lists it, so the SHA-256 list still covers every byte and the bundle's identity does not change. Why a second list: a file changed and `BUNDLE-MANIFEST` rewritten to match passes the SHA-256 check, but the SHA-384 list still catches it unless it was rewritten too.
 - **Half-built bundles.** The builder works in a folder that ends in `.partial` and renames it only after the check passes. A `.partial` folder on media means an unfinished write, and the import refuses it.
 
 Some programs need a different shape. The design uses no Satellite, so the bundle carries no Satellite export. If the program wants OCI layouts, it can carry them with their referrers. Decide the shape with the transfer agent before building tools. The checks do not change.
@@ -108,7 +110,7 @@ The import is all or nothing. A failed check loads nothing, and the station fail
 1. **Scan the media.** Use the transfer agent's standard procedure.
 2. **Verify the signature** against the key installed in advance (Phase 2).
 3. **Compare the root digest** with the transfer form.
-4. **Hash every file** against the manifest. An extra, missing, changed or linked file fails the import.
+4. **Hash every file** against the manifest, and against every extra list in the bundle. An extra, missing, changed or linked file fails the import. So does an extra list with an unknown algorithm, a bad line, or a different set of files. A bundle with no extra list is checked as before.
 5. **Check the bundle number.** It must follow the last imported one, so bundles cannot be skipped or replayed (Phase 2).
 6. **Load** into the store with a journal of every write.
 7. **Prove closure.** A clean container asks the package manager to resolve every package in the bundle, reading from the target's store. A missing dependency fails the import.
@@ -226,9 +228,9 @@ Releases, infrastructure code and configuration arrive as git bundles and are im
 | Custody log is signed, and people hand off in pairs | Not built. The log is chained, not signed, and a person can rewrite all of it. The log was once cut to one line and the cause is unknown ([#157](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/157)). |
 | Bundle layout | Changed. It is a folder of RPM trees, image archives and an OpenShift archive. It has no OCI layout and no Satellite export. |
 | Scanner databases | Changed. They cross as a drop through crossing 1, not on media. The lab's feed drop runs nightly. Production runs weekly. |
-| Hash algorithm | Changed. The lab uses SHA-256 throughout. The first design used SHA-384 for the manifest. Use SHA-384 where your rules require it. |
+| Hash algorithm | Changed. The lab uses SHA-256 throughout. The first design used SHA-384 for the manifest. P2-F9-S1 added a SHA-384 list beside it, behind a catalog setting. The default is off, and the lab turns it on ([#251](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/251), built; see [target A's store](../03-as-built/06-target-a-store.md)). The import station checks the list when it is there. It does not yet require one. |
 | Hub and spokes, and re-vetting at the target | Not built. The design vets once. Each target has its own import station and store. |
-| Signature check, bundle number check and trust-anchor delivery | Planned for Phase 2. The import checks hashes and dependencies only. |
+| Signature check, bundle number check and trust-anchor delivery | Planned for Phase 2, with an ML-DSA-87 signature beside the ECDSA one. The import checks hashes and dependencies only. |
 | Signed receipt attestation | Design only. The current key set has no receipt key, and no phase names it. |
 | Imports that fail closed on a missing signature | Planned for Phase 2, and it ends at Gate 2. |
 | Image signature checks on hosts | Planned for Phase 2. The lab has no OpenShift cluster, so no image policy applies. |

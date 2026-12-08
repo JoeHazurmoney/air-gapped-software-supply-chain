@@ -262,7 +262,7 @@ The output layout is the spec's "Layout" table. Every path in Tasks 3 to 8 is re
   - `test_gitlab_rb_other_keys`: `gitlab_rails['smtp_password']`, `gitlab_rails['db_password']`, and `gitlab_rails['otp_key_base']` redacted. `external_url 'https://10.77.0.130'` unchanged.
   - `test_toml_token`: `  token = "glrt-FAKEFAKEFAKEFAKE"` becomes `  token = "<redacted>"`. `url = "https://10.77.0.130"` and `name = "vet-runner"` unchanged.
   - `test_quadlet_environment`: `Environment=GITLAB_ROOT_PASSWORD=x1` redacted. `Environment=TZ=UTC` unchanged.
-  - `test_quadlet_secret_line_kept`: `Secret=tgta-import-password,type=env,target=SC_PASS` unchanged, count 0.
+  - `test_quadlet_secret_line_kept`: `Secret=tgta-import-password,type=env,target=SC_PASS` unchanged, count 0. secret-scan:allow
   - `test_yaml_and_ruby_hash`: `password: abc123` and `'api_token' => 'abc123'` redacted.
   - `test_references_kept`: `password_file = "/etc/x"`, `token: {{ t }}`, `PASS=$VAR` and Caddy `{file./etc/caddy/dmz-intake.hash}` unchanged.
   - `test_known_shapes_anywhere`: a `glpat-…` in a comment and a bcrypt hash in a Caddy `basic_auth` line both become `<redacted>`.

@@ -1,17 +1,17 @@
 ---
 type: Plan
-description: "Phase 2 (Trust) features for the cross-enclave proof of concept: three spikes first (Nexus proxy repos; Sonatype Firewall and Lifecycle; keys and PKI), then lab HSM keys, SBOMs, signed attestations and bundles, lockfile baselines, fail-closed import, more targets. Draft stories from the Gate 1 walk wait for Joe."
+description: "Phase 2 (Trust) features for the cross-enclave proof of concept: three spikes first (Nexus proxy repos; Sonatype Firewall and Lifecycle; keys and PKI), then lab HSM keys, SBOMs, signed attestations and bundles, lockfile baselines, fail-closed import, more targets, post-quantum signing (P2-F9). Draft stories from the Gate 1 walk wait for Joe."
 tags: [architecture-software-supply-chain, feature, phase-2]
 projects: [architecture-software-supply-chain]
 status: draft
-updated: 2026-12-05
+updated: 2026-12-07
 generated: {by: claude-code/claude-opus-5-5, at: 2026-12-02T20:25:18-07:00}
 ---
 # Phase 2: Trust
 
 [[architecture-software-supply-chain/plan/phased-plan|Phased plan]]. GitHub label `phase-2`.
 
-- **Goal:** add the program's two keys to the working Phase 1 pipeline. **Gate 2:** only signed bundles import, and the bundle and the job images reach SLSA Build L1 and L2.
+- **Goal:** add the program's two keys to the working Phase 1 pipeline. **Gate 2:** only signed bundles import, each with a valid ML-DSA-87 signature, and the bundle and the job images reach SLSA Build L1 and L2.
 - **Design reference:** `cross-enclave-architecture.md`, "Trust model" and the roadmap.
 - **When the stories get written:** at Gate 1 (P1-F8-S4), using what Phase 1 taught. The candidate stories below are placeholders.
 - **Every story written for these features gets a screenshots acceptance criterion** (Joe, 2026-11-22): one to three screenshots of what the story built (for example a pipeline, an MR or a settings page) are added to [[architecture-software-supply-chain/screenshots/Screenshots|Screenshots]] under the story's ID, with no secrets visible. If the story has nothing to show on screen, its check output is the record instead.
@@ -27,10 +27,15 @@ generated: {by: claude-code/claude-opus-5-5, at: 2026-12-02T20:25:18-07:00}
 | **P2-F6 Import fails closed** | The import checks both signatures, every hash and the bundle sequence | Bundle-signature check; promotion signature per file; sequence check (no skip, no replay); negative tests; import records forwarded to a log collector (the SIEM stand-in) |
 | **P2-F7 All targets onboarded** | A second target with a different manifest gets only what it lists | Target B enclave and hosts; its own manifest and media; optionally Windows/WSUS, if Windows Server evaluation VMs are added |
 | **P2-F8 SLSA build levels** | The bundle and the job images reach SLSA Build L1 and L2. Gate 2 requires both (Joe, 2026-12-04). Three more items start the Build L3 work early. | Needed for Gate 2: bundle provenance in the SLSA format ([#230](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/230)); choose the key and sign the provenance ([#231](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/231)); check it offline at the import station ([#232](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/232)); build the job images in enclave CI with signed provenance ([#233](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/233)). Also Phase 2, not needed for Gate 2: sign from a step outside the build code ([#234](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/234)); a fresh, isolated runner for each build ([#235](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/235)); check a vendor's SLSA provenance where published ([#236](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/236)). The source is `docs/02-design/13-slsa-build-levels.md`. |
+| **P2-F9 Ready for post-quantum signing** | The supply chain is never the bottleneck when customers move to post-quantum cryptography (PQC). It can sign with ML-DSA-87 beside ECDSA P-384, and change algorithms by a setting (Joe, 2026-12-07). | S1 algorithm-agile records ([#251](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/251)), built early. It is built and proven in the lab (2026-12-08), PR pending. It adds 64-hex OpenPGP v6 fingerprints and SHA-384 and SHA-512 beside SHA-256. It also tests whether our images check Red Hat's PQC-signed RPMs. The probe found the images verify the PQC signature but can't print the key's fingerprint. Follow-up items are four. [#254](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/254) is a way to read v6 fingerprints. [#255](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/255) is the catalog seed update that can undo live changes. [#256](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/256) is a re-pin of snort3 rules and ncdu. [#257](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/257) is the old-record check, pass logging and a live cross-check. S2 dual signatures, with P2-F1, P2-F5 and P2-F6: ECDSA P-384 plus ML-DSA-87, a verify policy of "either", "both" or "PQC only", and PQC public keys sent with the first trust anchors. S3 one signing wrapper, so an algorithm changes in one place. S4 (Phase 3) PQC readiness in the review view, with a CycloneDX CBOM. S5 (Phase 3) dual-signed recall lists and L3 provenance. The source is `docs/02-design/15-pqc-readiness-example.md`. |
 
 **Gate 2 test:** an unsigned bundle, a bundle with one byte changed, a bundle signed with the wrong key, and an old bundle replayed are each refused, and the store is unchanged.
 
+**Gate 2 also checks post-quantum signing** (Joe, 2026-12-07). The good bundle must carry a valid ML-DSA-87 signature beside its ECDSA one. A fifth bad bundle, with no ML-DSA-87 signature while the verify policy is "both", is refused too. P2-F9 lists the work.
+
 **Gate 2 also requires SLSA Build L1 and L2** (Joe, 2026-12-04). The bundle and each job image ship provenance that the build platform signed. The import station checks the bundle's provenance offline. A bundle with no provenance, or one that names the wrong builder, is refused. P2-F8 lists the work.
+
+**Gate 2 runs on a rebuilt lab** (Joe, 2026-12-06: "gate 2 and 3 should do an end to end rebuild and test of everything up to that point"). PC-F1-S1 to S3 run again first. Then the whole lab is rebuilt on fresh VMs from `docs/05-rebuild/`, fixing the guide where a step fails. One real vendor release goes from its catalog merge request to a patched pilot. Every unit test suite passes, the Gate 1 walk passes again, and every Phase 1 and Phase 2 feature passes its acceptance check. Only then does the Gate 2 test above run. The source is `docs/07-roadmap/01-phases-and-gates.md`.
 
 ## Keys in the home lab: a stand-in, not an HSM (Joe, 2026-12-05)
 
@@ -125,8 +130,15 @@ Joe asked for the first two spikes on 2026-12-02, after a talk with a coworker. 
   7. **Fit with the plan.** It maps the result onto P2-F1, P2-F3, P2-F5, P2-F6, P2-F8 and draft D5, and answers or narrows #231.
   8. **Diagrams.** At least two Mermaid diagrams: the trust chain, and the signing-request exchange.
   9. **Recommendation.** One lab stand-in and one production shape, each with one line on why.
-  10. **Plan changes, approved first.** New or changed stories go to Joe, then into `plan/features/` once approved.
-  11. **Timebox:** one session. **Screenshots:** nothing on screen; the spike note is the record.
+  10. **Post-quantum questions** (Joe, 2026-12-07). The spike answers each one, with a source:
+      - The algorithm for each key. The defaults meet CNSA 2.0: ML-DSA-87 beside ECDSA P-384.
+      - ML-DSA-87 or LMS? LMS is stateful, so it suits firmware only. Say why it does or doesn't fit here.
+      - Which production HSMs support ML-DSA, ideally FIPS-validated? This is a must-have for buying one.
+      - Does SoftHSM2 support PQC algorithms for the lab? If not, what stands in?
+      - How long do the root and intermediate certificates live? No classical root may outlive about 2030, or a PQC root must stand beside it.
+      - Can cosign and OpenSSL check an ML-DSA chain offline?
+  11. **Plan changes, approved first.** New or changed stories go to Joe, then into `plan/features/` once approved.
+  12. **Timebox:** one session. **Screenshots:** nothing on screen; the spike note is the record.
 
 ## Draft stories from the Gate 1 walk (2026-11-30, for Joe)
 

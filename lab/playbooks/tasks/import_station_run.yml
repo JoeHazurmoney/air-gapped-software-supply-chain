@@ -3,7 +3,9 @@
 # on it, and read what changed. The folders are deleted at the end, also after a failure.
 # Input: __run_alter (a file to change one byte of, or ""), __run_open_repo (true for a repo with a
 # missing dependency), __run_key (the name of this run) and, from the play, __store, __fixtures_src,
-# __fixtures_dir, __media_dir.
+# __fixtures_dir, __media_dir. Optional: __run_extra (an extra digest list to write, such as sha384;
+# default none) and __run_hide (true to change the byte, then write BUNDLE-MANIFEST again, so the SHA-256
+# list names the changed file and only the extra list can see it; default false).
 # Sets: __run_rc, __run_out (the wrapper's output lines), __run_record (the result line, parsed),
 # __run_alias_before and __run_alias_after (sha256 of the alias file), and __snaps[<key>-before] and
 # [<key>-after].
@@ -30,8 +32,44 @@
               '-v', __fixtures_dir ~ ':/fixtures:ro,Z', '-v', __media_dir ~ ':/out:Z',
               import_tools_image, 'python3', '/opt/import/bin/make_test_bundle.py', '/out', '--fixtures', '/fixtures']
              + (['--open-repo'] if __run_open_repo | bool else [])
-             + (['--alter', __run_alter] if __run_alter else []) }}
+             + (['--extra', __run_extra] if __run_extra | default('') else [])
+             + (['--alter', __run_alter] if __run_alter and not (__run_hide | default(false) | bool) else []) }}
       changed_when: true
+
+    # make_test_bundle.py --alter changes the byte after signing, so BUNDLE-MANIFEST still has the old hash.
+    # Here the byte changes first and the SHA-256 list is rewritten with the builder's own `sign`, which
+    # leaves BUNDLE-MANIFEST.<alg> as it was. The code is one argv item: no shell reads it.
+    - name: "Run {{ __run_key }} | One byte changes and BUNDLE-MANIFEST is written again to match"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - run
+          - --rm
+          - --pull
+          - never
+          - --network
+          - none
+          - -v
+          - "{{ __media_dir }}:/out:Z"
+          - "{{ import_tools_image }}"
+          - python3
+          - -I
+          - -c
+          - |
+            import os
+            import sys
+            sys.path.insert(0, "/opt/import/bin")
+            import make_test_bundle as m
+            root = os.path.join("/out", m.NAME)
+            path = os.path.join(root, *sys.argv[1].split("/"))
+            with open(path, "r+b") as fh:
+                first = fh.read(1)
+                fh.seek(0)
+                fh.write(bytes([first[0] ^ 1]))
+            m.sign(root)
+          - "{{ __run_alter }}"
+      changed_when: true
+      when: __run_hide | default(false) | bool
 
     - name: "Run {{ __run_key }} | The alias file before"
       ansible.builtin.stat:

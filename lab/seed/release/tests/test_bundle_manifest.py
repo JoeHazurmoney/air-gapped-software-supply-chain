@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -289,6 +290,50 @@ class SumsTests(unittest.TestCase):
             self.assertRegex(line, r"^[0-9a-f]{64}  \S")
         want = hashlib.sha256(b"rpm bytes").hexdigest()
         self.assertIn("%s  repos/a/Packages/p 1.rpm" % want, lines)
+
+    def test_an_extra_list_covers_every_file_but_the_two_lists(self):
+        text = bm.write_sums(self.root, "sha384")
+        with open(os.path.join(self.root, "BUNDLE-MANIFEST.sha384"), encoding="utf-8", newline="") as fh:
+            self.assertEqual(fh.read(), text)
+        self.assertFalse(os.path.exists(os.path.join(self.root, "BUNDLE-MANIFEST")))
+        lines = text.splitlines()
+        paths = [l[98:] for l in lines]
+        self.assertEqual(paths, sorted(paths))
+        self.assertEqual(set(paths), {"bundle-manifest.json", "repos/a/Packages/p 1.rpm", "raw/b/x.tgz",
+                                      "vetting/%s.json" % H1, "empty"})
+        for line in lines:
+            self.assertRegex(line, r"^[0-9a-f]{96}  \S")
+        want = hashlib.sha384(b"rpm bytes").hexdigest()
+        self.assertIn("%s  repos/a/Packages/p 1.rpm" % want, lines)
+        # BUNDLE-MANIFEST.sha384 is left out even when BUNDLE-MANIFEST is there already.
+        bm.write_sums(self.root)
+        self.assertEqual(bm.write_sums(self.root, "sha384"), text)
+
+    @unittest.skipUnless(shutil.which("sha384sum"), "sha384sum is not installed on this host")
+    def test_sha384sum_reads_the_extra_list(self):
+        bm.write_sums(self.root, "sha384")
+        done = subprocess.run(["sha384sum", "-c", "--strict", "--quiet", "BUNDLE-MANIFEST.sha384"],
+                              cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_the_sha256_list_names_the_extra_list(self):
+        bm.write_sums(self.root, "sha384")
+        text = bm.write_sums(self.root)
+        with open(os.path.join(self.root, "BUNDLE-MANIFEST.sha384"), "rb") as fh:
+            want = hashlib.sha256(fh.read()).hexdigest()
+        self.assertIn("%s  BUNDLE-MANIFEST.sha384" % want, text.splitlines())
+        self.assertNotIn("  BUNDLE-MANIFEST\n", text)
+
+    def test_an_extra_list_skips_every_manifest_file(self):
+        bm.write_sums(self.root, "sha512")
+        text = bm.write_sums(self.root, "sha384")
+        self.assertNotIn("BUNDLE-MANIFEST", text)
+        self.assertEqual([l[98:] for l in text.splitlines()],
+                         [l[130:] for l in bm.write_sums(self.root, "sha512").splitlines()])
+
+    def test_an_unknown_algorithm_is_refused(self):
+        with self.assertRaises(ValueError):
+            bm.write_sums(self.root, "md5")
 
     def test_a_second_run_gives_the_same_text(self):
         first = bm.write_sums(self.root)

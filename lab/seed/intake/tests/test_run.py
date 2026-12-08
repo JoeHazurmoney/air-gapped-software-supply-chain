@@ -252,6 +252,36 @@ class RunTests(Base):
         self.assertIn("rejected EVIDENCE_MISMATCH", out)
         self.assertEqual(self.writes(), [])
 
+    def digest_drop(self, digests=None, data=b"alpha"):
+        make_drop(self.nx, {"content/a.txt": data},
+                  {"records/a.json": {"drop_path": "content/a.txt", "ecosystem": "raw",
+                                      **({"digests": digests} if digests is not None else {})}})
+
+    def test_drop_with_right_extra_digest_loads(self):
+        self.digest_drop({"sha384": hashlib.sha384(b"alpha").hexdigest()})
+        rc, out, _ = self.do()
+        self.assertIn("OK %s loaded" % DROP, out)
+
+    def test_wrong_extra_digest_is_refused_and_nothing_is_quarantined(self):
+        good = hashlib.sha384(b"alpha").hexdigest()
+        self.digest_drop({"sha384": ("0" if good[0] != "0" else "1") + good[1:]})
+        rc, out, _ = self.do()
+        self.assertIn("rejected DIGEST_MISMATCH", out)
+        self.assertEqual(self.writes(), [])
+        self.assertEqual(self.ld.recs[DROP]["reasons"][0]["code"], "DIGEST_MISMATCH")
+
+    def test_unsupported_algorithm_is_refused_and_nothing_is_quarantined(self):
+        self.digest_drop({"sha3_384": hashlib.sha3_384(b"alpha").hexdigest()})
+        rc, out, _ = self.do()
+        self.assertIn("rejected DIGEST_UNSUPPORTED", out)
+        self.assertEqual(self.writes(), [])
+        self.assertEqual(self.ld.recs[DROP]["reasons"][0]["code"], "DIGEST_UNSUPPORTED")
+
+    def test_drop_without_digests_loads_as_before(self):
+        self.digest_drop()
+        rc, out, _ = self.do()
+        self.assertIn("OK %s loaded" % DROP, out)
+
     def test_reject_writes_nothing_to_quarantine(self):
         make_drop(self.nx, {"content/a.txt": b"alpha"},
                   {"records/a.json": {"drop_path": "content/a.txt"}})

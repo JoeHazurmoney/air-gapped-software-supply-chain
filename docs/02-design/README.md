@@ -1,6 +1,6 @@
 # Design
 
-These fourteen pages describe the design as it should work in production. They are for designers, reviewers and anyone who plans a deployment. Read them in order the first time. Each page stands alone after that.
+These fifteen pages describe the design as it should work in production. They are for designers, reviewers and anyone who plans a deployment. Read them in order the first time. Each page stands alone after that.
 
 ## Design versus as-built
 
@@ -24,11 +24,12 @@ Each design page ends with `## What the lab built`, a short, honest note. It say
 | [10. An example control mapping](10-control-mapping-example.md) | How the design's evidence lines up with one widely used control catalog. |
 | [11. Options: good, better, best](11-options.md) | The tool choices behind the design and the recommended ones. |
 | [12. Network automation](12-network-automation.md) | An adjacent pattern for provisioning network devices. Not built. |
-| [13. SLSA build levels](13-slsa-build-levels.md) | The SLSA build levels and where Phase 1 stands. Gate 2 requires Build L1 and L2, and Build L3 follows in Phase 3. |
+| [13. SLSA build levels](13-slsa-build-levels.md) | The SLSA build levels and where Phase 1 stands. Gate 2 requires Build L1 and L2, and Gate 3 requires Build L3. |
 | [14. From the internet to the approved store](14-from-the-internet-to-the-approved-store.md) | Why content crosses as one drop per kind, and its whole path from a vendor to the approved store. |
+| [15. An example post-quantum readiness mapping](15-pqc-readiness-example.md) | How the design gets ready for post-quantum signing, mapped against CNSA 2.0, with a status for each item. |
 
 ## Phases
 
 The [Phase 1 one-shot backlog](../07-roadmap/02-phase-1-one-shot.md) maps each of its stories to a design section. Each design page names the features that build it, just above its first heading.
 
-Phase 1 (Foundation) is done. Phase 2 (Trust) adds signing keys in a hardware module, signed records and imports that fail closed. Phase 3 (Automate) adds automated policy gates, change-only bundles, drift reports, signed recall lists and internal builds. The status notes on each page use these names.
+Phase 1 (Foundation) is done. Phase 2 (Trust) adds signing keys in a hardware module, signed records and imports that fail closed. Its signatures use ML-DSA-87 beside ECDSA P-384. Phase 3 (Automate) adds automated policy gates, change-only bundles, drift reports, signed recall lists and internal builds. The status notes on each page use these names.

@@ -153,7 +153,7 @@ Phase 2 is Trust. It adds signing keys, so bundles are signed and imports fail c
 Fail closed means that if a check cannot pass, the import stops instead of carrying on.
 Phase 3 is Automate. It adds policy gates and bundles that carry only what changed.
 
-Between the phases are gates. A gate is a test we must pass before we move on.
+Each phase ends at a gate. A gate is a test we must pass before we move on. Gate 3 is the last one, at the end of Phase 3, and it needs SLSA Build L3.
 We are standing at Gate 1 today. Each phase is useful on its own, so we can stop and enjoy the win at any point.
 Today I am only talking about Phase 1.
 

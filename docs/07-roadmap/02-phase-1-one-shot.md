@@ -8,6 +8,8 @@ This is the Phase 1 backlog we would plan if we started again from zero. It uses
 
 **Nexus Pro in an air gap:** Sonatype says a waiver is available, so it is not a blocker. Get the waiver in writing before purchase (issue #33).
 
+**Ready for post-quantum:** six stories carry crypto-agility ACs (Joe, 2026-12-07). They cost little now and avoid a redesign later. They are OS-F1-S2, OS-F2-S4, OS-F4-S1, OS-F6-S2, OS-F7-S2 and OS-F8-S7. Signing with ML-DSA-87 waits for Phase 2, in [P2-F9](03-phase-2-and-3.md#p2-f9-ready-for-post-quantum-signing).
+
 **How to read it:** start with the table in section 2. OS-F9 applies only with RHEL 8 or 9 hosts. Each feature then has its goal and its acceptance criteria (AC). It also has any extra Definition of Done (DoD) items, its stories and a map. The map links each story to the design and back to the PoC. Section 6 lists what waits for Phase 2. Section 7 explains the cut.
 
 ## 1. The path in one picture
@@ -126,6 +128,8 @@ The Design column in each feature's map links the design section that story buil
 - **Given** an entry with a floating tag such as `latest`, **when** CI runs, **then** the MR fails with a named error.
 - **Given** a source URL on a host the catalog does not trust, **when** CI runs, **then** the MR fails. The check treats the URL scheme without regard to case.
 - **Given** the representative product set, **when** it is entered, **then** it covers RPMs, container images, raw files, scanner feeds and OpenShift content.
+- **Given** an entry, **when** CI runs, **then** each hash field names its algorithm. SHA-256, SHA-384 and SHA-512 are all accepted.
+- **Given** a vendor key fingerprint, **when** CI runs, **then** both 40-hex (OpenPGP v4) and 64-hex ([OpenPGP v6](../06-reference/glossary.md#openpgp-v6)) fingerprints pass.
 
 #### OS-F1-S3 GitLab in each zone, built from code — M
 *As an* enclave operator, *I want* a GitLab in the DMZ and one in the enclave, both built from code. *So that* a stolen DMZ secret can't open the enclave.
@@ -175,7 +179,7 @@ The Design column in each feature's map links the design section that story buil
 | One-shot story | Design | PoC stories | Note |
 |---|---|---|---|
 | OS-F1-S1 | [06 Media build and custody](../02-design/06-transfer-and-import.md#media-build-and-custody) (part)<br/>[03 Each kind seals its own drop](../02-design/03-content-pipelines.md#each-kind-seals-its-own-drop) (part) | P1-F1-S0 | Same spike. |
-| OS-F1-S2 | [03 The catalog](../02-design/03-content-pipelines.md#the-catalog) | P1-F1-S1, P1-F1-S2 | Case-blind URL check folds in #161. |
+| OS-F1-S2 | [03 The catalog](../02-design/03-content-pipelines.md#the-catalog) | P1-F1-S1, P1-F1-S2 | Case-blind URL check folds in #161. Algorithm-named hashes and 64-hex fingerprints come from P2-F9-S1. |
 | OS-F1-S3 | [02 Why separate zones](../02-design/02-architecture.md#why-acquiring-and-vetting-are-separate-zones) (part)<br/>[02 DMZ](../02-design/02-architecture.md#dmz) (part) | P1-F1-S3, P1-F2-S0 | Backup includes the secrets file from the start. Token rule from #62. |
 | OS-F1-S4 | [02 Control plane](../02-design/02-architecture.md#the-control-plane-in-brief) (part) | P1-F1-S4 | Same. |
 | OS-F1-S5 | [03 The catalog](../02-design/03-content-pipelines.md#the-catalog) | P1-F1-S7 | P1-F1-S7 built this check beside the work instructions, after missing dependencies. Now it is its own story. |
@@ -226,6 +230,8 @@ P1-F1-S6, the reuse spike for a lab tool, is left out. P1-F1-S8 moves to OS-F6.
 - **Given** a package with one changed byte in its signature header, **when** the job runs, **then** it fails on the sha256 match. The PoC saw `rpm -K` pass such a file.
 - **Given** a package signed by another vendor's key, **when** the job runs, **then** it fails.
 - **Given** a repo whose metadata is unsigned, **when** the record is written, **then** it says `https-only` rather than claiming a signature.
+- **Given** a package with an OpenPGP v6 or post-quantum signature, **when** the job runs, **then** it is checked with the pinned key or fails with a named error. It is never skipped.
+- **Given** a vendor that adds a new signing key, **when** the catalog is updated, **then** the new key is pinned beside the old one, and both are checked.
 
 #### OS-F2-S5 Whole-repo snapshots — M
 *As a* catalog owner, *I want* to pin a whole vendor repository as one snapshot. *So that* hosts can take any package without a pin for each one.
@@ -270,7 +276,7 @@ P1-F1-S6, the reuse spike for a lab tool, is left out. P1-F1-S8 moves to OS-F6.
 | OS-F2-S1 | [02 DMZ](../02-design/02-architecture.md#dmz) | P1-F2-S1 | Adds an egress limit. The lab left egress open. |
 | OS-F2-S2 | [10 The mapping](../02-design/10-control-mapping-example.md#the-mapping) (part) | P1-F2-S1 (#50) | Scoping was added after the first build; now day one. |
 | OS-F2-S3 | [03 Container images](../02-design/03-content-pipelines.md#container-images-and-helm-charts) | P1-F2-S2 | Same. |
-| OS-F2-S4 | [03 RHEL repositories](../02-design/03-content-pipelines.md#rhel-repositories) (part) | P1-F2-S3 | The own hash check came from a lab finding. |
+| OS-F2-S4 | [03 RHEL repositories](../02-design/03-content-pipelines.md#rhel-repositories) (part) | P1-F2-S3 | The own hash check came from a lab finding. The v6 and new-key ACs come from P2-F9. |
 | OS-F2-S5 | [03 RHEL repositories](../02-design/03-content-pipelines.md#rhel-repositories) (part) | P1-F2-S9 | Proven once in the PoC, then turned off. Memory bound from #96. |
 | OS-F2-S6 | [03 Scanner feeds](../02-design/03-content-pipelines.md#scanner-feeds)<br/>[03 Open-source binaries](../02-design/03-content-pipelines.md#open-source-binaries) | P1-F2-S4 | Same. |
 | OS-F2-S7 | [03 OpenShift](../02-design/03-content-pipelines.md#openshift) | P1-F2-S6 | Retry from #127 is built in. |
@@ -371,6 +377,7 @@ P1-F2-S0 (the DMZ GitLab) is in OS-F1-S3.
 
 - **Given** a file in quarantine, **when** vetting runs, **then** it checks the hash and signature against the enclave's own copy of the catalog.
 - **Given** a mismatch, **when** it is found, **then** the file is rejected and its record names the failed check.
+- **Given** a record with more than one digest, **when** vetting runs, **then** it checks every digest present, not only SHA-256.
 
 #### OS-F4-S2 Malware scan with ClamAV — M
 *As a* security officer, *I want* every file scanned with ClamAV using the carried feed. *So that* known malware is stopped before anyone uses it.
@@ -422,7 +429,7 @@ P1-F2-S0 (the DMZ GitLab) is in OS-F1-S3.
 
 | One-shot story | Design | PoC stories | Note |
 |---|---|---|---|
-| OS-F4-S1 | [04 The ten stages](../02-design/04-vetting-and-evidence.md#the-ten-stages)<br/>[02 Why separate zones](../02-design/02-architecture.md#why-acquiring-and-vetting-are-separate-zones) | P1-F4-S1 | Same. |
+| OS-F4-S1 | [04 The ten stages](../02-design/04-vetting-and-evidence.md#the-ten-stages)<br/>[02 Why separate zones](../02-design/02-architecture.md#why-acquiring-and-vetting-are-separate-zones) | P1-F4-S1 | Adds the every-digest check from P2-F9-S1. |
 | OS-F4-S2 | [04 Checks and tools](../02-design/04-vetting-and-evidence.md#checks-and-tools) (part)<br/>[05 Hard fail](../02-design/05-approval-and-findings.md#hard-fail-blocks-promotion) | P1-F4-S2, P1-F1-S9 | Exceptions file and re-check came with the first new product. |
 | OS-F4-S3 | [03 From the intake to the bundle](../02-design/03-content-pipelines.md#from-the-intake-to-the-bundle) | P1-F4-S3 | Image check for OpenShift archives folds in part of #95. |
 | OS-F4-S4 | [04 Evidence types](../02-design/04-vetting-and-evidence.md#evidence-types) | P1-F4-S4 | Schema for the decision block from #140. |
@@ -567,6 +574,7 @@ A waiver accepts one real finding for a time. A scan exception (OS-F4-S2) marks 
 - **Given** a merged lock, **when** the build runs, **then** it writes a dnf repo with `createrepo_c` and `updateinfo`, the images, raw files and a `BUNDLE-MANIFEST`.
 - **Given** a build, **when** it runs, **then** it writes to a `.partial` folder and renames it only when complete.
 - **Given** a build, **when** it ends, **then** a build record names the lock commit and every file hash.
+- **Given** the stronger-hash setting is on, **when** the build runs, **then** it also writes a SHA-384 hash list beside `BUNDLE-MANIFEST`.
 
 #### OS-F6-S3 Prove closure in the bundle — M
 *As a* target owner, *I want* the bundle to prove every RPM installs on my baseline. *So that* a missing dependency is found before the media leaves.
@@ -614,7 +622,7 @@ A waiver accepts one real finding for a time. A scan exception (OS-F4-S2) marks 
 | One-shot story | Design | PoC stories | Note |
 |---|---|---|---|
 | OS-F6-S1 | [02 Control plane](../02-design/02-architecture.md#the-control-plane-in-brief) (part)<br/>[07 The baseline is a lock](../02-design/07-release-engineering.md#the-baseline-is-a-lock) (part) | P1-F1-S8, P1-F6-S1 | Moved here: the deck places locks with the bundle. The PoC folded P1-F6-S1 into P1-F1-S8. |
-| OS-F6-S2 | [06 The bundle](../02-design/06-transfer-and-import.md#the-bundle) | P1-F6-S2 | Same. |
+| OS-F6-S2 | [06 The bundle](../02-design/06-transfer-and-import.md#the-bundle) | P1-F6-S2 | Adds the optional SHA-384 list from P2-F9-S1. |
 | OS-F6-S3 | [06 The bundle](../02-design/06-transfer-and-import.md#the-bundle) (part)<br/>[07 Air-gap rehearsal](../02-design/07-release-engineering.md#air-gap-rehearsal) (part) | P1-F6-S2, P1-F1-S7 | Runs P1-F1-S7's closure check on the bundle. Same baselines as OS-F1-S5. |
 | OS-F6-S4 | [03 OpenShift](../02-design/03-content-pipelines.md#openshift) | P1-F6-S4 | Log check before exit code from #181. |
 | OS-F6-S5 | [06 Media build and custody](../02-design/06-transfer-and-import.md#media-build-and-custody) (part) | P1-F6-S3 | Picks from the build record. The PoC typed the name, and a retry kept an old empty value. |
@@ -647,6 +655,7 @@ A waiver accepts one real finding for a time. A scan exception (OS-F4-S2) marks 
 
 - **Given** media with one changed byte, **when** the station runs, **then** it stops in `VERIFY` and names the file.
 - **Given** good media, **when** `VERIFY` ends, **then** its result is written to the journal.
+- **Given** media with more than one hash list, **when** `VERIFY` runs, **then** every list present must pass. A list the station does not know stops the import.
 
 #### OS-F7-S3 `LOAD` and `COMMIT` with a journal — L
 *As a* target operator, *I want* each load step written to a journal. *So that* the station knows what to undo if it stops.
@@ -677,7 +686,7 @@ A waiver accepts one real finding for a time. A scan exception (OS-F4-S2) marks 
 | One-shot story | Design | PoC stories | Note |
 |---|---|---|---|
 | OS-F7-S1 | [02 Target](../02-design/02-architecture.md#target)<br/>[06 Import at the target](../02-design/06-transfer-and-import.md#import-at-the-target) | P1-F0-S2, P1-F7-S1 | Hosts and store in one story. |
-| OS-F7-S2 | [06 Import at the target](../02-design/06-transfer-and-import.md#import-at-the-target) | P1-F7-S2 | Split out for clear testing. |
+| OS-F7-S2 | [06 Import at the target](../02-design/06-transfer-and-import.md#import-at-the-target) | P1-F7-S2 | Split out for clear testing. Adds the every-list check from P2-F9-S1. |
 | OS-F7-S3 | [06 Import at the target](../02-design/06-transfer-and-import.md#import-at-the-target) | P1-F7-S2 | Retry on first push and new paths on re-run are lab findings. |
 | OS-F7-S4 | [06 Import at the target](../02-design/06-transfer-and-import.md#import-at-the-target) | P1-F7-S2 | Same. |
 | OS-F7-S5 | [06 Import at the target](../02-design/06-transfer-and-import.md#import-at-the-target) | P1-F7-S2 | Index wait follows #180. |
@@ -737,6 +746,7 @@ A waiver accepts one real finding for a time. A scan exception (OS-F4-S2) marks 
 
 - **Given** the runbooks, **when** a new target operator follows them, **then** they patch, roll back and trace with no help.
 - **Given** a passing trace, **when** Gate 1 is declared, **then** the plan's change log names who declared it and when.
+- **Given** a change that adds or swaps an algorithm, **when** its merge request opens, **then** the [crypto inventory](../06-reference/crypto-inventory.md) is updated in the same change.
 
 **Map**
 
@@ -748,7 +758,7 @@ A waiver accepts one real finding for a time. A scan exception (OS-F4-S2) marks 
 | OS-F8-S4 | [06 Deploy-time enforcement](../02-design/06-transfer-and-import.md#deploy-time-enforcement) | P1-F8-S3 | The journal check is a lab finding. |
 | OS-F8-S5 | [06 Deploy-time enforcement](../02-design/06-transfer-and-import.md#deploy-time-enforcement)<br/>[03 OpenShift](../02-design/03-content-pipelines.md#openshift) | P1-F8-S5 | Loading moved to OS-F7-S6. |
 | OS-F8-S6 | [02 One item, end to end](../02-design/02-architecture.md#one-item-end-to-end) (part) | P1-F8-S4 | Link names here are a summary; the PoC's trace defines L1 to L8 and B1 to B8. |
-| OS-F8-S7 | Process | P1-F8-S4 | Gate 1 was declared by Joe on 2026-12-04. |
+| OS-F8-S7 | Process | P1-F8-S4 | Gate 1 was declared by Joe on 2026-12-04. Keeping the crypto inventory current is new (P2-F9). |
 
 ---
 
@@ -835,10 +845,11 @@ These wait for Phase 2 on purpose. A production team should know they are open.
 | P2-F6 | An import that fails closed on any missing signature. |
 | P2-F7 | Every target, not just the first. |
 | P2-F8 | SLSA Build L1 and L2 for the bundle and the job images. Gate 2 tests it. |
-| P2-F0 | Three research spikes that run first: Nexus proxy repositories, Sonatype Firewall and Lifecycle, and keys and certificates. |
+| P2-F0 | Three research spikes that run first: Nexus proxy repositories, Sonatype Firewall and Lifecycle, and keys and certificates. The keys spike also answers post-quantum questions. |
+| P2-F9 | Ready for post-quantum signing. S2 adds ML-DSA-87 beside ECDSA P-384, with a verify policy setting. S3 puts all signing behind one wrapper. Gate 2 tests it. S1's record changes are folded into this plan's ACs. |
 | D1, D2, D3 and D5 (drafts) | An auditor account, acquisition records in the bundle, the repo naming the bundle, and signed records. |
 
-Phase 3 work waits too: change-only bundles, recall lists and drift checks. [Phases 2 and 3](03-phase-2-and-3.md) lists it all.
+Phase 3 work waits too: change-only bundles, recall lists, drift checks and SLSA Build L3, which Gate 3 tests. So do P2-F9-S4 and S5: a post-quantum readiness view, and dual-signed recall lists and provenance. [Phases 2 and 3](03-phase-2-and-3.md) lists it all.
 
 **Design rules not yet in a plan**
 

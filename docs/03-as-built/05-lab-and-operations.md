@@ -244,6 +244,7 @@ The versions are pinned in `lab/inventory/group_vars/all.yml`. [03](03-crossing-
 - **The seed update for stale merge requests** is [#49](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/49), in [PR #54](https://github.com/JoeHazurmoney/architecture-software-supply-chain/pull/54).
 - **Lab copies can carry the wrong line endings.** A copy of `lab/` from a Windows checkout can bring CRLF into the seeds. Tracked in [#72](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/72).
 - **Backups.** The GitLab backup copies `gitlab-secrets.json`, and Nexus's secrets key must be backed up with the lab secrets ([03](03-crossing-1-and-intake.md)). Without them, stored secrets can't be read.
+- **A GitLab container can hang at boot after a time jump.** On 2026-12-08 both lab GitLabs failed their health check after the lab started. `runsvdir` logged `time warp` and never rescanned `/opt/gitlab/service`. So `gitlab-ctl reconfigure` hung. `touch /opt/gitlab/service` in each container fixed it. `Start-Lab` may need a guard.
 
 ## Where the code is
 

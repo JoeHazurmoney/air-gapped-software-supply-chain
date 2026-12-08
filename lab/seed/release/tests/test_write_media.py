@@ -283,6 +283,101 @@ class BuildRecordTests(Base):
         self.assertEqual(git.calls, [])
 
 
+class ExtraListTests(Base):
+    """An extra list `BUNDLE-MANIFEST.sha384` beside BUNDLE-MANIFEST (P2-F9-S1 R8)."""
+
+    def setUp(self):
+        super().setUp()
+        bundle_manifest.write_sums(self.root, "sha384")  # first: BUNDLE-MANIFEST lists it
+        self.sums = bundle_manifest.write_sums(self.root)
+        self.sealed = _sha(self.sums.encode())
+
+    def on_media(self, edit=None):
+        """Copy staging to a folder by hand, then run the media check on it. Portable: no fsync or fadvise."""
+        partial = os.path.join(self.tmp, "onmedia")
+        shutil.copytree(self.root, partial)
+        if edit:
+            edit(partial)
+        self.media()._check_on_media(partial, self.sealed)
+        return partial
+
+    def test_staging_passes_and_the_list_is_in_the_rows(self):
+        rows = self.media().check(BUNDLE, self.sealed)
+        self.assertIn("BUNDLE-MANIFEST.sha384", [p for _, p in rows])
+
+    def test_a_missing_extra_list_is_staging_differs(self):
+        os.remove(os.path.join(self.root, "BUNDLE-MANIFEST.sha384"))
+        self.refuses("STAGING_DIFFERS")
+
+    @unittest.skipUnless(shutil.which("sha384sum"), "sha384sum is not installed on this host")
+    def test_the_media_check_runs_sha384sum_and_passes(self):
+        self.on_media()
+        calls = [argv for argv, _ in self.runs if argv[0] == "sha384sum"]
+        self.assertEqual(calls, [["sha384sum", "--check", "--strict", "--quiet", "BUNDLE-MANIFEST.sha384"]])
+
+    @unittest.skipUnless(shutil.which("sha384sum"), "sha384sum is not installed on this host")
+    def test_an_edited_extra_list_fails_the_media_check(self):
+        def edit(partial):
+            path = os.path.join(partial, "BUNDLE-MANIFEST.sha384")
+            with open(path, encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+            lines[0] = "0" * 96 + lines[0][96:]
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("\n".join(lines) + "\n")
+        with self.assertRaises(wm.WriteError) as got:
+            self.on_media(edit)
+        self.assertEqual(got.exception.code, "MEDIA_CHECK")
+        self.assertIn("sha256sum", got.exception.msg)  # BUNDLE-MANIFEST lists the list, so SHA-256 sees it first
+
+    @unittest.skipUnless(shutil.which("sha384sum"), "sha384sum is not installed on this host")
+    def test_an_edit_that_fools_sha256_still_fails_sha384(self):
+        def edit(partial):
+            path = os.path.join(partial, "BUNDLE-MANIFEST.sha384")
+            with open(path, encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+            lines[0] = "0" * 96 + lines[0][96:]
+            data = ("\n".join(lines) + "\n").encode()
+            _put(path, data)
+            sums = os.path.join(partial, "BUNDLE-MANIFEST")
+            with open(sums, encoding="utf-8") as fh:
+                rows = fh.read().splitlines()
+            rows = ["%s  BUNDLE-MANIFEST.sha384" % _sha(data) if r.endswith("  BUNDLE-MANIFEST.sha384") else r
+                    for r in rows]
+            _put(sums, ("\n".join(rows) + "\n").encode())
+        with self.assertRaises(wm.WriteError) as got:
+            self.on_media(edit)
+        self.assertEqual(got.exception.code, "MEDIA_CHECK")
+        self.assertIn("sha384sum", got.exception.msg)
+
+    def test_a_missing_sha384sum_is_media_check(self):
+        def broken(argv, **kw):
+            if argv[0] == "sha384sum":
+                raise FileNotFoundError("sha384sum")
+            return subprocess.run(argv, capture_output=True, **kw)
+        with self.assertRaises(wm.WriteError) as got:
+            partial = os.path.join(self.tmp, "onmedia")
+            shutil.copytree(self.root, partial)
+            self.media(run=broken)._check_on_media(partial, self.sealed)
+        self.assertEqual(got.exception.code, "MEDIA_CHECK")
+
+    @unittest.skipUnless(shutil.which("sha384sum") and hasattr(os, "posix_fadvise"),
+                         "needs sha384sum and a Linux host (fsync and fadvise)")
+    def test_a_whole_write_copies_and_checks_the_list(self):
+        media = self.media()
+        rows = media.check(BUNDLE, self.sealed)
+        media.write(BUNDLE, rows, self.sealed)
+        self.assertTrue(os.path.isfile(os.path.join(self.mount, BUNDLE, "BUNDLE-MANIFEST.sha384")))
+        self.assertEqual([a[0] for a, _ in self.runs], ["sha256sum", "sha384sum"])
+
+    def test_a_bundle_without_the_list_runs_no_extra_check(self):
+        bundle_manifest.write_sums(self.root)  # fresh list, but the .sha384 file is still there
+        os.remove(os.path.join(self.root, "BUNDLE-MANIFEST.sha384"))
+        self.sums = bundle_manifest.write_sums(self.root)
+        self.sealed = _sha(self.sums.encode())
+        self.on_media()
+        self.assertEqual([a[0] for a, _ in self.runs], ["sha256sum"])
+
+
 class CheckTests(Base):
     def test_a_good_bundle_passes_and_returns_the_manifest(self):
         before = _snapshot(self.mount)

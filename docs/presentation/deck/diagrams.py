@@ -381,19 +381,19 @@ def fan_out(slide, box: Box, future_dashed: bool) -> None:
 
 
 def phases(slide, box: Box, here: int = 1, gate_here: int | None = None) -> None:
-    """Phase 1, Gate 1, Phase 2, Gate 2, Phase 3, with a marker on phase `here`.
+    """Phase 1, Gate 1, Phase 2, Gate 2, Phase 3, Gate 3, with a marker on phase `here`.
 
-    With gate_here (1 or 2), that gate is filled navy and the one "We are here" marker
+    With gate_here (1, 2 or 3), that gate is filled navy and the one "We are here" marker
     covers both the phase and the gate: a bracket (`here:span`) joins them.
     """
     if here not in (1, 2, 3):
         raise ValueError("here must be 1, 2 or 3")
-    if gate_here not in (None, 1, 2):
-        raise ValueError("gate_here must be 1, 2 or None")
+    if gate_here not in (None, 1, 2, 3):
+        raise ValueError("gate_here must be 1, 2, 3 or None")
     g = _group(slide, "phases")
     b, s = _inset(box), _scale(box)
-    phase_w, gate_w = 0.205 * b.width, 0.115 * b.width
-    gap = (b.width - 3 * phase_w - 2 * gate_w) / 4
+    phase_w, gate_w = 0.18 * b.width, 0.11 * b.width
+    gap = (b.width - 3 * phase_w - 3 * gate_w) / 5
     block_h = 1.3 * s
     marker_h, tri_h, tri_gap = 0.42 * s, 0.2, 0.06
     bracket_gap = 0.16  # room for the bracket between the marker and the row
@@ -409,17 +409,16 @@ def phases(slide, box: Box, here: int = 1, gate_here: int | None = None) -> None
     names = [("Phase 1", "Foundation"), ("Phase 2", "Trust"), ("Phase 3", "Automate")]
     x = b.left
     phase_x = {}
-    parts = []  # left to right: phase, gate, phase, gate, phase
+    parts = []  # left to right: phase, gate, phase, gate, phase, gate
     gate_x = {}
     for i in range(1, 4):
         parts.append(("phase", i, x, phase_w))
         phase_x[i] = x
         x += phase_w
-        if i < 3:
-            x += gap
-            parts.append(("gate", i, x, gate_w))
-            gate_x[i] = x
-            x += gate_w + gap
+        x += gap
+        parts.append(("gate", i, x, gate_w))
+        gate_x[i] = x
+        x += gate_w + gap
     for kind, i, px, pw in parts:
         if kind == "phase":
             current = i == here
@@ -458,7 +457,7 @@ def phases(slide, box: Box, here: int = 1, gate_here: int | None = None) -> None
                color=NAVY, width=ARROW_W, head=False)
         _arrow(g, "here:span:right", gcx, yb, gcx, gate_top, color=NAVY, width=ARROW_W,
                head=False)
-    marker = _shape(g, MSO_SHAPE.ROUNDED_RECTANGLE, "here", cx - marker_w / 2, top, marker_w,
+    marker = _shape(g, MSO_SHAPE.ROUNDED_RECTANGLE, "here", max(cx - marker_w / 2, b.left), top, marker_w,
                     marker_h, fill=NAVY, radius=marker_h / 2)
     _write(marker, [("We are here", 14 * s, WHITE, True)], margin=0.04)
     _shape(g, MSO_SHAPE.FLOWCHART_MERGE, "here:pointer", cx - 0.17, top + marker_h + tri_gap,
@@ -756,6 +755,38 @@ def cadence(slide, box: Box) -> None:
     note_x = rx + chip_w + 0.1
     _label(g, "note:ready", note_x, lane2_y, b.left + b.width - note_x, chip_h,
            [("when the team is ready", 14 * s, INK, False)], align=PP_ALIGN.LEFT)
+
+
+def pqc_dates(slide, box: Box) -> None:
+    """The CNSA 2.0 signing dates as four rows, top to bottom: a date pill and what it means."""
+    g = _group(slide, "pqc_dates")
+    b, s = _inset(box), _scale(box)
+    rows = [
+        ("2025", "Prefer CNSA 2.0 for signing", VET),
+        ("1 Jan 2027", "New acquisitions should meet CNSA 2.0", VET),
+        ("2030", "Signing: CNSA 2.0 algorithms only", DMZ_DARK),
+        ("2035", "The whole move is complete", TARGET),
+    ]
+    pitch = b.height / len(rows)
+    chip_h = pitch * 0.74
+    pill_w = 1.9 * s
+    gap = 0.3
+    label_w = b.width - pill_w - gap
+    cx = b.left + pill_w / 2
+    first_y = b.top + (pitch - chip_h) / 2
+    # A thin spine behind the pills, so the rows read as one timeline.
+    _arrow(g, "spine", cx, first_y + chip_h / 2, cx, first_y + (len(rows) - 1) * pitch + chip_h / 2,
+           color=MUTED, width=2, head=False)
+    for i, (when, what, color) in enumerate(rows):
+        y = first_y + i * pitch
+        pill = _shape(g, MSO_SHAPE.ROUNDED_RECTANGLE, f"date:{i + 1}", b.left, y, pill_w,
+                      chip_h, fill=color, radius=chip_h / 2)
+        _write(pill, [(when, 16 * s, WHITE, True)], margin=0.04)
+        tint, ink = (DMZ_TINT, INK) if color == DMZ_DARK else (VET_TINT, NAVY)
+        label = _shape(g, MSO_SHAPE.ROUNDED_RECTANGLE, f"what:{i + 1}", b.left + pill_w + gap,
+                       y, label_w, chip_h, fill=tint, line=color)
+        _write(label, [(what, 16 * s, ink, color == DMZ_DARK)], align=PP_ALIGN.LEFT,
+               margin=0.15)
 
 
 def lab_architecture(slide, box: Box) -> None:

@@ -117,7 +117,7 @@ The first design starred Dependency-Track. The design as it stands does not depe
 
 ## Key management
 
-Page [08](08-signing-and-keys.md) sets the plan. The first design phased it as a secrets engine, then an internal PKI, then a hardware module. The design as it stands puts the hardware module in Phase 2. Keys are reissued under an enterprise PKI when a team has one.
+Page [08](08-signing-and-keys.md) sets the plan. The first design phased it as a secrets engine, then an internal PKI, then a hardware module. The design as it stands puts the hardware module in Phase 2. Keys are reissued under an enterprise PKI when a team has one. The module must support ML-DSA, ideally in a FIPS-validated version, because Phase 2 signs with ML-DSA-87 too. Spike P2-F0-S3 checks which modules do. See page [15](15-pqc-readiness-example.md).
 
 ## Transfer
 

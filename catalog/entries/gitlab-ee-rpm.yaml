@@ -6,7 +6,7 @@ license: LicenseRef-GitLab-EE
 support_end: 2027-02-18
 owner: supply-chain
 requires: [almalinux-10-baseos, almalinux-10-appstream]
-size_bytes: 1122140637
+size_bytes: 1121870553
 notes: >-
   The RPM License tag says MIT; EE features are under the GitLab EE license, and without a
   subscription it runs as the free tier. The repo metadata (repomd.xml.asc) is signed by a
@@ -19,7 +19,7 @@ source:
   major_only_reason: "packages.gitlab.com publishes per major release only (el/10; el/10.3 returns 404). Packages are pinned by exact build and GitLab's package key."
   packages:
     # picks: gitlab-ee, with their dependencies from this repo
-    - gitlab-ee-19.6.1-ee.0.el10.x86_64
+    - gitlab-ee-19.6.2-ee.0.el10.x86_64
 verification:
   method: gpg
   gpg_fingerprint: 98BFDB87FCF10076416C1E0BAD997ACC82DD593D

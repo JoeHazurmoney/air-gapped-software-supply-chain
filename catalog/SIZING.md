@@ -1,10 +1,10 @@
 # Content sizing
 
-Generated 2026-12-04 04:31 UTC by `catalog/sizing/measure.py` from [candidates.yaml](sizing/candidates.yaml) (story P1-F1-S0).
+Generated 2026-12-04 13:23 UTC by `catalog/sizing/measure.py` from [candidates.yaml](sizing/candidates.yaml) (story P1-F1-S0).
 Sizes come from repository metadata, registry manifests and HTTP `HEAD`. The `ocp` rows come from
 an oc-mirror dry run and skopeo, which need a Red Hat pull secret.
 Non-RPM rows keep their last measured values when `--rpm-only` is used; this line says when each was measured.
-Last measured (UTC): oci 2026-12-04, ocp 2026-11-28, raw 2026-11-28, rpm 2026-11-28.
+Last measured (UTC): oci 2026-12-04, ocp 2026-11-28, raw 2026-11-28, rpm 2026-12-04.
 RPM closures are resolved against the rpm database of the baseline images `quay.io/almalinuxorg/almalinux-bootc:10.3-20261117@sha256:c9cf2e865a24db3294e4983d4041af7436a55a2561a3bafa5b54c8bd01443cb8` (462 packages) and `quay.io/almalinuxorg/almalinux-bootc:10.3-20261121@sha256:6e00fd0ff19e29f132045c75bffad11972ac4000342006d00aedf02554ce8cb2` (462 packages), and the closure carried is the union of them.
 dnf lists what an image lacks or has too old. A package the image has at a new enough version
 is not counted, except the entry's own picks, which are always counted. A package it has at an
@@ -19,7 +19,7 @@ A raw file at a fixed address skips the sizing run, because `pin_raw.py` measure
 |---|---|
 | Active set, one full drop | **10.02 GiB** (9.72 GiB measured, 305.6 MiB estimated) |
 | Drop budget | 25 GiB: **within budget** |
-| On disk across the lab (x4 copies) | about 40.09 GiB, plus VM disks |
+| On disk across the lab (x4 copies) | about 40.08 GiB, plus VM disks |
 
 ## Entries
 
@@ -29,11 +29,11 @@ A raw file at a fixed address skips the sizing run, because `pin_raw.py` measure
 | `almalinux-10-appstream` | rpm | yes | 1.4 MiB | dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize | 7 packages (3 older builds for the advisory pair) |
 | `almalinux-10-crb` | rpm | yes | 0.2 MiB | dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize | 1 packages (0 older builds for the advisory pair) |
 | `epel-10` | rpm | yes | 2.4 MiB | dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize | 4 packages (0 older builds for the advisory pair) |
-| `gitlab-ee-rpm` | rpm | yes | 1.06 GiB | dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize | 67 packages (0 older builds for the advisory pair) |
+| `gitlab-ee-rpm` | rpm | yes | 1.05 GiB | dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize | 67 packages (0 older builds for the advisory pair) |
 | `gitlab-runner-rpm` | rpm | yes | 573.7 MiB | dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize | 67 packages (0 older builds for the advisory pair) |
 | `almalinux-10-baseos-snapshot` | rpm | **off** | 4.10 GiB | primary.xml package sizes (every package listed) | 1121 packages in https://repo.almalinux.org/almalinux/10.3/BaseOS/x86_64/os/ (repomd revision 1795696728) |
 | `epel-10-full-reposync` | rpm | **off** | 24.16 GiB | repoquery --showduplicates (all versions) | 16112 packages in epel |
-| `gitlab-ee-image` | oci | yes | 1.44 GiB | skopeo inspect (linux/amd64), shared layers counted once | gitlab-ee:19.6.1-ee.0 1,473 MiB |
+| `gitlab-ee-image` | oci | yes | 1.44 GiB | skopeo inspect (linux/amd64), shared layers counted once | gitlab-ee:19.6.2-ee.0 1,470 MiB |
 | `gitlab-runner-image` | oci | yes | 114.9 MiB | skopeo inspect (linux/amd64), shared layers counted once | gitlab-runner:v19.6.1 115 MiB |
 | `almalinux-bootc-10.3` | oci | yes | 1.15 GiB | skopeo inspect (linux/amd64), shared layers counted once | almalinux-bootc:10.3-20261117 855 MiB; almalinux-bootc:10.3-20261121 855 MiB |
 | `renovate-image` | oci | yes | 428.5 MiB | skopeo inspect (linux/amd64), shared layers counted once | renovate:44.256.0 429 MiB |
@@ -156,7 +156,7 @@ The exact builds each active RPM entry resolves to today (input for the catalog,
 | python3-libsemanage | 3.11-1.el10 | x86_64 | appstream | 0.1 MiB |  |
 | python3-policycoreutils | 3.11-1.el10 | noarch | appstream | 2.1 MiB |  |
 | python3-setools | 4.7.1-1.1.el10_3 | x86_64 | baseos | 0.8 MiB |  |
-| gitlab-ee | 19.6.1-ee.0.el10 | x86_64 | gitlab-ee | 1.05 GiB |  |
+| gitlab-ee | 19.6.2-ee.0.el10 | x86_64 | gitlab-ee | 1.04 GiB |  |
 
 ### `gitlab-runner-rpm`
 
@@ -234,7 +234,7 @@ The exact builds each active RPM entry resolves to today (input for the catalog,
 
 | Image | Digest (as published) | linux/amd64 digest | Layers | Size | New layers |
 |---|---|---|---|---|---|
-| `docker.io/gitlab/gitlab-ee:19.6.1-ee.0` | `sha256:3ea1e051cad5…` | `sha256:99ccafa84e79…` | 9 | 1.44 GiB | 1.44 GiB |
+| `docker.io/gitlab/gitlab-ee:19.6.2-ee.0` | `sha256:21a4d17cf032…` | `sha256:2ab3607fab50…` | 9 | 1.44 GiB | 1.44 GiB |
 | `docker.io/gitlab/gitlab-runner:v19.6.1` | `sha256:d10e5671b9ab…` | `sha256:939239e4f7e0…` | 6 | 114.9 MiB | 114.9 MiB |
 | `quay.io/almalinuxorg/almalinux-bootc:10.3-20261117` | `sha256:c9cf2e865a24…` | `sha256:32d6ada82776…` | 65 | 854.8 MiB | 854.8 MiB |
 | `quay.io/almalinuxorg/almalinux-bootc:10.3-20261121` | `sha256:6e00fd0ff19e…` | `sha256:1dcb742af9ae…` | 65 | 855.2 MiB | 324.0 MiB |

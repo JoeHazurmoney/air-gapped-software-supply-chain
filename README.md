@@ -1,6 +1,6 @@
 # Secure Supply Chain Architecture
 
-> **About this repo:** This is a public snapshot of a private working repo, taken on 2026-12-06. Links to its issues and pull requests point to that private repo, so they won't open for you.
+> **About this repo:** This is a public snapshot of a private working repo, taken on 2026-12-08. Links to its issues and pull requests point to that private repo, so they won't open for you.
 
 A design for bringing software into networks with no internet link. Each file is fetched once, vetted once and approved by a person where policy asks. Each target then gets only the software it runs.
 

@@ -50,6 +50,22 @@ These are known gaps in Phase 1. Phase 2 closes most of them.
 | `started_by` is not an approval | For the hourly schedule it names the schedule's owner. Promotion adds the approver in the record's `approval` block. | Production design |
 | No registry block-list on the pilot | The pilot has no route out and every name is fully qualified. A drop-in that blocks other registries is Phase 2 hardening. | Phase 2 |
 
+## Open: post-quantum readiness
+
+Joe added these on 2026-12-07, with feature [P2-F9](03-phase-2-and-3.md#p2-f9-ready-for-post-quantum-signing). The goal is that the chain never holds customers back when they move to post-quantum cryptography. [Page 15](../02-design/15-pqc-readiness-example.md) maps the posture. Items marked "reported" come from a vendor or a news report, not a check of our own.
+
+| Item | What is the gap | Where it stands |
+|---|---|---|
+| cosign lags on PQC | Reported: cosign signs and checks ML-DSA only for loose files (`sign-blob` and `verify-blob`). Container signature policy files have no PQC. The public Sigstore services have none either. | Phase 2 (P2-F9-S3). The wrapper may call OpenSSL 3.5 directly. |
+| Validation lags the algorithms | Customers who require FIPS-validated modules need ML-DSA inside one. Reported in November 2026: the OpenSSL FIPS provider's certificate #5586 covers ML-KEM and ML-DSA. Red Hat reports its RHEL validation is in progress. | Spike P2-F0-S3, then the production HSM choice |
+| HSM support varies | Reported: Thales Luna 7.9, Entrust nShield 13.8 and Utimaco ship ML-DSA. No YubiHSM 2 support was found. SoftHSM2 support for the lab is not confirmed. | Spike P2-F0-S3 |
+| LMS keeps state | Each LMS key signs a fixed number of times. Backups, clones and failover can reuse a one-time key, which breaks it. | Not planned. Firmware only, if ever |
+| Vendors move at their own pace | Red Hat's PQC-signed RPMs are a technology preview in RHEL 10.1, not for production. Other vendors have no date. The chain can only check what vendors sign. | Phase 2 (P2-F9-S1 tests Red Hat's RPMs) |
+| Old targets may never check PQC | RHEL 8 may never verify an ML-DSA signature. | By design. The import station checks on their behalf. |
+| TLS defaults fall short of CNSA 2.0 | New defaults use ML-KEM-768 in a hybrid, not ML-KEM-1024. Reported: Squid, GitLab's bundled nginx and Nexus's Java TLS have no PQC TLS yet. | Not planned. TLS is lower priority than signing. |
+| Standards are still moving | Composite signatures and hybrid rules are not settled. NIST IR 8547's final dates are reported to hold, but its page does not show them. | Watch. Dual independent signatures avoid betting on one format. |
+| 2030 for software signing | CNSA 2.0 asks for PQC software signing only, by 2030. A classical root that outlives 2030 needs a PQC root beside it. | Phase 2 posture, Phase 3 drill |
+
 ## Open: network and isolation
 
 | Item | What is the gap | Where it stands |
@@ -138,7 +154,7 @@ The first design was written for a customer environment. The proof of concept ra
 | Manual vendor downloads | Cisco, Juniper, Palo Alto and Broadcom files are a human-error point. The downloader captures the vendor hash into the merge request. |
 | Scanner disagreement and noise | Findings from Red Hat and OpenShift images can swamp reviewers. The first design says to run policy report-only for one cycle. The PoC's bootc image has about 32,000 findings in each view. |
 | Staffing and separation of duties | The design assumes distinct admin, security, approver and change-management roles. Check that headcount supports two-person rules. |
-| Algorithm transition | A published suite of stronger algorithms is coming. A PKI makes the swap a certificate change. |
+| Algorithm transition | The stronger suite has arrived: FIPS 203 to 205 and CNSA 2.0. A PKI alone does not swap algorithms. P2-F9 plans dual signatures and a policy setting. See [post-quantum readiness](#open-post-quantum-readiness). |
 | An integration lab for the air-gap rehearsal | The first design asks whether there is budget and space for one. The PoC's lab was built, but a repeatable quarterly rehearsal was not. |
 | Records retention and key custodians | Does one year of retention satisfy the customer's rules? Who holds the keys on each side? |
 

@@ -159,4 +159,4 @@ Wins 1 and 2 together end forgotten downloads. The list says what to fetch, and 
 Phase 1 ends with the eight wins and Gate 1. The design has two more phases, each useful on its own.
 
 - **Phase 2, Trust.** Signing keys held in a hardware module, and imports that fail closed. See [phases and gates](../07-roadmap/01-phases-and-gates.md#the-three-phases) and the stories in [phases 2 and 3](../07-roadmap/03-phase-2-and-3.md).
-- **Phase 3, Automate.** Automated policy gates and change-only bundles. See [phases 2 and 3](../07-roadmap/03-phase-2-and-3.md) and the [architecture](../02-design/02-architecture.md).
+- **Phase 3, Automate.** Automated policy gates and change-only bundles. Gate 3 ends it. It checks every Phase 3 feature and requires SLSA Build L3 for every build. See [phases 2 and 3](../07-roadmap/03-phase-2-and-3.md) and the [architecture](../02-design/02-architecture.md).

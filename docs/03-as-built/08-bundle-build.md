@@ -88,6 +88,8 @@ target-a-2026.11-2/
 
 **The ostree layout.** The baseline's rpm database is read from the bootc image's layers. A bootc image uses the ostree layout, which matters here for one reason. Every file under `usr/` is a tar hard link to an object under `sysroot/ostree/repo/objects/`, earlier in the same layer. The path `usr/lib/sysimage/rpm` is a link to an object that is itself a symlink. The database file is a link to a plain object. So the job reads each such layer twice. The first pass notes the objects the links need. The second pass keeps them in a temp folder beside the root, and makes the links from them. Only the rpm folder and the folder it points to are written into the root. Nothing from `sysroot/` is. The archive is not trusted. A name with `..`, an absolute name, or a link that points outside the root is refused.
 
+**The extra list (P2-F9-S1, [#251](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/251)).** The build reads `extra_digests` from its own catalog clone. The repo's `digests.yaml` default is `[]`, so the extra list is off. The lab's DMZ catalog sets `[sha384]` ([02](02-dmz-acquire.md)). When it names `sha384`, `seal` writes `BUNDLE-MANIFEST.sha384` first. That list names every file except the `BUNDLE-MANIFEST*` files. `BUNDLE-MANIFEST` then lists it too. So the SHA-256 list still covers every byte, and the bundle's identity is still its SHA-256. `seal` checks each list with its own tool, such as `sha384sum -c --strict --quiet`. After the copy, the build also checks each fetched file against `subject.digests` in its vetting record. A mismatch stops the build. A file whose record has no extra digests is counted in an `INFO` line.
+
 ## OpenShift archive (P1-F6-S4)
 
 This section covers the `ocp/<catalog>/` folder of a bundle. The code is `lab/seed/release/bin/ocp_archive.py`, which the bundle job calls once for each `ocp` entry in the lock.
@@ -249,6 +251,16 @@ Built means merged to `main`. Proven means a check ran on the lab and was record
 - **A real read on a target.** The target-style read ran on vet-git01 with `--network none`. P1-F8-S1 does the real read on a pilot.
 - **A busy-window refusal.** Unit tests cover `BUSY_WINDOW`, `NO_MEMORY` and `NO_DISK`. No live refusal was run.
 
+### Extra digests (P2-F9-S1)
+
+Build job 1834 (release pipeline 1650, 2026-12-08, 08:01 to 08:03 UTC) sealed `target-a-2026.12-2`. Its manifest lists 131 content files. The size is 10,306,463,392 bytes.
+
+- **Both lists are there.** The bundle holds `BUNDLE-MANIFEST` and `BUNDLE-MANIFEST.sha384`. Line 1 of `BUNDLE-MANIFEST` names the extra list. The raw file's line in the extra list equals the acquisition record's SHA-384.
+- **A hand check passed on vet-git01.** `sha384sum -c --strict --quiet BUNDLE-MANIFEST.sha384` and the SHA-256 check both came back clean. The bundle's identity is the SHA-256 of `BUNDLE-MANIFEST`, `033a864d…`.
+- **The media write passed.** Write-media job 1835 copied 294 files to `m2`, and the log ended `MEDIA OK`. `m2` still held the earlier bundle, so the write used `-Wipe`, after a backup copy of the disk. `m2` now holds `target-a-2026.12-2`, which target A serves.
+- **The lock did not change.** Release pipeline 1646 found nothing to change (`propose-locks` job 1823). The lock still points at older vetting records.
+- **A seed update broke `propose-locks`, then it was fixed.** The catalog seed update put the repo's GitLab EE 19.6.1 back over the lab's 19.6.2. Release `propose-locks` then failed `NOT_RESOLVED` (pipeline 1595, job 1784). Commit `f86dc8e`, DMZ !53 and vet import !51 fixed it. Job 1796 resolved again. The hazard is [#255](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/255).
+
 ## Writing the bundle to media (P1-F6-S3)
 
 The `write-media` job copies one sealed bundle onto the transfer media, `m2`, checks the copy there, and records the write. The code is `lab/seed/release/bin/write_media.py`. The design is [the write-to-media design](../superpowers/specs/2026-11-27-p1-f6-s3-write-to-media-design.md). The story issue is #162.
@@ -293,7 +305,7 @@ flowchart LR
 2. **The build record.** The `builds` branch must say the bundle is sealed and give its manifest hash. Any doubt is `NOT_SEALED`.
 3. **The staging folder.** Its `BUNDLE-MANIFEST` must match that hash. A manifest that differs from the record is `NOT_SEALED`. It must hold exactly the listed files, with no links or special files. A bad manifest is `BAD_MANIFEST`. A folder that differs is `STAGING_DIFFERS`.
 4. **The media.** It must be a mounted xfs drive that says `m2`, and hold nothing else. It must have room for the bundle plus 1 GiB. Otherwise it is `NO_MEDIA`, `MEDIA_NOT_EMPTY` or `NO_SPACE`.
-5. **The copy.** The job copies into `<bundle>.partial` and flushes each file out of the page cache. Then it runs `sha256sum --check --strict` on the media. It compares the media's manifest hash with the record. A failed copy is `WRITE_FAILED`. A failed check is `MEDIA_CHECK`.
+5. **The copy.** The job copies into `<bundle>.partial` and flushes each file out of the page cache. Then it runs `sha256sum --check --strict` on the media. It compares the media's manifest hash with the record. A failed copy is `WRITE_FAILED`. A failed check is `MEDIA_CHECK`. If the bundle has extra lists, such as `BUNDLE-MANIFEST.sha384`, the job runs each list's own tool too. A failure there is also `MEDIA_CHECK`. The log line and the record's `media_check` field name only `sha256sum`.
 6. **The record.** The job renames the folder and syncs. Then it pushes one file to the `transfers` branch. If the push fails, the code is `PUSH_FAILED`. A refused push is tried up to three times first.
 
 `BAD_INPUT` covers a bad setting, such as a `CI_SERVER_URL` that differs from `bot.json`. The job takes the GitLab address, the CA file and the staging path from `bot.json`. A pipeline variable can't aim the token elsewhere.
@@ -380,6 +392,8 @@ The media write follows the lab's quiet windows, which page [05](05-lab-and-oper
 - **No signature.** A hash list proves the bundle is whole. It does not prove who built it. Phase 2 adds the signature.
 - **A retry keeps the old job variables.** On 2026-12-04, write-media job 1484 ran with an empty `BUNDLE` and failed `BAD_NAME`. Its retry, job 1485, failed the same way. Playing a different unplayed write-media job (1469) with `BUNDLE` set worked. So play a fresh manual job, not a retry.
 - **An owner can't add a new product to a locked manifest.** The bot adopts owner edits only on its own branch, and a plain owner merge request fails `check-lock` with `LOCK_STALE`. For GitLab EE in target A (manifests !19, 2026-12-04) the lock was built by hand. It used the bot's own resolver code, and `check-lock` still checked it. [#223](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/223) asks for a supported owner path.
+- **The build's per-record SHA-384 cross-check ran on zero records live ([#257](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/257)).** The lock still points at older records with no digests. The log said `121 of 121 fetched files have no extra digests in their vetting record`. Unit tests cover the check. A live proof needs a lock that points at newer records.
+- **A listed `BUNDLE-MANIFEST.md5` passes the media write as a plain file.** The import station refuses it.
 
 ## Where the code is
 

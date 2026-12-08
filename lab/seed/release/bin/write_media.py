@@ -38,6 +38,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
+import digests
 import gitops
 import propose_locks
 
@@ -406,6 +407,18 @@ class Media:
         if done.returncode != 0:
             raise WriteError("MEDIA_CHECK", "sha256sum --check failed on the media (exit %s). "
                              "The lines above name the files." % done.returncode)
+        # An extra list is a file BUNDLE-MANIFEST lists. Its own tool checks it too.
+        for alg in sorted(digests.KNOWN):
+            name = "%s.%s" % (SUMS_NAME, alg)
+            if not os.path.lexists(os.path.join(partial, name)):
+                continue
+            try:
+                done = self.run([alg + "sum", "--check", "--strict", "--quiet", name], cwd=partial)
+            except (OSError, subprocess.SubprocessError) as err:
+                raise WriteError("MEDIA_CHECK", "%ssum could not run on the media (%s)" % (alg, err.__class__.__name__))
+            if done.returncode != 0:
+                raise WriteError("MEDIA_CHECK", "%ssum --check failed on the media (exit %s). "
+                                 "The lines above name the files." % (alg, done.returncode))
         on_media = _sha256_file(os.path.join(partial, SUMS_NAME))
         if on_media != sealed_sha256:
             raise WriteError("MEDIA_CHECK", "the BUNDLE-MANIFEST on the media has SHA-256 %s, but the build record says %s"

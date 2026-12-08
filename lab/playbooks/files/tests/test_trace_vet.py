@@ -109,6 +109,17 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(tc.key_ids(fp), ("89abcdef", "89abcdef89abcdef"))
         self.assertEqual(tc.key_ids(fp.lower()), tc.key_ids(fp))
 
+    def test_key_ids_v6_come_from_the_head(self):
+        fp = "A1B2C3D4E5F60718" + "293A4B5C6D7E8F90" + "0123456789ABCDEF" + "FEDCBA9876543210"
+        self.assertEqual(tc.key_ids(fp), ("e5f60718", "a1b2c3d4e5f60718"))
+        self.assertEqual(tc.key_ids(fp.lower()), tc.key_ids(fp))
+
+    def test_pin_regex_takes_40_and_64_hex(self):
+        self.assertTrue(tc._PIN.match("A" * 40))
+        self.assertTrue(tc._PIN.match("A" * 64))
+        for bad in ("A" * 41, "A" * 50, "a" * 40, "A" * 63, ""):
+            self.assertFalse(tc._PIN.match(bad), bad)
+
     def test_short_never_raises_on_a_value_that_is_not_text(self):
         # A fact file may hold a number or null where text is expected. The message is ugly but not a traceback.
         self.assertEqual(tc._short(1234567890123456, 4), "1234")

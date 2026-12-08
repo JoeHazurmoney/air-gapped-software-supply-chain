@@ -1,6 +1,8 @@
 """Tests for validate_catalog.py (story P1-F1-S1). Run: python -m unittest discover -s catalog/tools/tests"""
+import contextlib
 import copy
 import datetime
+import io
 import json
 import os
 import sys
@@ -13,6 +15,7 @@ import yaml
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import validate_catalog as vc  # noqa: E402
 
+HERE_DIR = os.path.dirname(os.path.abspath(__file__))
 D = "sha256:" + "a" * 64
 TODAY = datetime.date(2026, 11, 21)
 
@@ -134,6 +137,53 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(findings, [])
         self.assertEqual(active, len(VALID))
         self.assertEqual(commented, ["ocp-release.yaml"])
+
+    # --- P2-F9-S1 R2: the digests setting and long fingerprints
+    SHIPPED_DIGESTS = os.path.join(os.path.dirname(os.path.dirname(HERE_DIR)), "digests.yaml")
+
+    def write_entries(self, root):
+        entries_dir = os.path.join(root, "entries")
+        os.makedirs(entries_dir)
+        for name, data in VALID.items():
+            with open(os.path.join(entries_dir, name + ".yaml"), "w", encoding="utf-8") as f:
+                yaml.safe_dump(data, f, sort_keys=False)
+        return entries_dir
+
+    def test_shipped_digests_yaml_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            findings, _, _ = vc.validate(self.write_entries(d), TODAY, digests_path=self.SHIPPED_DIGESTS)
+        self.assertEqual(findings, [])
+
+    def test_unsupported_extra_digest_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = os.path.join(d, "digests.yaml")
+            with open(bad, "w", encoding="utf-8") as fh:
+                fh.write("extra_digests: [md5]\n")
+            findings, _, _ = vc.validate(self.write_entries(d), TODAY, digests_path=bad)
+        self.assertEqual(self.codes(findings), ["DIGEST_UNSUPPORTED"])
+
+    def test_main_reads_digests_yaml_beside_entries(self):
+        with tempfile.TemporaryDirectory() as d:
+            entries_dir = self.write_entries(d)
+            with open(os.path.join(d, "digests.yaml"), "w", encoding="utf-8") as fh:
+                fh.write("extra_digests: [md5]\n")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                rc = vc.main([entries_dir, "--today", "2026-11-21"])
+        self.assertEqual(rc, 1)
+        self.assertIn("DIGEST_UNSUPPORTED", out.getvalue())
+
+    def test_64_hex_fingerprints_pass(self):
+        def longer(e):
+            e["verification"]["gpg_fingerprint"] = "A" * 64
+            e["verification"]["metadata_gpg_fingerprint"] = "B" * 64
+            e["verification"]["metadata_gpg_key_url"] = "https://repo.almalinux.org/key2"
+        f, _, _ = self.mutate("almalinux-10-appstream", longer)
+        self.assertEqual(f, [])
+
+    def test_bad_fingerprint_length_fails(self):
+        for n in (39, 41, 63):
+            f, _, _ = self.mutate("almalinux-10-appstream", lambda e: e["verification"].update(gpg_fingerprint="A" * n))
+            self.assertEqual(self.codes(f), ["SCHEMA"], n)
 
     # --- AC1: schema
     def test_missing_required_field(self):

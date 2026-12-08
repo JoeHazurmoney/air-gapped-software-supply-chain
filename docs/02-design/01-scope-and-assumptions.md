@@ -101,7 +101,7 @@ Each row says what the design assumes and what changes if it is wrong.
 | A6 | Each target has its own local content services, because bare-metal provisioning needs a local registry and repositories. | This drives licensing for every target. | Changed. Each target gets a small Nexus plus WSUS, fed only by the import station. |
 | A7 | Target configuration data (addresses, host names, per-environment variables) is written on the target side. Releases carry templates, roles and code, and never target values. | If some of that data may be released from the low side, more can be built before the crossing. | Holds. |
 | A8 | Reviewers accept machine-made evidence reports (HTML or PDF, rendered from the signed evidence) as the review package. | If a tool needs its own native format, add an export step from DefectDojo to the plan-of-action format. | Holds. |
-| A9 | Published algorithm rules apply to signatures used on targets. | It changes the key algorithm choice. | Holds. Page [08](08-signing-and-keys.md) covers it. |
+| A9 | Published algorithm rules apply to signatures used on targets. | It changes the key algorithm choice. | Holds. Page [08](08-signing-and-keys.md) covers it. Some customers now require CNSA 2.0, so Phase 2 adds ML-DSA-87 beside ECDSA. See page [15](15-pqc-readiness-example.md). |
 | A10 | Ansible collections and Python packages that tooling and roles need also come through the pipeline. | Not on the program's content list, but almost certainly needed. Nexus Pro PyPI repositories fit, and Nexus Firewall is worth a look. | Holds. |
 
 ## Design principles

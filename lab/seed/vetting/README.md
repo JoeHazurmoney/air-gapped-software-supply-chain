@@ -285,6 +285,8 @@ records/sha256/<xx>/<hex>/<drop>/<path-hash>.json
 
 **What `started_by` means.** GitLab sets it, and no DMZ text reaches it. With a manual run, such as `VET_AGAIN`, `source` is `web` and `started_by` is the person who clicked Run pipeline. With the hourly schedule, `source` is `schedule` and `started_by` is the schedule's owner, who is probably `root`. That is not an approval. Nobody approved the file at this point.
 
+**Extra digests (P2-F9-S1, #251).** When the item's DMZ record carries `digests` and its `drop_path` is the file, the fetch step checks them on every download, from quarantine or approved-raw. A mismatch, or a `digests` value the job cannot use, is `MAP_CHANGED`, and the log line names the algorithm. The record copies them into `subject.digests`, an optional field with the same rules in the vetting-record schema. The job never reads `digests.yaml`. `digests.py` is a byte-for-byte copy of `catalog/tools/digests.py`.
+
 **`approval` is filled only at promotion.** The vetting job never writes it, and a unit test proves that. Promotion (P1-F5-S1) adds the person who approved, the time, the promotion pipeline and the protected environment. It then stores the record beside the file. Phase 1 records are unsigned. Phase 2 signs them with a detached signature.
 
 **The schema.** The record is checked against `catalog/schema/vetting-record.schema.json`. The job reads it from the reviewed catalog clone it already has, once per run, and checks every record before it writes anything. The schema refuses any field it doesn't know. The job's unit tests use a test copy in `tests/fixtures/`, and a catalog test fails if the copy differs.

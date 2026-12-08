@@ -122,13 +122,14 @@ import xml.etree.ElementTree as ET
 
 import yaml
 
+import digests
 import evidence
 import ledger
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,62}[a-z0-9]$")   # as catalog-entry.schema.json; ids name paths
 NEVRA_RE = re.compile(r"^(?P<name>[A-Za-z0-9_.+-]+)-(?:(?P<epoch>[0-9]+):)?(?P<ver>[A-Za-z0-9_.+~^]+)"
                       r"-(?P<rel>[A-Za-z0-9_.+~^]+)\.(?P<arch>[A-Za-z0-9_]+)$")
-FPR_RE = re.compile(r"^[0-9A-F]{40}$")
+FPR_RE = re.compile(r"^([0-9A-F]{40}|[0-9A-F]{64})$")
 FILE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+~^-]*$")   # a basename taken from repository metadata
 NS_REPO = "{http://linux.duke.edu/metadata/repo}"
 NS_COMMON = "{http://linux.duke.edu/metadata/common}"
@@ -160,6 +161,15 @@ class NotFound(AcquireError):
 
     def __init__(self, message):
         super().__init__("FETCH_FAILED", message)
+
+
+def key_ids(fpr):
+    """(long16, short8) key IDs of a fingerprint, lower case. A v4 key (40 hex) takes them from
+    the tail. A v6 key (64 hex) takes them from the head: the long ID is the first 16 hex."""
+    f = fpr.lower()
+    if len(f) == 64:
+        return f[:16], f[8:16]
+    return f[-16:], f[-8:]
 
 
 def sha256_bytes(data):
@@ -297,7 +307,7 @@ def parse_key_listing(listing, pinned):
                 subs.append(r[9].upper())
     if primary != pinned:
         raise AcquireError("KEY_FINGERPRINT_MISMATCH", f"the key file's primary key is {primary}, the pin is {pinned}")
-    return [f[-16:].lower() for f in [primary] + subs]
+    return [key_ids(f)[0] for f in [primary] + subs]
 
 
 def check_metadata_signature(status, pinned):
@@ -321,7 +331,7 @@ def check_metadata_signature(status, pinned):
             raise AcquireError("METADATA_SIGNATURE_INVALID",
                                f"repomd.xml.asc is valid but its primary key is {f[-1].upper()}, not the pin {pinned}")
     if valid:
-        return "pinned-key", valid[0][2][-16:].lower()
+        return "pinned-key", key_ids(valid[0][2])[0]
     if other:
         return "other-key", None
     raise AcquireError("METADATA_SIGNATURE_INVALID", "repomd.xml.asc: gpg reports no signature at all")
@@ -336,12 +346,12 @@ def check_k_output(rc, stdout, stderr):
         raise AcquireError("SIGNATURE_INVALID", f"rpmkeys -K exited {rc}: {tail.strip() or 'no output'}")
 
 
-def check_kv_output(rc, stdout, key_ids):
+def check_kv_output(rc, stdout, long_ids):
     """rpmkeys -Kv: every check line OK, and a signature made by the pinned key (8 hex key IDs)
     -> that key ID."""
     if rc != 0:
         raise AcquireError("SIGNATURE_INVALID", f"rpmkeys -Kv exited {rc}")
-    short = {k[-8:] for k in key_ids}
+    short = {k[8:16] for k in long_ids}   # the short ID is digits 9 to 16 of the long ID: the last 8 for v4, and fpr[8:16] for v6
     seen = []
     for line in stdout.splitlines():
         if not line[:1].isspace() or not line.strip():
@@ -705,7 +715,7 @@ def fetch_packages(tools, repo_url, todo, index, dest_dir):
         return {k: err for k, err in pool.map(one, list(todo)) if err is not None}
 
 
-def check_package(tools, rpmdb, key_ids, path, k, t, want):
+def check_package(tools, rpmdb, long_ids, path, k, t, want):
     """Step 5 for one downloaded package: the file's sha256 and size against primary.xml, its header
     NEVRA against the pin, and rpm's signature checks against the pinned key only. Shared by the subset
     and the whole-repo paths. -> (sha256 digest, size, key ID)."""
@@ -720,7 +730,7 @@ def check_package(tools, rpmdb, key_ids, path, k, t, want):
         raise AcquireError("NEVRA_MISMATCH", f"{name}: the header says {header}, the pin is {t}")
     check_k_output(*tools.rpmkeys_check(rpmdb, path, False))
     rc, kv_out, _ = tools.rpmkeys_check(rpmdb, path, True)
-    return digest, size, check_kv_output(rc, kv_out, key_ids)
+    return digest, size, check_kv_output(rc, kv_out, long_ids)
 
 
 def acquire_repo(tools, entry, work, catalog_commit, env=None, skip=frozenset(), sent=None):
@@ -757,7 +767,7 @@ def acquire_repo(tools, entry, work, catalog_commit, env=None, skip=frozenset(),
     meta_fpr = str(ver.get("metadata_gpg_fingerprint") or "").upper()   # #58: a separate key for repomd.xml.asc
     meta_url = ver.get("metadata_gpg_key_url")
     if (meta_fpr or meta_url) and not (FPR_RE.match(meta_fpr) and meta_url):
-        raise AcquireError("BAD_ENTRY", "metadata_gpg_fingerprint (40 upper hex) and metadata_gpg_key_url go together")
+        raise AcquireError("BAD_ENTRY", "metadata_gpg_fingerprint (40 or 64 upper hex) and metadata_gpg_key_url go together")
     advisories = list(dict.fromkeys(src.get("advisories") or []))
 
     root = os.path.join(work, pid)
@@ -770,7 +780,7 @@ def acquire_repo(tools, entry, work, catalog_commit, env=None, skip=frozenset(),
     # 1. the pinned key
     keyfile = os.path.join(root, "pinned-key.asc")
     write_bytes(keyfile, tools.fetch(key_url, MAX_KEY_BYTES))
-    key_ids = parse_key_listing(tools.show_keys(home, keyfile), fpr)
+    long_ids = parse_key_listing(tools.show_keys(home, keyfile), fpr)
     tools.gpg_import(home, keyfile)
     tools.rpmkeys_import(rpmdb, keyfile)
     # the metadata key, when pinned, goes into its own GnuPG home and nowhere else: it signs
@@ -889,7 +899,7 @@ def acquire_repo(tools, entry, work, catalog_commit, env=None, skip=frozenset(),
             if present is not None and name not in present:
                 raise AcquireError("FILE_MISSING", f"dnf download did not leave {name}")
             path, want = os.path.join(dl, name), index[k]
-            digest, size, key_id = check_package(tools, rpmdb, key_ids, path, k, t, want)
+            digest, size, key_id = check_package(tools, rpmdb, long_ids, path, k, t, want)
             record = {
                 "schema_version": SCHEMA_VERSION, "product_id": pid, "ecosystem": "rpm",
                 "source_url": repo_url + want["href"], "nevra": t, "acquired_at": utc_now(),
@@ -1011,6 +1021,20 @@ def load_rpm_entries(entries_dir, only=()):
     return out
 
 
+def add_extra_digests(rec, local, policy):
+    """Check the file against the record's sha256, then add the policy's extra digests (P2-F9-S1).
+    Only rpm, raw and evidence records with a local file and a sha256 digest are touched."""
+    if rec.get("ecosystem") not in ("rpm", "raw", "evidence") or not local or not os.path.isfile(local):
+        return
+    if not str(rec.get("digest", "")).startswith("sha256:"):
+        return
+    got = digests.hash_file(local, policy)
+    if "sha256:" + got["sha256"] != rec["digest"]:
+        raise AcquireError("DIGEST_MISMATCH", f"{os.path.basename(local)} no longer matches {rec['digest']}")
+    if policy:
+        rec["digests"] = {alg: got[alg] for alg in policy}
+
+
 def record_validator(schema_path):
     if not schema_path:
         return None
@@ -1037,10 +1061,17 @@ def main(argv=None, tools=None, env=None):
     ap.add_argument("--keep", action="store_true", help="keep the downloaded files instead of discarding them")
     ap.add_argument("--drop", help="move every verified file into this drop folder (content/rpm/..., evidence/rpm/..., records/rpm/...)")
     ap.add_argument("--sent", help="the ledger's skip file (JSON with a sent map of pin key to drop): skip those pins")
+    ap.add_argument("--digest-policy", help="the catalog's digests.yaml: extra digests (sha384, sha512) to write beside sha256")
     ap.add_argument("--pins-out", help="write the pins moved into the drop here, for the ledger")
     args = ap.parse_args(argv)
     if args.drop and args.keep:
         ap.error("--drop and --keep cannot be used together: the drop takes the files")
+    try:   # before any download: a policy this script cannot honour stops the job
+        policy = digests.parse_policy(args.digest_policy) if args.digest_policy else []
+    except digests.DigestError as e:
+        print(f"ERROR {e.code} {e.detail}")
+        return 1
+    print("DIGESTS " + (" ".join(policy) if policy else "none"))
     tools = tools or Tools()
     validator = record_validator(args.schema)
 
@@ -1104,6 +1135,7 @@ def main(argv=None, tools=None, env=None):
                 if is_evidence and not args.drop:
                     continue
                 try:
+                    add_extra_digests(rec, local, policy)
                     if is_evidence:   # evidence_record set its drop_path: evidence/rpm/<pid>/gpg-key.asc
                         pass
                     elif args.drop:   # before validation, so the schema sees what is written

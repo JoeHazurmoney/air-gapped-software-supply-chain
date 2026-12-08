@@ -65,6 +65,7 @@ flowchart LR
 4. [Where the lab stands in for production](03-as-built/11-lab-vs-production.md): each stand-in and why.
 5. [Risks and open questions](07-roadmap/04-risks-and-open-questions.md): what is still unproven.
 6. [Phases and gates](07-roadmap/01-phases-and-gates.md): what each gate proves.
+7. [Post-quantum readiness](02-design/15-pqc-readiness-example.md): how the design gets ready for post-quantum signing.
 
 ### Someone rebuilding the lab
 
@@ -83,7 +84,7 @@ flowchart LR
 | [03 As built](03-as-built/README.md) | What the lab built and proved, stage by stage. |
 | [04 Runbooks](04-runbooks/README.md) | The steps for each job, with its scope. |
 | [05 Rebuild](05-rebuild/README.md) | How to build the lab from a bare PC. |
-| [06 Reference](06-reference/README.md) | The glossary, codes, lab hosts, code map and firewall policy. |
+| [06 Reference](06-reference/README.md) | The glossary, codes, lab hosts, code map, firewall policy and cryptography inventory. |
 | [07 Roadmap](07-roadmap/README.md) | The phases, the backlog, and the open risks. |
 
 ## Two other folders

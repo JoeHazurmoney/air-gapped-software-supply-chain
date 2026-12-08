@@ -18,6 +18,7 @@ import check_oci
 import check_ocp
 import check_raw
 import check_rpm
+import digests as digest_lib
 import match
 import drop_map
 from drop_map import QRAW, MapError
@@ -61,8 +62,32 @@ def _skipped(ctx, qpath):
     return qpath in found
 
 
-def fetch(ctx, item_path, qpath, sha256):
+def _hash(local, item_path, digests):
+    """(sha256, {alg: hex}) of a downloaded file, in one pass. Bad `digests` is MAP_CHANGED, and the file goes."""
+    if digests is None:
+        return check_raw.sha256_of(local), {}
+    try:
+        digest_lib.validate(digests)
+    except digest_lib.DigestError:
+        os.remove(local)
+        raise MapError("MAP_CHANGED", "the record's extra digests are not usable", [item_path])
+    got = digest_lib.hash_file(local, list(digests))
+    return got.pop("sha256"), got
+
+
+def _check_extras(local, item_path, digests, got):
+    """Compare the extra digests with the ones just computed. A difference is MAP_CHANGED naming the algorithm."""
+    for name, want in digests.items():
+        if got[name] != want:
+            os.remove(local)
+            raise MapError("MAP_CHANGED", "the stored file's %s digest differs from its record" % name, [item_path])
+
+
+def fetch(ctx, item_path, qpath, sha256, digests=None):
     """Download a quarantine file to the workdir; return its local path.
+
+    `digests` (the item's extra digests) is checked too when it is not None, in the same pass as the
+    SHA-256. Any value but None must be a good digest map: `{}`, a string or an unknown name is MAP_CHANGED.
 
     A file a re-vet skipped because it is promoted (#143) is read as context by the checks of other items
     (a repomd.xml, a vendor listing). Its quarantine copy is gone, so it comes from approved-raw at the same
@@ -73,14 +98,22 @@ def fetch(ctx, item_path, qpath, sha256):
     if _skipped(ctx, qpath):
         drop_map.download_either(ctx.nexus, qpath, local,
                                  lambda message: NexusError(message, 404))
-        if check_raw.sha256_of(local) != sha256:
+        got_sha, got = _hash(local, item_path, digests)
+        if got_sha != sha256:
             os.remove(local)
             raise NexusError("the approved-raw copy of %s is not the file SHA256SUMS lists" % item_path)
+        # SHA-256 passing proves this is the listed file, so a later extra mismatch means the record
+        # disagrees with the drop: MAP_CHANGED, not the NexusError fault of a wrong approved copy.
+        if digests is not None:
+            _check_extras(local, item_path, digests, got)
         return local
     ctx.nexus.download(QRAW, qpath, local)
-    if check_raw.sha256_of(local) != sha256:
+    got_sha, got = _hash(local, item_path, digests)
+    if got_sha != sha256:
         os.remove(local)
         raise MapError("MAP_CHANGED", "the stored file's hash differs from SHA256SUMS", [item_path])
+    if digests is not None:
+        _check_extras(local, item_path, digests, got)
     return local
 
 
@@ -130,7 +163,7 @@ def _feed_match(item, entry, ctx, fetched):
     listing = files[0]
     # The archive is not re-hashed here: S2's stage fetch binds its bytes (checks.fetch faults with
     # MAP_CHANGED when the stored file differs from SHA256SUMS), so item.sha256 is its real hash.
-    local = fetch(ctx, listing.path, listing.qpath, listing.sha256)
+    local = fetch(ctx, listing.path, listing.qpath, listing.sha256, listing.digests)
     fetched.append(local)
     with open(local, "rb") as f:
         raw = f.read(MAX_LISTING_BYTES + 1)  # the listing is DMZ bytes: read no more than the cap
@@ -153,7 +186,7 @@ def _raw(item, entry, ctx, fetched):
     if (item.kind != "file" or method not in ("sha256", "vendor-signature")
             or (method == "vendor-signature" and feed != "clamav-cvd")):
         return _nc("method", "METHOD_NOT_SUPPORTED", "no check for %s on this item" % method)
-    local = fetch(ctx, item.path, item.qpath, item.sha256)
+    local = fetch(ctx, item.path, item.qpath, item.sha256, item.digests)
     fetched.append(local)
     if method == "sha256":
         sha = check_raw.check_sha256(local, entry)

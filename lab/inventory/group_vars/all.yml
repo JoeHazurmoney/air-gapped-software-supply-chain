@@ -187,7 +187,7 @@ bootstrap_built_images:
     repo: import-tools
     context: lab/import-station
     inputs: [Containerfile, import_bundle.py, store.py, archive.py, closure_check.py, layers.py, oci.py, make_test_bundle.py, ocp_check.py, ocp_load.py]
-    digest: sha256:5e8cc40006b699c3e84d14ebbdfb450436d436c254106f892c147e28daa62807  # inputs-497338cc6d96 (P1-F8-S5: oc-mirror 4.22.22 and ocp-load; before: inputs-5d1f184ecb8c P1-F7-S2: the closure resolves against the bundle's bootc baselines; inputs-c9508416e862)
+    digest: sha256:c42fb24889ef002143a8f73b002a959ad51e35f0ab396927189dd63025d0863d  # inputs-16c82193d6b5 (P2-F9-S1: import-bundle checks the extra lists such as BUNDLE-MANIFEST.sha384; before: inputs-497338cc6d96 (P1-F8-S5: oc-mirror 4.22.22 and ocp-load; before: inputs-5d1f184ecb8c P1-F7-S2: the closure resolves against the bundle's bootc baselines; inputs-c9508416e862))
 
 # Pull references for the bootstrap images (by digest), for every host that runs them
 bootstrap_ref_base: "{{ lab_registry }}/{{ bootstrap_registry_namespace }}"

@@ -3,7 +3,7 @@
 # checked against the catalog's pin, then one repo file with four repos.
 #   lab/run-tools.sh ansible-playbook lab/playbooks/pilot_dnf.yml --limit tgta-pilot01
 #   ... --check --diff     (writes only /var/tmp/p1-f8-s1/, which the play removes)
-# AC2, a wrong key is refused:   -e '{"pilot_key_fingerprint_override": {"epel-10": "<40 hex>"}}'
+# AC2, a wrong key is refused:   -e '{"pilot_key_fingerprint_override": {"epel-10": "<40 or 64 hex>"}}'
 # Idempotent: a second run reports changed=0.
 # This play only reads the store. A missing package is fixed in the catalog, never on the pilot.
 - name: Point package-mode hosts at target A's store, with checked keys

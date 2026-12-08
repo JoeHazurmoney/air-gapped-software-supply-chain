@@ -55,6 +55,7 @@ CASES = [
     ("trace_chain_three", "trace_chain", {"links": ["Package", "Bundle", "Vendor seal"]}),
     ("roles", "roles", {}),
     ("cadence", "cadence", {}),
+    ("pqc_dates", "pqc_dates", {}),
     ("lab_architecture", "lab_architecture", {}),
     ("stat_tiles", "stat_tiles", {"tiles": SAMPLE_TILES}),
     ("stat_tiles_three", "stat_tiles", {"tiles": SAMPLE_TILES[:3]}),
@@ -274,6 +275,7 @@ def test_phases_marks_the_current_phase():
         assert inches(phase.left) <= marker_mid <= inches(phase.left) + inches(phase.width)
     named(group, "gate:1")
     named(group, "gate:2")
+    named(group, "gate:3")
 
 
 def test_phases_rejects_bad_here():
@@ -298,6 +300,15 @@ def test_phases_gate_here_has_one_marker_over_phase_and_gate():
     assert fill_hex(other) != COLORS["navy"]
 
 
+def test_phases_gate_three_follows_phase_three_inside_the_box():
+    group = drawn_group("phases", {"here": 3, "gate_here": 3}, VISUAL_BOX)
+    phase, gate = named(group, "phase:3"), named(group, "gate:3")
+    assert inches(gate.left) >= inches(phase.left) + inches(phase.width)
+    assert inches(gate.left) + inches(gate.width) <= VISUAL_BOX.left + VISUAL_BOX.width + 0.01
+    assert fill_hex(gate) == COLORS["navy"]
+    assert fill_hex(named(group, "gate:2")) != COLORS["navy"]
+
+
 def test_phases_without_gate_here_has_no_gate_marker():
     group = drawn_group("phases", {"here": 1}, VISUAL_BOX)
     assert not [s for s in group.shapes if s.name == "here:span"]
@@ -306,7 +317,7 @@ def test_phases_without_gate_here_has_no_gate_marker():
 
 def test_phases_rejects_bad_gate_here():
     with pytest.raises(ValueError):
-        draw("phases", {"here": 1, "gate_here": 3}, VISUAL_BOX)
+        draw("phases", {"here": 1, "gate_here": 4}, VISUAL_BOX)
 
 
 def test_gates_has_five_with_words():

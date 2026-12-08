@@ -109,7 +109,7 @@
 
         - name: "Repos check 4: each key's short ID is in the rpm database"
           vars:
-            __short: "{{ item.fingerprint[-8:] | lower }}"
+            __short: "{{ (item.fingerprint[8:16] if item.fingerprint | length == 64 else item.fingerprint[-8:]) | lower }}"
           ansible.builtin.assert:
             that: __short in (__pubkeys.stdout_lines | map('lower') | list)
             fail_msg: "{{ item.repo_id }}: key {{ item.fingerprint }} (short ID {{ __short }}) is not in `rpm -q gpg-pubkey`"
