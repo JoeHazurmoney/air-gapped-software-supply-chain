@@ -60,7 +60,10 @@ def subjects(item):
     if item.kind == "ocp":
         out = [{"kind": "ocp-archive", "sha256": sha, "drop_path": path} for path, sha, _ in item.files]
         return sorted(out, key=lambda s: s["drop_path"])
-    return [{"kind": "file", "sha256": item.sha256, "drop_path": item.path}]
+    subject = {"kind": "file", "sha256": item.sha256, "drop_path": item.path}
+    if getattr(item, "digests", None):  # only when there are some: records without them stay as they were
+        subject["digests"] = copy.deepcopy(item.digests)  # any shape: the schema refuses a bad one
+    return [subject]
 
 
 def path_for(drop, subject):

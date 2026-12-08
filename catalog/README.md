@@ -16,6 +16,7 @@ isn't in it. Design: [cross-enclave-architecture.md](../docs/02-design/02-archit
 | `schema/vetting-record.schema.json` | JSON Schema for a vetting record: what the vetting enclave checked about one stored file, and what it decided (P1-F4-S4). A copy for the vetting project's tests is in `lab/seed/vetting/tests/fixtures/`; a catalog test fails if the two differ |
 | `schema/promotion-entry.schema.json` | JSON Schema for one promotion index entry: an approved file, image platform or mirror archive, where its approved copy is, who approved it, and which later drops carried it (P1-F5-S1). A copy for the vetting project's tests is in `lab/seed/vetting/tests/fixtures/`; a catalog test fails if the two differ |
 | `schema/ocp-set.schema.json` | JSON Schema for `set.json`: what the promotion job learned when it pushed one vetted OpenShift archive set into the approved registry, stored at `ocp/<set12>/set.json` in `approved-raw` (P1-F5-S2). A copy for the vetting project's tests is in `lab/seed/vetting/tests/fixtures/`; a catalog test fails if the two differ |
+| `digests.yaml` | The extra digests the pipeline adds beside SHA-256. `extra_digests: []` means none. Allowed names are `sha384` and `sha512`. Changes by catalog MR (P2-F9-S1) |
 | `tools/validate_catalog.py` | Schema plus the rules a schema can't express |
 | `tools/validate_manifest.py` | Checks a system manifest against the catalog |
 | `tools/check_closure.py` | Every package in a measured RPM dependency closure is carried by an active entry |
@@ -39,7 +40,7 @@ source:
     - nginx-2:1.26.3-16.el10_3.3.alma.1.x86_64
 verification:
   method: gpg
-  gpg_fingerprint: <40 hex characters>
+  gpg_fingerprint: <40 or 64 hex characters>
 ```
 
 | Ecosystem | `source` | Allowed `verification.method` |
@@ -130,6 +131,21 @@ and `key_fingerprint`. Package records keep the package key. A whole-repo entry 
 sends. Their `tool` is `acquire_rpm.py`, because the script fetches those packages itself and `dnf` doesn't.
 
 `drop_path` (optional) is where the file, or an image's OCI layout folder, sits in the drop, relative to the drop folder.
+
+**Extra digests (P2-F9-S1, #251).** `digest` stays the required SHA-256. An `rpm`, `raw` or evidence record may also
+carry `digests`, an object with `sha384` (96 lower-case hex digits) and `sha512` (128). It needs at least one name and
+allows no others, so a typo fails validation. `oci`, `ocp` and `catalog` records never carry it, because OCI digests stay
+SHA-256. Every check that reads a file's digest checks every digest the record carries. A name it doesn't know fails closed.
+
+**`digests.yaml` picks which extras the pipeline writes.** The acquire `rpm`, `raw` and `feed` jobs read it with
+`--digest-policy`, and the release build reads it from its catalog clone. A missing file means none, because older catalog
+commits have no such file. Intake, vetting and the import station never read it. They check whatever digests a record or
+bundle carries, so turning the setting off never strands a record already written. Change it by catalog MR, like any other
+catalog file. See [CHANGING.md](CHANGING.md#d-the-extra-digests-setting).
+
+**Fingerprints.** Every pinned fingerprint (`gpg_fingerprint`, `metadata_gpg_fingerprint`, a record's `key_fingerprint`)
+is 40 hex digits (OpenPGP v4) or 64 (v6). The long key ID is the last 16 hex digits of a v4 fingerprint and the first 16 of
+a v6 one. The short ID is the last 8 of the long ID.
 `primary` is repodata's `primary.xml`, which `repomd.xml` lists.
 
 An evidence record (#57) describes a file the DMZ checked, kept so the enclave can check it again. It has
@@ -175,6 +191,7 @@ the vendor's unsigned listing, so its records say `https` / `https-only`.
 | `SCAN_EXCEPTION` | A `scan_exceptions` item names a limit or encrypted result (`Heuristics.Limits.`, `Heuristics.Encrypted.`), an EICAR signature, or repeats another item |
 | `MISSING_PIN` | The verification block or the pin its method needs is missing, or only one of `metadata_gpg_fingerprint` and `metadata_gpg_key_url` is given |
 | `SUPPORT_END` | *Warning only:* the vendor's support has ended |
+| `DIGEST_UNSUPPORTED` | `digests.yaml` names a digest the tools can't make, repeats a name, or is not well formed |
 
 **RPM subsets are explicit package lists.** An RPM entry names every build it carries,
 including the dependencies of other entries that come from its repo. Example: `gitlab-ee-rpm`

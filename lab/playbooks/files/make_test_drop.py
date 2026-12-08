@@ -28,6 +28,7 @@ Cases:
   unsealed      no SHA256SUMS at all
   stray-evidence      a sealed drop with an evidence/ file that no record covers (UNCOVERED_FILE)
   evidence-mismatch   a sealed drop whose evidence record names a wrong digest (EVIDENCE_MISMATCH)
+  digest-mismatch     a sealed drop whose raw record carries digests.sha384 with the last hex digit changed (DIGEST_MISMATCH)
 
 The content carries the drop name, so every drop has its own hashes and its own
 image digest. Python 3.12, standard library only.
@@ -46,7 +47,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
-CASES = ("good", "byte-flipped", "extra", "missing", "late", "unsealed", "stray-evidence", "evidence-mismatch")
+CASES = ("good", "byte-flipped", "extra", "missing", "late", "unsealed", "stray-evidence", "evidence-mismatch", "digest-mismatch")
 CATALOG = "catalog"  # takes a bundle and a commit, so it is not in CASES
 SUMS = "SHA256SUMS"
 RAW_FILE = "content/raw/s2-test/hello.txt"
@@ -114,13 +115,21 @@ def _evidence_record(oci_rec, data, drop_path, **more):
     return rec
 
 
-def _build_files(root, drop, evidence_digest=None):
+def _wrong_sha384(data):
+    """The SHA-384 of data in lowercase hex, with its last digit changed."""
+    good = hashlib.sha384(data).hexdigest()
+    return good[:-1] + "%x" % (int(good[-1], 16) ^ 1)
+
+
+def _build_files(root, drop, evidence_digest=None, wrong_sha384=False):
     """Write the good drop's files (no SHA256SUMS). With evidence_digest, the evidence record
-    names that digest instead of the file's own. Returns the evidence file's path."""
+    names that digest instead of the file's own. With wrong_sha384, the raw record also carries
+    digests.sha384 with its last digit changed. Returns the evidence file's path."""
     hello = ("hello from %s\n" % drop).encode("utf-8")
     _put(root, RAW_FILE, hello)
+    more = {"digests": {"sha384": _wrong_sha384(hello)}} if wrong_sha384 else {}
     _put(root, "records/raw/%s--hello.txt.json" % PRODUCT_RAW,
-         _json(_record("raw", PRODUCT_RAW, RAW_FILE, digest="sha256:" + _sha(hello))))
+         _json(_record("raw", PRODUCT_RAW, RAW_FILE, digest="sha256:" + _sha(hello), **more)))
 
     layer, diff_id = _layer(drop)
     config = _json({"architecture": "amd64", "os": "linux",
@@ -208,7 +217,7 @@ def build(out_dir, drop, case, bundle=None, commit=None):
     root = os.path.join(out_dir, drop)
     os.makedirs(root, exist_ok=True)
     wrong = "sha256:" + "0" * 64 if case == "evidence-mismatch" else None
-    _build_files(root, drop, wrong)
+    _build_files(root, drop, wrong, wrong_sha384=(case == "digest-mismatch"))
     if case == "stray-evidence":
         _put(root, STRAY_EVIDENCE, ("evidence nobody recorded, in %s\n" % drop).encode("utf-8"))
     if case == "late":

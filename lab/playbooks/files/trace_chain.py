@@ -1027,15 +1027,23 @@ def l7_acquisition(facts, ctx):
 # ---- L8: the vendor key -------------------------------------------------------------------------
 
 def key_ids(fingerprint):
-    """(short8, long16): the key ids rpm shows, which are the end of a 40-digit fingerprint."""
+    """(short8, long16): the key ids rpm shows. A v4 fingerprint has 40 digits and the ids are its tail.
+    A v6 fingerprint has 64 digits and the ids come from its head: long is the first 16, short is digits 9 to 16."""
     fp = fingerprint.lower()
+    if len(fp) == 64:
+        return fp[8:16], fp[:16]
     return fp[-8:], fp[-16:]
 
 
-def _id_matches(found, expected):
-    """A key id counts only when it is exactly the expected end of the pinned fingerprint.
+_PIN = re.compile(r"^([0-9A-F]{40}|[0-9A-F]{64})$")   # a v4 or v6 fingerprint, as the catalog writes it
 
-    Each source has its own length, so a short id never stands in for a long one.
+
+def _id_matches(found, expected):
+    """A key id counts only when it is exactly the expected id of the pinned fingerprint.
+
+    The fingerprint is 40 or 64 hex characters. For a v4 key the ids are its tail. For a v6 key the long id is
+    the first 16 hex and the short id is hex 9 to 16. Each source has its own length, so a short id never
+    stands in for a long one.
     """
     return bool(found) and found == expected
 
@@ -1100,7 +1108,7 @@ def l8_key(facts, ctx):
         pin = re.sub(r"\s", "", raw).upper() if isinstance(raw, str) else None
         if cat is None:
             problems.append("there is no catalog entry at %s" % cat_rel)
-        elif not pin or not re.match(r"^[0-9A-F]{40}$", pin):
+        elif not pin or not _PIN.match(pin):
             pin = None
             problems.append("the catalog entry at %s has no usable verification.gpg_fingerprint" % cat_rel)
     if pin:
@@ -1117,19 +1125,19 @@ def l8_key(facts, ctx):
         if rec_id is None and method == "gpg":
             problems.append("the acquisition record has no key_id")
         elif rec_id is not None and str(rec_id).lower() != short8:
-            problems.append("key_id %s in the acquisition record is not the last 8 digits (%s) of the "
+            problems.append("key_id %s in the acquisition record is not the short id (%s) of the "
                             "catalog fingerprint" % (rec_id, short8))
         elif rec_id is not None:
-            said.append("Its key_id %s is the last 8 digits." % rec_id)
+            said.append("Its key_id %s is the short id." % rec_id)
         kv, sig = ctx.get("kv_keyid"), ctx.get("sigpgp_keyid")
         for who, val, want in (("rpm -Kv", kv, short8), ("The installed package's SIGPGP", sig, long16)):
             if not val:
                 problems.append("%s shows no key id" % (who[0].lower() + who[1:]))
             elif not _id_matches(val, want):
-                problems.append("%s names key id %s, which is not the last %d digits (%s) of the catalog "
+                problems.append("%s names key id %s, which is not the %d-digit id (%s) of the catalog "
                                 "fingerprint" % (who, val, len(want), want))
             else:
-                said.append("%s names key id %s, the last %d digits." % (who, val, len(val)))
+                said.append("%s names key id %s, the %d-digit id." % (who, val, len(val)))
 
     repo_id, path, key_sha, cache_problem = _pilot_key_file(facts)
     lock_sha = (entry.get("gpg_key") or {}).get("sha256") if isinstance(entry.get("gpg_key"), dict) else None

@@ -303,7 +303,7 @@ exit
 ```
 
 **Done when:**
-- every `rpm -Kv` line says `OK`, and its key ID is the last 8 hex of the entry's `gpg_fingerprint`;
+- every `rpm -Kv` line says `OK`, with the short ID of the entry's `gpg_fingerprint`. That is the last 8 hex for a v4 key, or hex 9 to 16 for a v6 key;
 - every image's stored manifest digest equals the `amd64_digest`;
 - `SHA256SUMS` exists.
 
@@ -719,6 +719,23 @@ Do these in order. They are called "pin step" 1 to 7 here, to keep them apart fr
 `4.22.0-<build>`, never `4.22.22`, so the acquire job reads
 `/usr/local/share/oc-mirror/release` in the image and compares that. A new oc-mirror needs a new
 `acquire-tools` image, with the tarball's sha256 pinned in its Containerfile.
+
+## D. The extra digests setting
+
+`catalog/digests.yaml` says which digests the pipeline adds beside SHA-256 (P2-F9-S1). Today it holds
+`extra_digests: []`, which means none. Allowed names are `sha384` and `sha512`.
+
+It changes by catalog MR, the same as an entry, so a second person reviews it. The reason is that one file sets the rule for
+every stage, and both enclaves already read the catalog.
+
+1. Edit the list in your clone, for example `extra_digests: [sha384]`.
+2. Run `validate_catalog.py` (step 5). It fails with `DIGEST_UNSUPPORTED` on an unknown name or a repeat.
+3. Open the MR in the DMZ GitLab and merge it (step 7). The acquire jobs read the file from that commit.
+4. Carry it over by the import MR (step 8). The release build reads it from the enclave's catalog clone.
+
+**Turn it on last.** The checkers (intake, vetting, release, the import station) and the new schema must be in place
+before acquire starts writing `digests`. Acquire checks each record against the catalog's schema, so an old schema refuses
+the new field. Turning the list off later is safe, because no stage needs the setting to read a record it already holds.
 
 ---
 

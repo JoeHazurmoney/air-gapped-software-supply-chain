@@ -97,6 +97,35 @@ class SubjectsTest(unittest.TestCase):
         self.assertEqual({s["kind"] for s in got}, {"ocp-archive"})
 
 
+class SubjectDigestsTest(unittest.TestCase):
+    D = {"sha384": "ab" * 48, "sha512": "cd" * 64}
+
+    def test_file_subject_carries_the_items_digests(self):
+        [s] = records.subjects(file_item(digests=self.D))
+        self.assertEqual(s["digests"], self.D)
+
+    def test_no_digests_means_no_key(self):
+        self.assertEqual(records.subjects(file_item(digests=None)),
+                         [{"kind": "file", "sha256": H1, "drop_path": "content/raw/p/a.bin"}])
+
+    def test_record_carries_digests_and_validates(self):
+        [(_, rec)] = build_valid(verdict(file_item(digests=self.D)))
+        self.assertEqual(rec["subject"]["digests"], self.D)
+
+    def test_records_without_digests_are_unchanged(self):
+        [(_, rec)] = build_valid(verdict(file_item()))
+        self.assertNotIn("digests", rec["subject"])
+
+    def test_schema_refuses_digests_on_image_and_ocp_subjects(self):
+        image = Item("content/oci/p", "image", images=[
+            {"platform": "linux/amd64", "digest": "sha256:" + H1, "tag": "1"}])
+        for item in (image, ocp_item()):
+            [(_, rec), *_] = build_valid(verdict(item))
+            rec["subject"]["digests"] = dict(self.D)
+            with self.assertRaises(records.RecordInvalid):
+                validate(rec)
+
+
 class BuildTest(unittest.TestCase):
     def test_file_item_gives_one_record(self):
         [(path, rec)] = build_valid(verdict(file_item()))

@@ -1,6 +1,6 @@
 """Make a small test media in the bundle format (story P1-F7-S2, #159).
 
-    make_test_bundle.py <dir> [--fixtures <dir>] [--alter <relpath>] [--open-repo]
+    make_test_bundle.py <dir> [--fixtures <dir>] [--alter <relpath>] [--open-repo] [--extra <alg>[,<alg>]]
 
 `<dir>` becomes a whole media root. `<dir>/MEDIA-ID` says `m2`, and `<dir>/target-a-2000.01-1/` is a
 bundle in the layout the release build writes (P1-F6-S2). That name is one no real bundle uses.
@@ -19,6 +19,9 @@ file and the images). `repodata/`, `vetting/`, `proofs/`, `resolved.yaml`, `bund
 `--fixtures` defaults to `tests/fixtures` beside this file. `--open-repo` copies `repo-open` instead,
 a repo with a package whose dependency is missing, so the closure check fails.
 `--alter <relpath>` changes one byte of that file after `BUNDLE-MANIFEST` is written, as a bad transfer would.
+`--extra sha384` (or `sha512`) also writes `BUNDLE-MANIFEST.<alg>`, as the release build does (P2-F9-S1 R8): a
+`<alg>sum` list, sorted, that names every file but the `BUNDLE-MANIFEST*` files at the root. `BUNDLE-MANIFEST`
+then lists it. Repeat the option, or give a comma list, for both.
 
 `build`, `sign` and `write_image` are public so the unit tests can make variants. Python 3.12, standard
 library plus PyYAML.
@@ -44,6 +47,7 @@ DEFAULT_IMAGES = (
     {"catalog": "test-docker", "ref": "v2.0.0", "version": "v2.0.0", "form": "docker-v2"},
 )
 SUMS_NAME = "BUNDLE-MANIFEST"
+EXTRA_ALGS = ("sha384", "sha512")
 _HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_FIXTURES = os.path.join(_HERE, "tests", "fixtures")
 
@@ -113,17 +117,33 @@ def write_image(path, form, seed):
     return digest
 
 
-def sign(root):
-    """Write `BUNDLE-MANIFEST` in `root`: `<hex>  <path>` for every file but itself, sorted by path."""
-    lines = []
+def _lines(root, skip):
+    """`(path, bytes)` for every file under `root` whose path `skip` does not name, sorted by path."""
+    found = []
     for folder, _dirs, names in os.walk(root):
         for name in names:
             rel = os.path.relpath(os.path.join(folder, name), root).replace(os.sep, "/")
-            if rel == SUMS_NAME:
-                continue
-            with open(os.path.join(folder, name), "rb") as fh:
-                lines.append((rel, _sha(fh.read())))
-    text = "".join("%s  %s\n" % (digest, rel) for rel, digest in sorted(lines))
+            if not skip(rel):
+                with open(os.path.join(folder, name), "rb") as fh:
+                    found.append((rel, fh.read()))
+    return sorted(found)
+
+
+def sign(root, extra=()):
+    """Write `BUNDLE-MANIFEST` in `root`: `<hex>  <path>` for every file but itself, sorted by path.
+
+    `extra` names the extra lists to write first, `sha384` or `sha512`. Each is `BUNDLE-MANIFEST.<alg>`,
+    in the release build's shape: it leaves out every `BUNDLE-MANIFEST*` file at the root, so the SHA-256
+    list can then name it. An extra list already on disk and not named in `extra` is left as it is.
+    """
+    for alg in extra:
+        if alg not in EXTRA_ALGS:
+            raise ValueError("unknown extra digest %r (use one of %s)" % (alg, ", ".join(EXTRA_ALGS)))
+        files = _lines(root, lambda rel: rel == SUMS_NAME or rel.startswith(SUMS_NAME + "."))
+        text = "".join("%s  %s\n" % (hashlib.new(alg, data).hexdigest(), rel) for rel, data in files)
+        with open(os.path.join(root, SUMS_NAME + "." + alg), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+    text = "".join("%s  %s\n" % (_sha(data), rel) for rel, data in _lines(root, lambda rel: rel == SUMS_NAME))
     with open(os.path.join(root, SUMS_NAME), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
 
@@ -140,11 +160,12 @@ def _file_row(root, rel, catalog, record_for):
     return row
 
 
-def build(dest, fixtures=None, alter=None, open_repo=False, images=None, name=NAME):
+def build(dest, fixtures=None, alter=None, open_repo=False, images=None, name=NAME, extra=()):
     """Make the media at `dest` and return the bundle folder's path.
 
     `images` is a list of `{"catalog", "ref", "version", "form"}`. `version` may be None. `form` is
-    `oci` or `docker-v2`. The default is `DEFAULT_IMAGES`.
+    `oci` or `docker-v2`. The default is `DEFAULT_IMAGES`. `extra` is a list of extra digest lists to write,
+    `sha384` and `sha512` (see `sign`).
     """
     fixtures = fixtures or DEFAULT_FIXTURES
     images = [dict(i) for i in (DEFAULT_IMAGES if images is None else images)]
@@ -209,7 +230,7 @@ def build(dest, fixtures=None, alter=None, open_repo=False, images=None, name=NA
     _write(os.path.join(root, "bundle-manifest.json"), json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     _write(os.path.join(root, "BUNDLE.md"), "# Bundle %s\n\nA test bundle.\n" % name)
     _write(os.path.join(root, "BUNDLE.html"), "<!DOCTYPE html><title>Bundle %s</title>\n" % name)
-    sign(root)
+    sign(root, extra)
 
     if alter:
         path = os.path.join(root, *alter.split("/"))
@@ -228,8 +249,17 @@ def main(argv=None):
     parser.add_argument("--fixtures", default=DEFAULT_FIXTURES, help="the fixtures folder")
     parser.add_argument("--alter", metavar="RELPATH", help="change one byte of this file after signing")
     parser.add_argument("--open-repo", action="store_true", help="use repo-open, whose dependency is missing")
+    parser.add_argument("--extra", action="append", default=[], metavar="ALG",
+                        help="also write BUNDLE-MANIFEST.<alg>: sha384 or sha512. Repeat it or give a comma list")
     args = parser.parse_args(argv)
-    print(build(args.dir, fixtures=args.fixtures, alter=args.alter, open_repo=args.open_repo))
+    extra = []
+    for item in args.extra:
+        for alg in item.split(","):
+            if alg not in EXTRA_ALGS:
+                parser.error("--extra takes %s, not %r" % (" or ".join(EXTRA_ALGS), alg))
+            if alg not in extra:
+                extra.append(alg)
+    print(build(args.dir, fixtures=args.fixtures, alter=args.alter, open_repo=args.open_repo, extra=extra))
     return 0
 
 

@@ -1302,7 +1302,7 @@
             __ex_raw_q: "sha256/{{ __ex_raw_pin }}/{{ __ex_raw_file }}"
             __ex_rpm_q: "sha256/{{ __ex_pkg.sha256 }}/{{ __ex_pkg_file }}"
             __ex_new_path: "content/raw/not-in-catalog-test/extra.txt"
-            __ex_gpg_re: "^[0-9A-F]{40}$"
+            __ex_gpg_re: "^([0-9A-F]{40}|[0-9A-F]{64})$"
           block:
             - name: Extra | The rpm drop was named
               ansible.builtin.assert:

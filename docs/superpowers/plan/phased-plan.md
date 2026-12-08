@@ -4,7 +4,7 @@ description: Phased plan for the cross-enclave supply-chain proof of concept: la
 tags: [architecture-software-supply-chain, plan]
 projects: [architecture-software-supply-chain]
 status: draft
-updated: 2026-12-04
+updated: 2026-12-06
 generated: {by: claude-code/claude-opus-5-5, at: 2026-12-04T06:30:00-07:00}
 ---
 # Phased plan: cross-enclave supply chain (home-lab proof of concept)
@@ -195,9 +195,11 @@ flowchart LR
 ```mermaid
 flowchart LR
   P1["<b>Phase 1: Foundation</b><br/>catalog + manifests<br/>DMZ acquire, vendor sig checks<br/>vetting enclave + store<br/>hash list on every crossing<br/>one pilot target"] --> G1{"<b>Gate 1</b><br/>pilot patched<br/>from a bundle<br/>(dnf AND bootc)"}
-  G1 --> P2["<b>Phase 2: Trust</b><br/>HSM promotion + bundle keys<br/>SBOMs + vetting attestations<br/>import fails closed<br/>lockfile baselines<br/>all targets onboarded"] --> G2{"<b>Gate 2</b><br/>only signed<br/>bundles import,<br/>SLSA Build L1 and L2"}
-  G2 --> P3["<b>Phase 3: Automate</b><br/>policy gates, change-only bundles<br/>3-way drift, signed recall lists<br/>internal builds, intake hardening<br/>DMZ host hygiene"]
+  G1 --> P2["<b>Phase 2: Trust</b><br/>HSM promotion + bundle keys<br/>SBOMs + vetting attestations<br/>import fails closed<br/>lockfile baselines<br/>all targets onboarded"] --> G2{"<b>Gate 2</b><br/>only signed<br/>bundles import,<br/>SLSA Build L1 and L2,<br/>on a rebuilt lab"}
+  G2 --> P3["<b>Phase 3: Automate</b><br/>policy gates, change-only bundles<br/>3-way drift, signed recall lists<br/>internal builds, intake hardening<br/>DMZ host hygiene"] --> G3{"<b>Gate 3</b><br/>all of Phase 3,<br/>SLSA Build L3,<br/>on a rebuilt lab"}
 ```
+
+Gate 3 was added on 2026-12-06 (Joe: "it needs to be SLSA build level 3"). The docx had no gate after Phase 3. Gates 2 and 3 each start with a full rebuild of the lab from the docs, then retest everything so far (Joe, 2026-12-06). The test is in [[architecture-software-supply-chain/plan/features/Phase 3 Automate|Phase 3 Automate]].
 
 ## Features
 
@@ -224,7 +226,7 @@ flowchart LR
 
 ### Phase 2: Trust, and Phase 3: Automate (feature level)
 - [[architecture-software-supply-chain/plan/features/Phase 2 Trust|Phase 2 Trust]]: P2-F0 (three research spikes before Phase 2 starts), P2-F1 to P2-F8, then Gate 2.
-- [[architecture-software-supply-chain/plan/features/Phase 3 Automate|Phase 3 Automate]]: P3-F1 to P3-F8.
+- [[architecture-software-supply-chain/plan/features/Phase 3 Automate|Phase 3 Automate]]: P3-F1 to P3-F9, then Gate 3.
 
 Their stories are written at the gate before each phase, using what Phase 1 taught.
 
@@ -328,3 +330,5 @@ Story statuses: `planned`, `in progress`, `blocked`, `done (date)`, `dropped (wh
   - **Carried into Phase 2:** F1-S8's AC8 ([#151](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/151)) and the `phase-2` issues. The draft stories D1 to D5 in [[architecture-software-supply-chain/plan/features/Phase 2 Trust|Phase 2 Trust]] still wait for Joe's review.
   - **Before Phase 2 starts:** the public-copy scrub, [#217](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/217), and the P2-F0 spikes.
 - 2026-12-04: **A 14-day release-age rule for catalog bumps** (Joe). A reviewer merges a version bump only once the release is 14 days old. A security fix may go sooner, with its advisory named. The rule is written in `catalog/RENOVATE.md` by [#218](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/218). Making the lab enforce it is a Phase 2 story, [#219](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/219).
+- 2026-12-06: **Gate 3 ends Phase 3 and requires SLSA Build L3** (Joe: "it needs to be SLSA build level 3"; [#243](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/243)). It covers each bundle, job image and internal image. The test tries six attacks on the build, and each must fail. New feature P3-F9 holds the work. Gate 3 now requires #234 and #235, which stay Phase 2 issues.
+- 2026-12-06: **Gates 2 and 3 run on a rebuilt lab, and Gate 3 checks all of Phase 3** (Joe: "gate 2 and 3 should do an end to end rebuild and test of everything up to that point"; [#245](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/245)). Each gate refreshes the PC-F1 record, rebuilds the lab from the rebuild guide, runs one real release, then reruns every earlier gate test and feature check. Gate 3 adds one check per Phase 3 feature.

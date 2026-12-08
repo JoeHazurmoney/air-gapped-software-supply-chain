@@ -41,7 +41,8 @@ Do not loosen a pin to make a failure go away. A pin that no longer matches the 
 | `METADATA_SIGNATURE_REQUIRED` | The catalog pins a metadata key, but the repository publishes no valid `repomd.xml.asc`. | Fix the source, or remove the metadata pin by a reviewed change if the vendor does not sign. |
 | `METADATA_DIGEST_MISMATCH` | A metadata file does not hash to what `repomd.xml` says, or is larger than allowed. | Retry once. If it repeats, the mirror is inconsistent, so tell the catalog owner. |
 | `CHECKSUMS_MISMATCH` | The checksums file has no line, or more than one line, for the file. It may also disagree with the catalog pin or with its signature. | Check the entry's file name and pin. Compare with the vendor's checksums file. |
-| `DIGEST_MISMATCH` | Bytes hash to something other than the pin, the listing or the metadata. | Do not retry blindly. The file may have changed. Compare with the vendor, then update the pin by a reviewed change. |
+| `DIGEST_MISMATCH` | Bytes hash to something other than the pin, the listing or the metadata. It also means a file changed before its record was written, so its bytes no longer match the SHA-256 or an extra digest. | Do not retry blindly. The file may have changed. Compare with the vendor, then update the pin by a reviewed change. |
+| `DIGEST_UNSUPPORTED` | The `--digest-policy` file names an algorithm or value the job does not know. Only `sha384` and `sha512` are allowed. A YAML syntax error stops the job with a plain error, not this code. `validate_catalog.py` catches it at MR time. | Fix `catalog/digests.yaml` by a reviewed catalog change. |
 | `NOT_DIGEST_PINNED` | An image reference is not in the form `registry/repo[:tag]@sha256:<64 hex>`. | Pin the image by digest in the catalog. |
 | `EVIDENCE_FAILED` | The signature evidence could not be fetched, or is larger than the size cap. | Check the registry and the entry. Run again. |
 
@@ -175,7 +176,9 @@ The [intake](glossary.md#intake) job runs on vet-git01. It checks each sealed [d
 | `BAD_PATH` | A path is not allowed, or is a file and a folder at once. | Same as above. |
 | `DUPLICATE_ASSET` | The store holds the same file twice. | Look at the bytes in quarantine before they expire. |
 | `MISSING_FILE` | A listed file is not in the store. | Ask the DMZ to send again. |
-| `HASH_MISMATCH` | A file's hash differs from `SHA256SUMS`. | Inspect the bytes. This may be tampering. |
+| `HASH_MISMATCH` | A file's hash differs from `SHA256SUMS`. A tampered record gets this code before any digest check. | Inspect the bytes. This may be tampering. |
+| `DIGEST_UNSUPPORTED` | A record's `digests` value is not valid. The name may be unknown, or the value may be the wrong length or not lower-case hex. | Ask the DMZ to send the drop again. This may be a bug in acquire. |
+| `DIGEST_MISMATCH` | A file does not hash to an extra digest in its record. A record may also carry digests for a path that `SHA256SUMS` does not list. | Inspect the bytes. This may be tampering. |
 | `UNLISTED_FILE` | The store holds a file that `SHA256SUMS` does not list. | Same as above. |
 | `ARRIVED_AFTER_SEAL` | A file arrived after `SHA256SUMS`. | Same as above. |
 | `WRONG_SOURCE` | An upload came from an address not in `INTAKE_SOURCES`. | Find who sent it. This may be tampering. |
@@ -292,7 +295,7 @@ The job checks the drop against the intake's map before it reads any file.
 
 | Code | What it means | What to do |
 |---|---|---|
-| `MAP_CHANGED` | A file differs from `SHA256SUMS` or the ledger. | Look at the drop. Ask for a new one. |
+| `MAP_CHANGED` | A file differs from `SHA256SUMS` or the ledger. An extra digest that does not match, or a `digests` value the job cannot use, also gives this code, when the file is fetched. The log line names the algorithm when one is known. | Look at the drop. Ask for a new one. |
 | `BAD_MAP` | A map file is malformed or missing, or a `content/` file is in no item. | This is a bug in intake or acquire. Open an issue. |
 
 ### Analysis
@@ -402,7 +405,7 @@ The release job builds a signed [bundle](glossary.md#bundle) from a [lock](gloss
 | `NO_DISK` | Not enough free disk for the lock's size plus a margin. | Free disk on vet-git01. |
 | `NOT_MERGED` | The commit is not on `main` of the manifests project, or has no manifest for the target. | Merge the lock first. |
 | `LOCK_STORE_MISMATCH` | The store does not match the lock. A name may not be plain, a fetch may differ, or the store may have failed. | Read the message. Run again. |
-| `RECORD_MISMATCH` | A vetting record does not match the approved index or the lock row. | Do not build. Open an issue. |
+| `RECORD_MISMATCH` | A vetting record does not match the approved index or the lock row. A fetched file that does not match its record's extra digests also gives this code, and the message says `DIGEST_MISMATCH`. A `digests` value that is not valid says `DIGEST_UNSUPPORTED`. A `digests.yaml` with a YAML syntax error stops the build with a plain error, not this code. `validate_catalog.py` catches it at MR time. | Do not build. Open an issue. |
 | `CLOSURE_FAILED` | A bootc baseline is missing, or dnf cannot resolve the packages from inside the bundle. | The bundle would not install alone. Fix the lock. |
 | `REPO_UNREADABLE` | dnf cannot read a repository the build made, or sees a different number of packages. | Fix the lock, then run again. |
 | `OCP_BUILDER_FAILED` | The OpenShift archive builder failed. The message starts with one of the archive codes below. | Read the archive code. |
@@ -458,7 +461,7 @@ The `write-media` job copies a built bundle to the transfer media `m2`. Nothing 
 | `MEDIA_NOT_EMPTY` | The media already holds something else. | A person decides what to do. |
 | `NO_SPACE` | The media lacks room for the bundle plus 1 GiB. | Use larger media. |
 | `WRITE_FAILED` | The copy or the sync failed. | Play the job again for the same name. It removes its own `.partial` folder. |
-| `MEDIA_CHECK` | `sha256sum --check` failed on the media, or the manifest hash differs from the record. | Do not use the media. Write it again. |
+| `MEDIA_CHECK` | `sha256sum --check`, or the check of an extra `BUNDLE-MANIFEST.<alg>` list, failed on the media. A bad or changed extra list fails here, not as `BAD_MANIFEST`. It is also given when the manifest hash differs from the record. | Do not use the media. Write it again. |
 | `PUSH_FAILED` | The record could not be pushed three times. The bundle is on the media and checked, but not recorded. | Do not move the media. Tell Joe. |
 | `BAD_INPUT` | A setting or input is not valid. | Fix it. |
 
@@ -474,9 +477,9 @@ A refusal comes before anything is loaded and changes nothing. A failure rolls b
 |---|---|---|---|
 | `NO_BUNDLE` | refused | No bundle folder was found, or `MEDIA-ID` is missing or does not say `m2`. A folder that ends in `.partial` is an unfinished write. | Check the media. Ask the vetting side to finish or redo the write. |
 | `MANY_BUNDLES` | refused | Two or more bundle folders are on the media. | Ask for media with one bundle. |
-| `HASH_MISMATCH` | refused | A file differs from `BUNDLE-MANIFEST`. `path` names it. | The media was damaged or changed. Ask for a new copy. |
-| `BAD_MANIFEST` | refused | A manifest is missing, unreadable or unsafe, or a name, hash, key, tag or digest is wrong. | Read `message`. Ask for a rebuild. |
-| `EXTRA_FILE` | refused | The media holds a file that `BUNDLE-MANIFEST` does not list. | Do not import it. |
+| `HASH_MISMATCH` | refused | A file differs from `BUNDLE-MANIFEST`, or from an extra list such as `BUNDLE-MANIFEST.sha384`. `path` names it. | The media was damaged or changed. Ask for a new copy. |
+| `BAD_MANIFEST` | refused | A manifest is missing, unreadable or unsafe, or a name, hash, key, tag or digest is wrong. An extra list can also cause it. It may have an unknown suffix or a bad line, or its paths may differ from `BUNDLE-MANIFEST` less the extra lists. | Read `message`. Ask for a rebuild. |
+| `EXTRA_FILE` | refused | The media holds a file that `BUNDLE-MANIFEST` does not list. An extra list that `BUNDLE-MANIFEST` does not list is one. | Do not import it. |
 | `NOT_A_FILE` | refused | An entry is a link, a device or another thing that is not a plain file. | Do not import it. |
 | `LOCK_FILE_MISSING` | refused | A file that `bundle-manifest.json` lists is not in `BUNDLE-MANIFEST`, or has another hash. | Ask for a rebuild. |
 | `IMAGE_MISSING` | refused | An image in `resolved.yaml` has no archive whose digest matches. | Ask for a rebuild. |

@@ -122,6 +122,11 @@
     }
   ],
   "$defs": {
+    "fingerprint": {
+      "description": "A GPG key fingerprint in upper-case hex: 40 digits (OpenPGP v4) or 64 digits (v6).",
+      "type": "string",
+      "pattern": "^([0-9A-F]{40}|[0-9A-F]{64})$"
+    },
     "https_url": {"type": "string", "pattern": "^https://[^\\s]+$"},
     "digest_ref": {
       "description": "Image reference pinned by digest: registry/repo[:tag]@sha256:<64 hex>.",
@@ -263,11 +268,11 @@
       "required": ["method"],
       "properties": {
         "method": {"enum": ["gpg", "sha256", "cosign-key", "cosign-keyless", "digest", "vendor-signature", "listing"]},
-        "gpg_fingerprint": {"type": "string", "pattern": "^[0-9A-F]{40}$"},
+        "gpg_fingerprint": {"$ref": "#/$defs/fingerprint"},
         "gpg_key_url": {"$ref": "#/$defs/https_url"},
         "metadata_gpg_fingerprint": {
           "description": "rpm only, optional: the key that signs the repository's repomd.xml, when it is not the package key. Absent: the package key must sign repomd.xml. Comes with metadata_gpg_key_url.",
-          "type": "string", "pattern": "^[0-9A-F]{40}$"
+          "$ref": "#/$defs/fingerprint"
         },
         "metadata_gpg_key_url": {
           "description": "rpm only, optional: where to fetch the metadata key. Comes with metadata_gpg_fingerprint.",

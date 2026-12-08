@@ -41,6 +41,14 @@
 #        whose evidence record has a wrong digest (EVIDENCE_MISMATCH). Their
 #        evidence files and index are not in quarantine-raw. Check 11 removes
 #        them with the other rejects.
+#   17   (P2-F9-S1, #251) one more synthetic drop is rejected DIGEST_MISMATCH and loads nothing: a sealed
+#        drop whose raw record carries digests.sha384 with the last hex digit changed. The SHA-256
+#        side is fine, so only the extra digest catches it. No hash of it reaches quarantine-raw
+#        and its image digest is not in quarantine-docker. Run it alone:
+#          lab/run-tools.sh ansible-playbook lab/playbooks/intake_drop_checks.yml --tags digests
+#        It takes about 5 minutes and, like checks 4 to 8, runs the intake job on vet-git01, so stay
+#        out of the quiet windows. The rejected drop stays in intake-raw for review, with its
+#        ledger record, as the other rejects do until check 11 or the job's own retention removes them.
 # The intake-drop schedule is set inactive at the start and put back as it was
 # at the end, with its variables cleared, even on failure. caddy-nexus is started
 # again even on failure. Leaves behind: the ledger records, and the good drops'
@@ -48,6 +56,8 @@
 # staged drops on acquire01 are deleted.
 #   lab/run-tools.sh ansible-playbook lab/playbooks/intake_drop_checks.yml
 # Check 14 (screenshots) is by hand.
+# Tags: with no --tags everything runs, check 17 last. `--tags digests` runs only check 17 (the setup
+# tasks that find the project and the schedule are tagged `always`).
 - name: The intake job meets P1-F3-S2's checks
   hosts: acquire
   gather_facts: false
@@ -125,6 +135,8 @@
       transient: good
       stray: stray-evidence
       evmismatch: evidence-mismatch
+    # Check 17's drop (P2-F9-S1). It is not in __d, so a full run's checks 1 to 16 never see it.
+    __dg_drop: "drop-{{ __today }}-9{{ '%06d' | format((__sec | int + 10) % 1000000) }}"
     __raw_file: content/raw/s2-test/hello.txt
     __late_file: content/raw/s2-test/late.txt
     __extra_file: content/raw/s2-test/unlisted.txt
@@ -132,22 +144,26 @@
     __late_arrival_text: "bytes added to {{ __d.good }} after it was loaded\n"
   tasks:
     - name: Run stamp, the runner user's uid
+      tags: [always]
       ansible.builtin.set_fact:
         __ts: "{{ lookup('pipe', 'date -u +%Y%m%d%H%M%S') }}"
         __today: "{{ lookup('pipe', 'date -u +%Y%m%d') }}"
         __sec: "{{ lookup('pipe', 'date -u +%H%M%S') }}"
 
     - name: The runner user's uid
+      tags: [always]
       ansible.builtin.command:
         argv: [id, -u, "{{ acquire_runner_user }}"]
       register: __id
       changed_when: false
 
     - name: Uid
+      tags: [always]
       ansible.builtin.set_fact:
         __uid: "{{ __id.stdout | trim }}"
 
     - name: The intake project and its schedule
+      tags: [always]
       delegate_to: localhost
       block:
         - name: The intake project
@@ -1999,3 +2015,369 @@
               {{ __probe_del.results | rejectattr('status', 'in', [204, 404]) | map(attribute='item') | list }}
               (statuses {{ __probe_del.results | rejectattr('status', 'in', [204, 404]) | map(attribute='status', default='none') | list }})
             quiet: true
+
+    # ================= Check 17 (P2-F9-S1, #251): a wrong extra digest is refused
+    # A sealed drop whose raw record says digests.sha384 is one hex digit off. SHA256SUMS is right,
+    # so the SHA-256 check passes and only the extra digest refuses it: DIGEST_MISMATCH. It stands
+    # alone, with its own staging, run and cleanup, so `--tags digests` needs none of checks 1 to 16.
+    - name: "Check 17 | A wrong sha384 in a record is refused DIGEST_MISMATCH, and nothing is loaded"
+      tags: [digests]
+      block:
+        - name: Check 17 | Set the schedule inactive
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+            method: PUT
+            body: {active: false}
+            status_code: [200]
+          delegate_to: localhost
+          changed_when: __was_active | bool
+          register: __dg_off
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Check 17 | Set the schedule inactive | answered"
+          ansible.builtin.assert:
+            that: __dg_off.status | default(0) in [200]
+            fail_msg: "Check 17 | Set the schedule inactive: HTTP {{ __dg_off.status | default('none') }} {{ __dg_off.msg | default('') }}"
+            quiet: true
+
+        - name: Check 17 | A temp directory for the drop
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: s2-digest-drop-
+          delegate_to: localhost
+          register: __dg_tmp
+
+        - name: Check 17 | Build the drop
+          ansible.builtin.command:
+            argv: ["python3", "-I", "{{ __helper }}", "{{ __dg_tmp.path }}", "{{ __dg_drop }}", digest-mismatch]
+          delegate_to: localhost
+          register: __dg_built
+          changed_when: false
+
+        - name: Check 17 | The upload order ends with SHA256SUMS, and the evidence file is in it
+          vars:
+            __dg_order: "{{ __dg_built.stdout_lines }}"
+          ansible.builtin.assert:
+            that:
+              - __dg_order[-1] == 'SHA256SUMS'
+              - __raw_file in __dg_order
+              - "__dg_order | select('match', '^evidence/oci/s2-test-image--[0-9a-f]{16}/index-manifest[.]json$') | list | length == 1"
+            quiet: true
+
+        # The image's manifest is the evidence file's bytes, so its sha256 is the digest quarantine-docker must not hold
+        - name: Check 17 | The image digest of the drop
+          ansible.builtin.stat:
+            path: "{{ __dg_tmp.path }}/{{ __dg_drop }}/{{ __dg_built.stdout_lines | select('match', '^evidence/') | first }}"
+            checksum_algorithm: sha256
+          delegate_to: localhost
+          register: __dg_manifest
+
+        - name: Check 17 | The sha384 in the record is wrong by one digit, and only that
+          vars:
+            __rec: "{{ lookup('ansible.builtin.file', __dg_tmp.path ~ '/' ~ __dg_drop ~ '/records/raw/s2-test--hello.txt.json') | from_json }}"
+            __good: "{{ ('hello from ' ~ __dg_drop ~ '\n') | hash('sha384') }}"
+          ansible.builtin.assert:
+            that:
+              - __rec.digests.keys() | list == ['sha384']
+              - __rec.digests.sha384 | length == 96
+              - __rec.digests.sha384 != __good
+              - __rec.digests.sha384[:95] == __good[:95]
+              - __rec.digest == 'sha256:' ~ (('hello from ' ~ __dg_drop ~ '\n') | hash('sha256'))
+            quiet: true
+          delegate_to: localhost
+
+        - name: Check 17 | Pack the drop
+          ansible.builtin.command:
+            argv: [tar, -C, "{{ __dg_tmp.path }}", -czf, "{{ __dg_tmp.path }}.tgz", "."]
+          delegate_to: localhost
+          changed_when: true
+
+        - name: Check 17 | The staging directory on acquire01 (the runner user's)
+          become: true
+          ansible.builtin.file:
+            path: "{{ __stage }}"
+            state: directory
+            owner: "{{ acquire_runner_user }}"
+            mode: "0755"
+
+        - name: Check 17 | Unpack the drop there
+          become: true
+          ansible.builtin.unarchive:
+            src: "{{ __dg_tmp.path }}.tgz"
+            dest: "{{ __stage }}"
+            owner: "{{ acquire_runner_user }}"
+
+        - name: Check 17 | The password in a 0600 env file for the runner user, and the lab CA
+          become: true
+          ansible.builtin.copy:
+            content: "{{ item.content }}"
+            dest: "{{ item.dest }}"
+            owner: "{{ acquire_runner_user }}"
+            mode: "{{ item.mode }}"
+          loop:
+            - {dest: "{{ __env_file }}", mode: "0600", content: "INTAKE_TOKEN={{ __store.intake_password }}\n"}
+            - {dest: "{{ __ca_file }}", mode: "0644", content: "{{ lookup('ansible.builtin.file', __ca) }}"}
+          loop_control:
+            label: "{{ item.dest }}"
+          no_log: true
+
+        - name: Check 17 | No intake pipeline is running, pending or created
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipelines?status={{ item }}&per_page=20"
+          loop: [running, pending, created]
+          delegate_to: localhost
+          register: __dg_busy
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Check 17 | No intake pipeline is running, pending or created | answered"
+          vars:
+            __ids: "{{ __dg_busy.results | selectattr('status', 'equalto', 200) | map(attribute='json') | flatten | map(attribute='id') | list }}"
+          ansible.builtin.assert:
+            that:
+              - __dg_busy.results | selectattr('status', 'in', [200]) | list | length == __dg_busy.results | length
+              - __ids | length == 0
+            fail_msg: "Check 17 | an intake pipeline is running, pending or created ({{ __ids }}), or GitLab did not answer (statuses {{ __dg_busy.results | map(attribute='status', default='none') | list }}). Wait, then run it again."
+            quiet: true
+
+        - name: Check 17 | Upload the drop from the job container on acquire01 (SHA256SUMS last)
+          vars:
+            __lines: "{{ __dg_built.stdout_lines | map('regex_replace', '^', __dg_drop ~ '/') | list }}"
+          become: true
+          ansible.builtin.command:
+            argv: "{{ __podman_run + __job_mounts + ['sh', '-c', __upload_script] }}"
+            chdir: /
+          register: __dg_up
+          changed_when: true
+          failed_when: false
+          no_log: true
+
+        - name: Check 17 | Every upload answered 201
+          ansible.builtin.assert:
+            that:
+              - __dg_up.stdout_lines | length == __dg_built.stdout_lines | length
+              - __dg_up.stdout_lines | map('split', ' ') | map('first') | unique | list == ['201']
+            fail_msg: "expected {{ __dg_built.stdout_lines | length }} uploads with 201, got {{ __dg_up.stdout_lines | to_json }} {{ __dg_up.stderr | default('') }}"
+            success_msg: "{{ __dg_built.stdout_lines | length }} files of {{ __dg_drop }} uploaded from {{ inventory_hostname }}: 201 each"
+
+        # The log reader lags up to a minute: wait for the summary to show the seal
+        - name: "Check 17 | Wait for the drop's SHA256SUMS in its log summary (up to 3 minutes)"
+          block:
+            - name: "Check 17 | Wait for the drop's SHA256SUMS in its log summary: poll"
+              ansible.builtin.uri:
+                url: "{{ __nexus }}/repository/intake-log/{{ __dg_drop }}.json"
+                status_code: [200, 404]
+                return_content: true
+                <<: *nx
+              delegate_to: localhost
+              register: __dg_log
+              until: >-
+                __dg_log.status | default(200) not in [200, 404]
+                or (__dg_log.status == 200 and
+                ((__dg_log.content | from_json).requests | selectattr('method', 'equalto', 'PUT')
+                 | selectattr('path', 'equalto', 'SHA256SUMS') | selectattr('status', 'ge', 200) | selectattr('status', 'lt', 300) | list | length > 0))
+              retries: 18
+              delay: 10
+              no_log: true
+          rescue:
+            - name: "Check 17 | Wait for the drop's SHA256SUMS in its log summary: gave up"
+              ansible.builtin.fail:
+                msg: "Check 17 | no sealed summary yet for {{ __dg_drop }} (HTTP {{ __dg_log.status | default('none') }} {{ __dg_log.msg | default('') }})"
+
+        - name: Check 17 | Run the schedule with no variables
+          vars:
+            __run: "17 (digest mismatch)"
+            __run_vars: {}
+            acquire_drop_check_schedule: {description: intake-drop, cron: "{{ __gl.intake_schedule_cron }}", active: false}
+          ansible.builtin.include_tasks: tasks/acquire_drop_run.yml
+
+        - name: Check 17 | The job refused the drop with DIGEST_MISMATCH
+          vars:
+            __ok: "{{ dict(__log['intake-drop'] | regex_findall(__ok_re) | map('first') | zip(__log['intake-drop'] | regex_findall(__ok_re) | map('last'))) }}"
+          ansible.builtin.assert:
+            that:
+              - __pipe.status == 'success'
+              - __job['intake-drop'].status == 'success'
+              - __ok[__dg_drop] == 'rejected DIGEST_MISMATCH'
+            fail_msg: "pipeline {{ __pipe.id }} {{ __pipe.status }}: {{ __log['intake-drop'] | default('') | truncate(3000) }}"
+            success_msg: "{{ __dg_drop }}: rejected DIGEST_MISMATCH (pipeline {{ __pipe.id }})"
+
+        - name: Check 17 | The ledger record
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __ledger_path }}/repository/files/drops%2F{{ __dg_drop }}.json/raw?ref=drops"
+            status_code: [200, 404]
+            return_content: true
+          delegate_to: localhost
+          register: __dg_rec
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Check 17 | The ledger record | answered"
+          ansible.builtin.assert:
+            that: __dg_rec.status | default(0) in [200]
+            fail_msg: "Check 17 | The ledger record: HTTP {{ __dg_rec.status | default('none') }} {{ __dg_rec.msg | default('') }}"
+            quiet: true
+
+        - name: Check 17 | The record says rejected, DIGEST_MISMATCH, for the raw file only
+          vars:
+            __r: "{{ __dg_rec.content | from_json }}"
+          ansible.builtin.assert:
+            that:
+              - __r.name == __dg_drop
+              - __r.status == 'rejected'
+              - __r.reasons[0].code == 'DIGEST_MISMATCH'
+              - __r.reasons[0].paths == [__raw_file]
+              - __r.refused == 0
+            fail_msg: "{{ __dg_rec.content | truncate(1500) }}"
+            success_msg: "{{ __dg_drop }}: {{ __r.status }} {{ __r.reasons[0].code }} {{ __r.reasons[0].paths }}"
+
+        # The drop's bytes stay in intake-raw for review; quarantine holds none of it
+        - name: Check 17 | The drop as Nexus admin (still in intake-raw)
+          ansible.builtin.command:
+            argv: "{{ __verify_argv + [__dg_drop] }}"
+          environment:
+            NEXUS_ADMIN_PASSWORD: "{{ __store.nexus_admin_password }}"
+          delegate_to: localhost
+          register: __dg_raw
+          changed_when: false
+
+        - name: Check 17 | The drop is in intake-raw, intact, with a good SHA256SUMS
+          ansible.builtin.assert:
+            that:
+              - (__dg_raw.stdout | from_json).file_count == (__dg_built.stdout_lines | length)
+              - (__dg_raw.stdout | from_json).has_sums
+              - (__dg_raw.stdout | from_json).bad_sha == []
+            fail_msg: "{{ __dg_raw.stdout | truncate(1500) }}"
+            success_msg: "{{ __dg_drop }}: every SHA-256 matches, so the refusal came from the sha384 alone"
+
+        - name: Check 17 | None of its hashes or paths are in quarantine-raw
+          ansible.builtin.uri:
+            url: "{{ item }}"
+            status_code: [404]
+            <<: *nx
+          loop:
+            - "{{ __nexus }}/repository/quarantine-raw/sha256/{{ ('hello from ' ~ __dg_drop ~ '\n') | hash('sha256') }}/hello.txt"
+            - "{{ __nexus }}/repository/quarantine-raw/drops/{{ __dg_drop }}/SHA256SUMS"
+            - "{{ __nexus }}/repository/quarantine-raw/drops/{{ __dg_drop }}/index.json"
+          delegate_to: localhost
+          no_log: true
+          register: __dg_q
+          failed_when: false
+
+        - name: "Check 17 | None of its hashes or paths are in quarantine-raw | answered"
+          ansible.builtin.assert:
+            that: __dg_q.results | selectattr('status', 'in', [404]) | list | length == __dg_q.results | length
+            fail_msg: >-
+              Check 17 | a path of the drop is in quarantine-raw: HTTP not 404 for
+              {{ __dg_q.results | rejectattr('status', 'in', [404]) | map(attribute='item') | list }}
+              (statuses {{ __dg_q.results | rejectattr('status', 'in', [404]) | map(attribute='status', default='none') | list }})
+            quiet: true
+
+        # A search by hash finds the file wherever it is stored, not only at the path the job would use
+        - name: Check 17 | A search of quarantine-raw by the raw file's SHA-256 and SHA-512 finds nothing
+          ansible.builtin.uri:
+            url: "{{ __nexus }}/service/rest/v1/search/assets?repository=quarantine-raw&{{ item.alg }}={{ ('hello from ' ~ __dg_drop ~ '\n') | hash(item.alg) }}"
+            return_content: true
+            <<: *nx
+          loop: [{alg: sha256}, {alg: sha512}]
+          loop_control:
+            label: "{{ item.alg }}"
+          delegate_to: localhost
+          no_log: true
+          register: __dg_search
+          failed_when: false
+
+        - name: "Check 17 | A search of quarantine-raw by hash finds nothing | answered"
+          vars:
+            __found: >-
+              {%- set out = [] -%}
+              {%- for r in __dg_search.results -%}
+              {%-   set _ = out.append(((r.json | default({}))['items'] | default([])) | length) -%}
+              {%- endfor -%}
+              {{ out }}
+          ansible.builtin.assert:
+            that:
+              - __dg_search.results | selectattr('status', 'in', [200]) | list | length == __dg_search.results | length
+              - __found | sum == 0
+            fail_msg: "Check 17 | search by hash: statuses {{ __dg_search.results | map(attribute='status', default='none') | list }}; assets found per hash {{ __found }}"
+            success_msg: "{{ __dg_drop }}: no asset in quarantine-raw has its SHA-256 or SHA-512"
+
+        - name: Check 17 | Its image digest is not in quarantine-docker
+          ansible.builtin.uri:
+            url: "https://{{ __docker }}/v2/s2-test-image/manifests/sha256:{{ __dg_manifest.stat.checksum }}"
+            status_code: [404]
+            url_username: vetting
+            url_password: "{{ __vetting_password }}"
+            force_basic_auth: true
+            headers: {Accept: "{{ __manifest_accept }}"}
+          delegate_to: localhost
+          no_log: true
+          register: __dg_img
+          failed_when: false
+
+        - name: "Check 17 | Its image digest is not in quarantine-docker | answered"
+          ansible.builtin.assert:
+            that: __dg_img.status | default(0) in [404]
+            fail_msg: "Check 17 | Its image digest is not in quarantine-docker: HTTP {{ __dg_img.status | default('none') }} {{ __dg_img.msg | default('') }}"
+            success_msg: "{{ __dg_drop }}: its image digest sha256:{{ __dg_manifest.stat.checksum }} is not in quarantine-docker"
+
+        - name: Check 17 passed
+          ansible.builtin.debug:
+            msg:
+              - "check 17 passed on the live lab: {{ __dg_drop }} refused DIGEST_MISMATCH, nothing of it in quarantine"
+
+      always:
+        - name: Check 17 | Restore the schedule's active flag
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+            method: PUT
+            body: "{{ {'active': __was_active | bool} }}"
+            status_code: [200]
+          delegate_to: localhost
+          changed_when: __was_active | bool
+          register: __dg_restore
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: "Check 17 | Restore the schedule's active flag | answered"
+          ansible.builtin.assert:
+            that: __dg_restore.status | default(0) in [200]
+            fail_msg: "Check 17 | Restore the schedule's active flag: HTTP {{ __dg_restore.status | default('none') }} {{ __dg_restore.msg | default('') }}"
+            quiet: true
+
+        - name: Check 17 | The schedule's variables now
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}"
+          delegate_to: localhost
+          register: __dg_end
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: Check 17 | Clear the schedule's variables
+          ansible.builtin.uri:
+            url: "{{ __api }}/projects/{{ __project.json.id }}/pipeline_schedules/{{ __sch_id0 }}/variables/{{ item.key }}"
+            method: DELETE
+            status_code: [200, 202, 204]
+          loop: "{{ __dg_end.json.variables | default([]) }}"
+          loop_control:
+            label: "{{ item.key }}"
+          delegate_to: localhost
+          changed_when: true
+          register: __dg_clear
+          failed_when: false
+          no_log: true   # the request carries a token or a password; a failure would print it
+
+        - name: Check 17 | Remove the env file, the CA copy and the staged drop on acquire01
+          become: true
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop: ["{{ __env_file }}", "{{ __ca_file }}", "{{ __stage }}"]
+
+        - name: Check 17 | Remove the local temp files
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop: ["{{ (__dg_tmp | default({})).path | default('/nonexistent-s2-digest-drop') }}", "{{ (__dg_tmp | default({})).path | default('/nonexistent-s2-digest-drop') }}.tgz"]
+          delegate_to: localhost

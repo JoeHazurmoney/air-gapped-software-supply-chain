@@ -437,7 +437,7 @@ class Analysing:
         that is STAGE_FAILED, never a smaller SBOM passed off as the whole.
         """
         self._need_space(self.nexus.size(QRAW, dm_item.qpath) + stage.SCAN_TEMP_RESERVE)
-        local = checks.fetch(ctx, dm_item.path, dm_item.qpath, dm_item.sha256)
+        local = checks.fetch(ctx, dm_item.path, dm_item.qpath, dm_item.sha256, dm_item.digests)
         name = posixpath.basename(dm_item.path)
         rpm = os.path.join(staged, name if _RPM_NAME.fullmatch(name) else "package.rpm")
         shutil.move(local, rpm)

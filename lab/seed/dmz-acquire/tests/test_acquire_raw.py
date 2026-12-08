@@ -401,6 +401,16 @@ class UnsignedFile(Base):
         self.assertFails("METHOD_NOT_SUPPORTED", file_entry(method="gpg"))
         self.assertFails("METHOD_NOT_SUPPORTED", file_entry(sha256="xyz"))
 
+    def test_fpr_re_takes_64_hex(self):
+        self.assertTrue(ar.FPR_RE.match("AB" * 32))
+        self.assertTrue(ar.FPR_RE.match(FPR))
+        self.assertFalse(ar.FPR_RE.match("AB" * 25))
+
+    def test_signed_status_v6_gives_the_head_key_id(self):
+        v6 = "A1B2C3D4E5F60718293A4B5C6D7E8F900123456789ABCDEFFEDCBA9876543210"
+        st = status(f"VALIDSIG {v6} 2026-11-05 1793000000 0 6 0 1 10 00 {v6}")
+        self.assertEqual(ar.check_signed_status(st, v6), v6[:16].lower())
+
     def test_bad_entry_shapes(self):
         e = file_entry()
         e["source"]["url"] = BASE   # ends in a slash: no file name
@@ -1026,6 +1036,83 @@ class Main(Base):
         rc, out = self.run_main(self.write_catalog([file_entry()]), "--kind", "feed")
         self.assertEqual(rc, 1)
         self.assertIn("ERROR NO_ENTRIES", out)
+
+
+class ExtraDigests(Base):
+    """P2-F9-S1 R5: the extra digests the catalog's policy file asks for."""
+    write_catalog = Main.write_catalog
+    run_main = Main.run_main
+    read_json = Main.read_json
+
+    def policy(self, text):
+        path = os.path.join(self.tmp.name, "digests.yaml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return path
+
+    def rec_path(self):
+        return os.path.join(self.records, f"example-tool--{NAME}.json")
+
+    def test_policy_sha384_is_written_and_validates(self):
+        rc, out = self.run_main(self.write_catalog([file_entry()]), "--digest-policy", self.policy("extra_digests: [sha384]\n"))
+        self.assertEqual(rc, 0, out)
+        rec = self.read_json(self.rec_path())
+        self.assertEqual(rec["digests"], {"sha384": hashlib.sha384(ARCHIVE).hexdigest()})
+        self.assertValid(rec)
+        self.assertIn("DIGESTS sha384", out)
+
+    def test_empty_policy_leaves_the_record_as_it_was(self):
+        rc, out = self.run_main(self.write_catalog([file_entry()]))
+        self.assertEqual(rc, 0, out)
+        with open(self.rec_path(), encoding="utf-8") as fh:
+            before = json.load(fh)
+        self.assertNotIn("digests", before)
+        shutil.rmtree(self.records)
+        shutil.rmtree(os.path.join(self.tmp.name, "entries"))
+        rc, out = self.run_main(self.write_catalog([file_entry()]), "--digest-policy", self.policy("extra_digests: []\n"))
+        self.assertEqual(rc, 0, out)
+        with open(self.rec_path(), encoding="utf-8") as fh:
+            after = json.load(fh)
+        self.assertEqual(list(after), list(before), "same keys in the same order")
+        for r in (before, after):
+            r.pop("acquired_at")
+        self.assertEqual(before, after)
+        self.assertIn("DIGESTS none", out)
+
+    def test_file_changed_after_its_check_is_a_mismatch_and_no_record(self):
+        orig = ar.acquire_entry
+
+        def tampered(*a, **kw):
+            out = orig(*a, **kw)
+            for _, rec, local in out.records:
+                if rec["source_url"] == URL:
+                    with open(local, "ab") as f:
+                        f.write(b"changed")
+            return out
+        ar.acquire_entry = tampered
+        self.addCleanup(setattr, ar, "acquire_entry", orig)
+        d = os.path.join(self.tmp.name, "drop")
+        rc, out = self.run_main(self.write_catalog([file_entry()]), "--drop", d,
+                                "--digest-policy", self.policy("extra_digests: [sha384]\n"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ERROR DIGEST_MISMATCH example-tool", out)
+        self.assertNotIn(f"example-tool--{NAME}.json", os.listdir(self.records))
+        self.assertFalse(os.path.exists(os.path.join(d, "records", "raw", f"example-tool--{NAME}.json")))
+        self.assertFalse(os.path.exists(os.path.join(d, "content", "raw", "example-tool", NAME)))
+
+    def test_missing_policy_file_means_no_digests(self):
+        rc, out = self.run_main(self.write_catalog([file_entry()]),
+                                "--digest-policy", os.path.join(self.tmp.name, "nope.yaml"))
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("digests", self.read_json(self.rec_path()))
+        self.assertIn("DIGESTS none", out)
+
+    def test_unsupported_policy_stops_before_any_download(self):
+        rc, out = self.run_main(self.write_catalog([file_entry()]), "--digest-policy", self.policy("extra_digests: [md5]\n"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ERROR DIGEST_UNSUPPORTED", out)
+        self.assertEqual(self.tools.fetched, [])
+        self.assertFalse(os.path.exists(self.records) and os.listdir(self.records))
 
 
 @unittest.skipIf(jsonschema is None or not os.path.exists(SCHEMA), "no jsonschema or no catalog schema here")

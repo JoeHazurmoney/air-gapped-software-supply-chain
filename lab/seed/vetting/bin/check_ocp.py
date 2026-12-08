@@ -281,6 +281,7 @@ def check_ocp(item, entry, ctx):
     fetched = []
     try:
         for _path, sha256, qpath in item.files:
+            # No digests: an ocp item carries none, since a folder's value can't vouch for each member.
             fetched.append(checks.fetch(ctx, item.path, qpath, sha256))
         try:
             s = scan(fetched)

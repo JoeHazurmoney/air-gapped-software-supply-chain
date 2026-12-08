@@ -1,7 +1,7 @@
-"""The divider and the 37 backup slides (B1 to B37), with their speaker notes.
+"""The divider and the 39 backup slides (B1 to B39), with their speaker notes.
 
 Each backup slide supports one core slide and still follows the deck's rules: one idea,
-a headline, at most five bullets and a visual. B36 and B37 support no single slide.
+a headline, at most five bullets and a visual. B36 to B39 support no single slide.
 The slides sit in the order of the core slide they support.
 """
 from pathlib import Path
@@ -1026,6 +1026,58 @@ Takeaway: The first run installed 68 packages, all from the local store.
         title="tgta-pilot01, bundle target-a-2026.11-4")
 
 
+def b_pqc_why(prs) -> None:
+    notes = """
+This is a backup slide about post-quantum signing. A large enough quantum computer could forge the signatures that protect software today.
+Here the job is integrity, not secrecy, because most of what we carry is public software. A forged signature would let a fake update through.
+Customers who require CNSA 2.0 must use post-quantum algorithms only for software signing by 2030. The dates come from that standard, checked on December 7, 2026.
+Nothing of ours is signed yet, so we can choose well now.
+
+Takeaway: Signing leads the post-quantum move, and we have time to choose well.
+"""
+    slide = _new(prs, 38, None, "Getting the supply chain ready for post-quantum signing", notes)
+    add_bullets(slide, [
+        "A quantum computer could forge today's signatures",
+        "Integrity matters more than secrecy here",
+        "Customers who require CNSA 2.0 sign PQC-only by 2030",
+        "We sign nothing yet, so we choose well now",
+    ], size=BULLET_PT)
+    diagrams.pqc_dates(slide, V)
+
+
+def b_pqc_phases(prs) -> None:
+    notes = """
+This is a backup slide on how the plan builds up. Now, before Phase 2, story S1 widens key fingerprints to 64 hex characters and adds SHA-384 beside SHA-256. It also tests whether our job images can verify Red Hat's post-quantum RPM signatures.
+Phase 2 puts two signatures on each record, ECDSA P-384 and ML-DSA-87. Gate 2 then refuses a bundle that lacks the ML-DSA one.
+Phase 3 adds a readiness view and a CBOM, which lists the algorithms inside each item.
+Two caveats. Tool support for post-quantum signing is still partial. And a published standard is not a validated module, so we check each one.
+
+Takeaway: Each phase adds one checkable step, and classical keys retire by a setting.
+"""
+    slide = _new(prs, 39, None, "What each phase adds for post-quantum signing", notes)
+    add_table(
+        slide,
+        ["Now, before Phase 2 (P2-F9-S1)", "Phase 2: Trust", "Phase 3: Automate"],
+        [
+            ["64-hex v6 key fingerprints",
+             "Two signatures: ECDSA P-384 and ML-DSA-87",
+             "Readiness view and CBOM"],
+            ["SHA-384 beside SHA-256",
+             "PQC keys in the first trust-anchor delivery",
+             "Dual-signed recall lists and provenance"],
+            ["Test Red Hat PQC RPMs",
+             "One signing wrapper",
+             "Classical keys retire by a setting"],
+            ["We sign nothing of our own yet",
+             "Gate 2 refuses a bundle without ML-DSA when policy is both",
+             "Gate 3 drill: policy set to PQC only"],
+        ],
+        FULL_BOX,
+        col_widths=[1.0, 1.15, 1.0],
+        highlight_col=0,
+    )
+
+
 SLIDES = [
     b01, b02, b03, b04, b05, b06, b07, b08, b09, b10,
     b_renovate, b_finisher, b_two_mrs, b_runner_bump,
@@ -1034,11 +1086,12 @@ SLIDES = [
     b19, b_manifest_bot,
     b20, b21, b22, b23, b_runner_import,
     b24, b25, b26, b27, b28, b29, b30,
+    b_pqc_why, b_pqc_phases,
 ]
 
 
 def build_backup(prs) -> None:
-    """Add the divider, then backup slides B1 to B37."""
+    """Add the divider, then backup slides B1 to B39."""
     divider(prs)
     for build in SLIDES:
         build(prs)

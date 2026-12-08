@@ -127,6 +127,13 @@ class KeyTests(unittest.TestCase):
             pr.check_key(colons(APPSTREAM_PIN, "1" * 40), APPSTREAM_PIN)
         self.assertIn("is not the catalog's", str(cm.exception))
 
+    def test_a_64_hex_v6_pin_is_checked_like_a_v4_pin(self):
+        v6 = "A1B2C3D4E5F60718293A4B5C6D7E8F900123456789ABCDEFFEDCBA9876543210"
+        pr.check_key(colons(v6), v6)
+        pr.check_key(colons(v6), v6.lower())
+        with self.assertRaises(ValueError):
+            pr.check_key(colons(v6), APPSTREAM_PIN)
+
     def test_no_primary_raises(self):
         with self.assertRaises(ValueError):
             pr.check_key("", APPSTREAM_PIN)

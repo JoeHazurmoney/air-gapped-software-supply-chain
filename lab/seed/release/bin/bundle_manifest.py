@@ -47,6 +47,7 @@ import json
 import os
 import string
 
+import digests
 import lockfile
 
 SCHEMA_VERSION = 1
@@ -270,32 +271,46 @@ def render_html(doc):
 
 # BUNDLE-MANIFEST --------------------------------------------------------------------------------
 
-def _sha256_of(path):
-    digest = hashlib.sha256()
+def _sum_of(path, alg):
+    digest = hashlib.new(alg)
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
 
 
-def write_sums(root):
-    """Write `BUNDLE-MANIFEST` in `root` and return its text.
+def sums_name(alg="sha256"):
+    """The list's file name: `BUNDLE-MANIFEST` for sha256, `BUNDLE-MANIFEST.<alg>` for an extra one."""
+    return SUMS_NAME if alg == "sha256" else "%s.%s" % (SUMS_NAME, alg)
 
-    It lists every file under `root` but itself, sorted by path, as `<hex>  <path>`. Paths are
-    relative to `root` with forward slashes, so `sha256sum -c BUNDLE-MANIFEST` run in `root` works.
-    A name with a backslash or a new line is refused (ValueError): sha256sum would need escaping.
+
+def write_sums(root, alg="sha256"):
+    """Write the checksum list for `alg` in `root` and return its text.
+
+    For `sha256` it writes `BUNDLE-MANIFEST` and lists every file under `root` but itself. For
+    `sha384` or `sha512` it writes `BUNDLE-MANIFEST.<alg>` and leaves out every `BUNDLE-MANIFEST*`
+    file: itself, `BUNDLE-MANIFEST` and the other extra lists. So all extra lists name the same
+    paths, and the import station can compare them with `BUNDLE-MANIFEST` less its extra lists.
+    Files are sorted by path and written as `<hex>  <path>`. Paths are relative to `root` with
+    forward slashes, so `<alg>sum -c <list>` run in `root` works. Write the extra lists first:
+    the SHA-256 list then covers them. A name with a backslash or a new line is refused
+    (ValueError): the sum tools would need escaping.
     """
+    if alg != "sha256" and alg not in digests.KNOWN:
+        raise ValueError("unknown digest algorithm %r" % (alg,))
+    own = sums_name(alg)
+    extra = alg != "sha256"
     paths = []
     for folder, _dirs, names in os.walk(root):
         for name in names:
             rel = os.path.relpath(os.path.join(folder, name), root).replace(os.sep, "/")
-            if rel == SUMS_NAME:
+            if rel == own or (extra and (rel == SUMS_NAME or rel.startswith(SUMS_NAME + "."))):
                 continue
             if "\\" in rel or "\n" in rel or "\r" in rel:
-                raise ValueError("a file name sha256sum can't list without escaping: %r" % (rel,))
+                raise ValueError("a file name %ssum can't list without escaping: %r" % (alg, rel))
             paths.append(rel)
     paths.sort()
-    text = "".join("%s  %s\n" % (_sha256_of(os.path.join(root, *p.split("/"))), p) for p in paths)
-    with open(os.path.join(root, SUMS_NAME), "w", encoding="utf-8", newline="\n") as fh:
+    text = "".join("%s  %s\n" % (_sum_of(os.path.join(root, *p.split("/")), alg), p) for p in paths)
+    with open(os.path.join(root, own), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     return text

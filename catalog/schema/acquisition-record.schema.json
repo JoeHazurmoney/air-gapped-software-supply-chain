@@ -37,6 +37,10 @@
       "description": "The vendor's hash or digest that was pinned and checked: for an image, the digest the catalog pins (usually its index); for a file, its sha256.",
       "$ref": "#/$defs/sha256"
     },
+    "digests": {
+      "description": "Optional extra digests of the file (P2-F9-S1), beside the required SHA-256 in digest. Lower-case hex. Not used for oci, ocp or catalog records.",
+      "$ref": "#/$defs/digests"
+    },
     "nevra": {
       "description": "For an RPM package record: the exact build as the catalog pins it, name-[epoch:]version-release.arch. A repository metadata record has metadata_type instead.",
       "type": "string",
@@ -120,7 +124,7 @@
         },
         "tool": {"$ref": "#/$defs/tool"},
         "key_url": {"type": "string"},
-        "key_fingerprint": {"description": "The pinned GPG key's fingerprint (primary key).", "type": "string", "pattern": "^[0-9A-F]{40}$"},
+        "key_fingerprint": {"description": "The pinned GPG key's fingerprint (primary key).", "$ref": "#/$defs/fingerprint"},
         "key_id": {"description": "The ID of the key that made the signature that was checked (it can be a subkey of the pinned key).", "type": "string", "pattern": "^[0-9a-f]{8,16}$"},
         "checked_against": {"description": "What the check compared the file with, in words: the repository metadata, or why it could not be checked.", "type": "string"},
         "key_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
@@ -156,6 +160,7 @@
   "allOf": [
     {"if": {"properties": {"ecosystem": {"const": "catalog"}}}, "then": {
       "required": ["size_bytes", "tool", "drop_path"],
+      "not": {"required": ["digests"]},
       "properties": {
         "product_id": {"const": "dmz-catalog"},
         "drop_path": {"pattern": "^content/catalog/dmz-catalog-[0-9a-f]{12}\\.bundle$"},
@@ -174,10 +179,12 @@
     }},
     {"if": {"properties": {"ecosystem": {"const": "oci"}}}, "then": {
       "required": ["content", "media_type", "size_bytes"],
+      "not": {"required": ["digests"]},
       "properties": {"content": {"items": {"required": ["platform", "size_bytes"]}}}
     }},
     {"if": {"properties": {"ecosystem": {"const": "ocp"}}}, "then": {
       "required": ["content", "size_bytes", "tool", "archives"],
+      "not": {"required": ["digests"]},
       "properties": {"content": {"items": {"required": ["image"]}}}
     }},
     {"if": {"properties": {"ecosystem": {"const": "raw"}}}, "then": {"required": ["size_bytes"]}},
@@ -187,6 +194,21 @@
     }}
   ],
   "$defs": {
+    "fingerprint": {
+      "description": "A GPG key fingerprint in upper-case hex: 40 digits (OpenPGP v4) or 64 digits (v6).",
+      "type": "string",
+      "pattern": "^([0-9A-F]{40}|[0-9A-F]{64})$"
+    },
+    "digests": {
+      "description": "Extra digests (P2-F9-S1): at least one of sha384 or sha512, lower-case hex, no prefix.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "sha384": {"type": "string", "pattern": "^[0-9a-f]{96}$"},
+        "sha512": {"type": "string", "pattern": "^[0-9a-f]{128}$"}
+      }
+    },
     "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
     "tool": {
       "type": "object",

@@ -451,6 +451,16 @@ class VettingRecordSchemaTests(unittest.TestCase):
         self.invalid(self.with_(FILE, decision=dict(DECISION, extra=1)))
         self.invalid(self.with_(FILE, decision={k: v for k, v in DECISION.items() if k != "decided_at"}))
 
+    def test_file_subject_digests(self):
+        for d in ({"sha384": "a" * 96}, {"sha384": "a" * 96, "sha512": "b" * 128}):
+            rec = copy.deepcopy(FILE)
+            rec["subject"]["digests"] = d
+            self.valid(rec)
+        for d in ({}, {"sha1": "a" * 40}, {"sha384": "A" * 96}, {"sha384": "a" * 95}, {"sha512": "a" * 96}):
+            rec = copy.deepcopy(FILE)
+            rec["subject"]["digests"] = d
+            self.invalid(rec)
+
     @unittest.skipUnless(os.path.exists(FIXTURE_PATH), "the vetting project is not beside catalog/")
     def test_vetting_project_copy_matches(self):
         with open(SCHEMA_PATH, "rb") as a, open(FIXTURE_PATH, "rb") as b:

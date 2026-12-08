@@ -98,6 +98,22 @@ EVIDENCE = {
     "catalog_commit": "0" * 40,
 }
 
+RAW_REC = {
+    "schema_version": 1,
+    "product_id": "some-tool",
+    "ecosystem": "raw",
+    "source_url": "https://example.com/some-tool-1.0.tar.gz",
+    "acquired_at": "2026-11-27T12:00:00Z",
+    "digest": H1,
+    "size_bytes": 4096,
+    "drop_path": "content/raw/some-tool/some-tool-1.0.tar.gz",
+    "verification": {"method": "https", "result": "https-only"},
+    "tool": {"name": "acquire_raw", "version": "1"},
+    "catalog_commit": "0" * 40,
+}
+D384 = "a" * 96
+D512 = "b" * 128
+
 
 def errors(record):
     return list(jsonschema.Draft202012Validator(SCHEMA).iter_errors(record))
@@ -210,6 +226,44 @@ class RecordSchemaTests(unittest.TestCase):
     def test_git_bundle_only_for_catalog(self):
         r = copy.deepcopy(OCI)
         r["verification"] = {"method": "git-bundle", "result": "verified", "tool": {"name": "git", "version": "2.52.0"}}
+        self.assertTrue(errors(r))
+
+    # --- P2-F9-S1 R2: extra digests and long fingerprints
+    def test_extra_digests_valid_on_file_records(self):
+        for base in (RPM, RAW_REC, EVIDENCE):
+            for d in ({"sha384": D384}, {"sha384": D384, "sha512": D512}):
+                r = copy.deepcopy(base)
+                r["digests"] = d
+                self.assertEqual(errors(r), [], (base["ecosystem"], list(d)))
+
+    def test_extra_digests_bad_values(self):
+        bad = [{}, {"sha1": "a" * 40}, {"sha384": D384.upper()}, {"sha384": "a" * 95},
+               {"sha384": D384, "md5": "a" * 32}, {"sha512": D384}]
+        for d in bad:
+            r = copy.deepcopy(RPM)
+            r["digests"] = d
+            self.assertTrue(errors(r), d)
+
+    def test_extra_digests_refused_on_oci_ocp_catalog(self):
+        for base in (OCI, OCP, CAT):
+            r = copy.deepcopy(base)
+            r["digests"] = {"sha384": D384}
+            self.assertTrue(errors(r), base["ecosystem"])
+
+    def test_key_fingerprint_lengths(self):
+        gpg = {"method": "gpg", "result": "verified", "tool": {"name": "gpg", "version": "2"},
+               "key_url": "https://example.com/k", "key_fingerprint": "A" * 40}
+        for fp, ok in (("A" * 40, True), ("A" * 64, True), ("A" * 63, False), ("A" * 41, False), ("a" * 64, False)):
+            r = copy.deepcopy(RAW_REC)
+            r["verification"] = dict(gpg, key_fingerprint=fp)
+            self.assertEqual(errors(r) == [], ok, len(fp))
+
+    def test_key_id_unchanged(self):
+        r = copy.deepcopy(RAW_REC)
+        r["verification"] = {"method": "sha256", "result": "verified", "tool": {"name": "x", "version": "1"},
+                             "key_id": "a" * 16}
+        self.assertEqual(errors(r), [])
+        r["verification"]["key_id"] = "a" * 64
         self.assertTrue(errors(r))
 
 

@@ -2,11 +2,11 @@
 
 This folder builds the show-and-tell deck for Phase 1. It tells one story: how a new GitLab EE version (19.6.2) travels from the vendor to a patched server.
 
-The deck has 58 slides:
+The deck has 60 slides:
 
 - Slides 1 to 20 are the core talk.
 - Slide 21 is a divider.
-- Slides 22 to 58 are the backup slides, B1 to B37. Each one backs up a core slide with proof.
+- Slides 22 to 60 are the backup slides, B1 to B39. Each one backs up a core slide with proof.
 
 Two files come out of the build, and both are kept in Git:
 
@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File docs/presentation/render.ps1
 | File | What it holds |
 | --- | --- |
 | `deck/core.py` | The 20 core slides: headlines, bullets, speaker notes, layout. |
-| `deck/backup.py` | The divider and the 37 backup slides. |
+| `deck/backup.py` | The divider and the 39 backup slides. |
 | `deck/diagrams.py` | Every diagram, drawn from native PowerPoint shapes. |
 | `deck/primitives.py` | Shared pieces: bullets, images, terminal cards. |
 | `deck/theme.py` | Colors, fonts, sizes and slide geometry. |
@@ -61,7 +61,7 @@ The cropped images are kept in `img/`, so a rebuild does not need the vault.
 
 `make.sh all` runs the tests after the build. They fail if a rule breaks.
 
-- There are exactly 20 core slides, then a divider, then 37 backup slides.
+- There are exactly 20 core slides, then a divider, then 39 backup slides.
 - A headline has 12 words or fewer. A slide has 5 bullets or fewer, and each bullet has 9 words or fewer.
 - Body text is at least 14 pt. Captions and terminal text are at least 12 pt.
 - Every core slide has a visual: an image, a diagram or a terminal card.

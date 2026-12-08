@@ -203,7 +203,7 @@
   "id": "gitlab-ee-rpm",
   "ecosystem": "rpm",
   "enabled": true,
-  "bytes": 1132899962,
+  "bytes": 1132629878,
   "method": "dnf download --resolve --url --installroot <each baseline rpmdb>, union, + repoquery downloadsize",
   "detail": "67 packages (0 older builds for the advisory pair)",
   "packages": [
@@ -216,9 +216,9 @@
    },
    {
     "name": "gitlab-ee",
-    "evr": "19.6.1-ee.0.el10",
+    "evr": "19.6.2-ee.0.el10",
     "arch": "x86_64",
-    "size": 1122140637,
+    "size": 1121870553,
     "repo": "gitlab-ee"
    },
    {
@@ -1214,17 +1214,17 @@
   "enabled": true,
   "images": [
    {
-    "ref": "docker.io/gitlab/gitlab-ee:19.6.1-ee.0",
-    "digest": "sha256:3ea1e051cad5ed3cd4d8cee955414a76a85e9e7d124cc23bbe0a06e4fb3475d7",
-    "amd64_digest": "sha256:99ccafa84e79e0979226a2476930ded6c71fb72454da8f1a82c4e4255aa6f776",
+    "ref": "docker.io/gitlab/gitlab-ee:19.6.2-ee.0",
+    "digest": "sha256:21a4d17cf032ca88e9417a23af853ddbacf49ad08f626e41d7950039312a8d59",
+    "amd64_digest": "sha256:2ab3607fab50b4940e10bbbdb8012b8482c5768a4138ae47d4eba7b711c2d714",
     "layers": 9,
-    "bytes": 1544109696,
-    "new_bytes": 1544109696
+    "bytes": 1541930752,
+    "new_bytes": 1541930752
    }
   ],
-  "bytes": 1544109696,
+  "bytes": 1541930752,
   "method": "skopeo inspect (linux/amd64), shared layers counted once",
-  "detail": "gitlab-ee:19.6.1-ee.0 1,473 MiB"
+  "detail": "gitlab-ee:19.6.2-ee.0 1,470 MiB"
  },
  {
   "id": "gitlab-runner-image",

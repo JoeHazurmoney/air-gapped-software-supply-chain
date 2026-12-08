@@ -422,6 +422,33 @@ class Evr(unittest.TestCase):
 
 
 class KeyAndSignatureChecks(unittest.TestCase):
+    # OpenPGP v6: 64-hex fingerprints; the key ID comes from the HEAD of the fingerprint.
+    V6 = "A1B2C3D4E5F60718" + "293A4B5C6D7E8F90" + "0123456789ABCDEF" + "FEDCBA9876543210"
+
+    def test_key_ids_v4_and_v6(self):
+        self.assertEqual(ar.key_ids(FPR), (FPR[-16:].lower(), FPR[-8:].lower()))
+        self.assertEqual(ar.key_ids(self.V6), (self.V6[:16].lower(), self.V6[8:16].lower()))
+        self.assertEqual(ar.key_ids(self.V6), ("a1b2c3d4e5f60718", "e5f60718"))
+
+    def test_parse_key_listing_v6(self):
+        self.assertEqual(ar.parse_key_listing(listing((self.V6,), ()), self.V6), [self.V6[:16].lower()])
+
+    def test_kv_output_v6_uses_the_head(self):
+        ids = ar.parse_key_listing(listing((self.V6,), ()), self.V6)
+        self.assertEqual(ar.check_kv_output(0, good_kv("/t/a.rpm", self.V6[8:16].lower()), ids), "e5f60718")
+        with self.assertRaises(ar.AcquireError) as cm:
+            ar.check_kv_output(0, good_kv("/t/a.rpm", self.V6[-8:].lower()), ids)   # the old tail form
+        self.assertEqual(cm.exception.code, "SIGNATURE_INVALID")
+
+    def test_metadata_signature_v6(self):
+        st = status(f"VALIDSIG {self.V6} 2026-11-01 1793000000 0 6 0 1 10 00 {self.V6}")
+        self.assertEqual(ar.check_metadata_signature(st, self.V6), ("pinned-key", self.V6[:16].lower()))
+
+    def test_fpr_re_takes_64_hex(self):
+        self.assertTrue(ar.FPR_RE.match(self.V6))
+        self.assertFalse(ar.FPR_RE.match(self.V6[:50]))
+        self.assertFalse(ar.FPR_RE.match(self.V6.lower()))
+
     def test_key_ids_of_primary_and_subkey(self):
         self.assertEqual(ar.parse_key_listing(listing(), FPR), [FPR[-16:].lower(), SUBFPR[-16:].lower()])
 
@@ -605,6 +632,14 @@ class Acquire(Base):
     def test_uncompressed_primary(self):
         repo = Repo([self.jq], primary_ext="xml")
         self.assertEqual(ar.acquire_repo(repo.tools, entry([self.jq]), self.work, COMMIT, {}).errors, [])
+
+
+class V6Entry(Base):
+    def test_64_hex_pin_passes_the_entry_check(self):
+        v6 = KeyAndSignatureChecks.V6
+        # the key file still lists the v4 key, so the run gets past the entry check and stops at the pin
+        self.assertFails("KEY_FINGERPRINT_MISMATCH", self.acquire, self.entry(gpg_fingerprint=v6))
+        self.assertFails("METHOD_NOT_SUPPORTED", self.acquire, self.entry(gpg_fingerprint=v6[:50]))
 
 
 class MetadataKey(Base):
@@ -1790,6 +1825,92 @@ class Main(Base):
         self.assertEqual({r["tool"]["name"] for r in by_product["example-appstream"]}, {"dnf"})
         self.assertEqual({r["tool"]["name"] for r in by_product["example-snap"]}, {ar.SELF_TOOL["name"]})
         self.assertEqual(len(by_product["example-snap"]), 3)
+
+
+class ExtraDigests(Base):
+    """P2-F9-S1 R5: the extra digests the catalog's policy file asks for."""
+    write_catalog = Main.write_catalog
+    run_main = Main.run_main
+
+    def policy(self, text):
+        path = os.path.join(self.tmp.name, "digests.yaml")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return path
+
+    def records_in(self, folder):
+        recs = {}
+        for n in os.listdir(folder):
+            with open(os.path.join(folder, n), encoding="utf-8") as f:
+                recs[n] = json.load(f)
+        return recs
+
+    def test_policy_sha384_on_package_metadata_and_key_records(self):
+        d = os.path.join(self.tmp.name, "drop")
+        # The acquire project has no catalog/schema; validate only where the repo provides it.
+        schema = ["--schema", SCHEMA] if jsonschema and os.path.exists(SCHEMA) else []
+        rc, out = self.run_main(self.write_catalog([self.entry()]), "--drop", d, *schema,
+                                "--digest-policy", self.policy("extra_digests: [sha384]\n"))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("DIGESTS sha384", out)
+        recs = self.records_in(self.records)
+        self.assertEqual(len(recs), 8)
+        jq = recs[f"example-appstream--{self.jq.fname}.json"]
+        self.assertEqual(jq["digests"], {"sha384": hashlib.sha384(self.jq.data).hexdigest()})
+        self.assertIn("digests", recs["example-appstream--repomd.xml.json"])
+        key = recs["example-appstream--gpg-key.json"]
+        self.assertEqual(key["digests"], {"sha384": hashlib.sha384(KEY_FILE).hexdigest()})
+        for n, r in recs.items():
+            self.assertEqual(list(r["digests"]), ["sha384"], n)
+            self.assertEqual(r["digests"]["sha384"], hashlib.sha384(self.local_bytes(d, r)).hexdigest(), n)
+
+    def local_bytes(self, d, rec):
+        with open(os.path.join(d, *rec["drop_path"].split("/")), "rb") as f:
+            return f.read()
+
+    def test_empty_policy_adds_no_digests(self):
+        rc, out = self.run_main(self.write_catalog([self.entry()]), "--digest-policy", self.policy("extra_digests: []\n"))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("DIGESTS none", out)
+        for n, r in self.records_in(self.records).items():
+            self.assertNotIn("digests", r, n)
+
+    def test_file_changed_after_its_check_is_a_mismatch_and_no_record(self):
+        orig = ar.acquire_repo
+
+        def tampered(*a, **kw):
+            out = orig(*a, **kw)
+            for _, rec, local in out.records:
+                if rec.get("nevra") == self.jq.pin:
+                    with open(local, "ab") as f:
+                        f.write(b"changed")
+            return out
+        ar.acquire_repo = tampered
+        self.addCleanup(setattr, ar, "acquire_repo", orig)
+        d = os.path.join(self.tmp.name, "drop")
+        rc, out = self.run_main(self.write_catalog([self.entry()]), "--drop", d,
+                                "--digest-policy", self.policy("extra_digests: [sha384]\n"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ERROR DIGEST_MISMATCH example-appstream", out)
+        self.assertNotIn(f"example-appstream--{self.jq.fname}.json", os.listdir(self.records))
+        self.assertNotIn(f"example-appstream--{self.jq.fname}.json", os.listdir(os.path.join(d, "records", "rpm")))
+        self.assertNotIn(self.jq.fname, os.listdir(os.path.join(d, "content", "rpm", "example-appstream", "packages")))
+
+    def test_missing_policy_file_means_no_digests(self):
+        rc, out = self.run_main(self.write_catalog([self.entry()]),
+                                "--digest-policy", os.path.join(self.tmp.name, "nope.yaml"))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("DIGESTS none", out)
+        for n, r in self.records_in(self.records).items():
+            self.assertNotIn("digests", r, n)
+
+    def test_unsupported_policy_stops_before_any_download(self):
+        rc, out = self.run_main(self.write_catalog([self.entry()]), "--digest-policy", self.policy("extra_digests: [md5]\n"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ERROR DIGEST_UNSUPPORTED", out)
+        self.assertEqual(self.tools.fetched, [])
+        self.assertEqual(self.tools.downloads, [])
+        self.assertFalse(os.path.exists(self.records) and os.listdir(self.records))
 
 
 @unittest.skipIf(jsonschema is None or not os.path.exists(SCHEMA), "no jsonschema or no catalog schema here")

@@ -99,12 +99,17 @@ Distributing revocation lists across an air gap is unreliable. So each bundle ca
 ```mermaid
 flowchart LR
   P1["Phase 1: now<br/>Hash lists on every crossing<br/>vendor keys pinned"]
-  P2["Phase 2<br/>Promotion key and bundle key in an HSM<br/>cosign through PKCS#11<br/>public keys as trust anchors"]
+  S1["Built: P2-F9-S1<br/>SHA-384 beside SHA-256<br/>64-hex OpenPGP v6 fingerprints"]
+  P2["Phase 2<br/>Promotion key and bundle key in an HSM<br/>ECDSA P-384 and ML-DSA-87 side by side<br/>verify policy: either, both or PQC only<br/>public keys as trust anchors"]
   P2b["When the customer has a PKI<br/>reissue the keys as certificates<br/>root in the customer's PKI"]
-  P4["Later, not planned<br/>private timestamp authority<br/>quantum-resistant algorithms"]
-  P1 --> P2 --> P2b --> P4
+  P3["Phase 3<br/>recall lists and L3 provenance<br/>carry both signatures<br/>drill: PQC only"]
+  P4["Later, not planned<br/>private timestamp authority<br/>composite signatures"]
+  P1 --> S1 --> P2 --> P3 --> P4
+  P2 --> P2b
   classDef planned stroke-dasharray: 5 5
-  class P2,P2b,P4 planned
+  classDef doing stroke-width:3px
+  class P2,P2b,P3,P4 planned
+  class S1 doing
 ```
 
 ### Phase 2: keys in an HSM
@@ -112,7 +117,8 @@ flowchart LR
 - Generate the two key pairs in the HSM. The private key never leaves it.
 - Pipelines ask the HSM to sign through PKCS#11. They never see the key.
 - Pipelines authenticate with short-lived identities, such as GitLab CI OIDC or JWT tokens. The promotion key's policy allows use only from the protected promotion job.
-- Trust anchors are the raw public keys, delivered on the separate channel.
+- Each key has two pairs: a classical ECDSA P-384 pair and a post-quantum ML-DSA-87 pair. See [Algorithms](#algorithms).
+- Trust anchors are the raw public keys, delivered on the separate channel. The ML-DSA-87 keys go in the first delivery, before any bundle needs them.
 - Use network HSMs at FIPS 140-3 Level 3 where your rules call for it.
 
 **Option for a program without an HSM yet.** Hold the key pairs in [Vault](../06-reference/glossary.md#vault) or its open-source fork, OpenBao, in the transit engine. The private key never leaves transit, and cosign uses it through a `hashivault://` reference. Do not use plain key files in CI variables. Moving to an HSM later is then a backend swap, not a pipeline rewrite. Every signing operation is in the audit log.
@@ -131,16 +137,28 @@ With an HSM, the root key sits in an offline HSM. Intermediates and signing keys
 
 ### Longevity and new algorithms
 
-These items are not planned. They are here so a later team knows the options.
+Post-quantum signing is now planned. Timestamps are still not planned.
 
-- **Timestamps.** A signature is hard to validate after its certificate expires. A private RFC 3161 timestamp authority, or a private transparency log, fixes that. It matters little while keys live long. It matters once certificates are short-lived.
-- **Quantum-resistant signing.** Published guidance calls for hash-based or lattice-based algorithms for software and firmware signing, such as LMS, XMSS and ML-DSA. cosign did not support them when the first design was written. Check the current release before you decide. The design lets you change algorithms by issuing new certificates, with no redesign.
+- **Timestamps.** A signature is hard to validate after its certificate expires. A private RFC 3161 timestamp authority, or a private transparency log, fixes that. It matters little while keys live long. It matters once certificates are short-lived. Not planned.
+- **Post-quantum signing.** This is Phase 2 posture, as feature [P2-F9](../07-roadmap/03-phase-2-and-3.md#p2-f9-ready-for-post-quantum-signing). Each signed record and bundle carries two independent signatures: ECDSA P-384 and ML-DSA-87. A verify policy setting says whether either, both or only the [PQC](../06-reference/glossary.md#acronyms) one must pass. Two separate signatures work with today's tools. A composite signature, which binds both into one, can follow once standards settle.
+- **One signing wrapper.** All signing goes through one small wrapper, so an algorithm changes in one place. cosign's PQC support is partial. ML-DSA on `BUNDLE-MANIFEST` may use OpenSSL 3.5 directly. DSSE envelopes don't restrict the algorithm.
+- **Stateful hash-based keys.** LMS and XMSS keep state in hardware, and reusing a one-time key breaks them. They suit firmware with few, planned signatures. The pipeline signs often, so they are not planned here.
+
+[Page 15](15-pqc-readiness-example.md) maps this posture against CNSA 2.0, and the [crypto inventory](../06-reference/crypto-inventory.md) lists every algorithm in use today.
 
 ## Algorithms
 
-Use the suite the customer's rules require for signatures verified in the target. A common choice is ECDSA P-384 with SHA-384, or RSA at 3072 bits or more. Confirm the choice with the security manager (ISSM). The lab's hash lists use SHA-256.
+Use the suite the customer's rules require for signatures verified in the target. Confirm the choice with the security manager (ISSM).
 
-Vendor signatures are what they are. Red Hat signs with RSA-4096 GPG keys, Microsoft uses RSA chains and other vendors use their own keys. You verify these. You do not choose them.
+- **Signatures.** From Phase 2, the default is ECDSA P-384 with ML-DSA-87 beside it. The ECDSA one serves targets that can't check PQC yet, such as RHEL 8. RSA at 3072 bits or more can take ECDSA's place.
+- **Hashes.** The lab's hash lists use SHA-256. P2-F9-S1 built SHA-384 lists beside them, behind a catalog setting that is off by default. Every check verifies every digest present, and a name it does not know fails closed. Vendor image digests stay SHA-256. Records for RPMs, raw files and evidence carry the extra digests beside SHA-256.
+- **Who these defaults suit.** They meet CNSA 2.0, for customers who require it. Teams that follow NIST only may pick ML-DSA-65 or ML-DSA-44, which are smaller.
+- **Size.** An ML-DSA-87 signature is 4,627 bytes, and its public key is 2,592 bytes. An ECDSA P-384 signature is about 100 bytes. For a bundle, the difference is small.
+
+Vendor signatures are what they are. Red Hat signs with RSA-4096 GPG keys, Microsoft uses RSA chains and other vendors use their own keys. You verify these. You do not choose them. Red Hat has shown PQC-signed RPMs as a technology preview in RHEL 10.1. They use [OpenPGP v6](../06-reference/glossary.md#openpgp-v6) keys, whose fingerprints are 64 hex digits.
+
+- **v6 fingerprints.** P2-F9-S1 lets every schema and check take a 64-hex fingerprint as well as a 40-hex (v4) one. The long key ID is the last 16 hex digits of a v4 fingerprint, but the first 16 of a v6 one. The short ID is the last 8 of the long ID. So pinning a v6 key no longer fails the catalog schema.
+- **PQC signatures.** The P2-F9-S1 probe ran on 2026-12-08, in the acquire and vetting job images. `rpmkeys -Kv` verified a Red Hat v6 ML-DSA-87+Ed448 signature, and the RSA one, in both. No tool in the images prints the v6 key's fingerprint. `gpg` fails on the vendor's key file, which holds three keys. So the images can check the signature but can't read a v6 pin. Issue [#254](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/254) lists the fixes. Pinning the key waits on one of them.
 
 ## Key ceremonies and records
 
@@ -169,6 +187,11 @@ The lab built the pins and the hash checks, and no signing.
 | Trust-anchor delivery | Planned for Phase 2. |
 | Reissue under the customer's PKI | Planned, when the customer has one. |
 | Signed recall lists | Planned for Phase 3. |
-| Timestamp authority and new signature algorithms | Not planned. |
+| Stronger hashes and 64-hex OpenPGP v6 fingerprints in records (P2-F9-S1) | Built early, before Phase 2 (issue [#251](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/251)). The probe found the job images verify a PQC vendor signature but can't print its key's fingerprint ([#254](https://github.com/JoeHazurmoney/architecture-software-supply-chain/issues/254)). |
+| ML-DSA-87 beside ECDSA P-384, with a verify policy setting (P2-F9-S2) | Planned for Phase 2. Gate 2 checks it. |
+| One signing wrapper (P2-F9-S3) | Planned for Phase 2. |
+| PQC readiness in the review view, and a CBOM (P2-F9-S4) | Planned for Phase 3. |
+| Dual-signed recall lists and L3 provenance, and a "PQC only" drill (P2-F9-S5) | Planned for Phase 3. Gate 3 checks it. |
+| Timestamp authority | Not planned. |
 
 The Phase 1 walk follows one installed file and one booted image back to the vendor. Every pass is a hash match on an unsigned chain. So the walk shows that records agree, not who wrote them. Phase 2 signing closes that gap.

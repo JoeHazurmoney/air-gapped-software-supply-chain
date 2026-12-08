@@ -15,7 +15,7 @@ Each entry is an exact [pin](../06-reference/glossary.md#pin): a version or a di
 | Product ID | `rhel-9-baseos` | A stable key that manifests refer to. |
 | Ecosystem | rpm, msu, oci, vmware-depot, raw | Picks the acquire, carry and serve tools. |
 | Source | A Red Hat CDN repository ID, Microsoft Update, `registry.redhat.io` | Where the DMZ pulls from, and nowhere else. |
-| Verification | A vendor GPG key fingerprint, an Authenticode publisher, an image signing key, a published SHA-256 | How authenticity is proven at intake. |
+| Verification | A vendor GPG key fingerprint (40 hex, or 64 for an OpenPGP v6 key), an Authenticode publisher, an image signing key, a published SHA-256 | How authenticity is proven at intake. |
 | Licence | Commercial, or an SPDX ID | Tracks open-source licences. |
 | Support end | 2025-10-02 | Flags end-of-support software on its own. |
 | Owner | A team name | Who answers for the entry. |
@@ -328,7 +328,10 @@ An intake job inside the vetting enclave, which the DMZ cannot reach, checks eac
 - a file whose hash does not match, a listed file that is missing, or a file the list does not name;
 - a file that arrived after `SHA256SUMS`;
 - records that do not cover the content, so there is no trail back to the vendor;
-- an upload from an address that is not the acquire host, taken from the gateway's own log and never from the drop.
+- an upload from an address that is not the acquire host, taken from the gateway's own log and never from the drop;
+- a file that does not match an extra digest its record carries, or a record with a digest value the job cannot use.
+
+**Records may carry extra digests.** The record for an RPM, raw or evidence file keeps its required SHA-256 `digest`. It may also hold `digests`, with `sha384` or `sha512` values. A catalog setting picks which ones the DMZ writes, and the default is none. Each later check verifies every digest it finds and fails closed on a name it does not know. Why: a stronger hash can be added without breaking a single record we already hold. Image and OpenShift records stay SHA-256, because vendors name those bytes by OCI digest.
 
 A drop that passes is loaded into quarantine repositories, keyed by SHA-256. Only vetting reads them. Every drop gets a record in a ledger, loaded or rejected. The job loads from its own checked copy. It writes each drop's index last, so a half-finished load is never taken for a loaded drop. A fault such as a network error is no verdict. The job fails, writes no record and retries next run.
 

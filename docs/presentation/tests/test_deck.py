@@ -9,12 +9,12 @@ from pptx.util import Emu
 from deck.theme import COLORS, SLIDE_H_IN, SLIDE_W_IN
 
 CORE_COUNT = 20
-BACKUP_COUNT = 37
+BACKUP_COUNT = 39
 MIN_BACKUP_NOTES_WORDS = 40
 MAX_BACKUP_NOTES_WORDS = 120
 MIN_BODY_PT = 14
 MIN_SMALL_PT = 12
-# Backup slide number -> the core slide it supports. B36 and B37 support none.
+# Backup slide number -> the core slide it supports. B36 to B39 support none.
 BACKUP_SUPPORTS = {
     1: 2, 2: 3, 3: 4, 4: 4, 5: 5, 6: 5, 7: 5, 8: 6, 9: 8, 10: 8, 11: 8, 12: 8, 13: 8,
     14: 8, 15: 9, 16: 9, 17: 9, 18: 10, 19: 11, 20: 11, 21: 11, 22: 12, 23: 12, 24: 13,
@@ -381,7 +381,22 @@ def test_b28_numbers(prs):
         assert expected in text, f"B28 misses {expected!r}"
 
 
-def test_b36_and_b37_have_no_supported_slide(prs):
+def test_b36_to_b39_have_no_supported_slide(prs):
     slides = backup_slides(prs)
-    for n in (36, 37):
+    for n in (36, 37, 38, 39):
         assert "supports" not in named(slides[n - 1].shapes, "act")[0].text_frame.text
+
+
+def test_pqc_backup_headlines(prs):
+    heads = [headline_of(s) for s in backup_slides(prs)]
+    assert heads[37] == "Getting the supply chain ready for post-quantum signing"
+    assert heads[38] == "What each phase adds for post-quantum signing"
+
+
+def test_pqc_dates_slide_draws_the_four_dates(prs):
+    slide = backup_slides(prs)[37]
+    group = named(slide.shapes, "visual:pqc_dates")
+    assert len(group) == 1
+    dates = [s.text_frame.text for s in group[0].shapes if s.name.startswith("date:")]
+    assert dates == ["2025", "1 Jan 2027", "2030", "2035"]
+

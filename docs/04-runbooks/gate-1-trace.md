@@ -390,9 +390,10 @@ sudo rm -r -- "$T"
 
 **Compare.**
 - The acquisition record's `verification.method` is `gpg` or `repo-metadata`, and `result` is `verified`.
-- Its `key_fingerprint` equals the catalog's `gpg_fingerprint`. Its `key_id` is the last 8 digits.
-- The key id from `rpm -Kv` in L2 is the last 8 digits of the fingerprint.
-- The key id in the installed `SIGPGP` from L1 is the last 16 digits.
+- Its `key_fingerprint` equals the catalog's `gpg_fingerprint`. Its `key_id` is the short ID: the last 8 hex digits of the 16-digit long ID.
+- The long ID is the last 16 digits of a 40-digit (v4) fingerprint. For a 64-digit (v6) fingerprint it is the first 16.
+- The key id from `rpm -Kv` in L2 is the short ID.
+- The key id in the installed `SIGPGP` from L1 is the long ID.
 - The pilot's key file has the same sha256 as the lock's `gpg_key sha256` from L4.
 
 In the lab today the pin began `EE6DB7B98F5B` and ended `C2A1E572`.

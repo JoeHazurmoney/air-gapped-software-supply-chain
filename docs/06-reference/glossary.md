@@ -13,12 +13,15 @@ Common short forms such as URL, API, HTTP, SSH, TLS, DNS, JSON and YAML are not 
 | Short form | Long form | Meaning here |
 |---|---|---|
 | ACL | Access control list | A list of who may reach what. |
+| AES | Advanced Encryption Standard | A symmetric cipher. CNSA 2.0 asks for AES-256 wherever data is encrypted. The chain itself encrypts nothing at rest. |
 | ALSA | AlmaLinux Security Advisory | The ID of an AlmaLinux errata notice. A pilot host patches by one, for example ALSA-2026:100744. |
 | ASA | Adaptive Security Appliance | A Cisco firewall product. It is one kind of vendor file in the design. |
 | ASCII | American Standard Code for Information Interchange | Plain text with no special characters. |
 | AVC | Access vector cache | An SELinux denial message. The lab checks that a store move caused none. |
 | CAB | Cabinet file | A Microsoft archive format, used for Windows update metadata. |
+| CBOM | Cryptographic bill of materials | A list of the algorithms, keys and crypto libraries inside an artifact. CycloneDX 1.6 defines one. Planned for Phase 3 (P2-F9-S4). |
 | CDN | Content delivery network | A vendor's download network. One dropped CDN read once failed an acquire job. |
+| CNSA 2.0 | An algorithm suite, known by its short name | The strictest common algorithm suite customers ask for: ML-KEM-1024, ML-DSA-87, LMS or XMSS, AES-256 and SHA-384 or SHA-512. See [page 15](../02-design/15-pqc-readiness-example.md). |
 | CPE | Common Platform Enumeration | A naming scheme that scanners use to match a product to a vulnerability. |
 | CRB | CodeReady Builder | An AlmaLinux and RHEL repository for developer packages. The catalog pins a few packages from it. |
 | CRC | Cyclic redundancy check | A quick check for damaged data. |
@@ -32,7 +35,7 @@ Common short forms such as URL, API, HTTP, SSH, TLS, DNS, JSON and YAML are not 
 | DSA | Digital Signature Algorithm | A signature algorithm. |
 | DSSE | Dead Simple Signing Envelope | The wrapper that carries a signed attestation. Planned for Phase 2. |
 | DTA | Data Transfer Agent | The person allowed to move data onto the higher-sensitivity side. Design only. |
-| ECDSA | Elliptic Curve Digital Signature Algorithm | A signature algorithm. The design uses the P-384 curve. |
+| ECDSA | Elliptic Curve Digital Signature Algorithm | A signature algorithm. The design uses the P-384 curve, with ML-DSA-87 beside it from Phase 2. |
 | EICAR | European Institute for Computer Antivirus Research | Its test file is a harmless string that every scanner treats as a virus. The catalog refuses it as a scan exception. |
 | EMBA | Embedded Analyzer | A firmware analysis tool. A possible future extra, not part of the baseline. |
 | EPEL | Extra Packages for Enterprise Linux | A community repository of extra RPMs. The catalog pins some of them. |
@@ -60,14 +63,17 @@ Common short forms such as URL, API, HTTP, SSH, TLS, DNS, JSON and YAML are not 
 | JWT | JSON Web Token | A signed token that carries identity claims. |
 | KEV | Known Exploited Vulnerabilities | A public list of CVEs that attackers already use. |
 | KICS | Keeping Infrastructure as Code Secure | A scanner for misconfigurations in infrastructure code. Design only. |
+| KEM | Key encapsulation mechanism | A way for two sides to agree a shared secret key. ML-KEM is the post-quantum one. |
 | LCU | Latest cumulative update | The monthly Windows patch bundle. |
-| LMS | Leighton-Micali Signature | A hash-based signature scheme that resists quantum attacks. |
+| LMS | Leighton-Micali Signature | A stateful hash-based signature scheme that resists quantum attacks. Each key signs a fixed number of times, and reusing a one-time key breaks it. Best for firmware. |
 | LVFS | Linux Vendor Firmware Service | A firmware update service. The acquire host's firmware timer may call it. |
 | MAC | Media access control | The hardware address of a network card. The PXE server finds a host by its MAC. |
 | MDT | Microsoft Deployment Toolkit | A retired Windows imaging tool. |
 | MECM | Microsoft Endpoint Configuration Manager | A Microsoft tool for deploying Windows. Design only. |
 | MFA | Multi-factor authentication | Sign-in with more than a password. Some vendor portals require it. |
 | MIME | Multipurpose Internet Mail Extensions | The labels that say what type a file is. |
+| ML-DSA | Module-Lattice-Based Digital Signature Algorithm | The main post-quantum signature standard, FIPS 204. ML-DSA-87 is its strongest set and the one CNSA 2.0 asks for. Phase 2 adds it beside ECDSA P-384. |
+| ML-KEM | Module-Lattice-Based Key-Encapsulation Mechanism | The post-quantum key agreement standard, FIPS 203. ML-KEM-1024 is the set CNSA 2.0 asks for. TLS defaults use ML-KEM-768 in a hybrid. |
 | MSRC | Microsoft Security Response Center | Microsoft's source of security advisories. |
 | MSRT | Malicious Software Removal Tool | A monthly Microsoft scan tool. |
 | MSU | Microsoft Update Standalone Package | A Windows patch file. |
@@ -95,6 +101,7 @@ Common short forms such as URL, API, HTTP, SSH, TLS, DNS, JSON and YAML are not 
 | POA | Plan of action | The start of POA&M, a list of known gaps and the plan to close each. |
 | POAP | Power On Auto Provisioning | A Cisco way to set up a switch at first boot. Design only. |
 | POSIX | Portable Operating System Interface | The Unix standard for commands and file behaviour. |
+| PQC | Post-quantum cryptography | Algorithms that resist attack by a large quantum computer. See [page 15](../02-design/15-pqc-readiness-example.md). |
 | PSIRT | Product Security Incident Response Team | Cisco's security advisory source. |
 | PXE | Preboot Execution Environment | Booting a host over the network. See [PXE](#pxe) under Tools. |
 | REST | Representational state transfer | The style of most web APIs. |
@@ -107,9 +114,10 @@ Common short forms such as URL, API, HTTP, SSH, TLS, DNS, JSON and YAML are not 
 | SBOM | Software bill of materials | A list of the components inside an artifact. The vetting job writes one in SPDX and CycloneDX. |
 | SCC | Security Content Automation Protocol Compliance Checker | A compliance scanner for deployed hosts. Design only. |
 | SCSI | Small Computer System Interface | A disk bus. The transfer disk m2 attaches at SCSI controller 0, location 2. |
-| SHA | Secure Hash Algorithm | A family of hash functions. SHA-256 is the usual hash here. |
+| SHA | Secure Hash Algorithm | A family of hash functions. SHA-256 is the usual hash here. CNSA 2.0 asks for SHA-384 or SHA-512, which P2-F9-S1 added beside it, behind a setting. |
 | SIEM | Security information and event management | A system that collects and alerts on logs. Planned, with no lab build. |
 | SLSA | Supply-chain Levels for Software Artifacts | A framework for trusting how an artifact was built. Its Build Track has levels L0 to L3. See [page 13](../02-design/13-slsa-build-levels.md). |
+| SLH-DSA | Stateless Hash-Based Digital Signature Algorithm | A post-quantum signature standard, FIPS 205. It keeps no state, but its signatures are large: 7,856 to 49,856 bytes. |
 | SNO | Single-node OpenShift | A one-host OpenShift cluster. A stretch item, not built. |
 | SOCKS | Socket Secure | A proxy protocol. The rebuild guide uses a SOCKS tunnel to open the GitLab web pages. |
 | SPDX | Software Package Data Exchange | One of two standard SBOM formats. |
@@ -135,7 +143,7 @@ Common short forms such as URL, API, HTTP, SSH, TLS, DNS, JSON and YAML are not 
 | WSUS | Windows Server Update Services | Microsoft's update server. The design keeps it as an option for Windows. |
 | XFS | XFS file system | The file system on the transfer disk. Its label is `SC-M2`. |
 | XML | Extensible Markup Language | A text format. Repository metadata uses it. |
-| XMSS | eXtended Merkle Signature Scheme | A hash-based signature scheme that resists quantum attacks. |
+| XMSS | eXtended Merkle Signature Scheme | A stateful hash-based signature scheme that resists quantum attacks, like LMS. NIST SP 800-208 covers both and requires the state to be kept in hardware. |
 | YARA | YARA | A rule language for spotting malware by pattern. Design only. |
 | ZTP | Zero-touch provisioning | Setting up a device with no hands-on steps. |
 
@@ -559,6 +567,10 @@ The proof that a target can install every package with nothing else. The bundle 
 
 A move of content between zones. Crossing 1 is the one-way push from the DMZ to the write-only intake. Crossing 2 is the move by media from the vetting enclave to a target.
 
+### Crypto agility
+
+The ability to change an algorithm by a setting, not a redesign. Here, signing sits behind one wrapper, the verify policy is a setting, and each record names its digest algorithm. See [page 15](../02-design/15-pqc-readiness-example.md).
+
 ### Custody log
 
 The file `custody.jsonl` beside the transfer media. It has one line for each move. Each line holds the hash of the line before it, so a change in the middle shows. It is chained but not signed.
@@ -574,6 +586,10 @@ See [DMZ](#acronyms) in the Acronyms table. In this project the DMZ is acquire01
 ### Drop
 
 One folder of checked files, their records and a hash list. The DMZ pushes it to the intake in the vetting enclave. A drop loads whole or is rejected whole. There is one drop per kind, and feeds go on their own.
+
+### Dual signatures
+
+Two independent signatures on one artifact: one classical (ECDSA P-384) and one post-quantum (ML-DSA-87). A verify policy says whether either, both or only the PQC one must pass. Planned for Phase 2 (P2-F9-S2). It is not a composite signature, which binds both into one.
 
 ### Ecosystem
 
@@ -597,11 +613,21 @@ A drop kind that holds scanner databases, such as the ClamAV and Grype databases
 
 ### Gate
 
-A proof that must pass before the next phase starts. Gate 1 ends Phase 1: the pilots patch from target A's store with nothing from outside. Gate 2 ends Phase 2: only signed bundles import.
+A proof that must pass before the next phase starts. Gate 1 ends Phase 1: the pilots patch from target A's store with nothing from outside. Gate 2 ends Phase 2: only signed bundles import. Gate 3 ends Phase 3: every Phase 3 feature works, and every build reaches SLSA Build L3. Gates 2 and 3 each start by rebuilding the lab from the docs, then retest everything before them.
+
+A phase gate is written with a capital G. The lowercase gates on [the whole path](../01-overview/02-the-whole-path.md#how-a-file-earns-trust) are different. They are the four checks each file passes, and gate 3 there is vetting.
+
+### Harvest now, decrypt later
+
+An attack that records encrypted data today, to decrypt once a quantum computer exists. It threatens secrets. This chain carries mostly public software, so signatures matter more here.
 
 ### Hash list
 
 A file of file hashes, checked in one pass with `sha256sum -c`. A drop has `SHA256SUMS`. A bundle has `BUNDLE-MANIFEST`.
+
+### Hybrid key exchange
+
+A key exchange that runs a classical method and a post-quantum one together, such as X25519MLKEM768. An attacker must break both. TLS and SSH defaults now use one, but it does not meet CNSA 2.0.
 
 ### Import station
 
@@ -630,6 +656,10 @@ A file that lists which catalog entries one target runs, and nothing else. It sa
 ### Not yet proven
 
 A label for a step the lab never ran. A runbook marks such a step with the words "Not yet proven" at the start of a block. No step is invented.
+
+### OpenPGP v6
+
+The newest OpenPGP key and signature format. Its key fingerprints are 64 hex digits, not 40, and its key ID is the first 16 of them. Post-quantum OpenPGP signatures build on this format, but that work is still a draft. RHEL 10.1 shows PQC-signed RPMs as a technology preview, not for production. P2-F9-S1 makes the records accept v6 keys.
 
 ### Phase
 

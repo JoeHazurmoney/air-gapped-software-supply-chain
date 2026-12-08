@@ -131,6 +131,9 @@ class FakeGit:
             shutil.copy(os.path.join(FX, "bundle", "catalog-grype.yaml"), os.path.join(entries, "grype.yaml"))
             with open(os.path.join(entries, "oc-mirror-client.yaml"), "w") as fh:
                 fh.write("id: oc-mirror-client\necosystem: raw\nverification:\n  method: sha256\n  sha256: %s\n" % PIN)
+        if project == PROJECTS["catalog"] and w.policy is not None:
+            with open(os.path.join(dest, "catalog", "digests.yaml"), "w") as fh:
+                fh.write("extra_digests: %s\n" % json.dumps(w.policy))
         if project == RELEASE and branch == "builds":
             os.makedirs(os.path.join(dest, "builds"))
             for name in w.builds_records:
@@ -224,6 +227,7 @@ class World:
         self.builds_records, self.builds_absent, self.merged = [], False, True
         self.ancestor_error = self.clone_error = self.commit_error = self.nexus_error = None
         self.registry_closed = False
+        self.policy = None   # extra_digests for catalog/digests.yaml; None writes no file
         self.ocp_calls = {}
         self.entries = []
         self.sizes = 0
@@ -910,6 +914,129 @@ class NoRpmTests(Case):
         self.closure.assert_not_called()
         self.assertEqual(self.manifest()["proofs"], [])
         self.assertFalse([p for p in self.tree() if p.startswith("repos/")])
+
+
+class DigestBuildTests(Case):
+    """Extra digests (P2-F9-S1 R8). A raw-only lock keeps these tests free of skopeo and dnf."""
+    kinds = ("raw",)
+
+    def setUp(self):
+        super().setUp()
+        self.row = self.w.lock["entries"][0]["files"][0]
+        self.data = self.w.blobs[(RAW, self.row["store"]["path"])]
+
+    def deps(self):
+        """The real `run`, except that a tool missing from this host answers `--version` (the job image has them)."""
+        def run(argv, **kw):
+            if shutil.which(argv[0]) is None and argv[-1] == "--version":
+                return subprocess.CompletedProcess(argv, 0, stdout=b"%s 1.2.3\n" % argv[0].encode(), stderr=b"")
+            return subprocess.run(argv, **kw)
+        return self.w.deps(run=run)
+
+    def build(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = bb.run(self.cfg, self.env, self.deps(), lambda: NOW)
+        return code, out.getvalue()
+
+    def record_digests(self, **digests):
+        """Give the file's vetting record `subject.digests`, and re-index the record."""
+        record = {"subject": {"sha256": self.row["sha256"], "digests": digests}, "verdict": "passed",
+                  "decision": {"result": "auto"}}
+        data = json.dumps(record).encode()
+        self.w.blobs[(RAW, self.row["record"])] = data
+        self.w.index[self.row["sha256"]] = sha(data)
+
+    def good384(self):
+        return hashlib.sha384(self.data).hexdigest()
+
+    def test_policy_sha384_seals_both_lists(self):
+        self.w.policy = ["sha384"]
+        self.record_digests(sha384=self.good384())
+        code, out = self.build()
+        self.assertEqual(code, 0, out)
+        self.assertIn("BUNDLE-MANIFEST.sha384", self.tree())
+        text = self.read("BUNDLE-MANIFEST.sha384").decode()
+        self.assertIn("%s  raw/ansible-community-general/community-general-14.0.1.tar.gz" % self.good384(), text)
+        self.assertNotIn("BUNDLE-MANIFEST", text)
+        self.assertIn("  BUNDLE-MANIFEST.sha384\n", self.read("BUNDLE-MANIFEST").decode())
+        record = json.loads(self.w.committed[NAME + ".json"])
+        self.assertEqual(record["manifest_sha256"], sha(self.read("BUNDLE-MANIFEST")))
+        if shutil.which("sha384sum"):
+            done = subprocess.run(["sha384sum", "-c", "--strict", "--quiet", "BUNDLE-MANIFEST.sha384"],
+                                  cwd=self.bundle(), capture_output=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+        else:
+            self.skipTest("sha384sum is not installed here: the real-tool check was not run")
+
+    def test_policy_empty_writes_no_extra_list(self):
+        self.w.policy = []
+        code, out = self.build()
+        self.assertEqual(code, 0, out)
+        self.assertFalse([p for p in self.tree() if p.startswith("BUNDLE-MANIFEST.")])
+        self.assertNotIn("BUNDLE-MANIFEST.", self.read("BUNDLE-MANIFEST").decode())
+
+    def test_no_policy_file_is_the_same_as_an_empty_one(self):
+        self.w.policy = None
+        code, out = self.build()
+        self.assertEqual(code, 0, out)
+        self.assertFalse([p for p in self.tree() if p.startswith("BUNDLE-MANIFEST.")])
+
+    def test_a_record_without_digests_builds_as_before_under_a_policy(self):
+        self.w.policy = ["sha384"]
+        code, out = self.build()
+        self.assertEqual(code, 0, out)
+        self.assertIn("BUNDLE-MANIFEST.sha384", self.tree())
+
+    def test_a_policy_logs_how_many_files_have_no_extra_digests(self):
+        self.w.policy = ["sha384"]
+        code, out = self.build()
+        self.assertEqual(code, 0, out)
+        self.assertIn("INFO 1 of 1 fetched files have no extra digests in their vetting record", out)
+
+    def test_an_empty_policy_logs_no_such_line(self):
+        self.w.policy = []
+        code, out = self.build()
+        self.assertNotIn("no extra digests", out)
+
+    def test_two_extra_lists_name_the_same_files_and_no_list(self):
+        self.w.policy = ["sha512", "sha384"]
+        self.record_digests(sha384=self.good384(), sha512=hashlib.sha512(self.data).hexdigest())
+        code, out = self.build()
+        self.assertEqual(code, 0, out)
+        paths = {}
+        for alg in ("sha384", "sha512"):
+            rows = self.read("BUNDLE-MANIFEST." + alg).decode().splitlines()
+            paths[alg] = [r.split("  ", 1)[1] for r in rows]
+            self.assertFalse([p for p in paths[alg] if p.startswith("BUNDLE-MANIFEST")])
+        self.assertEqual(paths["sha384"], paths["sha512"])
+        top = self.read("BUNDLE-MANIFEST").decode()
+        self.assertIn("  BUNDLE-MANIFEST.sha384\n", top)
+        self.assertIn("  BUNDLE-MANIFEST.sha512\n", top)
+        for alg in ("sha384", "sha512"):
+            if not shutil.which(alg + "sum"):
+                self.skipTest("%ssum is not installed here" % alg)
+            done = subprocess.run([alg + "sum", "-c", "--strict", "--quiet", "BUNDLE-MANIFEST." + alg],
+                                  cwd=self.bundle(), capture_output=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_file_that_differs_from_its_records_sha384_stops_the_build(self):
+        self.w.policy = ["sha384"]
+        self.record_digests(sha384="0" * 96)
+        code, out = self.build()
+        self.assertEqual(code, 1)
+        self.assertIn("RECORD_MISMATCH", out)
+        self.assertIn("DIGEST_MISMATCH", out)
+        self.assertIn("community-general-14.0.1.tar.gz", out)
+        self.assertEqual(self.folders(), [NAME + ".partial"])
+
+    def test_a_bad_policy_file_stops_the_build_before_any_fetch(self):
+        self.w.policy = ["md5"]
+        code, out = self.build()
+        self.assertEqual(code, 1)
+        self.assertIn("digests.yaml", out)
+        self.assertIn("DIGEST_UNSUPPORTED", out)
+        self.assertEqual(self.folders(), [])
 
 
 class SecretTests(Case):

@@ -17,6 +17,7 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
+import digests
 import verify
 from ledger import Ledger, LedgerError
 from nexus import Nexus, NexusError
@@ -274,15 +275,30 @@ def check_drop(nexus, drop, assets, summary, cfg, workdir):
         dest = os.path.join(workdir, *path.split("/"))
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         nexus.download(RAW, drop + "/" + path, dest)
-    verify.full_check(workdir, listed)
-    records = {}
+    # Records are read before full_check so it can hash each file once, with the extra digests they carry.
+    # full_check then proves the record files themselves. A bad digests value is refused after it, so
+    # a drop that fails an older check keeps that code.
+    records, want, unsupported = {}, {}, None
     for path, _sha in listed:
         if path.startswith("records/"):
             try:
                 with open(os.path.join(workdir, *path.split("/")), encoding="utf-8") as f:
                     records[path] = json.load(f)
-            except ValueError:  # includes bad UTF-8; check_coverage rejects the missing entry
+            except (ValueError, OSError):  # includes bad UTF-8; check_coverage rejects the missing entry
                 pass
+    for path, rec in sorted(records.items()):
+        if not (isinstance(rec, dict) and "digests" in rec):
+            continue
+        try:
+            digests.validate(rec["digests"])
+        except digests.DigestError as err:
+            unsupported = unsupported or Reject(err.code, err.detail, [path])
+            continue
+        if isinstance(rec.get("drop_path"), str):  # a record with no drop_path is refused by check_coverage
+            want[rec["drop_path"]] = rec["digests"]
+    verify.full_check(workdir, listed, want)
+    if unsupported:
+        raise unsupported
     paths = {p for p, _ in listed}
     verify.check_coverage(paths, records)
     verify.check_evidence(listed, records, workdir)  # DMZ is untrusted: each evidence record must match its file

@@ -5,11 +5,15 @@
 #   --tags setup     the images, the lab CA, the podman secret, the wrapper and the folders are in place
 #   --tags negative  a test media with one changed byte is refused (HASH_MISMATCH) and the store, and
 #                    the alias file, are exactly as they were
+#   --tags digests   a test media with an extra `BUNDLE-MANIFEST.sha384` list, one changed byte and a
+#                    BUNDLE-MANIFEST rewritten to match, is refused (HASH_MISMATCH, by sha384sum) and the
+#                    store and the alias file are exactly as they were (P2-F9-S1, #251). The SHA-256
+#                    list passes, so only the extra list catches the change.
 #   --tags rollback  a test media with an open repo and no bootc image loads, then fails the closure check
 #                    (NOT_CLOSED, "no bootc baseline"), and is rolled back: no raw file and no staging tag
 #                    is left. It proves the rollback, not the open repo (issue #171 adds a baseline).
 #   --tags record    the newest `sc-import` line in the journal parses and has every field
-# With no --tags, everything runs. `negative` and `rollback` write to the store and delete what they
+# With no --tags, everything runs. `negative`, `digests` and `rollback` write to the store and delete what they
 # wrote, and each makes its own test media under /var/tmp. They never leave a good import behind.
 # Never run them between 01:40 and 02:20 UTC (the quiet window).
 - name: "Import station checks: tgta-import01"
@@ -21,6 +25,7 @@
     __all_tags: "{{ 'all' in ansible_run_tags }}"
     __do_negative: "{{ __all_tags or 'negative' in ansible_run_tags }}"
     __do_rollback: "{{ __all_tags or 'rollback' in ansible_run_tags }}"
+    __do_digests: "{{ __all_tags or 'digests' in ansible_run_tags }}"
     __fixtures_src: "{{ playbook_dir }}/../import-station/tests/fixtures"
     __fixtures_dir: /var/tmp/sc-import-fixtures
     __media_dir: /var/tmp/sc-import-test
@@ -132,6 +137,36 @@
                 {'name': 'a changed byte is refused with HASH_MISMATCH', 'ok': __run_record.result | default('') == 'refused' and __run_record.code | default('') == 'HASH_MISMATCH', 'info': 'result ' ~ (__run_record.result | default('none') | string) ~ ', code ' ~ (__run_record.code | default('none') | string) ~ ', path ' ~ (__run_record.path | default('') | string)},
                 {'name': 'the wrapper exited with an error', 'ok': __run_rc | int != 0, 'info': 'rc ' ~ (__run_rc | string)},
                 {'name': 'the store is exactly as it was (' ~ (__snaps['negative-before'] | length | string) ~ ' assets before, ' ~ (__snaps['negative-after'] | length | string) ~ ' after)', 'ok': __snap_same | bool, 'info': 'added ' ~ (__snaps['negative-after'] | difference(__snaps['negative-before']) | join('; ')) ~ ' removed ' ~ (__snaps['negative-before'] | difference(__snaps['negative-after']) | join('; '))},
+                {'name': 'the alias file is exactly as it was', 'ok': __run_alias_before == __run_alias_after, 'info': __run_alias_before ~ ' then ' ~ __run_alias_after}
+              ] }}
+
+    # ===== digests =====
+    # The test media carries BUNDLE-MANIFEST.sha384. One byte of the raw file changes and BUNDLE-MANIFEST is
+    # written again to match, as a forger who fixed the one list they knew would. sha256sum passes; only
+    # sha384sum on the extra list sees the change. The station must refuse it before it loads anything.
+    - name: Digests, a changed byte that the SHA-256 list hides is refused by the sha384 list
+      tags: [digests]
+      when: __do_digests | bool
+      block:
+        - name: Import a test media with a sha384 list, one changed byte and a matching SHA-256 list
+          vars:
+            __run_key: digests
+            __run_alter: raw/test-raw/x.txt
+            __run_open_repo: false
+            __run_extra: sha384
+            __run_hide: true
+          ansible.builtin.include_tasks: tasks/import_station_run.yml
+
+        - name: Check | The extra list refused it and nothing changed
+          vars:
+            __snap_same: "{{ __snaps['digests-before'] == __snaps['digests-after'] }}"
+          ansible.builtin.set_fact:
+            __results: >-
+              {{ __results + [
+                {'name': 'a changed byte under a matching SHA-256 list is refused with HASH_MISMATCH', 'ok': __run_record.result | default('') == 'refused' and __run_record.code | default('') == 'HASH_MISMATCH', 'info': 'result ' ~ (__run_record.result | default('none') | string) ~ ', code ' ~ (__run_record.code | default('none') | string) ~ ', path ' ~ (__run_record.path | default('') | string) ~ ', message ' ~ (__run_record.message | default('') | string)},
+                {'name': 'it was sha384sum on BUNDLE-MANIFEST.sha384 that refused it, not sha256sum', 'ok': 'sha384sum' in (__run_record.message | default('') | string) and (__run_record.path | default('') | string) == 'raw/test-raw/x.txt', 'info': 'message ' ~ (__run_record.message | default('') | string) ~ ', path ' ~ (__run_record.path | default('') | string)},
+                {'name': 'the wrapper exited with an error', 'ok': __run_rc | int != 0, 'info': 'rc ' ~ (__run_rc | string)},
+                {'name': 'the store is exactly as it was (' ~ (__snaps['digests-before'] | length | string) ~ ' assets before, ' ~ (__snaps['digests-after'] | length | string) ~ ' after)', 'ok': __snap_same | bool, 'info': 'added ' ~ (__snaps['digests-after'] | difference(__snaps['digests-before']) | join('; ')) ~ ' removed ' ~ (__snaps['digests-before'] | difference(__snaps['digests-after']) | join('; '))},
                 {'name': 'the alias file is exactly as it was', 'ok': __run_alias_before == __run_alias_after, 'info': __run_alias_before ~ ' then ' ~ __run_alias_after}
               ] }}
 

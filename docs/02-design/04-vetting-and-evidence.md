@@ -198,6 +198,6 @@ Item evidence answers "is this file OK?". Approvers also need "is this bundle OK
 - There is no DefectDojo and no OPA. Git keeps a reviewer page and the records, and the policy runs as code in the vetting job.
 - Vendor evidence is re-checked in vetting. See [DMZ acquire](../03-as-built/02-dmz-acquire.md).
 
-**Planned for Phase 2 or 3.** Signed records, with the promotion key in a hardware module, are Phase 2. Licence checks and SBOMs for raw content are Phase 2. Enforced policy is Phase 3. See the [three phases](../07-roadmap/01-phases-and-gates.md).
+**Planned for Phase 2 or 3.** Signed records, with the promotion key in a hardware module, are Phase 2. Licence checks and SBOMs for raw content are Phase 2. Enforced policy is Phase 3. In Phase 3, the review view and vetting records also show how ready each item is for post-quantum cryptography. Examples: OpenSSL 3.5 or later is present, or an RPM carries an OpenPGP v6 signature. A CycloneDX CBOM lists each item's algorithms (P2-F9-S4). See [page 15](15-pqc-readiness-example.md). See the [three phases](../07-roadmap/01-phases-and-gates.md).
 
 **Not built, and in no phase.** Reference builds scanned with host scanners, a second malware engine, DefectDojo and Dependency-Track. The OCI artifact and ORAS design is not built, and no phase names it.

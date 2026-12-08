@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -227,6 +228,56 @@ def oci_record(dpath, digests):
             "drop_path": dpath,
             "content": [{"platform": "linux/amd64", "digest": "sha256:" + d, "size_bytes": 5}
                         for d in digests]}
+
+
+class FullCheckDigests(unittest.TestCase):
+    """full_check with `want`: extra digests are checked in the same read as SHA-256."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.data = b"hello" * 1000
+        self.rel = "content/raw/p/a.bin"
+        full = os.path.join(self.root, *self.rel.split("/"))
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as f:
+            f.write(self.data)
+        self.listed = [(self.rel, sha(self.data))]
+        self.h384 = hashlib.sha384(self.data).hexdigest()
+        self.h512 = hashlib.sha512(self.data).hexdigest()
+
+    def test_right_digests_pass(self):
+        want = {self.rel: {"sha384": self.h384, "sha512": self.h512}}
+        self.assertIsNone(vf.full_check(self.root, self.listed, want))
+
+    def test_one_wrong_hex_digit_is_digest_mismatch(self):
+        bad = ("0" if self.h384[0] != "0" else "1") + self.h384[1:]
+        e = code_of(self, vf.full_check, self.root, self.listed, {self.rel: {"sha384": bad}})
+        self.assertEqual((e.code, e.paths), ("DIGEST_MISMATCH", [self.rel]))
+
+    def test_want_path_not_in_sums_is_digest_mismatch(self):
+        e = code_of(self, vf.full_check, self.root, self.listed, {"content/raw/p/other.bin": {"sha384": self.h384}})
+        self.assertEqual((e.code, e.paths), ("DIGEST_MISMATCH", ["content/raw/p/other.bin"]))
+
+    def test_sha256_mismatch_keeps_its_code(self):
+        listed = [(self.rel, "0" * 64)]
+        e = code_of(self, vf.full_check, self.root, listed, {self.rel: {"sha384": "0" * 96}})
+        self.assertEqual(e.code, "HASH_MISMATCH")
+
+    def test_no_want_behaves_as_before(self):
+        self.assertIsNone(vf.full_check(self.root, self.listed))
+        self.assertIsNone(vf.full_check(self.root, self.listed, {}))
+
+    def test_each_file_is_opened_once(self):
+        import builtins
+        real, opened = builtins.open, []
+
+        def counting(path, *a, **k):
+            opened.append(str(path))
+            return real(path, *a, **k)
+        with mock.patch.object(builtins, "open", counting):
+            vf.full_check(self.root, self.listed, {self.rel: {"sha384": self.h384, "sha512": self.h512}})
+        self.assertEqual([p for p in opened if p.endswith("a.bin")], [os.path.join(self.root, *self.rel.split("/"))])
 
 
 class Coverage(unittest.TestCase):

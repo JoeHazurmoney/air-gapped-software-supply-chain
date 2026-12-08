@@ -25,6 +25,10 @@ file can't ride along under the record. The codes are `ARCHIVES_MISSING` (no usa
 `DROP_PUSH=false` reads no ledger and skips step 4's three commands. `raw` and `feed`
 share `acquire_raw.py`, split by `--kind raw|feed`.
 
+## Extra digests (P2-F9-S1, #251)
+
+`acquire_rpm.py` and `acquire_raw.py` take `--digest-policy`. The CI file passes it the catalog's `digests.yaml`. The file lists the extra digests to write beside SHA-256, and a missing file means none (the log says `DIGESTS none`). Just before each record is checked against its schema, the job hashes the file once and adds `digests`. It also compares the SHA-256 with the record's `digest`. The codes are `DIGEST_UNSUPPORTED` (a bad policy, name or value) and `DIGEST_MISMATCH` (the bytes no longer match, so no record is written). `oci`, `ocp` and `catalog` records get no `digests`, and `SHA256SUMS` does not change. The shared helper is `digests.py`, a byte-for-byte copy of `catalog/tools/digests.py`. A test keeps the copies equal. Fingerprints may be 40 hex (OpenPGP v4) or 64 (v6). The long key ID is the last 16 hex of a v4 fingerprint and the first 16 of a v6 one.
+
 ## Vendor evidence (#57)
 
 `acquire-oci` and `acquire-rpm` also put the vendor evidence they checked into the drop. The vetting job in the

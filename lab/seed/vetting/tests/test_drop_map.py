@@ -151,6 +151,34 @@ class ReadDropTests(unittest.TestCase):
         self.assertEqual([i.path for i in dm.items], ["content/rpm/jq/jq-1.7.rpm"])
         self.assertEqual(dm.items[0].record["ecosystem"], "rpm")
 
+    def test_item_gets_the_digests_of_its_own_record(self):
+        sha384 = "ab" * 48
+        content = {"content/rpm/jq/jq-1.7.rpm": b"rpm"}
+        records = {"rpm/jq": {"ecosystem": "rpm", "product_id": "jq", "drop_path": "content/rpm/jq/jq-1.7.rpm",
+                              "digests": {"sha384": sha384}}}
+        nexus, ssha = build_drop("drop-20261125-96-rpm", content, records)
+        item = dmap.read_drop(nexus, "drop-20261125-96-rpm", ssha).items[0]
+        self.assertEqual(item.digests, {"sha384": sha384})
+
+    def test_item_under_a_folder_record_gets_no_digests(self):
+        records = {"raw/tool": {"ecosystem": "raw", "product_id": "tool", "drop_path": "content/raw/tool",
+                                "digests": {"sha384": "ab" * 48}}}
+        nexus, ssha = build_drop("drop-20261125-97-raw", {"content/raw/tool/a.bin": b"a"}, records)
+        item = dmap.read_drop(nexus, "drop-20261125-97-raw", ssha).items[0]
+        self.assertIsNone(item.digests)
+
+    def test_a_malformed_digests_value_is_kept_so_fetch_can_refuse_it(self):
+        for bad in (["x"], {}, "abc"):
+            records = {"rpm/jq": {"ecosystem": "rpm", "product_id": "jq", "drop_path": "content/rpm/jq/jq-1.7.rpm",
+                                  "digests": bad}}
+            nexus, ssha = build_drop("drop-20261125-98-rpm", {"content/rpm/jq/jq-1.7.rpm": b"rpm"}, records)
+            item = dmap.read_drop(nexus, "drop-20261125-98-rpm", ssha).items[0]
+            self.assertEqual(item.digests, bad)
+
+    def test_record_with_no_digests_gives_none(self):
+        nexus, ssha = raw_drop()
+        self.assertEqual({i.digests for i in dmap.read_drop(nexus, RAW, ssha).items}, {None})
+
     def test_file_with_no_record_has_none(self):
         nexus, ssha = build_drop("drop-20261125-95-raw", {"content/raw/x/x.bin": b"x"}, {})
         item = dmap.read_drop(nexus, "drop-20261125-95-raw", ssha).items[0]

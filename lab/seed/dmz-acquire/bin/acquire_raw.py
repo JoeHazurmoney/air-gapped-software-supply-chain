@@ -81,10 +81,11 @@ import urllib.request
 
 import yaml
 
+import digests
 import ledger
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,62}[a-z0-9]$")   # as catalog-entry.schema.json; ids name paths
-FPR_RE = re.compile(r"^[0-9A-F]{40}$")
+FPR_RE = re.compile(r"^([0-9A-F]{40}|[0-9A-F]{64})$")
 SHA_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 FILE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+~^-]*$")          # a basename taken from a catalog URL
 CVD_NAME_RE = re.compile(r"^[a-z0-9]+\.cvd$")
@@ -193,7 +194,8 @@ def check_signed_status(status, pinned):
             raise AcquireError("SIGNATURE_INVALID", f"the signature is valid but its primary key is {f[-1].upper()}, not the pin {pinned}")
     if not valid:
         raise AcquireError("SIGNATURE_INVALID", "gpg reports no valid signature")
-    return valid[0][2][-16:].lower()
+    fpr = valid[0][2].lower()
+    return fpr[:16] if len(fpr) == 64 else fpr[-16:]   # v6 key IDs come from the head, v4 from the tail
 
 
 def parse_sigtool_info(rc, stdout, stderr):
@@ -617,6 +619,20 @@ def load_raw_entries(entries_dir, only=()):
     return out
 
 
+def add_extra_digests(rec, local, policy):
+    """Check the file against the record's sha256, then add the policy's extra digests (P2-F9-S1).
+    Only rpm, raw and evidence records with a local file and a sha256 digest are touched."""
+    if rec.get("ecosystem") not in ("rpm", "raw", "evidence") or not local or not os.path.isfile(local):
+        return
+    if not str(rec.get("digest", "")).startswith("sha256:"):
+        return
+    got = digests.hash_file(local, policy)
+    if "sha256:" + got["sha256"] != rec["digest"]:
+        raise AcquireError("DIGEST_MISMATCH", f"{os.path.basename(local)} no longer matches {rec['digest']}")
+    if policy:
+        rec["digests"] = {alg: got[alg] for alg in policy}
+
+
 def record_validator(schema_path):
     if not schema_path:
         return None
@@ -646,12 +662,19 @@ def main(argv=None, tools=None, env=None):
                     help="raw: files at URLs only; feed: vendor feeds only, under content/feed/ and records/feed/; "
                          "all (the default): both, under content/raw/")
     ap.add_argument("--sent", help="the ledger's skip file (JSON with a sent map of pin key to drop): skip those pins")
+    ap.add_argument("--digest-policy", help="the catalog's digests.yaml: extra digests (sha384, sha512) to write beside sha256")
     ap.add_argument("--pins-out", help="write the pins and feed files moved into the drop here, for the ledger")
     args = ap.parse_args(argv)
     if args.drop and args.keep:
         ap.error("--drop and --keep cannot be used together: the drop takes the files")
     if args.pins_out and args.kind == "all":
         ap.error("--pins-out needs --kind raw or --kind feed: the ledger records the two kinds as separate drops")
+    try:   # before any download: a policy this script cannot honour stops the job
+        policy = digests.parse_policy(args.digest_policy) if args.digest_policy else []
+    except digests.DigestError as e:
+        print(f"ERROR {e.code} {e.detail}")
+        return 1
+    print("DIGESTS " + (" ".join(policy) if policy else "none"))
     tools = tools or Tools()
     validator = record_validator(args.schema)
 
@@ -711,6 +734,7 @@ def main(argv=None, tools=None, env=None):
                 print(f"ERROR {code} {pid} {what}: {msg}")
             for name, rec, local in out.records:
                 try:
+                    add_extra_digests(rec, local, policy)
                     if args.drop:   # before validation, so the schema sees what is written
                         rec["drop_path"] = "/".join(("content", area, pid, os.path.basename(local)))
                     if validator:

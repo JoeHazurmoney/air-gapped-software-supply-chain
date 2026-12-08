@@ -105,6 +105,17 @@ class AcquireCiTest(unittest.TestCase):
         self.assertIn("--source-url https://${CI_SERVER_HOST}/${CATALOG_PROJECT}.git", text)
         self.assertNotIn("CI_JOB_TOKEN", "\n".join(job["before_script"]))
 
+    def test_rpm_raw_and_feed_get_the_digest_policy_flag(self):
+        # P2-F9-S1 R5: the two scripts that write extra digests read the catalog clone's policy file.
+        flag = "--digest-policy /tmp/catalog/catalog/digests.yaml"
+        for eco in ("rpm", "raw", "feed"):
+            text = "\n".join(job_text(self.ci["acquire-" + eco]))
+            self.assertIn("ACQUIRE_EXTRA=", text, eco)
+            extra = [l for l in text.splitlines() if "ACQUIRE_EXTRA=" in l]
+            self.assertTrue(any(flag in l for l in extra), eco)
+        for eco in ("oci", "ocp", "catalog"):   # the other scripts do not take the flag
+            self.assertNotIn("--digest-policy", "\n".join(job_text(self.ci["acquire-" + eco])), eco)
+
     def test_work_folder_is_not_the_clone(self):
         # acquire_catalog.py deletes its --work folder, so it must never be the catalog clone.
         text = "\n".join(job_text(self.ci[".acquire"]))

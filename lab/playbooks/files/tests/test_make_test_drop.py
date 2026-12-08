@@ -129,6 +129,34 @@ class Build(unittest.TestCase):
         self.assertEqual(len(cm.exception.paths), 1)
         self.assertIn("--index-manifest.json", cm.exception.paths[0])
 
+    def test_digest_mismatch_has_a_wrong_sha384_in_the_raw_record(self):
+        order = self.build("digest-mismatch")
+        self.assertEqual(order[-1], "SHA256SUMS")
+        listed = self.listed()
+        verify.full_check(self.root, listed)   # the SHA-256 side is fine
+        paths = {p for p, _ in listed}
+        records = self.records(paths)
+        (raw,) = [r for r in records.values() if r["ecosystem"] == "raw"]
+        data = _read(self.root, m.RAW_FILE)
+        good = hashlib.sha384(data).hexdigest()
+        got = raw["digests"]["sha384"]
+        self.assertEqual(list(raw["digests"]), ["sha384"])
+        self.assertEqual((len(got), got[:-1]), (96, good[:-1]), "only the last digit changed")
+        self.assertNotEqual(got, good)
+        for r in records.values():
+            if r is not raw:
+                self.assertNotIn("digests", r)
+        with self.assertRaises(verify.Reject) as cm:
+            verify.full_check(self.root, listed, {m.RAW_FILE: raw["digests"]})
+        self.assertEqual((cm.exception.code, cm.exception.paths), ("DIGEST_MISMATCH", [m.RAW_FILE]))
+        verify.check_coverage(paths, records)  # coverage and evidence are fine
+        verify.check_evidence(listed, records, self.root)
+
+    def test_good_has_no_digests(self):
+        self.build("good")
+        for r in self.records({p for p, _ in self.listed()}).values():
+            self.assertNotIn("digests", r)
+
     def test_records_have_the_schema_fields(self):
         self.build("good")
         paths = {p for p, _ in self.listed()}

@@ -18,6 +18,8 @@ Checks every catalog/entries/*.yaml file:
   REQUIRES     every id in an entry's `requires` is another active entry
                (a comment-only file is not in the catalog)
   SUPPORT_END  (warning) the vendor's end of support has passed
+  DIGEST_UNSUPPORTED  catalog/digests.yaml (beside the entries folder) lists an
+               extra digest the tools can't make, or isn't well formed
 
 A file that holds only comments is a commented-out entry: listed, not checked.
 Errors fail the run (exit 1). In GitHub Actions, findings are printed as
@@ -35,6 +37,8 @@ import jsonschema
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import digests  # noqa: E402
 SCHEMA = os.path.join(os.path.dirname(HERE), "schema", "catalog-entry.schema.json")
 FLOATING_WORDS = {"latest", "stable", "current", "nightly", "edge", "master", "main", "rolling", "head", "snapshot"}
 VERSION_TOKEN = re.compile(r"\d+\.\d+")
@@ -167,7 +171,7 @@ def load_entries(entries_dir):
         yield path, yaml.load(text, Loader=TextDateLoader) if text.strip() else None
 
 
-def validate(entries_dir, today):
+def validate(entries_dir, today, digests_path=None):
     with open(SCHEMA, encoding="utf-8") as f:
         schema = json.load(f)
     validator = jsonschema.Draft202012Validator(schema)
@@ -208,7 +212,20 @@ def validate(entries_dir, today):
             findings.append(Finding("warning", "SUPPORT_END", path,
                                     f"vendor support ended {end_date}; content flows only under an extended support contract"))
     findings += check_requires(loaded, commented)
+    if digests_path:
+        findings += check_digests_policy(digests_path)
     return findings, active, commented
+
+
+def check_digests_policy(path):
+    """The extra-digest setting must name only digests the tools can make."""
+    try:
+        digests.parse_policy(path)
+    except digests.DigestError as e:
+        return [Finding("error", e.code, path, e.detail)]
+    except yaml.YAMLError as e:
+        return [Finding("error", "DIGEST_UNSUPPORTED", path, f"not valid YAML: {e}")]
+    return []
 
 
 def check_requires(loaded, commented):
@@ -238,7 +255,8 @@ def main(argv=None):
     ap.add_argument("entries_dir", nargs="?", default=os.path.join(os.path.dirname(HERE), "entries"))
     ap.add_argument("--today", type=datetime.date.fromisoformat, default=datetime.date.today())
     args = ap.parse_args(argv)
-    findings, active, commented = validate(args.entries_dir, args.today)
+    digests_path = os.path.join(os.path.dirname(os.path.abspath(args.entries_dir)), "digests.yaml")
+    findings, active, commented = validate(args.entries_dir, args.today, digests_path)
     gha = os.environ.get("GITHUB_ACTIONS") == "true"
     for f in findings:
         if gha:

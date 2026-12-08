@@ -427,7 +427,7 @@ class Stager:
 
     def _stage_file(self, item):
         self._need_space(self.ctx.nexus.size(QRAW, item.qpath))
-        local = checks.fetch(self.ctx, item.path, item.qpath, item.sha256)
+        local = checks.fetch(self.ctx, item.path, item.qpath, item.sha256, item.digests)
         try:
             if item.path.lower().endswith(RAW_TAR_SUFFIXES):
                 # The members come first, while the file is still here. Then the whole file, as for any file.
@@ -552,6 +552,7 @@ class Stager:
     def _stage_ocp(self, item):
         for path, sha256, qpath in item.files:
             self._need_space(self.ctx.nexus.size(QRAW, qpath))
+            # No digests: an ocp item carries none, since a folder's value can't vouch for each member.
             local = checks.fetch(self.ctx, item.path, qpath, sha256)
             try:
                 yield from self._members(item, os.path.basename(path), local)

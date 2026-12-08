@@ -137,6 +137,10 @@ A rejected drop's record lists one reason with a code. The codes:
 - `IMAGE_INCOMPLETE`: an image folder lacks a layout file or a blob its manifests name, or a manifest has no ref name. This is checked before anything is loaded.
 - `BAD_IMAGE_RECORD`, `IMAGE_PUSH_MISMATCH`: an image record has no usable `product_id`, or the pushed manifest's digest differs from the drop's.
 
+### Extra digests (P2-F9-S1, #251)
+
+A record may carry `digests` (`sha384`, `sha512`) beside its SHA-256. The job reads the records before the full check and builds a map of drop path to digests. It then hashes each file once, for SHA-256 and the extras together, so a large drop is not read twice. It never reads the catalog's `digests.yaml`: it checks whatever a record carries, so turning the setting off strands nothing. `DIGEST_UNSUPPORTED` means a record's `digests` value is bad. `DIGEST_MISMATCH` means an extra digest differs from the file, or a record carries digests for a path that `SHA256SUMS` does not list. A tampered record still gets `HASH_MISMATCH` first. `digests.py` is a byte-for-byte copy of `catalog/tools/digests.py`.
+
 ## Reading the ledger
 
 The ledger is the `drops` branch of `supply-chain/bundles`. The branch is protected with push level Developer, so any Developer or Maintainer can push to it. The intake bot is one of them. The git history shows who pushed each record.

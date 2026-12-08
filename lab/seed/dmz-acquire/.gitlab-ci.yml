@@ -198,6 +198,7 @@ acquire-rpm:
     - for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
     - dnf --version | head -n 1
     - rpm --version
+    - ACQUIRE_EXTRA="--digest-policy /tmp/catalog/catalog/digests.yaml"
 
 # Raw files at versioned URLs (P1-F2-S4). Each is downloaded and must match the
 # catalog's sha256 and, where the vendor publishes a checksums file, its line
@@ -218,7 +219,7 @@ acquire-raw:
     - for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
     - cosign version 2>&1 | grep GitVersion
     - gpg --version | head -n 1
-    - ACQUIRE_EXTRA="--kind raw"
+    - ACQUIRE_EXTRA="--kind raw --digest-policy /tmp/catalog/catalog/digests.yaml"
 
 # Vendor feeds (P1-F2-S4): the ClamAV databases come from cvdupdate and each .cvd
 # must pass sigtool's signature check. The grype database comes from Anchore's
@@ -238,7 +239,7 @@ acquire-feed:
   before_script:
     - for v in RH_PULL_SECRET_B64 INTAKE_TOKEN; do if [ -n "$(printenv "$v")" ]; then echo "SECRET_SCOPE $CI_JOB_NAME $v=set"; else echo "SECRET_SCOPE $CI_JOB_NAME $v=unset"; fi; done
     - sigtool --version
-    - ACQUIRE_EXTRA="--kind feed"
+    - ACQUIRE_EXTRA="--kind feed --digest-policy /tmp/catalog/catalog/digests.yaml"
 
 # OpenShift operator content (P1-F2-S6). For each ocp entry, oc-mirror v2 mirrors
 # the catalog's pinned operator catalog and its listed packages to disk

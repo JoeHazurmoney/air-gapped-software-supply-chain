@@ -6,7 +6,7 @@ I/O except full_check, which hashes local files. Python 3.12, standard library o
 
 Codes: BAD_SUMS_LINE, DUPLICATE_LISTED, EMPTY_SUMS, BAD_PATH (parse_sums);
 DUPLICATE_ASSET, MISSING_FILE, HASH_MISMATCH, UNLISTED_FILE, ARRIVED_AFTER_SEAL,
-WRONG_SOURCE, UNLOGGED_UPLOAD (quick_check); MISSING_FILE, HASH_MISMATCH, UNLISTED_FILE (full_check);
+WRONG_SOURCE, UNLOGGED_UPLOAD (quick_check); MISSING_FILE, HASH_MISMATCH, UNLISTED_FILE, DIGEST_MISMATCH (full_check);
 BAD_LAYOUT, NO_DROP_PATH, DROP_PATH_MISSING, IMAGE_INCOMPLETE, UNCOVERED_FILE,
 DOUBLY_COVERED_FILE (check_coverage); EVIDENCE_TOO_LARGE, EVIDENCE_MISMATCH (check_evidence); IMAGE_INCOMPLETE (check_images, which reads
 each image's own index.json and manifests); ARCHIVES_MISSING, ARCHIVE_MISSING, ARCHIVE_UNLISTED,
@@ -18,6 +18,8 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
+
+import digests as _digests
 
 SUMS = "SHA256SUMS"
 BLOCK = 1024 * 1024
@@ -187,26 +189,45 @@ def _sha256_file(path):
     return h.hexdigest()
 
 
-def full_check(root, listed):
-    """Hash every file under root and compare with SHA256SUMS."""
+def full_check(root, listed, want=None):
+    """Hash every file under root and compare with SHA256SUMS.
+
+    `want` is {drop_path: digests} from records that carry extra digests (sha384, sha512). Each file is
+    read once, for SHA-256 and the extras together. A want path that SHA256SUMS does not list, or an
+    extra digest that differs, is DIGEST_MISMATCH. The SHA-256 check comes first, so a drop without
+    `want` behaves as before.
+    """
+    want = want or {}
     on_disk = set()
     for dirpath, _dirs, files in os.walk(root):
         for name in files:
             rel = os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/")
             if rel != SUMS:
                 on_disk.add(rel)
-    want = dict(listed)
-    missing = sorted(set(want) - on_disk)
+    sums = dict(listed)
+    missing = sorted(set(sums) - on_disk)
     if missing:
         raise Reject("MISSING_FILE", "listed files are not on disk", missing)
-    actual = {p: _sha256_file(os.path.join(root, *p.split("/"))) for p in want}
-    bad = sorted(p for p in want if actual[p] != want[p])
+    actual, extra = {}, {}
+    for p in sums:
+        got = _digests.hash_file(os.path.join(root, *p.split("/")), list(want.get(p, {})))
+        actual[p] = got.pop("sha256")
+        extra[p] = got
+    bad = sorted(p for p in sums if actual[p] != sums[p])
     if bad:
         raise Reject("HASH_MISMATCH", "files do not match their listed hash", bad,
-                     {p: {"listed": want[p], "actual": actual[p]} for p in bad})
-    unlisted = sorted(on_disk - set(want))
+                     {p: {"listed": sums[p], "actual": actual[p]} for p in bad})
+    unlisted = sorted(on_disk - set(sums))
     if unlisted:
         raise Reject("UNLISTED_FILE", "files on disk are not listed", unlisted)
+    unlisted_want = sorted(set(want) - set(sums))
+    if unlisted_want:
+        raise Reject("DIGEST_MISMATCH", "records carry digests for files the drop does not list", unlisted_want)
+    off = sorted(p for p in want if any(extra[p][n] != v for n, v in want[p].items()))
+    if off:
+        raise Reject("DIGEST_MISMATCH", "files do not match the extra digests in their records", off,
+                     {p: {n: {"listed": v, "actual": extra[p][n]} for n, v in want[p].items() if extra[p][n] != v}
+                      for p in off})
 
 
 def check_coverage(paths, records):

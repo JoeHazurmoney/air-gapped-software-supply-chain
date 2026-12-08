@@ -70,6 +70,7 @@ class Item:
     product_id: str | None = None
     skipped: bool = False  # a re-vet found this file already promoted (#143): context only, never vetted
     prior_verdict: str | None = None  # a skipped file's verdict in the drop's earlier verdict, if the bytes match
+    digests: dict | None = None  # extra digests (sha384, sha512) from the record, when its drop_path is this file
 
 
 @dataclass
@@ -136,8 +137,10 @@ def _build_items(listed, records, index):
     for path, q in files.items():
         if path not in taken:
             rpath, rec = _record_for(records, path)
+            # The record's extra digests belong to the file only when its drop_path is the file itself.
+            extra = rec.get("digests") if rec and rec.get("drop_path") == path else None
             items.append(Item(path, "file", sha256=listed[path], qpath=q, record=rec, record_path=rpath,
-                              product_id=_pid(rec)))
+                              product_id=_pid(rec), digests=extra))
     for path, imgs in images.items():
         rpath, rec = _record_for(records, path)
         items.append(Item(path, "image", images=imgs, record=rec, record_path=rpath,

@@ -244,6 +244,188 @@ class TreeAndHashTests(VerifyCase):
         self.refused("BAD_MANIFEST")
 
 
+def _tool_missing(*names):
+    return [n for n in names if shutil.which(n) is None]
+
+
+@unittest.skipIf(_tool_missing("sha384sum", "sha512sum"), "sha384sum or sha512sum is not installed")
+class ExtraListTests(VerifyCase):
+    """Extra checksum lists, `BUNDLE-MANIFEST.sha384` and `.sha512` (P2-F9-S1 R9, #251)."""
+
+    def list_path(self, alg="sha384"):
+        return os.path.join(self.bundle, "BUNDLE-MANIFEST." + alg)
+
+    def edit_list(self, edit, alg="sha384"):
+        """Change the list's text with `edit`, then rewrite BUNDLE-MANIFEST so the SHA-256 check passes."""
+        path = self.list_path(alg)
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(edit(text))
+        mtb.sign(self.bundle)
+
+    def test_good_sha384_list_loads(self):
+        self.make(extra=("sha384",))
+        plan = self.verify()
+        self.assertIn("BUNDLE-MANIFEST.sha384", plan.sums)
+        self.assertIn("BUNDLE-MANIFEST.sha384", plan.files)
+        with open(self.list_path(), encoding="utf-8") as fh:
+            self.assertNotIn("BUNDLE-MANIFEST.sha384", fh.read())
+
+    def test_good_sha512_list_loads(self):
+        self.make(extra=("sha512",))
+        self.verify()
+
+    def test_both_lists_load(self):
+        self.make(extra=("sha384", "sha512"))
+        plan = self.verify()
+        self.assertIn("BUNDLE-MANIFEST.sha512", plan.sums)
+
+    def test_lists_are_checked_after_the_sha256_list_with_the_right_tool(self):
+        self.make(extra=("sha384", "sha512"))
+        seen = []
+        real = ib.subprocess.run
+
+        def spy(cmd, **kwargs):
+            seen.append((cmd, kwargs.get("cwd")))
+            return real(cmd, **kwargs)
+
+        self.verify(run=spy)
+        self.assertEqual(seen, [
+            (["sha256sum", "--check", "--strict", "--quiet", "BUNDLE-MANIFEST"], self.bundle),
+            (["sha384sum", "--check", "--strict", "--quiet", "BUNDLE-MANIFEST.sha384"], self.bundle),
+            (["sha512sum", "--check", "--strict", "--quiet", "BUNDLE-MANIFEST.sha512"], self.bundle)])
+
+    def test_no_extra_list_runs_only_sha256sum(self):
+        self.make()
+        seen = []
+        real = ib.subprocess.run
+
+        def spy(cmd, **kwargs):
+            seen.append(cmd[0])
+            return real(cmd, **kwargs)
+
+        self.verify(run=spy)
+        self.assertEqual(seen, ["sha256sum"])
+
+    def test_changed_file_with_matching_sha256_list_fails_on_the_sha384_list(self):
+        self.make(extra=("sha384",))
+        path = os.path.join(self.bundle, "raw", "test-raw", "x.txt")
+        with open(path, "r+b") as fh:
+            first = fh.read(1)
+            fh.seek(0)
+            fh.write(bytes([first[0] ^ 0x01]))
+        mtb.sign(self.bundle)  # BUNDLE-MANIFEST now matches the changed file, the .sha384 list does not
+        err = self.refused("HASH_MISMATCH")
+        self.assertIn("raw/test-raw/x.txt", err.path)
+        self.assertIn("sha384sum", err.message)
+
+    def test_changed_extra_list_fails_the_sha256_list_first(self):
+        self.make(extra=("sha384",))
+        with open(self.list_path(), "r+b") as fh:  # still a good line, but another hash
+            first = fh.read(1)
+            fh.seek(0)
+            fh.write(b"e" if first == b"f" else b"f")
+        err = self.refused("HASH_MISMATCH")
+        self.assertIn("sha256sum", err.message)
+
+    def test_sha384sum_that_does_not_run_is_hash_mismatch(self):
+        self.make(extra=("sha384",))
+        real = ib.subprocess.run
+
+        def fail(cmd, **kwargs):
+            if cmd[0] == "sha384sum":
+                raise FileNotFoundError(cmd[0])
+            return real(cmd, **kwargs)
+
+        err = self.refused("HASH_MISMATCH", run=fail)
+        self.assertIn("did not run", err.message)
+
+    def test_unknown_suffix_refused(self):
+        self.make()
+        with open(os.path.join(self.bundle, "BUNDLE-MANIFEST.md5"), "w", newline="\n") as fh:
+            fh.write("0" * 32 + "  resolved.yaml\n")
+        mtb.sign(self.bundle)
+        err = self.refused("BAD_MANIFEST")
+        self.assertIn("BUNDLE-MANIFEST.md5", err.path)
+
+    def test_suffix_with_more_dots_refused(self):
+        self.make(extra=("sha384",))
+        with open(os.path.join(self.bundle, "BUNDLE-MANIFEST.sha384.bak"), "w", newline="\n") as fh:
+            fh.write("x\n")
+        mtb.sign(self.bundle)
+        self.refused("BAD_MANIFEST")
+
+    def test_extra_list_that_the_sha256_list_does_not_name_is_extra_file(self):
+        """The tree walk runs before the lists are read, so a list nobody named is an EXTRA_FILE."""
+        self.make(extra=("sha384",))
+        with open(os.path.join(self.bundle, "BUNDLE-MANIFEST"), encoding="utf-8") as fh:
+            lines = [ln for ln in fh.read().splitlines(True) if "BUNDLE-MANIFEST.sha384" not in ln]
+        with open(os.path.join(self.bundle, "BUNDLE-MANIFEST"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("".join(lines))
+        err = self.refused("EXTRA_FILE")
+        self.assertIn("BUNDLE-MANIFEST.sha384", err.path)
+
+    def test_extra_path_refused(self):
+        self.make(extra=("sha384",))
+        self.edit_list(lambda t: t + "%s  raw/ghost.txt\n" % ("0" * 96))
+        err = self.refused("BAD_MANIFEST")
+        self.assertIn("raw/ghost.txt", err.path)
+
+    def test_missing_path_refused(self):
+        self.make(extra=("sha384",))
+        self.edit_list(lambda t: "".join(ln for ln in t.splitlines(True) if "raw/test-raw/x.txt" not in ln))
+        err = self.refused("BAD_MANIFEST")
+        self.assertIn("raw/test-raw/x.txt", err.path)
+
+    def test_list_that_names_an_extra_list_refused(self):
+        self.make(extra=("sha384", "sha512"))
+        self.edit_list(lambda t: t + "%s  BUNDLE-MANIFEST.sha512\n" % ("0" * 96))
+        self.refused("BAD_MANIFEST")
+
+    def test_list_that_names_itself_or_the_sha256_list_refused(self):
+        for target in ("BUNDLE-MANIFEST", "BUNDLE-MANIFEST.sha384"):
+            with self.subTest(target):
+                self.make(extra=("sha384",))
+                self.edit_list(lambda t, target=target: t + "%s  %s\n" % ("0" * 96, target))
+                self.refused("BAD_MANIFEST")
+
+    def test_bad_lines_refused(self):
+        sha384_line = "0" * 96 + "  raw/test-raw/x.txt"
+        for label, bad in (("sha256-length hex", "0" * 64 + "  raw/test-raw/x.txt"),
+                           ("sha512-length hex", "0" * 128 + "  raw/test-raw/x.txt"),
+                           ("upper-case hex", "A" * 96 + "  raw/test-raw/x.txt"),
+                           ("one space", "0" * 96 + " raw/test-raw/x.txt"),
+                           ("binary marker", "0" * 96 + " *raw/test-raw/x.txt"),
+                           ("no path", "0" * 96 + "  "),
+                           ("unsafe path", "0" * 96 + "  ../x"),
+                           ("repeat", sha384_line),
+                           ("blank line", ""),
+                           ("a stray text line", "hello")):
+            with self.subTest(label):
+                self.make(extra=("sha384",))
+                self.edit_list(lambda t, bad=bad: t + bad + "\n")
+                self.refused("BAD_MANIFEST")
+
+    def test_sha512_list_with_sha384_hashes_refused(self):
+        self.make(extra=("sha384", "sha512"))
+        self.edit_list(lambda t: "".join("%s  %s" % ("0" * 96, ln.split("  ", 1)[1]) for ln in t.splitlines(True)),
+                       alg="sha512")
+        self.refused("BAD_MANIFEST")
+
+    def test_list_that_is_not_utf8_refused(self):
+        self.make(extra=("sha384",))
+        with open(self.list_path(), "wb") as fh:
+            fh.write(b"\xff\xfe\n")
+        mtb.sign(self.bundle)
+        self.refused("BAD_MANIFEST")
+
+    def test_import_of_a_bundle_with_extra_lists_puts_them_in_the_store(self):
+        self.make(extra=("sha384",))
+        plan = self.verify()
+        self.assertEqual(plan.files["BUNDLE-MANIFEST.sha384"], "bundles/%s/BUNDLE-MANIFEST.sha384" % NAME)
+
+
 class ManifestRuleTests(VerifyCase):
     def test_lock_file_missing(self):
         self.make()
